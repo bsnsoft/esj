@@ -6,6 +6,12 @@ named here under *Format*.
 
 ## [1.0.2] — unreleased
 
+### Security
+
+- The container image is built on Temurin 25.0.5.1, whose Java runtime carries the fix for
+  CVE-2026-114938; the image of 1.0.1 runs on 25.0.5 and is protected by
+  `-XX:-UseBASE64Intrinsics`, which the image keeps passing.
+
 ## [1.0.1] — 2026-11-18
 
 ### Security
