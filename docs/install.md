@@ -160,6 +160,12 @@ compiled for. Embed it in an application that already has a virtual machine. It 
 ([`java-api.md`](java-api.md)). `bin/esj` in the archive finds the jar beside it. It passes the
 same options of the process boundary, and reads the same `ESJ_JAVA_OPTS`, as the one in a checkout.
 
+On x86-64, the Java runtimes up to the releases of October 2026 have a base64 routine that writes
+past its array on malformed input (CVE-2026-114938). esj itself hands the decoder only whole groups.
+Until your runtime has the fix (17.0.21.1, 21.0.13.1, 25.0.5.1 or newer), start the jar with
+`-XX:-UseBASE64Intrinsics`. `bin/esj` takes it in `ESJ_JAVA_OPTS`, which replaces its own options,
+so name the heap ceiling there as well. `esj serve` passes the option on to every child it starts.
+
 ## Container image
 
 ```console
@@ -177,10 +183,8 @@ deployment, pin the version you tested with: `ghcr.io/bsnsoft/esj:<version>`.
   it runs on. `ESJ_MAX_HEAP` sets the ceiling (512 MiB by default). The image carries the security
   updates its distribution had on its build day, and not pebble, the service manager of the base
   image.
-- The Java runtime starts with `-XX:-UseBASE64Intrinsics`, and so does every child of `esj serve`.
-  The base64 routine of the Java releases of October 2026 writes past its array on malformed input
-  (CVE-2026-114938). esj itself hands the decoder only whole groups. `ESJ_JAVA_OPTS` with
-  `-XX:+UseBASE64Intrinsics` switches the routine on again.
+- The Java runtime is Temurin 25.0.5.1 or later, which carries the fix for CVE-2026-114938, so the
+  image no longer starts it with `-XX:-UseBASE64Intrinsics` as the image of 1.0.1 did.
 - `esj serve` listens on port 8080 of every interface of the container (`ESJ_SERVE_BIND`) and
   serves the tools over HTTP ([`serve.md`](serve.md)). Its own process gets `ESJ_SERVE_HEAP`
   (256 MiB), every child it starts `ESJ_MAX_HEAP`.

@@ -9,8 +9,12 @@ named here under *Format*.
 ### Security
 
 - The container image is built on Temurin 25.0.5.1, whose Java runtime carries the fix for
-  CVE-2026-114938; the image of 1.0.1 runs on 25.0.5 and is protected by
-  `-XX:-UseBASE64Intrinsics`, which the image keeps passing.
+  CVE-2026-114938, and no longer starts that runtime, or a child of `esj serve`, with
+  `-XX:-UseBASE64Intrinsics`. If you run the jar outside the image on an older Java runtime on
+  x86-64, add the option until your runtime has the fix (17.0.21.1, 21.0.13.1, 25.0.5.1 or
+  newer); `esj serve` passes it on to every child ([`docs/install.md`](docs/install.md)).
+- The container image is rebuilt with the security updates its distribution has published
+  since 1.0.1.
 
 ## [1.0.1] — 2026-11-18
 

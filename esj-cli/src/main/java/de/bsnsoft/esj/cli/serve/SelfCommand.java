@@ -17,10 +17,10 @@ import java.util.Optional;
  * again with the Java executable that runs this one, the same jar, the ahead-of-time cache
  * and object header layout this one was started with — the cache refuses a virtual machine
  * that runs without the layout it was recorded with — the setting of the vectorised base64
- * routine this one was started with, which the container image switches off
- * (CVE-2026-114938), and the three options of the process boundary of
- * {@code docs/deployment.md}. Every other option of this process, a system property among
- * them, stays with it.
+ * routine this one was started with, which a runtime without the fix for CVE-2026-114938
+ * is told to switch off ({@code docs/install.md}), and the three options of the process
+ * boundary of {@code docs/deployment.md}. Every other option of this process, a system
+ * property among them, stays with it.
  *
  * <p>Both answers come from {@link ProcessHandle.Info}, which reads what the operating system
  * recorded about this process, so they hold for the jar, the runtime image, the native

@@ -148,9 +148,11 @@
       <plugin>
         <!--
           Base64TextTest decodes malformed base64 by the hundred thousand with the runtime's
-          decoder as the reference. On x86-64 with AVX-512 VBMI that load makes the runtime
-          replace the decoder by a routine that writes past its array on such input
-          (CVE-2026-114938), so the tests of this module run with the routine switched off.
+          decoder as the reference. On x86-64 with AVX-512 VBMI that load makes a runtime
+          without the fix for CVE-2026-114938 (older than 17.0.21.1, 21.0.13.1 or 25.0.5.1)
+          replace the decoder by a routine that writes past its array on such input. The
+          build runs on whatever runtime the machine has, so the tests of this module run with
+          the routine switched off.
         -->
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>

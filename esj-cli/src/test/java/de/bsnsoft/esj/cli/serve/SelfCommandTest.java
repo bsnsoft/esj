@@ -26,16 +26,24 @@ class SelfCommandTest {
     }
 
     @Test
-    void aChildOfTheContainerImageKeepsTheBase64RoutineSwitchedOff() {
-        List<String> entryPoint = List.of("-XX:-UseBASE64Intrinsics", "-Xms32m", "-Xmx256m",
+    void aChildOfTheContainerImageGetsTheCacheAndNoOtherSwitch() {
+        List<String> entryPoint = List.of("-Xms32m", "-Xmx256m",
                 "-XX:+ExitOnOutOfMemoryError", "-XX:+UseCompactObjectHeaders",
                 "-XX:AOTCache=/opt/esj/esj.aot", "-jar", "/opt/esj/esj.jar", "serve");
         assertEquals(List.of("/opt/java/openjdk/bin/java", "-Xms32m", "-Xmx512m",
-                        "-XX:+ExitOnOutOfMemoryError", "-XX:-UseBASE64Intrinsics",
-                        "-XX:+UseCompactObjectHeaders", "-XX:AOTCache=/opt/esj/esj.aot",
-                        "-jar", "/opt/esj/esj.jar"),
+                        "-XX:+ExitOnOutOfMemoryError", "-XX:+UseCompactObjectHeaders",
+                        "-XX:AOTCache=/opt/esj/esj.aot", "-jar", "/opt/esj/esj.jar"),
                 SelfCommand.virtualMachine("/opt/java/openjdk/bin/java", entryPoint, "ignored",
                         "512m"));
+    }
+
+    @Test
+    void aChildOfAJarOnAnOlderRuntimeKeepsTheBase64RoutineSwitchedOff() {
+        List<String> olderRuntime = List.of("-XX:-UseBASE64Intrinsics", "-Xmx2g", "-jar",
+                "/opt/esj/esj.jar", "serve");
+        assertEquals(List.of("java", "-Xms32m", "-Xmx512m", "-XX:+ExitOnOutOfMemoryError",
+                        "-XX:-UseBASE64Intrinsics", "-jar", "/opt/esj/esj.jar"),
+                SelfCommand.virtualMachine("java", olderRuntime, "ignored", "512m"));
         List<String> switchedOnAgain = List.of("-XX:-UseBASE64Intrinsics",
                 "-XX:+UseBASE64Intrinsics", "-jar", "/opt/esj/esj.jar", "serve");
         assertEquals(List.of("java", "-Xms32m", "-Xmx512m", "-XX:+ExitOnOutOfMemoryError",
