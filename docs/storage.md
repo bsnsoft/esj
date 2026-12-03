@@ -9,7 +9,7 @@ index CII; index `/BT-1`.
 
 The statements need PostgreSQL 14 or newer.
 `esj-xr/src/test/java/de/bsnsoft/esj/xr/StorageExamplesTest.java` runs every one in the order
-printed here, against a PostgreSQL 18 it starts itself and fills with the UBL and the CII
+printed here, against a PostgreSQL 19 it starts itself and fills with the UBL and the CII
 rendering of one invoice.
 
 ## A table and a query
