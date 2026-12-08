@@ -130,12 +130,12 @@
     <esj.edition-2026.exclude-service>META-INF/services/no-service-is-excluded</esj.edition-2026.exclude-service>
     <esj.edition-2026.exclude-examples>**/no-example-is-excluded*</esj.edition-2026.exclude-examples>
     <esj.edition-2026.exclude-fixtures>**/no-part-is-excluded*</esj.edition-2026.exclude-fixtures>
-    <exec-maven-plugin.version>3.7.0</exec-maven-plugin.version>
+    <exec-maven-plugin.version>3.8.0</exec-maven-plugin.version>
     <maven-shade-plugin.version>3.6.2</maven-shade-plugin.version>
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
     <maven-failsafe-plugin.version>3.6.1</maven-failsafe-plugin.version>
-    <flatten-maven-plugin.version>1.10.0</flatten-maven-plugin.version>
-    <japicmp-maven-plugin.version>0.27.0</japicmp-maven-plugin.version>
+    <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
+    <japicmp-maven-plugin.version>0.28.0</japicmp-maven-plugin.version>
 
     <!--
       The API check of the profile api-check: the release on Maven Central every library
