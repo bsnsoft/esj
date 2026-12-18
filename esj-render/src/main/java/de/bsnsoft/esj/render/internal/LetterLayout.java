@@ -252,10 +252,11 @@ final class LetterLayout extends InvoiceLayout {
      * @param sheet    the sheet to draw on
      * @param template the branded template, or {@code null} for a letter on plain paper
      * @param letter   what the sender decided about the letter itself
+     * @param mark     the mark of a hybrid invoice, or {@code null} for none
      */
     LetterLayout(SemanticDocument document, Registry registry, RenderLanguage language,
-                 Sheet sheet, Template template, LetterOptions letter) {
-        super(document, registry, language, sheet, template);
+                 Sheet sheet, Template template, LetterOptions letter, TitleMark mark) {
+        super(document, registry, language, sheet, template, mark);
         this.letter = letter;
     }
 
@@ -1052,8 +1053,7 @@ final class LetterLayout extends InvoiceLayout {
             return;
         }
         sheet.down(2f);
-        sheet.block(title, sheet.left(), sheet.width(), sheet.fonts().bold(), TITLE_SIZE,
-                palette.heading());
+        titleRow(title, TITLE_SIZE);
         if (!preceding.isEmpty()) {
             sheet.down(1f);
             sheet.block(preceding, sheet.left(), sheet.width(), sheet.fonts().regular(),

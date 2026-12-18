@@ -175,7 +175,11 @@ class HybridInvoiceCommandsTest {
                 && validated.text().contains(INVOICE_VALID), validated.text());
     }
 
-    /** The two routes to the same file are the same file, byte for byte. */
+    /**
+     * The two routes to the same file are the same file, byte for byte. The mark is what
+     * only the one command draws, because only it knows what becomes of the pages, so it is
+     * left out here.
+     */
     @Test
     void renderingAndEmbeddingInOneCommandGivesWhatTheTwoCommandsGive() {
         String invoice = Fixtures.file(directory, EXAMPLE);
@@ -184,7 +188,7 @@ class HybridInvoiceCommandsTest {
         String oneStep = directory.resolve("one-step.pdf").toString();
         Cli.run("render", invoice, "--out", pages);
         Cli.run("embed", pages, invoice, "--out", twoSteps);
-        Cli.run("render", invoice, "--embed", "cii", "--out", oneStep);
+        Cli.run("render", invoice, "--embed", "cii", "--mark", "none", "--out", oneStep);
 
         assertArrayEquals(read(twoSteps), read(oneStep),
                 "the rendering and the embedding are each a function of the document, so"

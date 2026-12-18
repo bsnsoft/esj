@@ -112,6 +112,23 @@ class RenderTemplateSchemaTest {
         assertEquals(Margins.MINIMUM_BOTTOM, readTemplate(theLimit).marginsFirst().bottom());
     }
 
+    /** The words of the mark are the same three in both, and nothing else is in either. */
+    @Test
+    void theWordsOfTheMarkAreTheSameInBoth() {
+        for (String word : List.of("framed", "plain", "none")) {
+            String template = withMark(word);
+            assertEquals(List.of(), validate(template), "the schema allows " + word);
+            assertNotNull(readTemplate(template).mark(), "and the reader reads it");
+        }
+        String unknown = withMark("stamp");
+        assertFalse(validate(unknown).isEmpty(), "the schema refuses any other word");
+        assertThrows(TemplateException.class, () -> readTemplate(unknown));
+    }
+
+    private static String withMark(String word) {
+        return "{\"template\": \"esj-render-template/0.1\", \"mark\": \"" + word + "\"}";
+    }
+
     /** Returns the smallest template that states a bottom margin on both page kinds. */
     private static String withBottomMargin(float bottom) {
         return "{\"template\": \"esj-render-template/0.1\", \"margins\":"

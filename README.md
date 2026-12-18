@@ -161,7 +161,7 @@ String invoiceNumber = invoice.value(SemanticPath.of("/BT-1"))
         .map(SemanticValue::asString).orElseThrow();
 
 byte[] pages = new PdfRenderer().render(invoice,
-        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH));
+        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH).withHybrid(true));
 EmbedResult hybrid = FacturX.embedWithReport(pages, invoice,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 hybrid.report().notes().forEach(note -> System.out.println("write note: " + note));

@@ -183,6 +183,14 @@ esj render invoice.esj.json --template letterhead.json --embed cii --out invoice
 esj embed pages.pdf invoice.esj.json --out invoice.pdf   # die Rechnungs-XML angehängt; PDF/A-3 bleibt, was es war
 ```
 
+**Kann ich das Zeichen `EN 16931:2017 via ESJ` weglassen?** Ja, mit `--mark none` oder
+`"mark": "none"` in der Vorlage. `--mark plain` setzt es ohne Rahmen. Das Zeichen sagt, dass das PDF
+die Rechnung als strukturierte Daten enthält. Es ist Ihre Aussage über die Datei, kein Zertifikat
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)).
+```sh
+esj render invoice.esj.json --template letterhead.json --embed cii --mark none --out invoice.pdf
+```
+
 **Wie kommt ein GiroCode auf die Rechnung?**
 ```sh
 esj render invoice.esj.json --out invoice.pdf   # das Brief-Layout setzt ihn in den Zahlungsblock, wo die Rechnung eine Überweisung nennt
@@ -319,7 +327,7 @@ WriteResult ubl = UblWriter.writeWithReport(document, WriterOptions.defaults());
 **Wie erzeuge ich das Hybrid-PDF aus Java?**
 ```java
 byte[] pages = new PdfRenderer().render(invoice,
-        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH));
+        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH).withHybrid(true));
 EmbedResult hybrid = FacturX.embedWithReport(pages, invoice,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 ```

@@ -79,6 +79,9 @@ abstract class InvoiceLayout {
     final Palette palette;
     final List<Placement> placements;
     final Set<SemanticPath> placed = new LinkedHashSet<>();
+
+    /** The mark at the right end of the title row, or {@code null} for a title without one. */
+    private final TitleMark mark;
     final String currency;
 
     /** The code of the VAT accounting currency, BT-6, empty where there is none. */
@@ -97,14 +100,17 @@ abstract class InvoiceLayout {
      *                 collected and written elsewhere — the text rendering of
      *                 {@link InvoiceText} — and that never draws
      * @param template the branded template, or {@code null} for a rendering without one
+     * @param mark     the mark of a hybrid invoice, or {@code null} for a rendering that is
+     *                 not said to go into one
      */
     InvoiceLayout(SemanticDocument document, Registry registry, RenderLanguage language,
-                  Sheet sheet, Template template) {
+                  Sheet sheet, Template template, TitleMark mark) {
         this.document = document;
         this.registry = registry;
         this.language = language;
         this.labels = Labels.of(registry, language);
         this.sheet = sheet;
+        this.mark = mark;
         this.palette = sheet == null ? null : sheet.palette();
         this.placements = template == null ? List.of() : template.placements();
         this.currency = document.value(SemanticPath.of("/BT-5"))
@@ -132,6 +138,23 @@ abstract class InvoiceLayout {
 
     /** Draws the whole document and writes the page furniture. */
     abstract void draw();
+
+    /**
+     * Writes the title at the cursor, with the mark of a hybrid invoice at the right end of
+     * its row where this rendering has one. A document without a title has no title row and
+     * no mark.
+     *
+     * @param title the title
+     * @param size  the type size
+     */
+    void titleRow(String title, float size) {
+        if (mark == null) {
+            sheet.block(title, sheet.left(), sheet.width(), sheet.fonts().bold(), size,
+                    palette.heading());
+        } else {
+            mark.title(sheet, title, size, palette.heading());
+        }
+    }
 
     /** Returns the invoice number, which stands in the footer of every page. */
     String identity() {

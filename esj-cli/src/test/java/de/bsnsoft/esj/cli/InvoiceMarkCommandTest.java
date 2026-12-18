@@ -1,0 +1,271 @@
+package de.bsnsoft.esj.cli;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The mark of a hybrid invoice from the command line: who decides how it is drawn, and which
+ * documents it is left out of.
+ *
+ * <p>{@code esj render --embed} makes a statement for its caller, so the half of this test
+ * that matters is the one about the documents: a fatal finding of the checks
+ * {@code esj validate} runs leaves the mark out and says so, and changes nothing else. What
+ * the mark looks like and where it stands is checked in {@code esj-render}.
+ */
+class InvoiceMarkCommandTest {
+
+    private static final String EXAMPLE = "examples/standard-invoice.esj.json";
+
+    private static final String TEMPLATES = "examples/templates/";
+
+    private static final String EXTENSION = "conformance/kosit/business-cases/extension/";
+
+    /** What every warning about a mark that was left out begins with. */
+    private static final String LEFT_OUT = "warning: the mark of a hybrid invoice was left out,"
+            + " because the ";
+
+    @TempDir
+    private Path directory;
+
+    /** One command writes the pages, the invoice into them, and the mark that says so. */
+    @Test
+    void aHybridInvoiceCarriesTheMarkInAFrame() {
+        String invoice = Fixtures.file(directory, EXAMPLE);
+
+        Cli.Run unnamed = embed(invoice);
+        assertEquals("", unnamed.err(), "a sound invoice draws no word");
+        assertTrue(marked(unnamed.out()), "the mark is on the first page");
+        assertArrayEquals(embed(invoice, "--mark", "framed").out(), unnamed.out(),
+                "in a frame, which is the default");
+
+        Cli.Run plain = embed(invoice, "--mark", "plain");
+        assertTrue(marked(plain.out()), "without a frame the words are the same");
+        assertFalse(Arrays.equals(unnamed.out(), plain.out()), "and the page is another one");
+
+        assertFalse(marked(embed(invoice, "--mark", "none").out()), "and none is none");
+        assertTrue(marked(embed(invoice, "--layout", "generic").out()),
+                "the generic layout carries it too");
+    }
+
+    /** The word of the command line wins over the one of the template. */
+    @Test
+    void theCommandLineWinsOverTheTemplate() {
+        String invoice = Fixtures.file(directory, EXAMPLE);
+        String none = template("none");
+        String plain = template("plain");
+
+        assertFalse(marked(embed(invoice, "--template", none).out()), "the template says none");
+        assertTrue(marked(embed(invoice, "--template", none, "--mark", "framed").out()),
+                "and the command line framed");
+        assertArrayEquals(embed(invoice, "--mark", "plain").out(),
+                embed(invoice, "--template", plain).out(), "the template says plain");
+        assertFalse(marked(embed(invoice, "--template", plain, "--mark", "none").out()),
+                "and the command line none");
+
+        Path examples = Fixtures.directory(directory, TEMPLATES);
+        assertTrue(marked(embed(invoice, "--template",
+                examples.resolve("letter.json").toString()).out()), "the example letter");
+    }
+
+    @Test
+    void aWordItDoesNotKnowIsRefused() {
+        Cli.Run refused = Cli.run("render", Fixtures.file(directory, EXAMPLE), "--embed", "cii",
+                "--mark", "stamp", "--out", "-");
+
+        assertEquals(ExitCode.INPUT, refused.exitCode());
+        assertTrue(refused.err().contains("--mark takes framed, plain or none, not 'stamp'"),
+                refused.err());
+    }
+
+    /**
+     * A rendering nothing is embedded into carries no mark, whatever the command line or the
+     * template says, and a run that asks for one is told so.
+     */
+    @Test
+    void aRenderingWithoutAnInvoiceInItIsNeverMarked() {
+        String invoice = Fixtures.file(directory, EXAMPLE);
+        for (List<String> form : List.of(List.<String>of(), List.of("--html"),
+                List.of("--text"))) {
+            Cli.Run without = render(invoice, form.toArray(String[]::new));
+            List<String> asking = new ArrayList<>(form);
+            asking.addAll(List.of("--mark", "plain"));
+            Cli.Run with = render(invoice, asking.toArray(String[]::new));
+
+            assertArrayEquals(without.out(), with.out(), form + ": the same rendering");
+            assertTrue(with.err().contains("this run embeds nothing; the rendering is the same"),
+                    form + ": " + with.err());
+            assertFalse(without.err().contains("--mark"), form + ": " + without.err());
+        }
+        Cli.Run pages = render(invoice);
+        assertFalse(marked(pages.out()), "the pages alone");
+        assertArrayEquals(pages.out(), render(invoice, "--template", template("framed")).out(),
+                "and the pages alone on a template that asks for the mark");
+    }
+
+    /**
+     * The mark says that the file carries the invoice to EN 16931, and an amount due that is
+     * not the sum of the totals is no invoice to EN 16931. Everything else of the run stays:
+     * the file is the one {@code --mark none} writes, and the exit code is 0.
+     */
+    @Test
+    void aWrongSumLeavesTheMarkOutAndNothingElse() {
+        String wrong = changed("\"/BG-22/BT-115\": \"2915.5\"", "\"/BG-22/BT-115\": \"2900\"");
+
+        Cli.Run run = embed(wrong);
+        assertEquals(LEFT_OUT + "document has fatal findings: BR-CO-16; esj validate says what"
+                + " they are\n", run.err());
+        assertFalse(marked(run.out()), "no mark on it");
+
+        Cli.Run without = embed(wrong, "--mark", "none");
+        assertArrayEquals(without.out(), run.out(), "and the file is the one without a mark");
+        assertEquals("", without.err(), "a run that draws no mark weighs nothing");
+        assertEquals("", embed(wrong, "--template", template("none")).err(),
+                "nor does one whose template says so");
+        assertFalse(marked(embed(wrong, "--mark", "framed").out()),
+                "asking for the mark does not make it true");
+    }
+
+    /** A finding of the structural layers counts as one of the rules does. */
+    @Test
+    void aStructuralFindingLeavesTheMarkOutToo() {
+        String wrong = changed("\"/BT-9\": \"2026-03-05\"", "\"/BT-9\": \"2026-02-30\"");
+
+        Cli.Run run = embed(wrong);
+        assertTrue(run.err().startsWith(LEFT_OUT + "document has fatal findings: ESJ-L2-DATE;"),
+                run.err());
+        assertFalse(marked(run.out()), "no mark on it");
+    }
+
+    /** However much is wrong with a document, the warning stays one line of a few names. */
+    @Test
+    void theWarningNamesABoundedNumberOfRules() {
+        Cli.Run run = embed(Fixtures.file(directory,
+                "examples/invalid/arithmetic-mismatch.esj.json"));
+
+        assertEquals(LEFT_OUT + "document has fatal findings: BR-48, BR-CO-16, BR-CO-25,"
+                + " BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are\n",
+                run.err());
+    }
+
+    /**
+     * The levels are the ones the profile of BT-24 has for a cross industry invoice, which
+     * is what is attached. The XRechnung extension profile lets an invoice with third party
+     * payments break the sum of BR-CO-16 in one syntax and not in the other: the cross
+     * industry invoice that does so is valid and carries the mark; the UBL invoice of the
+     * same profile becomes a cross industry invoice that {@code esj validate} refuses, so it
+     * carries none.
+     */
+    @Test
+    void theLevelsAreTheOnesOfTheAttachedSyntax() {
+        Cli.Run levelled = extended("04.05a-INVOICE_uncefact.xml");
+        assertFalse(levelled.err().contains("the mark of a hybrid invoice"), levelled.err());
+        assertTrue(marked(levelled.out()), "the rule is no fatal one of this profile");
+        assertEquals(ExitCode.SUCCESS, validated(levelled.out()).exitCode(),
+                "and the file is valid");
+
+        Cli.Run strict = extended("05.01a-INVOICE_ubl.xml");
+        assertTrue(strict.err().contains(LEFT_OUT + "document has fatal findings: BR-CO-16;"),
+                strict.err());
+        assertFalse(marked(strict.out()), "no mark on it");
+        assertEquals(ExitCode.VALIDATION, validated(strict.out()).exitCode(),
+                "a file this tool then calls invalid");
+    }
+
+    /**
+     * Where the rules could not run, nothing was found because nothing was asked. The mark
+     * is left out, and the line says that rather than naming a rule.
+     */
+    @Test
+    void aDocumentTheRulesCouldNotRunOverIsNotMarked() {
+        String gross = Fixtures.file(directory, "examples/b2c-gross.esj.json");
+
+        Cli.Run run = embed(gross);
+        assertTrue(run.err().contains(LEFT_OUT + "business rules could not be run over the"
+                + " document (extension-registry-missing); esj validate says what is missing"),
+                run.err());
+        assertFalse(marked(run.out()), "no mark on it");
+
+        assertTrue(marked(embed(gross, "--extension", "b2c").out()),
+                "with the registry of its extension the document is weighed, and sound");
+    }
+
+    /** A document no container can be declared for is refused without a word of the mark. */
+    @Test
+    void aDocumentThatCannotBeEmbeddedIsRefusedAsBefore() {
+        String unnamed = changed("\"/BG-2/BT-24\": \"urn:cen.eu:en16931:2017\"",
+                "\"/BG-2/BT-24\": \"urn:example:no-profile\"");
+
+        Cli.Run refused = Cli.run("render", unnamed, "--embed", "cii", "--out", "-");
+        assertEquals(ExitCode.INPUT, refused.exitCode(), refused.err());
+        assertFalse(refused.err().contains("mark"), refused.err());
+    }
+
+    /** Embeds an instance of the extension profile with the registry it needs. */
+    private Cli.Run extended(String instance) {
+        return embed(Fixtures.write(directory, instance, Fixtures.bytes(EXTENSION + instance)),
+                "--extension", "xrechnung");
+    }
+
+    /** Runs {@code esj validate} over a hybrid invoice, with the extension it carries. */
+    private Cli.Run validated(byte[] pdf) {
+        return Cli.run("validate", Fixtures.write(directory, "written.pdf", pdf),
+                "--extension", "xrechnung");
+    }
+
+    /** Runs {@code esj render --embed cii} to the standard output, which has to succeed. */
+    private static Cli.Run embed(String invoice, String... more) {
+        List<String> options = new ArrayList<>(List.of("--embed", "cii"));
+        options.addAll(List.of(more));
+        return render(invoice, options.toArray(String[]::new));
+    }
+
+    private static Cli.Run render(String invoice, String... more) {
+        List<String> command = new ArrayList<>(List.of("render", invoice, "--out", "-"));
+        command.addAll(List.of(more));
+        Cli.Run run = Cli.runWith(Map.of(), command.toArray(String[]::new));
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), command + ": " + run.err());
+        return run;
+    }
+
+    /** Writes the standard example with one of its members replaced. */
+    private String changed(String member, String with) {
+        String text = Fixtures.text(EXAMPLE);
+        assertTrue(text.contains(member), "the example carries " + member);
+        return Fixtures.write(directory, "changed.esj.json",
+                text.replace(member, with).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Writes a template that says nothing but how the mark is drawn. */
+    private String template(String mark) {
+        return Fixtures.write(directory, "mark-" + mark + ".json",
+                ("{\"template\": \"esj-render-template/0.1\", \"mark\": \"" + mark + "\"}")
+                        .getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** Tells whether the first page of a rendering carries the words of the mark. */
+    private static boolean marked(byte[] pdf) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setEndPage(1);
+            return stripper.getText(document).contains("EN 16931:2017 via ESJ");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+}

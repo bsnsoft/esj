@@ -12,7 +12,7 @@ name wins over the one a template names.
 |---|---|
 | address field | the buyer of BG-7 with the address of BG-8, under a sender line taken from BG-4 |
 | reference line, under it | BT-1, BT-2, the delivery date BT-72 or the invoicing period of BG-14, BT-9, the references BT-10 to BT-14 and BT-46 the document carries, and the seller's VAT identifier BT-31 and tax registration identifier BT-32 — small labels over their values, in equal columns across the text width. `"information": "block"` puts the same fields in a block beside the address field instead |
-| title | the name of the document type behind BT-3, with the invoice number ([below](#document-types)); under it, for every type, the preceding invoices of BG-3 with their dates where the document names one to three: *zur Rechnung RE-2026-0042 vom 03.02.2026*, *to invoices A of …, B of …*. Four or more stay under *Further details* |
+| title | the name of the document type behind BT-3, with the invoice number ([below](#document-types)); under it, for every type, the preceding invoices of BG-3 with their dates where the document names one to three: *zur Rechnung RE-2026-0042 vom 03.02.2026*, *to invoices A of …, B of …*. Four or more stay under *Further details*. At the right end of its row, in a hybrid invoice, the mark ([below](#the-mark-of-a-hybrid-invoice)) |
 | notes | the notes of BG-1, as paragraphs |
 | lines | a table: position, item with what hangs under it, quantity with the name of its unit, net unit price, VAT rate, net amount. A hairline closes every row. The sum of the lines BT-106 closes the table, after its last row and on that page only: its figure in the net amount column, its label to the left of it |
 | allowances, charges | the document ones of BG-20 and BG-21, each a table |
@@ -102,6 +102,34 @@ names the element. Where the document states more than one account or instructio
 the one the code pays into. A credit note or a self-billed invoice gets no code
 ([below](#document-types)).
 
+## The mark of a hybrid invoice
+
+A PDF that carries the invoice as structured data looks like one that does not. So the first page
+of a hybrid invoice says it, in the same words in every language: a small page symbol and
+*EN 16931:2017 via ESJ*, with the year of the edition the document names, at the right end of the
+title row. The generic layout draws the mark in the same place. `"mark"` in the template and
+`esj render --mark`, which wins over it, choose how:
+
+| `"mark"`, `--mark` | What is drawn |
+|---|---|
+| `framed` (default) | the symbol on a filled field and the words, in a frame with a white ground |
+| `plain` | the symbol and the words on the baseline of the title, without a frame |
+| `none` | nothing |
+
+**It is a statement of the sender about the file, not a certificate, and not the result of a check
+by any body.** The renderer does not see what becomes of its pages. So it draws the mark only where
+you tell it that they go into a hybrid invoice: with `RenderOptions.withHybrid(true)`, or with
+`--embed cii`, which leaves the mark out of a document with fatal findings ([`cli.md`](cli.md#render)).
+A rendering without an embedded invoice never carries it, and neither do the HTML page, the text,
+the validation report and the pages of `esj view`.
+
+The mark has the heading colour of the template, or the text colour where the heading colour has
+less than 4.5:1 of contrast on white paper. It ends at the right edge of the text, and the title
+keeps 12 points of white before it. A longer title wraps beside it and runs on under it at the full
+width. Where your margins would leave the title less than half of the text width, or the mark would
+cut its first word, the mark takes a row of its own at the right, directly over the title. A text
+narrower than the mark has none, and neither has a document without a title.
+
 ## Document types
 
 BT-3 gives the letter its title. For the types the table of names calls a credit note (81, 83, 261,
@@ -140,13 +168,14 @@ address field, goes there too.
 ## What the template decides
 
 ```json
-"layout": "letter",
+"layout": "letter", "mark": "framed",
 "letter": { "addressWindow": "din5008-b", "information": "line", "foldMarks": true,
             "holeMark": true, "sellerDetails": "footer", "paymentCode": true }
 ```
 
 | Member | Values |
 |---|---|
+| `mark`, beside `layout` | `framed` (default), `plain`, `none`: the mark of a hybrid invoice; the generic layout reads it too |
 | `addressWindow` | `din5008-b` (default), `din5008-a`, `none` |
 | `information` | `line` (default), the reference line in the flow; or `block`, the block beside the address field, for paper whose top right is free |
 | `printedHead` | with `block`: how far below the top edge the printed head of the letterhead reaches, in points, 0 to 400. The block starts under it |

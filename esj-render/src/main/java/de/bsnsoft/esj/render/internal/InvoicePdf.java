@@ -4,6 +4,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.RenderEngineException;
 import de.bsnsoft.esj.render.RenderOptions;
@@ -97,7 +98,10 @@ public final class InvoicePdf {
                     layout == Layout.LETTER
                             ? PageMarks.of(letter.foldMarks(), letter.holeMark()) : null,
                     options.maxPages())) {
-                layout(document, registry, options, sheet, template, layout, letter).draw();
+                TitleMark mark = TitleMark.of(look(options, template),
+                        document.semanticModel(), fonts, sheet.palette());
+                layout(document, registry, options, sheet, template, layout, letter, mark)
+                        .draw();
             }
             return saved(pdf);
         } catch (IOException e) {
@@ -105,15 +109,31 @@ public final class InvoicePdf {
         }
     }
 
+    /**
+     * Returns how the mark of a hybrid invoice is drawn: not at all in pages nobody said go
+     * into one, then as the caller chose, then as the template did, and framed where neither
+     * says anything.
+     */
+    private static InvoiceMark look(RenderOptions options, Template template) {
+        if (!options.hybrid()) {
+            return InvoiceMark.OMIT;
+        }
+        if (options.mark() != InvoiceMark.TEMPLATE) {
+            return options.mark();
+        }
+        return template == null ? Template.DEFAULT_MARK : template.mark();
+    }
+
     /** Returns the layout that draws this document on this sheet. */
     private static InvoiceLayout layout(SemanticDocument document, Registry registry,
                                         RenderOptions options, Sheet sheet,
                                         Template template, Layout which,
-                                        LetterOptions letter) {
+                                        LetterOptions letter, TitleMark mark) {
         return which == Layout.LETTER
                 ? new LetterLayout(document, registry, options.language(), sheet, template,
-                        letter)
-                : new PdfLayout(document, registry, options.language(), sheet, template);
+                        letter, mark)
+                : new PdfLayout(document, registry, options.language(), sheet, template,
+                        mark);
     }
 
     /**

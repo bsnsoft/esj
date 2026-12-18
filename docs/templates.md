@@ -23,6 +23,7 @@ EN 16931-1 stay the net ones ([`rendering.md`](rendering.md)). On the command li
 | `template` | `"esj-render-template/0.1"`, the marker this version reads |
 | `name` | what the template calls itself; it appears nowhere on the page |
 | `layout` | `"generic"` or `"letter"`, the page layout ([`letter-layout.md`](letter-layout.md)). Default `letter`; a layout the caller names wins |
+| `mark` | `"framed"` (default), `"plain"` or `"none"`: how the first page of a hybrid invoice says that the file carries the invoice, in both layouts ([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). A rendering without an embedded invoice never carries it |
 | `letter` | what the letter layout leaves to the sender, [below](#the-letter); the generic layout ignores it |
 | `letterhead.first`, `letterhead.following` | `{"file": …, "page": n}`: one page of a PDF, or a PNG or JPEG stretched over the page. Only `first` given: the same sheet on every page |
 | `logo` | `{"file": …, "x": …, "y": …, "width": …, "height": …, "pages": "first"⎮"all"}`, in points, `x` from the left edge and `y` below the top edge |

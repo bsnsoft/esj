@@ -183,6 +183,14 @@ esj render invoice.esj.json --template letterhead.json --embed cii --out invoice
 esj embed pages.pdf invoice.esj.json --out invoice.pdf   # the invoice XML attached; PDF/A-3 stays what it was
 ```
 
+**Can I leave out the mark `EN 16931:2017 via ESJ`?** Yes, with `--mark none` or `"mark": "none"` in
+the template. `--mark plain` sets it without a frame. The mark says that the PDF carries the invoice
+as structured data. It is your statement about the file, not a certificate
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)).
+```sh
+esj render invoice.esj.json --template letterhead.json --embed cii --mark none --out invoice.pdf
+```
+
 **How does a GiroCode get onto the invoice?**
 ```sh
 esj render invoice.esj.json --out invoice.pdf   # the letter layout puts it in the payment block, where the invoice states a credit transfer
@@ -317,7 +325,7 @@ WriteResult ubl = UblWriter.writeWithReport(document, WriterOptions.defaults());
 **How do I produce the hybrid PDF from Java?**
 ```java
 byte[] pages = new PdfRenderer().render(invoice,
-        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH));
+        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH).withHybrid(true));
 EmbedResult hybrid = FacturX.embedWithReport(pages, invoice,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 ```

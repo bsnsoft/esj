@@ -22,6 +22,10 @@
       "description": "Which of the two page layouts the rendering is drawn in: the letter layout, which is the shape of a business letter, or the registry-driven generic layout, which is the shape of the semantic model. Every term occurrence of the document reaches a page in either. An explicit choice by the caller wins over this. Default: letter.",
       "enum": ["generic", "letter"]
     },
+    "mark": {
+      "description": "How the pages of a hybrid invoice say that the file carries the invoice as structured data: a page symbol and the words EN 16931 with the year of the edition via ESJ, at the right end of the title row, in a frame, without one, or not at all. It is drawn in both layouts, and only where the caller says the pages go into a hybrid invoice; a rendering on its own never carries it. An explicit choice by the caller wins over this. Default: framed.",
+      "enum": ["framed", "plain", "none"]
+    },
     "letter": {
       "description": "What the letter layout leaves to the sender: the address field, where the number, the dates and the references stand, the marks printed in the left margin, and where the seller's own business details go. Ignored by the generic layout.",
       "type": "object",

@@ -17,6 +17,7 @@ import de.bsnsoft.esj.pdf.InvoiceAttachments;
 import de.bsnsoft.esj.pdf.PdfContainer;
 import de.bsnsoft.esj.pdf.PdfImportResult;
 import de.bsnsoft.esj.pdf.PdfInvoiceImporter;
+import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PdfRenderer;
 import de.bsnsoft.esj.render.RenderOptions;
@@ -80,7 +81,8 @@ class HybridInvoiceTest {
 
     /** The body of the embedding snippet of {@code docs/pdf-output.md}, as the page prints it. */
     private static final String SNIPPET = """
-            byte[] rendering = new PdfRenderer().render(document);
+            byte[] rendering = new PdfRenderer().render(document,
+                    RenderOptions.defaults().withHybrid(true));
             byte[] hybrid = FacturX.embed(rendering, document,
                     EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));""";
 
@@ -169,6 +171,26 @@ class HybridInvoiceTest {
     }
 
     /**
+     * The mark of a hybrid invoice is set type and paths, in both of its looks, on both
+     * layouts and on a letterhead: the file around it is still an archival one.
+     */
+    @Test
+    void aPageWithTheMarkIsStillAnArchivalHybrid() {
+        SemanticDocument document = Corpus.example("standard-invoice");
+        for (InvoiceMark look : List.of(InvoiceMark.FRAMED, InvoiceMark.PLAIN)) {
+            RenderOptions marked = RenderOptions.defaults().withHybrid(true).withMark(look);
+            for (RenderOptions options : List.of(marked, marked.withLayout(Layout.GENERIC),
+                    marked.withTemplate(Templates.example("letter.json")))) {
+                byte[] pages = new PdfRenderer().render(document, options);
+                assertTrue(Pdf.flat(pages).contains("EN 16931:2017 via ESJ"), "the mark");
+
+                assertPdfa(options.toString(), FacturX.embed(pages, document,
+                        EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931)));
+            }
+        }
+    }
+
+    /**
      * The file this project writes over the generic rendering of the standard example,
      * byte for byte. The digest is the golden: the rendering and the embedding are each a
      * function of the document, so the file is.
@@ -241,7 +263,8 @@ class HybridInvoiceTest {
         SemanticDocument document = Corpus.example("standard-invoice");
 
         // docs/pdf-output.md: Embedding the invoice
-        byte[] rendering = new PdfRenderer().render(document);
+        byte[] rendering = new PdfRenderer().render(document,
+                RenderOptions.defaults().withHybrid(true));
         byte[] hybrid = FacturX.embed(rendering, document,
                 EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 
@@ -270,7 +293,8 @@ class HybridInvoiceTest {
     }
 
     /**
-     * Renders a document and embeds its invoice into that rendering.
+     * Renders a document and embeds its invoice into that rendering, whose pages say so in
+     * the mark of a hybrid invoice.
      *
      * <p>The profile the container declares is the one the invoice writes in BT-24: the
      * two have to agree and {@code FacturX} refuses a pair that does not, so a caller
@@ -284,8 +308,9 @@ class HybridInvoiceTest {
                                 .map(SemanticValue::content).orElse(null))
                 .orElseThrow(() -> new IllegalStateException(
                         "the document names no profile in BT-24"));
-        return FacturX.embed(new PdfRenderer().render(document), document,
-                EmbedOptions.defaults().withProfile(profile));
+        byte[] pages = new PdfRenderer().render(document,
+                RenderOptions.defaults().withHybrid(true));
+        return FacturX.embed(pages, document, EmbedOptions.defaults().withProfile(profile));
     }
 
     /**

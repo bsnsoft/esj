@@ -2,6 +2,7 @@
   "template": "esj-render-template/0.1",
   "name": "Business letter on the example letterhead",
   "layout": "letter",
+  "mark": "framed",
   "letterhead": {
     "first":     { "file": "letterhead.pdf", "page": 1 },
     "following": { "file": "letterhead.pdf", "page": 2 }

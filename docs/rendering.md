@@ -172,7 +172,11 @@ the generic layout.
 | Every term occurrence on a page | yes | yes |
 
 [`letter-layout.md`](letter-layout.md) is the letter: its blocks, its geometry, the display
-names, the payment code and what a template decides. The rest of this page holds for both.
+names, the payment code and what a template decides. The rest of this page holds for both, and so
+does the mark *EN 16931:2017 via ESJ* at the right end of the title row: you get it with
+`RenderOptions.withHybrid(true)`, for pages you then write the invoice into
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). Without it no rendering
+claims to carry anything.
 
 ### What the generic layout puts on the page, in which order
 
@@ -284,12 +288,13 @@ The same document, language, page size and template give the same bytes. The pro
 creator are fixed strings, and the file and its XMP packet carry no date of any kind. Its `/ID` is a
 digest of the file itself, not a number from the clock. That is the job ISO 32000-1, 14.4 gives it,
 and it lets an archive tell two renderings of one invoice number apart. The embedded font subsets
-are a function of the text. Four renderings of the two examples, two in each layout, are checked
-into `esj-render/src/test/resources/golden/`. The build compares them byte for byte every time, and
-so catches a clock, a locale or an iteration order that a later change might let in. The build
-checks the default locale of the machine explicitly: it renders the four golden files again under
-`ar-EG`, `ne-NP` and `tr-TR`, and they have to come out the same. A build whose own locale happens
-to be the right one would never notice a number written with the digits of another script.
+are a function of the text. Four renderings of the two examples, two in each layout, and four with
+the mark of a hybrid invoice are checked into `esj-render/src/test/resources/golden/`. The build
+compares them byte for byte every time, and so catches a clock, a locale or an iteration order that
+a later change might let in. The build checks the default locale of the machine explicitly: it
+renders the first four again under `ar-EG`, `ne-NP` and `tr-TR`, and they have to come out the same.
+A build whose own locale happens to be the right one would never notice a number written with the
+digits of another script.
 
 ### What a document from a stranger can do to its own PDF
 

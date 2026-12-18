@@ -984,6 +984,7 @@ one.
 | `--layout generic\|letter` | the page layout of the PDF ([`rendering.md`](rendering.md#two-layouts)); without it the template decides, and where it says nothing, or there is none, the PDF is the letter. PDF only |
 | `--template <file>` | a branded template: letterhead, logo, colours, fonts, margins, and the places it gives to terms of a model extension ([`templates.md`](templates.md)). PDF only |
 | `--no-payment-code` | leave out the EPC QR code the letter layout draws where the invoice states a credit transfer ([`letter-layout.md`](letter-layout.md#the-payment-code)). Letter layout only |
+| `--mark framed\|plain\|none` | with `--embed cii`, how the first page says that the PDF carries the invoice: *EN 16931:2017 via ESJ* beside the title, in a frame, without one, or not at all ([below](#the-mark-of-a-hybrid-invoice)). Without it the template decides, and where it says nothing the mark is framed |
 | `--embed cii` | attach the invoice to the PDF as a cross industry invoice, so that one command writes the hybrid file ([`embed`](#embed)). PDF only |
 | `--verapdf <path>` | with `--embed cii`, validate the rendering with a veraPDF of your own before writing into it ([below](#validating-the-pdfa-claim)) |
 | `--from`, `--extension` | as for every other command |
@@ -1037,6 +1038,37 @@ warning: this page carries the content of a document somebody else wrote; open i
 Every rendering is net and derives nothing. The same document twice gives the same bytes, and the
 PDF is PDF/A-3b ([`pdf-output.md`](pdf-output.md)). **An HTML rendering is a page built from a
 document somebody else wrote.** [`rendering.md`](rendering.md) says what each one shows.
+
+### The mark of a hybrid invoice
+
+With `--embed cii` the first page carries a small mark at the right end of the title row: a page
+symbol and *EN 16931:2017 via ESJ*. It tells the reader of the page that the file holds the invoice
+as structured data, and it is a statement of the sender, not a certificate and not the result of a
+check by any body. `--mark` wins over the `"mark"` of a template, and
+[`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice) describes both looks.
+
+```console
+$ esj render examples/standard-invoice.esj.json --embed cii --mark plain --out hybrid.pdf
+$ echo $?
+0
+```
+
+Before it draws the mark, the run weighs the document: the structural layers L1 to L3 and the native
+business rules, as [`validate`](#validate) runs them, at the levels the profile of BT-24 has for the
+attached cross industry invoice. It does not run the XML Schema or the Schematron; `esj validate`
+over the written file does. A fatal finding leaves the mark out and nothing else: the invoice is
+drawn, embedded and written as before, the exit code stays, and one line names the first 5 rules.
+
+```console
+$ esj render examples/invalid/arithmetic-mismatch.esj.json --embed cii --out hybrid.pdf
+warning: the mark of a hybrid invoice was left out, because the document has fatal findings: BR-48, BR-CO-16, BR-CO-25, BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are
+$ echo $?
+0
+```
+
+The mark is also left out, with a line of its own, where the rules could not run at all: a document
+with terms of an extension you did not load with `--extension`. `--mark none`, or a template that
+says so, checks nothing. Without `--embed` there is no mark, and `--mark` is told it took no effect.
 
 ### The invoice as text
 

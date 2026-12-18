@@ -6,6 +6,27 @@ named here under *Format*.
 
 ## [1.1.1] — unreleased
 
+### Added
+
+- A mark for the pages of a hybrid invoice: a small page symbol and `EN 16931:2017 via ESJ`, with
+  the year of the edition the document names, at the right end of the title row, in both PDF
+  layouts. It is a statement of the sender that the file carries the invoice as structured data,
+  not a certificate. `RenderOptions.withHybrid(true)` says that the pages go into a hybrid
+  invoice, `withMark(InvoiceMark)` and the template member `"mark"` (`framed`, `plain`, `none`)
+  choose how it is drawn, and `RenderTemplate.mark()` gives what a template asks for. A
+  rendering whose caller does not say `withHybrid(true)` is byte for byte the one of 1.1.0
+  ([`docs/letter-layout.md`](docs/letter-layout.md#the-mark-of-a-hybrid-invoice)).
+- `esj render --mark=<framed|plain|none>`, which wins over the template.
+
+### Changed
+
+- A hybrid PDF from `esj render --embed cii`, and from the `render` tool of `esj serve` and
+  `esj mcp` with `embed=cii`, carries that mark, in a frame, unless `--mark none` or the template
+  leaves it out. The run weighs the document first with the structural layers and the native
+  business rules; where one of them has a fatal finding, the mark is left out and one warning
+  names the rules. The exit code and everything else of the file stay as they were
+  ([`docs/cli.md`](docs/cli.md#the-mark-of-a-hybrid-invoice)).
+
 ## [1.1.0] — 2026-12-18
 
 ### Added

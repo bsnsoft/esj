@@ -140,6 +140,8 @@ diff-summary diff --summary $EXAMPLES/minimal.esj.json $EXAMPLES/standard-invoic
 render-page render --page LETTER --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template render --template $EXAMPLES/templates/letterhead.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-embed render --template $EXAMPLES/templates/letterhead.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-embed-mark render --embed cii --mark plain --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-embed-unmarked render --embed cii --out @OUT $EXAMPLES/invalid/arithmetic-mismatch.esj.json
 render-template-b2c render --extension b2c --template $EXAMPLES/templates/gross.json --out @OUT $EXAMPLES/b2c-gross.esj.json
 render-layout-generic render --layout generic --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-letter render --template $EXAMPLES/templates/letter.json --out @OUT $EXAMPLES/standard-invoice.esj.json

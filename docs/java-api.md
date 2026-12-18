@@ -873,6 +873,12 @@ written) throw `EsjLimitException`. Two runs give the same bytes. An edition the
 describe is refused with `IllegalArgumentException`. [`rendering.md`](rendering.md) is what each
 shows.
 
+`withHybrid(true)` says that the pages go into a hybrid invoice, and the first one then carries the
+mark *EN 16931:2017 via ESJ* beside its title. `withMark(InvoiceMark)` chooses between `FRAMED`,
+`PLAIN`, `OMIT` and `TEMPLATE`, the default. **You answer for that statement**: embed the invoice
+into those pages ([`pdf-output.md`](pdf-output.md#embedding-the-invoice)), and only one whose rules
+you checked. It is the sender's word about the file, not a certificate.
+
 ## Validating against the official artefacts
 
 `esj-syntax` checks an XML invoice against the rules of its profile: its XML Schema, the EN 16931

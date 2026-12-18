@@ -33,10 +33,17 @@ and fonts into the file, so what it brought is part of the conformance ([`templa
 ## Embedding the invoice
 
 ```java
-byte[] rendering = new PdfRenderer().render(document);
+byte[] rendering = new PdfRenderer().render(document,
+        RenderOptions.defaults().withHybrid(true));
 byte[] hybrid = FacturX.embed(rendering, document,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 ```
+
+`withHybrid(true)` has the first page say that the file carries the invoice: *EN 16931:2017 via ESJ*
+beside the title ([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). It is your
+statement about the file, not a certificate, and you answer for it: the renderer does not see
+what becomes of its pages. `esj render --embed` makes it for a document without fatal findings;
+`esj embed` draws nothing on a page.
 
 `EmbedOptions` carries the profile, the `HybridFlavour`, the `PdfLimits` the input is opened
 under, an optional `PdfaCheck` you lend, and the extension registries the writer of the

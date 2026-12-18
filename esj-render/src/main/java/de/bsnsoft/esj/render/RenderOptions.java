@@ -28,6 +28,11 @@ import java.util.Optional;
  * {@link PaymentCode#TEMPLATE} where the caller did not decide, and a template may then
  * decide instead. The generic layout draws no code whatever any of them says.
  *
+ * <p>The {@link InvoiceMark} is a statement about the file the pages end up in, and both
+ * layouts draw it only where {@link #hybrid()} says that the pages go into a hybrid
+ * invoice. A renderer draws pages and knows nothing of what is done with them, so the
+ * default is no mark.
+ *
  * <p>A {@link RenderTemplate} brings a letterhead, a logo, colours, fonts, margins, the
  * places a model extension's terms get and the few decisions the letter layout leaves to a
  * sender. The HTML rendering ignores it.
@@ -49,7 +54,8 @@ public final class RenderOptions {
     private static final long GIB = 1024L * 1024L * 1024L;
 
     private static final RenderOptions DEFAULTS = new RenderOptions(RenderLanguage.GERMAN,
-            PageSize.A4, null, 2_000, null, PaymentCode.TEMPLATE, GIB);
+            PageSize.A4, null, 2_000, null, PaymentCode.TEMPLATE, GIB, InvoiceMark.TEMPLATE,
+            false);
 
     private final RenderLanguage language;
     private final PageSize pageSize;
@@ -58,10 +64,12 @@ public final class RenderOptions {
     private final Layout layout;
     private final PaymentCode paymentCode;
     private final long maxHtmlBytes;
+    private final InvoiceMark mark;
+    private final boolean hybrid;
 
     private RenderOptions(RenderLanguage language, PageSize pageSize, RenderTemplate template,
                           int maxPages, Layout layout, PaymentCode paymentCode,
-                          long maxHtmlBytes) {
+                          long maxHtmlBytes, InvoiceMark mark, boolean hybrid) {
         this.language = language;
         this.pageSize = pageSize;
         this.template = template;
@@ -69,6 +77,8 @@ public final class RenderOptions {
         this.layout = layout;
         this.paymentCode = paymentCode;
         this.maxHtmlBytes = maxHtmlBytes;
+        this.mark = mark;
+        this.hybrid = hybrid;
     }
 
     /**
@@ -76,6 +86,7 @@ public final class RenderOptions {
      * of the visualization is authored in, and the paper an invoice is printed on where
      * that localization is read. They name no template and no layout, so a PDF rendering
      * is drawn in {@link #DEFAULT_LAYOUT}, and they leave the payment code to a template.
+     * They do not say that the pages go into a hybrid invoice, so no mark is drawn.
      *
      * <p>A PDF rendering may have 2 000 pages: an invoice of three hundred lines is about
      * eight pages, so this is room for tens of thousands of lines and for every document
@@ -165,6 +176,24 @@ public final class RenderOptions {
     }
 
     /**
+     * Returns how the mark of a hybrid invoice is drawn.
+     *
+     * @return the choice, {@link InvoiceMark#TEMPLATE} by default
+     */
+    public InvoiceMark mark() {
+        return mark;
+    }
+
+    /**
+     * Returns whether the caller said that the pages go into a hybrid invoice.
+     *
+     * @return {@code false} by default, and then no mark is drawn
+     */
+    public boolean hybrid() {
+        return hybrid;
+    }
+
+    /**
      * Returns these options in another language.
      *
      * @param value the language
@@ -173,7 +202,7 @@ public final class RenderOptions {
      */
     public RenderOptions withLanguage(RenderLanguage value) {
         return new RenderOptions(Objects.requireNonNull(value, "language"), pageSize,
-                template, maxPages, layout, paymentCode, maxHtmlBytes);
+                template, maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -185,7 +214,7 @@ public final class RenderOptions {
      */
     public RenderOptions withPageSize(PageSize value) {
         return new RenderOptions(language, Objects.requireNonNull(value, "pageSize"),
-                template, maxPages, layout, paymentCode, maxHtmlBytes);
+                template, maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -197,7 +226,7 @@ public final class RenderOptions {
      */
     public RenderOptions withTemplate(RenderTemplate value) {
         return new RenderOptions(language, pageSize, Objects.requireNonNull(value, "template"),
-                maxPages, layout, paymentCode, maxHtmlBytes);
+                maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -213,7 +242,7 @@ public final class RenderOptions {
                     "a rendering has at least one page, and maxPages is " + value);
         }
         return new RenderOptions(language, pageSize, template, value, layout, paymentCode,
-                maxHtmlBytes);
+                maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -225,7 +254,7 @@ public final class RenderOptions {
      */
     public RenderOptions withLayout(Layout value) {
         return new RenderOptions(language, pageSize, template, maxPages,
-                Objects.requireNonNull(value, "layout"), paymentCode, maxHtmlBytes);
+                Objects.requireNonNull(value, "layout"), paymentCode, maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -241,7 +270,7 @@ public final class RenderOptions {
      */
     public RenderOptions withPaymentCode(PaymentCode value) {
         return new RenderOptions(language, pageSize, template, maxPages, layout,
-                Objects.requireNonNull(value, "paymentCode"), maxHtmlBytes);
+                Objects.requireNonNull(value, "paymentCode"), maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -262,7 +291,45 @@ public final class RenderOptions {
                     "an HTML rendering has at least one byte, and maxHtmlBytes is " + value);
         }
         return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
-                value);
+                value, mark, hybrid);
+    }
+
+    /**
+     * Returns these options with the mark of a hybrid invoice framed, plain, left out, or
+     * left to the template.
+     *
+     * <p>It is drawn only where {@link #withHybrid(boolean)} was set as well.
+     *
+     * @param value the choice
+     * @return the options
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    public RenderOptions withMark(InvoiceMark value) {
+        return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
+                maxHtmlBytes, Objects.requireNonNull(value, "mark"), hybrid);
+    }
+
+    /**
+     * Returns these options with the statement that the pages go into a hybrid invoice: a
+     * PDF that carries the invoice as structured data as well.
+     *
+     * <p>A PDF rendering then shows the mark {@link InvoiceMark} describes. The renderer
+     * cannot check what the mark says, because the invoice is embedded after it is done, so
+     * <strong>the caller answers for it</strong>: set this only where the same document is
+     * embedded into these pages, and only for a document that has no fatal finding — the
+     * structural layers and the EN 16931 rule pack. {@code esj render --embed} weighs the
+     * document itself before it sets this; a caller of the library does it with
+     * {@code de.bsnsoft.esj.rules}.
+     *
+     * <p>The HTML rendering and the generic layout of a validation report carry no mark
+     * whatever this says.
+     *
+     * @param value {@code true} if the invoice is embedded into the pages
+     * @return the options
+     */
+    public RenderOptions withHybrid(boolean value) {
+        return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
+                maxHtmlBytes, mark, value);
     }
 
     /**
@@ -281,7 +348,9 @@ public final class RenderOptions {
                 && maxPages == that.maxPages
                 && layout == that.layout
                 && paymentCode == that.paymentCode
-                && maxHtmlBytes == that.maxHtmlBytes;
+                && maxHtmlBytes == that.maxHtmlBytes
+                && mark == that.mark
+                && hybrid == that.hybrid;
     }
 
     /**
@@ -292,7 +361,7 @@ public final class RenderOptions {
     @Override
     public int hashCode() {
         return Objects.hash(language, pageSize, template, maxPages, layout, paymentCode,
-                maxHtmlBytes);
+                maxHtmlBytes, mark, hybrid);
     }
 
     /**
@@ -305,6 +374,7 @@ public final class RenderOptions {
         return "RenderOptions[language=" + language + ", pageSize=" + pageSize
                 + ", template=" + (template == null ? "none" : template.name())
                 + ", maxPages=" + maxPages + ", layout=" + (layout == null ? "none" : layout)
-                + ", paymentCode=" + paymentCode + ", maxHtmlBytes=" + maxHtmlBytes + "]";
+                + ", paymentCode=" + paymentCode + ", maxHtmlBytes=" + maxHtmlBytes
+                + ", mark=" + mark + ", hybrid=" + hybrid + "]";
     }
 }

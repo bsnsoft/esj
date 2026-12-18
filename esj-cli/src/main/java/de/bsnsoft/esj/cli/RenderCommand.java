@@ -2,7 +2,9 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.pdf.EmbedOptions;
 import de.bsnsoft.esj.render.HtmlRenderer;
+import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.render.PaymentCode;
@@ -20,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
 import picocli.CommandLine.Command;
@@ -49,7 +52,9 @@ import picocli.CommandLine.Spec;
  * metadata as Factur-X. It is the lead use case in one command — the file a person reads and
  * the invoice a machine reads are then one file — and {@code esj embed} is the same step over
  * a PDF that came from somewhere else. What the attachment had no place for is written to
- * the error stream, as {@code esj convert --to cii} writes it.
+ * the error stream, as {@code esj convert --to cii} writes it. The pages of such a file
+ * carry a mark that says so, unless {@code --mark none} or the template leaves it out, and
+ * unless the document has a fatal finding ({@link MarkCheck}), which a warning then names.
  *
  * <p>{@code --page} and {@code --layout} are properties of the PDF. The HTML page is laid
  * out by a browser and has neither, so a run that names one of them with {@code --html} is
@@ -135,6 +140,16 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " docs/letter-layout.md.")
     private boolean noPaymentCode;
 
+    @Option(order = 57, names = "--mark", paramLabel = "<framed|plain|none>",
+            description = "With --embed cii, how the first page shows that the PDF carries"
+                    + " the invoice as structured data: a small page symbol and"
+                    + " \"EN 16931:2017 via ESJ\" at the right end of the title row, in a"
+                    + " frame, without one, or not at all. It is left out, with a warning,"
+                    + " where the document has a fatal finding. Without this the template"
+                    + " decides, and where it says nothing the mark is framed. See"
+                    + " docs/letter-layout.md.")
+    private String mark;
+
     @Option(order = 60, names = "--embed", paramLabel = "<cii>",
             description = "Attach the invoice to the PDF as a cross industry invoice, so"
                     + " that one command writes the hybrid file: the pages a person reads"
@@ -206,6 +221,12 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " without it");
         }
         boolean embedding = embedding(embed, html, text);
+        InvoiceMark look = mark == null ? InvoiceMark.TEMPLATE : mark(mark);
+        if (mark != null && !embedding) {
+            console.warning("--mark is the mark of a PDF the invoice is written into, and"
+                    + " this run embeds nothing; the rendering is the same with and without"
+                    + " it");
+        }
         if (verapdf != null && !embedding) {
             console.warning("--verapdf checks the file the invoice is written into, and"
                     + " this run embeds nothing; nothing was validated");
@@ -236,6 +257,16 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
             options = options.withPaymentCode(PaymentCode.OMIT);
         }
 
+        EmbedOptions container = null;
+        if (embedding) {
+            // Asked before anything is drawn: a document the container cannot declare is
+            // refused, and it is refused without a word about the mark.
+            container = Embedding.options(null, null, verapdf, extensions, document, console,
+                    deadline);
+            options = options.withMark(look)
+                    .withHybrid(marked(options, look, input, loaded, extensions, deadline));
+        }
+
         byte[] rendering = html
                 ? htmlOf(document, registry, options)
                 : pdfOf(document, registry, options);
@@ -250,10 +281,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                 console.information(LevelShift.line(shifted,
                         loaded.syntax().invoiceSyntax().orElseThrow(), InvoiceSyntax.CII));
             }
-            rendering = Embedding.into(rendering, document,
-                    Embedding.options(null, null, verapdf, extensions, document, console,
-                            deadline),
-                    console);
+            rendering = Embedding.into(rendering, document, container, console);
         }
         Output.write(out, rendering, console);
         console.verbose("rendered " + input.name() + " (" + loaded.syntax().label() + ", "
@@ -294,6 +322,28 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " --embed out");
         }
         return true;
+    }
+
+    /**
+     * Tells whether the pages of a hybrid invoice carry the mark, and says on the error
+     * stream why they do not where the document is the reason.
+     *
+     * <p>Where the command line or the template leaves the mark out, there is nothing to
+     * weigh and the run does not pay for it.
+     */
+    private boolean marked(RenderOptions options, InvoiceMark look, Input input,
+                           Loaded loaded, Extensions extensions, Deadline deadline) {
+        InvoiceMark drawn = look != InvoiceMark.TEMPLATE ? look
+                : options.template().map(RenderTemplate::mark).orElse(InvoiceMark.FRAMED);
+        if (drawn == InvoiceMark.OMIT) {
+            return false;
+        }
+        Optional<String> refusal = deadline.within(
+                input.name() + ": the structural layers and the business rules",
+                () -> MarkCheck.refusal(loaded, PackChoice.of(null, List.of(), console),
+                        extensions));
+        refusal.ifPresent(console::warning);
+        return refusal.isEmpty();
     }
 
     /**
@@ -553,5 +603,14 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
         throw CliException.input("--layout takes generic or letter, not '" + token + "'");
     }
 
-    /** Returns the paper of a {@code --page} token, whichever case it was written in. */
+    /** Returns the look of a {@code --mark} token, which is the word a template writes. */
+    private static InvoiceMark mark(String token) {
+        return switch (token) {
+            case "framed" -> InvoiceMark.FRAMED;
+            case "plain" -> InvoiceMark.PLAIN;
+            case "none" -> InvoiceMark.OMIT;
+            default -> throw CliException.input("--mark takes framed, plain or none, not '"
+                    + token + "'");
+        };
+    }
 }

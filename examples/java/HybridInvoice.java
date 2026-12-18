@@ -73,9 +73,11 @@ public final class HybridInvoice {
                         .unitPrice("4.50").vat(Vat.standard(19)))
                 .build();
 
-        // 2. The pages a person reads: a PDF/A-3b file, drawn from the document alone.
+        // 2. The pages a person reads: a PDF/A-3b file, drawn from the document alone. Step 3
+        // writes the invoice into it, and withHybrid(true) has the first page say so: "EN
+        // 16931:2017 via ESJ" beside the title. It is the sender's statement about the file.
         byte[] pages = new PdfRenderer().render(invoice,
-                RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH));
+                RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH).withHybrid(true));
 
         // 3. The invoice embedded as Factur-X, the one attachment of the file. The notes of
         // the write report name every term the cross industry invoice has no place for. The

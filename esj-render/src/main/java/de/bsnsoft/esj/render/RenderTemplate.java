@@ -99,6 +99,19 @@ public final class RenderTemplate {
     }
 
     /**
+     * Returns how the template has the mark of a hybrid invoice drawn.
+     *
+     * <p>A caller that weighs a document before it lets a rendering carry the mark asks this
+     * first: where the answer is {@link InvoiceMark#OMIT} there is nothing to weigh it for.
+     *
+     * @return {@link InvoiceMark#FRAMED}, {@link InvoiceMark#PLAIN} or
+     *         {@link InvoiceMark#OMIT}; framed where the template has no {@code mark} member
+     */
+    public InvoiceMark mark() {
+        return model.mark();
+    }
+
+    /**
      * Returns the parsed template the layouts read.
      *
      * @return the model

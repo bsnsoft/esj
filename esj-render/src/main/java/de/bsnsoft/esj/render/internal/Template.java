@@ -2,6 +2,7 @@ package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
+import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.RenderTemplate;
 import de.bsnsoft.esj.render.RenderLanguage;
@@ -31,6 +32,9 @@ public final class Template {
 
     /** What the {@code template} member of a file this version reads says. */
     private static final String FORMAT = "esj-render-template/0.1";
+
+    /** How the mark of a hybrid invoice is drawn where no template says it. */
+    static final InvoiceMark DEFAULT_MARK = InvoiceMark.FRAMED;
 
     /** The largest file a template may refer to, in bytes. */
     static final int MAX_REFERENCE_BYTES = 32 * 1024 * 1024;
@@ -76,6 +80,7 @@ public final class Template {
     private final List<Placement> placements;
     private final Layout layout;
     private final LetterOptions letter;
+    private final InvoiceMark mark;
     private final Overrides overridesFirst;
     private final Overrides overridesFollowing;
 
@@ -83,7 +88,8 @@ public final class Template {
                            Logo logo, Palette palette, Margins marginsFirst,
                            Margins marginsFollowing, byte[] regularFont, byte[] boldFont,
                            List<Placement> placements, Layout layout, LetterOptions letter,
-                           Overrides overridesFirst, Overrides overridesFollowing) {
+                           InvoiceMark mark, Overrides overridesFirst,
+                           Overrides overridesFollowing) {
         this.name = name;
         this.letterheadFirst = letterheadFirst;
         this.letterheadFollowing = letterheadFollowing;
@@ -96,6 +102,7 @@ public final class Template {
         this.placements = placements;
         this.layout = layout;
         this.letter = letter;
+        this.mark = mark;
         this.overridesFirst = overridesFirst;
         this.overridesFollowing = overridesFollowing;
     }
@@ -177,6 +184,7 @@ public final class Template {
                 placements(tree),
                 layout(tree),
                 letter(TemplateJson.member(tree, "letter")),
+                mark(tree),
                 firstOverrides,
                 followingOverrides);
     }
@@ -202,6 +210,16 @@ public final class Template {
     /** Returns what this template decided about the letter itself. */
     LetterOptions letter() {
         return letter;
+    }
+
+    /**
+     * Returns how this template has the mark of a hybrid invoice drawn.
+     *
+     * @return {@link InvoiceMark#FRAMED}, {@link InvoiceMark#PLAIN} or
+     *         {@link InvoiceMark#OMIT}; framed where the template says nothing
+     */
+    public InvoiceMark mark() {
+        return mark;
     }
 
     /**
@@ -354,6 +372,21 @@ public final class Template {
             }
         }
         throw new TemplateException("layout is generic or letter, not '" + written + "'");
+    }
+
+    /** Returns how a template has the mark drawn, or the default where it says nothing. */
+    private static InvoiceMark mark(Object tree) {
+        String written = TemplateJson.text(tree, "mark", "the render template");
+        if (written == null) {
+            return DEFAULT_MARK;
+        }
+        return switch (written) {
+            case "framed" -> InvoiceMark.FRAMED;
+            case "plain" -> InvoiceMark.PLAIN;
+            case "none" -> InvoiceMark.OMIT;
+            default -> throw new TemplateException(
+                    "mark is framed, plain or none, not '" + written + "'");
+        };
     }
 
     /** Returns what a template decided about the letter, or the defaults. */

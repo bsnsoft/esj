@@ -108,7 +108,8 @@ class ExampleTemplatesTest {
         String block = compact(snippet(LETTER_PAGE, "\"layout\": \"letter\""));
 
         assertTrue(block.contains("\"layout\":\"letter\""), "the page shows the layout");
-        for (String member : List.of("\"addressWindow\":\"din5008-b\"",
+        for (String member : List.of("\"mark\":\"framed\"",
+                "\"addressWindow\":\"din5008-b\"",
                 "\"information\":\"line\"", "\"foldMarks\":true",
                 "\"holeMark\":true", "\"sellerDetails\":\"footer\"",
                 "\"paymentCode\":true")) {

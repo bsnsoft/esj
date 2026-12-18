@@ -84,7 +84,7 @@ public final class InvoiceText {
                     + " characters wide, not " + width);
         }
         LetterLayout.Model model = new LetterLayout(document, registry, language, null, null,
-                LetterOptions.defaults()).model();
+                LetterOptions.defaults(), null).model();
         InvoiceText text = new InvoiceText(language, width);
         text.write(model);
         return text.joined();

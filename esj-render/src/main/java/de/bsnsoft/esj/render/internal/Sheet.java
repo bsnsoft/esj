@@ -400,11 +400,42 @@ final class Sheet implements AutoCloseable {
      * @return the lines, at least one
      */
     static List<String> wrap(String text, Fonts.Face face, float size, float width) {
+        return wrap(text, face, size, width, width);
+    }
+
+    /**
+     * Breaks a text into the lines it takes where the first of them is shorter than the
+     * rest, because something stands at its right end.
+     *
+     * @param text  the text, already passed through the face
+     * @param face  the face it will be written in
+     * @param size  the type size
+     * @param first the width available to the first line
+     * @param width the width available to every line after it
+     * @return the lines, at least one
+     */
+    static List<String> wrap(String text, Fonts.Face face, float size, float first,
+                             float width) {
         List<String> lines = new ArrayList<>();
         for (String paragraph : text.split("\n", -1)) {
-            wrapParagraph(paragraph, face, size, width, lines);
+            wrapParagraph(paragraph, face, size, first, width, lines);
         }
         return lines;
+    }
+
+    /**
+     * Tells whether a first line of a width holds the first word of a text, or the part of
+     * it that a hyphen or a slash ends. Where it does not, {@link #wrap} cuts that word.
+     *
+     * @param text  the text, already passed through the face
+     * @param face  the face it will be written in
+     * @param size  the type size
+     * @param width the width available to the first line
+     * @return {@code true} if the first word fits whole
+     */
+    static boolean holdsFirstWord(String text, Fonts.Face face, float size, float width) {
+        return face.width(pieces(text.split("\n", -1)[0]).stream().findFirst()
+                .orElse("").strip(), size) <= width;
     }
 
     /**
@@ -473,7 +504,7 @@ final class Sheet implements AutoCloseable {
         String line = text.indexOf('\n') < 0 ? text : text.replace('\n', ' ');
         try {
             stream.beginText();
-            colour(ink);
+            ink.fills(stream);
             stream.setFont(face.font(), size);
             stream.newLineAtOffset(x, baseline);
             stream.showText(line);
@@ -535,7 +566,21 @@ final class Sheet implements AutoCloseable {
      * @return how tall the block turned out
      */
     float block(String text, float x, float width, Fonts.Face face, float size, Ink ink) {
-        List<String> lines = wrap(face.showable(text), face, size, width);
+        return lines(wrap(face.showable(text), face, size, width), x, face, size, ink);
+    }
+
+    /**
+     * Writes lines {@link #wrap} broke at the cursor, one under the other, and moves the
+     * cursor below them.
+     *
+     * @param lines the lines
+     * @param x     where they start
+     * @param face  the face
+     * @param size  the type size
+     * @param ink   the colour to write them in
+     * @return how tall they turned out
+     */
+    float lines(List<String> lines, float x, Fonts.Face face, float size, Ink ink) {
         float height = lineHeight(size);
         for (String line : lines) {
             require(height);
@@ -571,11 +616,7 @@ final class Sheet implements AutoCloseable {
      */
     void rule(float fromX, float toX, float atY, Ink ink) {
         try {
-            if (ink.isGrey()) {
-                stream.setStrokingColor(ink.red());
-            } else {
-                stream.setStrokingColor(ink.red(), ink.green(), ink.blue());
-            }
+            ink.strokes(stream);
             stream.setLineWidth(0.5f);
             stream.moveTo(fromX, atY);
             stream.lineTo(toX, atY);
@@ -596,12 +637,42 @@ final class Sheet implements AutoCloseable {
      */
     void fill(float x, float y, float width, float height, Ink ink) {
         try {
-            colour(ink);
+            ink.fills(stream);
             stream.addRect(x, y, width, height);
             stream.fill();
         } catch (IOException e) {
             throw new RenderEngineException("a box could not be filled", e);
         }
+    }
+
+    /**
+     * Draws a picture made of paths on the current page, where the caller has made room
+     * for it. Whatever the picture does to the state of the page — line width, caps, joins,
+     * colours — ends with it.
+     *
+     * @param picture what draws it
+     */
+    void draw(Picture picture) {
+        try {
+            stream.saveGraphicsState();
+            picture.paint(stream);
+            stream.restoreGraphicsState();
+        } catch (IOException e) {
+            throw new RenderEngineException("a drawing could not be written", e);
+        }
+    }
+
+    /** A picture made of paths, in the coordinates of the page. */
+    @FunctionalInterface
+    interface Picture {
+
+        /**
+         * Draws the picture.
+         *
+         * @param stream the content of the page
+         * @throws IOException if it cannot be written to
+         */
+        void paint(PDPageContentStream stream) throws IOException;
     }
 
     /**
@@ -620,7 +691,7 @@ final class Sheet implements AutoCloseable {
      */
     void fillGrid(float left, float top, float module, boolean[][] cells, Ink ink) {
         try {
-            colour(ink);
+            ink.fills(stream);
             int rectangles = 0;
             for (int row = 0; row < cells.length; row++) {
                 boolean[] line = cells[row];
@@ -755,23 +826,16 @@ final class Sheet implements AutoCloseable {
         }
     }
 
-    /** Sets the fill colour, as a grey where the three components agree. */
-    private void colour(Ink ink) throws IOException {
-        if (ink.isGrey()) {
-            stream.setNonStrokingColor(ink.red());
-        } else {
-            stream.setNonStrokingColor(ink.red(), ink.green(), ink.blue());
-        }
-    }
-
+    /** Breaks one paragraph; the line of it that opens the whole text has a width of its own. */
     private static void wrapParagraph(String paragraph, Fonts.Face face, float size,
-                                      float width, List<String> lines) {
+                                      float first, float rest, List<String> lines) {
         if (paragraph.isEmpty()) {
             lines.add("");
             return;
         }
         StringBuilder line = new StringBuilder();
         for (String piece : pieces(paragraph)) {
+            float width = lines.isEmpty() ? first : rest;
             String candidate = line + piece;
             if (face.width(candidate.stripTrailing(), size) <= width || line.length() == 0
                     && piece.isBlank()) {
@@ -782,12 +846,13 @@ final class Sheet implements AutoCloseable {
             if (line.length() > 0) {
                 lines.add(line.toString().stripTrailing());
                 line.setLength(0);
+                width = rest;
             }
             String next = piece.stripLeading();
             if (face.width(next, size) <= width) {
                 line.append(next);
             } else {
-                line.append(breakLongWord(next, face, size, width, lines));
+                line.append(breakLongWord(next, face, size, width, rest, lines));
             }
         }
         lines.add(line.toString().stripTrailing());
@@ -838,9 +903,10 @@ final class Sheet implements AutoCloseable {
      * Puts the head of a word that is wider than its column on lines of its own and
      * returns the tail that still fits.
      */
-    private static String breakLongWord(String word, Fonts.Face face, float size, float width,
-                                        List<String> lines) {
+    private static String breakLongWord(String word, Fonts.Face face, float size, float first,
+                                        float rest, List<String> lines) {
         StringBuilder piece = new StringBuilder();
+        float width = first;
         int i = 0;
         while (i < word.length()) {
             int codePoint = word.codePointAt(i);
@@ -849,6 +915,7 @@ final class Sheet implements AutoCloseable {
             if (face.width(candidate, size) > width && piece.length() > 0) {
                 lines.add(piece.toString());
                 piece.setLength(0);
+                width = rest;
             }
             piece.append(word, i, i + step);
             i += step;
