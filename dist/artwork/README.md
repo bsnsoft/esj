@@ -2,9 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../../README.md).*
 
-Four render templates and the images they name, for the cases `render-artwork-*` of
-[`../cases.sh`](../cases.sh). They hold the image formats a template may bring, each in a form that
-takes its own way through the Java runtime. Examples to copy are under
+Four render templates and the images they name, for the cases `render-artwork-*` and
+`embed-artwork-*` of [`../cases.sh`](../cases.sh). They hold the image formats a template may
+bring, each in a form that takes its own way through the Java runtime. Examples to copy are under
 [`examples/templates/`](../../examples/templates/README.md).
 
 | Template | Letterhead, first page | Letterhead, following pages | Logo |
