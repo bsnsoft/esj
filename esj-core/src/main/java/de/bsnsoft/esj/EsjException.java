@@ -1,5 +1,7 @@
 package de.bsnsoft.esj;
 
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Base class of the unchecked exceptions the libraries of this project throw.
  *
@@ -23,8 +25,15 @@ package de.bsnsoft.esj;
  * that does not load. {@link de.bsnsoft.esj.xml.XmlEncodingException} is the one of
  * those this module defines, because both readers of an XML invoice throw it.
  * Input/output failures keep their own exception types.
+ *
+ * <p>Every one of them carries its problem as data ({@link #problem()}): the kind, which
+ * says who can act on it, and where the exception is about a value, the code, the place
+ * and the values a sentence about it needs. A program reads those and never parses the
+ * message, which is English and may change. Each class below this one states its own
+ * kind; {@code docs/java-api.md} lists them, with every code and the names of its
+ * arguments.
  */
-public abstract class EsjException extends RuntimeException {
+public abstract class EsjException extends RuntimeException implements HasProblem {
 
     private static final long serialVersionUID = 1L;
 
@@ -45,5 +54,19 @@ public abstract class EsjException extends RuntimeException {
      */
     protected EsjException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem this exception reports, as data.
+     *
+     * <p>This implementation gives the kind {@link Problem.Kind#INTERNAL} and no code, path
+     * or argument; every class of this project overrides it with its own kind, and the
+     * classes that are about a value add the code, the place and the arguments.
+     *
+     * @return the problem, whose message is {@link #getMessage()}
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.INTERNAL, getMessage()).build();
     }
 }

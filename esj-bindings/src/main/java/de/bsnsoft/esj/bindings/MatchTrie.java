@@ -114,7 +114,7 @@ final class MatchTrie {
         String prefix = colon < 0 ? "" : prefixed.substring(0, colon);
         String namespace = table.namespaces().get(prefix);
         if (namespace == null) {
-            throw new BindingFormatException("a convention of the binding table of "
+            throw BindingFormatException.ofTable("a convention of the binding table of "
                     + table.syntax() + " names the element " + prefixed + ", whose prefix"
                     + " the table does not declare");
         }

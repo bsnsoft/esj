@@ -24,19 +24,29 @@ public record BillingPeriod(Optional<LocalDate> start, Optional<LocalDate> end) 
      *
      * @param start the first day of the period (BT-73, BT-134)
      * @param end   the last day of the period (BT-74, BT-135)
-     * @throws IllegalArgumentException if neither end is stated, or the start lies after
-     *                                  the end
-     * @throws NullPointerException     if a part is {@code null}
+     * @throws InvoiceArgumentException if neither end is stated ({@code ESJ-ARG-MISSING}),
+     *                                   or the start lies after the end
+     *                                   ({@code ESJ-ARG-ORDER}); the problem names no
+     *                                   path and no term, because the record does not
+     *                                   know whether it is the invoicing period or a line
+     *                                   period
+     * @throws NullPointerException      if a part is {@code null}
      */
     public BillingPeriod {
         Objects.requireNonNull(start, "start");
         Objects.requireNonNull(end, "end");
         if (start.isEmpty() && end.isEmpty()) {
-            throw new IllegalArgumentException("a period states a start date, an end date or both");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.MISSING,
+                            "a period states a start date, an end date or both")
+                    .build());
         }
         if (start.isPresent() && end.isPresent() && start.get().isAfter(end.get())) {
-            throw new IllegalArgumentException("a period starts on " + start.get()
-                    + " and ends before it, on " + end.get());
+            throw new InvoiceArgumentException(Refusals.of(Refusals.ORDER,
+                            "a period starts on " + start.get() + " and ends before it, on "
+                                    + end.get())
+                    .argument("start", start.get())
+                    .argument("end", end.get())
+                    .build());
         }
     }
 

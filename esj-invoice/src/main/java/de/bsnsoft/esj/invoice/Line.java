@@ -278,8 +278,13 @@ public final class Line {
     public Line baseQuantity(BigDecimal value) {
         Objects.requireNonNull(value, "value");
         if (value.signum() <= 0) {
-            throw new IllegalArgumentException("an item price base quantity (BT-149) is positive,"
-                    + " not " + value.toPlainString());
+            throw new InvoiceArgumentException(Refusals.of(Refusals.RANGE,
+                            "an item price base quantity (BT-149) is positive, not "
+                                    + value.toPlainString())
+                    .term("BT-149")
+                    .argument("value", value.toPlainString())
+                    .argument("above", 0)
+                    .build());
         }
         Copy copy = copy();
         copy.baseQuantity = value;
@@ -353,9 +358,13 @@ public final class Line {
     public Line allowance(Allowance value) {
         Objects.requireNonNull(value, "value");
         if (value.vat().isPresent()) {
-            throw new IllegalArgumentException("an invoice line allowance (BG-27) is taxed with its"
-                    + " line and has no VAT category code or rate of its own; the VAT belongs on"
-                    + " the line (BG-30) or on a document level allowance (BG-20)");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.NOT_ALLOWED,
+                            "an invoice line allowance (BG-27) is taxed with its line and has no"
+                                    + " VAT category code or rate of its own; the VAT belongs on"
+                                    + " the line (BG-30) or on a document level allowance (BG-20)")
+                    .term("BT-95")
+                    .argument("member", "vat")
+                    .build());
         }
         Copy copy = copy();
         copy.allowances = append(allowances, value);
@@ -374,9 +383,13 @@ public final class Line {
     public Line charge(Charge value) {
         Objects.requireNonNull(value, "value");
         if (value.vat().isPresent()) {
-            throw new IllegalArgumentException("an invoice line charge (BG-28) is taxed with its"
-                    + " line and has no VAT category code or rate of its own; the VAT belongs on"
-                    + " the line (BG-30) or on a document level charge (BG-21)");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.NOT_ALLOWED,
+                            "an invoice line charge (BG-28) is taxed with its line and has no"
+                                    + " VAT category code or rate of its own; the VAT belongs on"
+                                    + " the line (BG-30) or on a document level charge (BG-21)")
+                    .term("BT-102")
+                    .argument("member", "vat")
+                    .build());
         }
         Copy copy = copy();
         copy.charges = append(charges, value);

@@ -9,6 +9,7 @@ import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.typed.DerivationException;
 import de.bsnsoft.esj.typed.DerivationReport;
 import de.bsnsoft.esj.typed.internal.TermPaths;
+import de.bsnsoft.esj.typed.internal.Writing;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -334,7 +335,7 @@ public final class Totals {
             if (statedNet == null || policy.overwriteLines) {
                 Computed computed = compute(line, price, base);
                 net = computed.value();
-                builder.set(netPath, SemanticValue.ofDecimal(net));
+                Writing.set(builder, netPath, () -> SemanticValue.ofDecimal(net));
                 written.add(new DerivationReport.Derived(netPath, "BT-131", net, computed.rounded(),
                         statedNet != null && statedNet.compareTo(net) != 0,
                         "item net price (BT-146) over item price base quantity (BT-149) times"
@@ -498,10 +499,11 @@ public final class Totals {
                         ? "no rate is stated for this VAT combination, so the tax amount is zero"
                         : "the VAT category taxable amount (BT-116) times the VAT category rate"
                                 + " (BT-119) over one hundred");
-                builder.set(TermPaths.value(instance, "BT-118"),
-                        SemanticValue.of(combination.code()));
+                Writing.set(builder, TermPaths.value(instance, "BT-118"),
+                        () -> SemanticValue.of(combination.code()));
                 if (rate != null) {
-                    builder.set(TermPaths.value(instance, "BT-119"), SemanticValue.ofDecimal(rate));
+                    Writing.set(builder, TermPaths.value(instance, "BT-119"),
+                            () -> SemanticValue.ofDecimal(rate));
                 }
                 combination.write(builder, instance);
                 if (before != null) {
@@ -682,7 +684,7 @@ public final class Totals {
 
         private void put(SemanticPath path, String termId, BigDecimal value, boolean rounded,
                             BigDecimal before, String how) {
-            builder.set(path, SemanticValue.ofDecimal(value));
+            Writing.set(builder, path, () -> SemanticValue.ofDecimal(value));
             written.add(new DerivationReport.Derived(path, termId, value, rounded,
                     before != null && before.compareTo(value) != 0, how));
         }
@@ -786,13 +788,16 @@ public final class Totals {
         /** Writes the exemption reason and the goods/services code the combination states. */
         void write(SemanticDocument.Builder builder, SemanticPath instance) {
             if (exemptionCode != null) {
-                builder.set(TermPaths.value(instance, "BT-121"), SemanticValue.of(exemptionCode));
+                Writing.set(builder, TermPaths.value(instance, "BT-121"),
+                        () -> SemanticValue.of(exemptionCode));
             }
             if (exemptionText != null) {
-                builder.set(TermPaths.value(instance, "BT-120"), SemanticValue.of(exemptionText));
+                Writing.set(builder, TermPaths.value(instance, "BT-120"),
+                        () -> SemanticValue.of(exemptionText));
             }
             if (goodsCode != null) {
-                builder.set(TermPaths.value(instance, "BT-210"), SemanticValue.of(goodsCode));
+                Writing.set(builder, TermPaths.value(instance, "BT-210"),
+                        () -> SemanticValue.of(goodsCode));
             }
         }
     }

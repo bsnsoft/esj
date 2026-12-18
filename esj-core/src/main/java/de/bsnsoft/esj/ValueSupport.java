@@ -1,6 +1,9 @@
 package de.bsnsoft.esj;
 
+import de.bsnsoft.esj.validate.FindingCode;
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -33,6 +36,42 @@ final class ValueSupport {
     }
 
     /**
+     * Normalizes line endings of a member of a value and requires a non-empty result. It
+     * is {@link #required(String, String)} with the finding code a validator reports for
+     * an empty member of a value, {@code ESJ-L1-EMPTY-STRING}, and the member as the
+     * argument {@code member}.
+     *
+     * @param value  the string to check
+     * @param member the name of the member of the value: {@code value}, {@code scheme},
+     *               {@code schemeVersion}, {@code mimeCode} or {@code filename}
+     * @return the normalized string
+     * @throws EsjFormatException   if the string is empty
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    static String member(String value, String member) {
+        Objects.requireNonNull(value, member);
+        String normalized = Esj.normalizeLineEndings(value);
+        if (normalized.isEmpty()) {
+            throw EsjFormatException.of(member + " is a non-empty string",
+                    FindingCode.ESJ_L1_EMPTY_STRING, Map.of("member", member));
+        }
+        return normalized;
+    }
+
+    /**
+     * Normalizes line endings of a member of a value that may be absent, and requires a
+     * non-empty result when it is present.
+     *
+     * @param value  the string to check, or {@code null}
+     * @param member the name of the member of the value
+     * @return the normalized string, or {@code null}
+     * @throws EsjFormatException if the string is present and empty
+     */
+    static String optionalMember(String value, String member) {
+        return value == null ? null : member(value, member);
+    }
+
+    /**
      * Normalizes line endings of a member that may be absent, and requires a non-empty
      * result when it is present.
      *
@@ -59,7 +98,9 @@ final class ValueSupport {
      * @param value the decimal
      * @param what  the name of the value, for the message
      * @return the normalized decimal
-     * @throws EsjFormatException   if the canonical form is longer than 64 characters
+     * @throws EsjFormatException   if the canonical form is longer than 64 characters; the
+     *                              exception carries {@code ESJ-L2-DECIMAL} and the
+     *                              arguments {@code length} and {@code max}
      * @throws NullPointerException if {@code value} is {@code null}
      */
     static BigDecimal canonicalNumber(BigDecimal value, String what) {
@@ -67,9 +108,14 @@ final class ValueSupport {
         BigDecimal stripped = value.stripTrailingZeros();
         long length = plainLength(stripped);
         if (length > Grammars.MAX_DECIMAL_LENGTH) {
-            throw new EsjFormatException(
+            // No value argument: spelling out a number this long is what the bound prevents.
+            Map<String, String> arguments = new LinkedHashMap<>();
+            arguments.put("length", Long.toString(length));
+            arguments.put("max", Integer.toString(Grammars.MAX_DECIMAL_LENGTH));
+            throw EsjFormatException.of(
                     what + " has a canonical decimal form of " + length
-                            + " characters, which exceeds the bound of " + Grammars.MAX_DECIMAL_LENGTH);
+                            + " characters, which exceeds the bound of " + Grammars.MAX_DECIMAL_LENGTH,
+                    FindingCode.ESJ_L2_DECIMAL, arguments);
         }
         return stripped.scale() < 0 ? stripped.setScale(0) : stripped;
     }

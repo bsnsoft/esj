@@ -162,7 +162,7 @@ final class XrTransformer {
         try {
             return compiler.compile(stylesheetSource(stylesheet(syntax)));
         } catch (SaxonApiException e) {
-            throw new XrFormatException("the stylesheet " + stylesheet(syntax)
+            throw XrFormatException.setup("the stylesheet " + stylesheet(syntax)
                     + " of this module could not be compiled", e);
         }
     }
@@ -185,7 +185,8 @@ final class XrTransformer {
     private static Source stylesheetSource(String name) {
         InputStream in = XrTransformer.class.getResourceAsStream(RESOURCE_DIR + name);
         if (in == null) {
-            throw new XrFormatException("the stylesheet " + name + " is not on the classpath");
+            throw XrFormatException.setup("the stylesheet " + name + " is not on the classpath",
+                    null);
         }
         StreamSource source = new StreamSource(in);
         source.setSystemId(BASE + name);

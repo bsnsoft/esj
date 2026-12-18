@@ -124,7 +124,7 @@ public final class XmlFrontDoor {
                     new InputSource(InputStream.nullInputStream()));
             return reader;
         } catch (ParserConfigurationException | SAXException e) {
-            throw new XrFormatException("no XML parser with the settings this project"
+            throw XrFormatException.setup("no XML parser with the settings this project"
                     + " requires is available", e);
         }
     }

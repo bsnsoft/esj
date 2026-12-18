@@ -53,7 +53,7 @@ final class Entries {
         String id = Json.text(term, "id");
         String kind = Json.text(term, "kind");
         if (id == null || kind == null) {
-            throw new BindingFormatException("a term of the binding table of " + syntax
+            throw BindingFormatException.ofTable("a term of the binding table of " + syntax
                     + " carries no identifier or no kind");
         }
         Set<String> flags = flags(term);
@@ -65,14 +65,14 @@ final class Entries {
         for (Object alternative : Json.list(term, "alternatives")) {
             String xpath = Json.text(alternative, "xpath");
             if (xpath == null) {
-                throw new BindingFormatException("an alternative of " + id
+                throw BindingFormatException.ofTable("an alternative of " + id
                         + " carries no XPath");
             }
             paths.add(path(xpath, flags(alternative), namespaces));
         }
         boolean bound = Json.flag(term, "bound");
         if (bound == paths.isEmpty()) {
-            throw new BindingFormatException("the binding table of " + syntax + " says that "
+            throw BindingFormatException.ofTable("the binding table of " + syntax + " says that "
                     + id + (bound ? " is bound and gives it no XPath"
                     : " is not bound and gives it an XPath"));
         }
@@ -106,11 +106,11 @@ final class Entries {
             String xpath = Json.text(component, "xpath");
             String anchor = Json.text(component, "anchor");
             if (role == null || xpath == null || anchor == null) {
-                throw new BindingFormatException("a supplementary component of " + id
+                throw BindingFormatException.ofTable("a supplementary component of " + id
                         + " carries no role, no XPath or no anchor");
             }
             Component.Role member = Component.Role.findByMember(role).orElseThrow(
-                    () -> new BindingFormatException("a supplementary component of " + id
+                    () -> BindingFormatException.ofTable("a supplementary component of " + id
                             + " names the member " + role + ", which no value object has"));
             int at = -1;
             for (int i = 0; i < paths.size(); i++) {
@@ -119,7 +119,7 @@ final class Entries {
                 }
             }
             if (at < 0) {
-                throw new BindingFormatException("a supplementary component of " + id
+                throw BindingFormatException.ofTable("a supplementary component of " + id
                         + " is anchored at an XPath the term is not bound to");
             }
             perPath.get(at).add(new BindingTable.ComponentBinding(member, xpath));

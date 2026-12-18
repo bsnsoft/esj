@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.invoice;
 
+import de.bsnsoft.esj.validate.FindingCode;
 import java.math.BigDecimal;
 import java.util.Objects;
 
@@ -27,15 +28,21 @@ final class Amounts {
      * @param value what the caller wrote
      * @param what  the name of the argument, for the message of a refusal
      * @return the decimal
-     * @throws IllegalArgumentException if the text is not a decimal
-     * @throws NullPointerException     if {@code value} is {@code null}
+     * @throws InvoiceArgumentException if the text is not a decimal
+     *                                   ({@code ESJ-L2-DECIMAL}, with the arguments
+     *                                   {@code value} and {@code member})
+     * @throws NullPointerException      if {@code value} is {@code null}
      */
     static BigDecimal decimal(String value, String what) {
         Objects.requireNonNull(value, what);
         try {
             return new BigDecimal(value.trim());
         } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(what + " is a decimal number, not " + value, e);
+            throw new InvoiceArgumentException(Refusals.of(FindingCode.ESJ_L2_DECIMAL.code(),
+                            what + " is a decimal number, not " + value)
+                    .argument("value", value)
+                    .argument("member", what)
+                    .build(), e);
         }
     }
 
@@ -45,13 +52,16 @@ final class Amounts {
      * @param value the string
      * @param what  the name of the argument, for the message of a refusal
      * @return the string
-     * @throws IllegalArgumentException if it is blank
-     * @throws NullPointerException     if {@code value} is {@code null}
+     * @throws InvoiceArgumentException if it is blank ({@code ESJ-ARG-MISSING}, with the
+     *                                   argument {@code member})
+     * @throws NullPointerException      if {@code value} is {@code null}
      */
     static String text(String value, String what) {
         Objects.requireNonNull(value, what);
         if (value.isBlank()) {
-            throw new IllegalArgumentException(what + " is not blank");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.MISSING, what + " is not blank")
+                    .argument("member", what)
+                    .build());
         }
         return value;
     }

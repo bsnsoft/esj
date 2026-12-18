@@ -1,5 +1,9 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Signals that a PDF this module reads perfectly well is not one it will write an invoice
  * into.
@@ -30,12 +34,39 @@ public final class EmbedRefusedException extends PdfException {
 
     private static final long serialVersionUID = 1L;
 
+    /** The path of the value the refusal is about, or {@code null}. */
+    private final transient SemanticPath path;
+
     /**
      * Creates an exception with a message.
      *
      * @param message the detail message, in English
      */
     public EmbedRefusedException(String message) {
+        this(message, null);
+    }
+
+    /**
+     * Creates an exception that names the value of the document it is about.
+     *
+     * @param message the detail message, in English
+     * @param path    the path of the value, or {@code null} where the refusal is about the
+     *                container
+     */
+    EmbedRefusedException(String message, SemanticPath path) {
         super(message);
+        this.path = path;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, no code, and where
+     * the refusal is about the specification identifier of the document, its path
+     * {@code /BT-24}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage()).path(path).build();
     }
 }

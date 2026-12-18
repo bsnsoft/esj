@@ -72,7 +72,7 @@ class TermValueList<T> implements ValueList<T> {
      */
     final void append(T value) {
         Objects.requireNonNull(value, "value");
-        builder.set(TermPaths.indexed(step, size()), writer.write().apply(value));
+        Writing.set(builder, TermPaths.indexed(step, size()), () -> writer.write().apply(value));
     }
 
     /**

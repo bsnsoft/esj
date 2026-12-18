@@ -2,6 +2,7 @@ package de.bsnsoft.esj.bindings;
 
 import de.bsnsoft.esj.EsjFormatException;
 import de.bsnsoft.esj.PathSegment;
+import de.bsnsoft.esj.Problem;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
@@ -10,6 +11,7 @@ import de.bsnsoft.esj.json.Limits;
 import de.bsnsoft.esj.model.Component;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
+import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.internal.Base64Text;
 import java.math.BigDecimal;
@@ -608,7 +610,13 @@ final class SemanticEmitter {
             };
         } catch (EsjFormatException e) {
             return malformed(path, "the content of " + term.id() + " is no value of the"
-                    + " registry datatype " + type.registryDatatype() + ": " + e.getMessage());
+                    + " registry datatype " + type.registryDatatype() + ": " + e.getMessage(),
+                    e, switch (type) {
+                        case DATE -> FindingCode.ESJ_L2_DATE;
+                        case AMOUNT, UNIT_PRICE_AMOUNT, QUANTITY, PERCENTAGE ->
+                                FindingCode.ESJ_L2_DECIMAL;
+                        default -> null;
+                    });
         }
     }
 
@@ -617,8 +625,18 @@ final class SemanticEmitter {
      * where the reader was asked to be strict about that.
      */
     private SemanticValue malformed(SemanticPath path, String message) {
+        return malformed(path, message, null, null);
+    }
+
+    /**
+     * Records a malformed content as {@link #malformed(SemanticPath, String)} does, and
+     * when it ends the read, names the refusal's code or its cause in the exception.
+     */
+    private SemanticValue malformed(SemanticPath path, String message,
+                                    EsjFormatException cause, FindingCode code) {
         if (strict) {
-            throw new BindingFormatException("at " + path + ", " + message);
+            throw new BindingFormatException("at " + path + ", " + message, cause,
+                    Problem.Kind.DATA, path, code);
         }
         notes.add(new ImportNote(ImportNote.Kind.MALFORMED, path.toString(), message));
         return null;
@@ -745,7 +763,7 @@ final class SemanticEmitter {
             bytes = Base64Text.decode(base64);
         } catch (IllegalArgumentException e) {
             return malformed(path, "the content of " + term.id() + " is no base64 encoding"
-                    + " of a file");
+                    + " of a file", null, FindingCode.ESJ_L2_BASE64);
         }
         return SemanticValue.binary(bytes, mimeCode.strip(), filename.strip());
     }

@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.render;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * The content of a value stopped the rendering.
  *
@@ -26,5 +29,16 @@ public final class RenderContentException extends RenderException {
      */
     public RenderContentException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, because a value of the
+     * document stopped the rendering; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage()).build();
     }
 }

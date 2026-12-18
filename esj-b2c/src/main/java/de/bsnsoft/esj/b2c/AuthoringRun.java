@@ -3,6 +3,7 @@ package de.bsnsoft.esj.b2c;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.typed.internal.Writing;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -384,7 +385,7 @@ final class AuthoringRun {
      * @param how   how it was arrived at
      */
     void write(SemanticPath path, String term, BigDecimal value, String how) {
-        builder.set(path, SemanticValue.ofDecimal(value));
+        Writing.set(builder, path, () -> SemanticValue.ofDecimal(value));
         written.add(new AuthoringReport.Written(path, term, value, how));
     }
 

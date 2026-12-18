@@ -536,6 +536,84 @@ this layer computes, a percentage of a base amount, is rounded half up to 2 deci
 `Contact.named(n).telephone(t).email(e)` names the 3 parts that `Contact.of(n, t, e)` tells apart
 only by position.
 
+## Errors
+
+An exception that is about a value carries its problem as data, beside its English message:
+`problem()` of the interface `HasProblem`. Every `EsjException` has it, and so has
+`InvoiceArgumentException` of the domain API, which is an `IllegalArgumentException`. Read the
+members, never the message; the message may change in any release.
+
+| member | what it holds |
+|---|---|
+| `kind()` | `DATA`, `LIMIT`, `SETUP` or `INTERNAL`: who can act on it |
+| `code()` | a finding code of the specification (section 9.6), a rule identifier such as `BR-CO-10`, or an `ESJ-ARG-` code of the domain API; empty where the exception has none |
+| `path()` | the semantic path the problem is about, empty where there is none or it is not known; the root path only for the document as a whole |
+| `term()` | the term or group the problem is about; for a term missing from or not allowed in a group, `path()` is that group instance and `term()` the term |
+| `related()` | the other places a problem between several values names |
+| `arguments()` | the values a sentence needs, by name and in order, escaped and held to 128 characters |
+| `severity()` | `ERROR` for every exception; in a report the severity of the finding or rule |
+| `message()` | the English message |
+
+```java
+Problem problem = null;
+try {
+    draft.period(BillingPeriod.of(start, end));
+} catch (RuntimeException e) {
+    if (!(e instanceof HasProblem refused)
+            || refused.problem().kind() != Problem.Kind.DATA) {
+        throw e;
+    }
+    problem = refused.problem();
+}
+```
+
+A start date in the year 226 gives `ESJ-L2-DATE` at `/BG-13/BG-14/BT-73`, term `BT-73`,
+arguments `value` 226, `min` 1000, `max` 9999. A value built on its own (`SemanticValue.ofDate`)
+carries the code and no path. The editor, the derivation and the B2C policies write through one
+helper that adds the path: `EsjFormatException.at(path)`, with the refusal of the factory as
+cause and the message ending in `(at <path>)`. A value of the domain API is built before it has
+a place, so it names its term and a path only where the term has one place in every invoice; a
+value that can stand in more than one place, such as a `BillingPeriod`, names neither. A draft
+that threw a refusal is not used again: a group may already be recorded or half written, so the
+caller starts a new draft.
+`BuildReport.problems()` lists findings, missing members and rule violations as one list in
+canonical path order. `BuildException.problem()` is the first of them that stops the build.
+A mistake of the calling code (`null`, an index out of range, a group written twice, a step out
+of order) stays a plain exception of the JDK.
+
+| code | raised by | place | arguments |
+|---|---|---|---|
+| `ESJ-L2-DATE` | `SemanticValue.ofDate`, `asDate`; a strict reader | the path written or read | `value`, `min`, `max` (writing); `value` (reading) |
+| `ESJ-L2-TIME` | `SemanticValue.ofTime`, `asTime` | the path written or read | `value` with `nanoseconds` or `offset`, and `min`, `max` for an offset out of range (writing); `value` (reading) |
+| `ESJ-L2-DECIMAL` | `SemanticValue.ofDecimal`, `asDecimal`; a strict reader; a decimal text of the domain API | the path; none in the domain API | `length`, `max` (writing); `value` (reading); `value`, `member` (domain API) |
+| `ESJ-L2-BASE64` | `asBytes`; a strict reader | the path | none |
+| `ESJ-L1-EMPTY-STRING` | an empty member of a `SemanticValue` | the path | `member`, and `subject` once placed (`values["/BG-4/BT-29/1"].scheme`) |
+| `ESJ-L1-VALUE-MEMBER` | a scheme version without a scheme | the path | `member`, `subject` |
+| `ESJ-L1-LIMIT` | `EsjLimitException` | the path where known | `bound`, `limit`, `unit`, `subject` |
+| `ESJ-L3-MISSING-TERM` | `MissingValueException` of a view | the group instance | none |
+| `ESJ-L3-MAX-CARDINALITY` | a buyer or payee with two identifiers | `/BG-7`, `/BG-10`; term BT-46, BT-60 | `max`, `count` |
+| any finding code | `BuildReport.problems()` | as the finding (section 9.5) | `subject` where the subject is no term |
+| rule identifier | `BuildReport.problems()` | the first path the rule names; the others in `related()` | none |
+| `ESJ-ARG-ORDER` | `BillingPeriod` that ends before it starts | none | `start`, `end` |
+| `ESJ-ARG-RANGE` | `Line.baseQuantity` of zero or less; `PaymentTerms.days` below zero | term BT-149; path `/BT-9` | `value`, and `min` (inclusive) or `above` (exclusive) |
+| `ESJ-ARG-MISSING` | a blank text; a period with neither end; a contact with no part; an empty embedded document (BT-125); an allowance or charge without VAT (BT-95, BT-102) or with a percentage and no base (BT-93, BT-100, BT-137, BT-142); a member `BuildReport` misses | the group instance where the draft knows it | `member`; `percentage` with a missing base; `name` in a report |
+| `ESJ-ARG-NOT-ALLOWED` | a party member the buyer or payee has no term for; a VAT on a line allowance or charge | `/BG-7`, `/BG-10` with the seller's term for that member (BT-31, BT-32, …); term BT-95, BT-102 | `member` |
+
+`ValueTypeException` of a view carries the code and arguments of the value it could not read,
+and `datatype`. Exceptions without a code carry what they have: `DerivationException` and
+`PolicyPreconditionException` a path and a term, the second also `policy` and `precondition`;
+`XmlEncodingException` `declared`, `assumed`, `repairable`; the two syntax exceptions
+`namespace`, `localName`; the PDF exceptions `candidates`, `attachments` and `unestablished`, or
+`attachment`; `EmbedRefusedException` the path `/BT-24` where it is about the specification
+identifier.
+
+| kind | exceptions |
+|---|---|
+| `DATA` | `EsjFormatException`, `XmlEncodingException`, `ValueTypeException`, `MissingValueException`, `DerivationException`, `BuildException`, `PolicyPreconditionException`, `BindingFormatException` about a document, `BindingSyntaxException`, `XrFormatException` about a document, `XrSyntaxException`, every `PdfException`, `RenderContentException`, `InvoiceArgumentException` |
+| `LIMIT` | `EsjLimitException` |
+| `SETUP` | `PackException`, `SyntaxNotSupportedException`, `RulePackException`, `TemplateException`, `BindingEditionException`, `BindingFormatException` about a binding table, `XrFormatException` about a stylesheet or the XML parser of the module |
+| `INTERNAL` | `RenderEngineException` |
+
 ## Replaying a document
 
 Consume a document as a stream of events instead of a map. `Replay` produces them in canonical path

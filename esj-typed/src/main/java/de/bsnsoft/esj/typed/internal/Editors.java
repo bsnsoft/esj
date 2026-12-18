@@ -36,6 +36,8 @@ public final class Editors {
      * @param value   the Java value, or {@code null} to remove the value
      * @param writer  the writer of the registry datatype of the term
      * @param <T>     the Java type of the value
+     * @throws de.bsnsoft.esj.EsjFormatException if the value cannot be written; the
+     *                                           exception names the path
      */
     public static <T> void set(SemanticDocument.Builder builder,
                         SemanticPath path,
@@ -45,7 +47,7 @@ public final class Editors {
             builder.remove(path);
             return;
         }
-        builder.set(path, writer.write().apply(value));
+        Writing.set(builder, path, () -> writer.write().apply(value));
     }
 
     /**

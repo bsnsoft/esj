@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.bindings;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Signals that a document names an edition of the semantic model that the binding table
  * of this writer was not written against.
@@ -29,5 +32,16 @@ public final class BindingEditionException extends BindingException {
      */
     public BindingEditionException(String message) {
         super(message);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#SETUP}, because the
+     * document is sound and this writer has no binding table for its edition; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.SETUP, getMessage()).build();
     }
 }

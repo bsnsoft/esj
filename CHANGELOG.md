@@ -6,6 +6,36 @@ named here under *Format*.
 
 ## [1.0.3] — unreleased
 
+### Added
+
+- Every exception that is about a value carries its problem as data: `HasProblem.problem()`
+  gives a `Problem` with a kind (`DATA`, `LIMIT`, `SETUP`, `INTERNAL`), a code, the semantic
+  path or the business term, related paths and the arguments a sentence needs, so that a
+  caller can translate a refusal and mark the input field it belongs to without reading the
+  English message. Every `EsjException` implements it and states its kind; the refusals of
+  `SemanticValue` carry the finding code a validator reports for the same value
+  (`ESJ-L2-DATE`, `ESJ-L2-DECIMAL`, `ESJ-L2-TIME`, `ESJ-L1-EMPTY-STRING`, …) and their
+  arguments; `EsjFormatException.of(message, code, arguments)` and `at(path)` create and place
+  one. The tables of codes, arguments and kinds are in [`docs/java-api.md`](docs/java-api.md),
+  section *Errors*.
+- `BuildReport.problems()`: findings, missing members and rule violations as one list of
+  problems in canonical path order; `BuildException.problem()` is the first that stops the
+  build.
+- `InvoiceArgumentException`, an `IllegalArgumentException`, for every value the domain API
+  refuses, with the Java-only codes `ESJ-ARG-ORDER`, `ESJ-ARG-RANGE`, `ESJ-ARG-MISSING` and
+  `ESJ-ARG-NOT-ALLOWED`, or a finding code where a validator reports the same value.
+- `XrFormatException.setup(message, cause)`: the importer reports a stylesheet it ships that
+  is missing or does not compile, and an XML parser without the settings it requires, with
+  the same exception type as before and a problem of the kind `SETUP` instead of `DATA`.
+
+### Fixed
+
+- A value the typed editor, the domain API, the derivation of the totals or a B2C policy
+  refused was thrown without a code and without the path it was written to: a start date of
+  the invoicing period in the year 226 said only that a date carries a year from 1000 to 9999.
+  It now names `ESJ-L2-DATE`, the path `/BG-13/BG-14/BT-73` and the year and its bounds, and
+  keeps the refusal of the value as its cause.
+
 ## [1.0.2] — 2026-12-03
 
 ### Security

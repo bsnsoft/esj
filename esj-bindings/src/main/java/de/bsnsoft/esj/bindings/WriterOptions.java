@@ -238,7 +238,7 @@ public final class WriterOptions {
         if (TAX_REGISTRATION_SCHEME.equals(option)) {
             return taxRegistrationScheme;
         }
-        throw new BindingFormatException("a convention of a binding table names the writer"
+        throw BindingFormatException.ofTable("a convention of a binding table names the writer"
                 + " setting " + option + ", which these options do not carry");
     }
 

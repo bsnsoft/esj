@@ -35,8 +35,11 @@ public record Contact(Optional<String> name, Optional<String> telephone, Optiona
         Objects.requireNonNull(telephone, "telephone");
         Objects.requireNonNull(email, "email");
         if (name.isEmpty() && telephone.isEmpty() && email.isEmpty()) {
-            throw new IllegalArgumentException("a contact states a name (BT-41, BT-56), a telephone"
-                    + " number (BT-42, BT-57) or an email address (BT-43, BT-58)");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.MISSING,
+                            "a contact states a name (BT-41, BT-56), a telephone number (BT-42,"
+                                    + " BT-57) or an email address (BT-43, BT-58)")
+                    .argument("member", "name, telephone, email")
+                    .build());
         }
     }
 

@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Signals that a PDF is encrypted, and is therefore not read as a container of an
  * electronic invoice.
@@ -31,5 +34,16 @@ public final class PdfAccessException extends PdfException {
      */
     public PdfAccessException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, because the file
+     * itself is what cannot be read; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage()).build();
     }
 }

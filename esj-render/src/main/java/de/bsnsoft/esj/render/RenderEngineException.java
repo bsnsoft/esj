@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.render;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * The machinery of a rendering failed: a resource of this module is not on the classpath,
  * a vendored font or profile could not be read, or the engine underneath could not write
@@ -30,5 +33,16 @@ public final class RenderEngineException extends RenderException {
      */
     public RenderEngineException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#INTERNAL}, because the engine
+     * failed on a document it should have rendered; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.INTERNAL, getMessage()).build();
     }
 }
