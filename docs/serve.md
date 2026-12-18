@@ -26,7 +26,7 @@ docker compose -f dist/compose.yaml up esj-api         # read-only, tmpfs, memor
 | `summary` | `POST /api/summary` | `extension` | number, dates, type, currency, seller, buyer, totals, lines — read, not validated |
 | `get` | `POST /api/get` | `paths` (1–64; a group path, or an asterisk for any index), `extension` | the values below the paths in document order, at most 500, and the paths without one |
 | `convert` | `POST /api/convert` | `to` esj\|ubl\|cii, `fail_on_loss`, `ubl_document`, `extension` | what was written, what had no place; the document inline up to 64 KiB, and as a file |
-| `render` | `POST /api/render` | `format` pdf\|html, `layout` letter\|generic, `embed` none\|cii, `lang`, `template`, `extension` | the rendering as a file |
+| `render` | `POST /api/render` | `format` pdf\|html, `layout` letter\|generic, `embed` none\|cii, `details` none\|all, `lang`, `template`, `extension` | the rendering as a file, and `notes`: what the run says about it |
 | `extract` | `POST /api/extract` | `list`, `attachment` | the invoice of a PDF, inline up to 64 KiB and as a file; or the attachments |
 | `inspect` | `POST /api/inspect` | `extension` | the page of `esj inspect` |
 | `upload` | `POST /api/documents` | `content_base64`, `name` (MCP) | `id`, `sha256`, `bytes`, `expires` |
@@ -39,7 +39,9 @@ Validate a rendered hybrid PDF by its id. `GET /` names the endpoints. A value c
 as the document states it. A value longer than 32 Ki characters is not carried: `omitted` names it
 with its length (`convert to=esj` writes the whole document). With `embed=cii` the first page of a
 rendering carries the mark *EN 16931:2017 via ESJ*, unless the template says `"mark": "none"` or the
-document has a fatal finding ([`cli.md`](cli.md#the-mark-of-a-hybrid-invoice)).
+document has a fatal finding ([`cli.md`](cli.md#the-mark-of-a-hybrid-invoice)). `notes` says so, and
+it names the terms the letter leaves out, in the words of the command line. `details=all` prints
+them ([the list](letter-layout.md#what-the-letter-leaves-out)).
 
 ## REST
 
@@ -68,6 +70,9 @@ $ curl -s --data-binary @examples/standard-invoice.esj.json \
 {
   "format": "pdf",
   "embedded": true,
+  "notes": [
+    "info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)"
+  ],
   "files": [
     {
       "role": "rendering",

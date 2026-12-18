@@ -49,7 +49,10 @@ class ValueWriteSitesTest {
             "a reader: a refused content becomes an import note at its path, or a"
                     + " BindingFormatException that names the path and the code",
             "esj-xr/src/main/java/de/bsnsoft/esj/xr/XrMapper.java",
-            "a reader: a refused content becomes an import note at its path");
+            "a reader: a refused content becomes an import note at its path",
+            "esj-render/src/main/java/de/bsnsoft/esj/render/internal/Aside.java",
+            "a copy of a value of the document with two noncharacters replaced, which nothing"
+                    + " refuses: the document held a value there already");
 
     @Test
     void noModuleBuildsAValueOutsideTheWritingHelper() throws IOException {

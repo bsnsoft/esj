@@ -10,6 +10,7 @@ import de.bsnsoft.esj.TermKind;
 import de.bsnsoft.esj.model.Component;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
+import de.bsnsoft.esj.render.NotPrinted;
 import de.bsnsoft.esj.render.RenderLanguage;
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -29,10 +30,11 @@ import java.util.Set;
  *
  * <p>The last of those is the one that matters. A layout takes the values it has a place
  * for and marks them {@linkplain #placed placed}; whatever is left when the layout is done
- * is printed under a closing heading with its label and its semantic path. A value of the
- * document that reached a layout of this module is therefore in the rendering — that is a
- * test of this module rather than an intention, and it is the same statement for the
- * generic layout and for the letter layout.
+ * is printed under a closing heading with its label and its semantic path. The one exception
+ * is the closed list of {@link Omission}, which the letter layout leaves out where nobody
+ * asked for further details, and what it leaves out of a document it reports
+ * ({@link #notPrinted()}). That a value is either on a page or in that report is a test of
+ * this module rather than an intention.
  *
  * <p>The rendering is net and derives nothing. It shows the net line amount and the net
  * unit price of a line, the VAT per category as the document states it and the totals as
@@ -83,6 +85,9 @@ abstract class InvoiceLayout {
     /** The mark at the right end of the title row, or {@code null} for a title without one. */
     private final TitleMark mark;
     final String currency;
+
+    /** Whether the currency of the document was written with an amount or over a column. */
+    boolean currencyShown;
 
     /** The code of the VAT accounting currency, BT-6, empty where there is none. */
     final String accountingCurrency;
@@ -138,6 +143,16 @@ abstract class InvoiceLayout {
 
     /** Draws the whole document and writes the page furniture. */
     abstract void draw();
+
+    /**
+     * Returns the values of the document that stand nowhere on the pages this layout drew,
+     * in canonical path order. A layout that prints everything has none.
+     *
+     * @return the values, once the document is drawn
+     */
+    List<NotPrinted> notPrinted() {
+        return List.of();
+    }
 
     /**
      * Writes the title at the cursor, with the mark of a hybrid invoice at the right end of
@@ -224,8 +239,8 @@ abstract class InvoiceLayout {
 
     /**
      * Returns everything the layout has not placed, as labels and values, and marks it
-     * placed. This is what makes the statement of this module true: a value nobody had a
-     * place for is still a value on a page, under the path that addresses it.
+     * placed. This is the net under both layouts: a value nobody had a place for is still a
+     * value on a page, under the path that addresses it.
      *
      * @return the fields
      */
@@ -248,11 +263,23 @@ abstract class InvoiceLayout {
                     false));
             placed.add(entry.getKey());
         }
-        for (Map.Entry<String, ExtensionValue> extension : document.extensions().entrySet()) {
-            fields.add(new Field(extension.getKey(), extension.getKey(),
-                    Word.EXTENSION_DATA.in(language), false));
+        if (namesExtensionData()) {
+            for (Map.Entry<String, ExtensionValue> extension
+                    : document.extensions().entrySet()) {
+                fields.add(new Field(extension.getKey(), extension.getKey(),
+                        Word.EXTENSION_DATA.in(language), false));
+            }
         }
         return fields;
+    }
+
+    /**
+     * Tells whether the closing section names the owners of the {@code extensions} object. It
+     * holds data of applications, not of the invoice, and no rendering prints it; a row that
+     * says so is for somebody who compares the page with the document.
+     */
+    boolean namesExtensionData() {
+        return true;
     }
 
     void section(Word heading) {
@@ -449,11 +476,24 @@ abstract class InvoiceLayout {
                 continue;
             }
             placed.add(path);
-            fields.add(new Field(path.term(), qualifiedLabel(prefix, path),
-                    withComponents(path, entry.getValue()),
-                    "BT-115".equals(path.term())));
+            fields.add(collected(prefix, path, entry.getValue()));
         }
         return fields;
+    }
+
+    /**
+     * Returns the line a collected value makes: its label under the group it is read in, and
+     * the value with its components. A layout that says two values in one line takes the
+     * second one here as well and marks it placed.
+     *
+     * @param prefix the group instance the values are collected under
+     * @param path   the path of the value, already marked placed
+     * @param value  the value
+     * @return the field
+     */
+    Field collected(SemanticPath prefix, SemanticPath path, SemanticValue value) {
+        return new Field(path.term(), qualifiedLabel(prefix, path),
+                withComponents(path, value), "BT-115".equals(path.term()));
     }
 
     void add(List<Field> fields, SemanticPath path) {
@@ -497,8 +537,21 @@ abstract class InvoiceLayout {
     }
 
     String attachment(SemanticValue value) {
+        return attachment(value, "");
+    }
+
+    /**
+     * Returns the facts of an attachment: its file name, its media type and its size, and
+     * that its content is not printed.
+     *
+     * @param value the attachment
+     * @param named what the line already calls the document; a file name that says the same
+     *              is not written again
+     * @return the facts
+     */
+    String attachment(SemanticValue value, String named) {
         List<String> parts = new ArrayList<>();
-        if (value.filename() != null) {
+        if (value.filename() != null && !value.filename().equals(named)) {
             parts.add(value.filename());
         }
         if (value.mimeCode() != null) {
@@ -593,6 +646,7 @@ abstract class InvoiceLayout {
     }
 
     String money(Word column) {
+        currencyShown |= !currency.isEmpty();
         return currency.isEmpty() ? column.in(language)
                 : column.in(language) + " (" + currency + ")";
     }
@@ -630,8 +684,7 @@ abstract class InvoiceLayout {
      * Returns how a code is written on the page.
      *
      * <p>The generic layout writes the code the document carries, because that is what a
-     * proof of the document needs. The letter layout writes the name of it and lists the
-     * code once under its closing heading.
+     * proof of the document needs. The letter layout writes the name of it.
      *
      * @param termId the identifier of the term the code belongs to
      * @param code   the code, as the document spells it
@@ -639,6 +692,33 @@ abstract class InvoiceLayout {
      */
     String codeName(String termId, String code) {
         return code;
+    }
+
+    /**
+     * Returns a text that writes a code by its name, with the code behind the name where this
+     * layout writes codes beside names.
+     *
+     * @param text   the text, which ends with the name
+     * @param termId the identifier of the term the code belongs to
+     * @param code   the code, as the document spells it
+     * @return the text to show
+     */
+    String codeBehind(String text, String termId, String code) {
+        return text;
+    }
+
+    /**
+     * Returns a cell of a table that writes a code by its name, or stands for one, with the
+     * code on a line of its own under it where this layout writes codes beside names. A
+     * column of a table is too narrow for both on one line.
+     *
+     * @param cell   the text of the cell
+     * @param termId the identifier of the term the code belongs to
+     * @param code   the code, as the document spells it
+     * @return the text to show
+     */
+    String codeUnder(String cell, String termId, String code) {
+        return cell;
     }
 
     /**
@@ -772,7 +852,9 @@ abstract class InvoiceLayout {
 
     private String quantity(SemanticPath line) {
         SemanticPath amount = path(line, "BT-129");
-        return join(cell(line, "BT-129"), unitShown(line, "BT-130", content(amount)));
+        return codeUnder(
+                join(cell(line, "BT-129"), unitShown(line, "BT-130", content(amount))),
+                "BT-130", content(path(line, "BT-130")));
     }
 
     /**
@@ -840,7 +922,7 @@ abstract class InvoiceLayout {
      * sees, since the last section of the rendering prints what no section placed.
      * A partial price group therefore leaves its values to that section, and so does a
      * base quantity of one: <i>per 1 piece</i> says what <i>the unit price</i> already
-     * says, and the two terms reach the page under the closing heading instead.
+     * says. Where the two terms go then is the decision of {@link #lineDetails(SemanticPath)}.
      */
     private String unitPrice(SemanticPath line) {
         SemanticPath pricePath = path(line, "BG-29", "BT-146");
@@ -855,8 +937,8 @@ abstract class InvoiceLayout {
         String baseUnit = unitShown(child(line, "BG-29"), "BT-150", content(quantityPath));
         place(pricePath, price);
         place(quantityPath, baseQuantity);
-        return price + " " + Word.PER.in(language) + " "
-                + join(baseQuantity, baseUnit);
+        return codeBehind(price + " " + Word.PER.in(language) + " "
+                + join(baseQuantity, baseUnit), "BT-150", content(unitPath));
     }
 
     void documentAllowancesAndCharges(String groupId, Word heading) {

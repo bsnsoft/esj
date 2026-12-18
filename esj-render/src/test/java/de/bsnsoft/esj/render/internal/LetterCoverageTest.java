@@ -5,11 +5,14 @@ import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.render.Codes;
+import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.render.PdfRenderer;
 import de.bsnsoft.esj.render.RenderLanguage;
 import de.bsnsoft.esj.render.RenderOptions;
+import de.bsnsoft.esj.render.Rendering;
 import de.bsnsoft.esj.xr.XrImporter;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,22 +22,23 @@ import org.junit.jupiter.api.condition.EnabledIf;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * What of a document reaches its letter.
+ * The claim the letter layout makes: it loses no value without saying so.
  *
- * <p>This is the statement of {@code PdfCoverageTest} for the second layout, and it is the
- * one that makes a second layout safe to offer: the letter puts what a reader expects
- * where a reader expects it, and everything it has no place of its own for stands under
- * its closing heading with its label and its semantic path. Every value of the document is
- * therefore on a page of the letter as well — over the whole conformance corpus, over the
- * examples of the repository, in both languages and on both papers.
+ * <p>{@code PdfCoverageTest} makes the claim of the generic layout, which prints every value.
+ * The letter makes two. Asked for further details ({@link FurtherDetails#ALL}) it prints every
+ * value as well and reports nothing. By default it leaves out a closed list of terms, and then
+ * the values that are not on its pages are exactly the ones
+ * {@link PdfRenderer#renderWithReport} names ({@link LeftOut}). Both are held over the whole
+ * conformance corpus, over the examples of the repository and over a document of every term,
+ * in both languages and on both papers.
  *
- * <p>A code the letter writes under a name counts through the line the closing heading
- * carries for it: {@code Einheit H87 = Stück} has the code in it, so a test that looks for
- * the content of the value finds it there. That is not a loophole but the rule the layout
- * keeps — a page never hides what the document says.
+ * <p>A code the letter writes under a name counts as shown where that name is. A letter asked
+ * for everything, and one that writes codes beside names ({@link Codes#SHOWN}), has the code
+ * itself on the page, and is held to that.
  *
  * <p>A value is looked for in the form the letter writes it, which is
  * {@link Formats#asWritten(SemanticType, String, RenderLanguage)}: this layout writes a
@@ -60,7 +64,26 @@ class LetterCoverageTest {
         for (RenderLanguage language : RenderLanguage.values()) {
             for (PageSize size : PageSize.values()) {
                 assertEverythingIsShown(document, language, size, instance);
+                assertNothingIsLostUnsaid(document, language, size, instance);
             }
+            assertEveryCodeIsShown(document, language, instance);
+        }
+    }
+
+    /**
+     * No document of the corpus needs the section <i>Further details</i>: every value of a
+     * real invoice has a place in the letter or is on the list of what it leaves out. The
+     * section is the net under a term nobody thought of, and a letter that shows it for an
+     * ordinary invoice is a letter that lacks a place.
+     */
+    @ParameterizedTest
+    @MethodSource("instances")
+    void noInstanceNeedsFurtherDetails(String instance) {
+        for (RenderLanguage language : RenderLanguage.values()) {
+            String text = Pdf.flat(new PdfRenderer().render(Corpus.instance(instance),
+                    RenderOptions.defaults().withLanguage(language)));
+            assertFalse(text.contains(Word.FURTHER_DETAILS.in(language)),
+                    instance + " in " + language);
         }
     }
 
@@ -71,7 +94,9 @@ class LetterCoverageTest {
         for (RenderLanguage language : RenderLanguage.values()) {
             for (PageSize size : PageSize.values()) {
                 assertEverythingIsShown(document, language, size, "examples/" + example);
+                assertNothingIsLostUnsaid(document, language, size, "examples/" + example);
             }
+            assertEveryCodeIsShown(document, language, "examples/" + example);
         }
     }
 
@@ -85,6 +110,10 @@ class LetterCoverageTest {
         for (RenderLanguage language : RenderLanguage.values()) {
             assertEverythingIsShown(Documents.everyTerm(), language, PageSize.A4,
                     "a document of every term");
+            assertNothingIsLostUnsaid(Documents.everyTerm(), language, PageSize.A4,
+                    "a document of every term");
+            assertEveryCodeIsShown(Documents.everyTerm(), language,
+                    "a document of every term");
         }
     }
 
@@ -94,7 +123,7 @@ class LetterCoverageTest {
         SemanticDocument document = Corpus.example("standard-invoice");
         for (RenderLanguage language : RenderLanguage.values()) {
             byte[] pdf = new PdfRenderer().render(document, RenderOptions.defaults()
-                    .withLanguage(language)
+                    .withLanguage(language).withFurtherDetails(FurtherDetails.ALL)
                     .withTemplate(Templates.example("letter.json")));
             assertEquals(List.of(), missing(document, Pdf.text(pdf), language),
                     "every value is in the branded letter in " + language);
@@ -102,14 +131,15 @@ class LetterCoverageTest {
     }
 
     /**
-     * The closing heading names every code the letter wrote a name for, once. Without that
-     * line the page would say {@code Stück} where the document says {@code H87}, and a
-     * reader comparing the page with the file would find a value that is not there.
+     * A letter asked for everything names every code it wrote a name for, once, under its
+     * closing heading. Without that line the page would say {@code Stück} where the document
+     * says {@code H87}, and a reader comparing the page with the file would find a value that
+     * is not there.
      */
     @Test
     void aCodeWrittenUnderItsNameIsListedOnce() {
         String text = Pdf.flat(new PdfRenderer().render(Corpus.example("multiple-lines"),
-                RenderOptions.defaults().withLayout(Layout.LETTER)));
+                RenderOptions.defaults().withFurtherDetails(FurtherDetails.ALL)));
 
         String line = Word.CODE_UNIT.in(RenderLanguage.GERMAN) + " H87 = Stück";
         assertTrue(text.contains(line), "the code line is there: " + text);
@@ -140,6 +170,10 @@ class LetterCoverageTest {
                             + language);
             assertEquals(List.of(), shownBy(registry, document, language, Layout.LETTER),
                     "every value of the 2026 example is in the letter in " + language);
+            for (SemanticDocument one : List.of(document, Documents.everyTerm(registry))) {
+                assertNothingIsLostUnsaid(registry, one, language, PageSize.A4,
+                        "a 2026 document");
+            }
         }
     }
 
@@ -155,17 +189,49 @@ class LetterCoverageTest {
     private static List<String> shownBy(Registry registry, SemanticDocument document,
                                         RenderLanguage language, Layout layout) {
         byte[] pdf = new PdfRenderer(registry).render(document,
-                RenderOptions.defaults().withLanguage(language).withLayout(layout));
+                RenderOptions.defaults().withLanguage(language).withLayout(layout)
+                        .withFurtherDetails(FurtherDetails.ALL));
         return missing(registry, document, Pdf.text(pdf), language, layout);
     }
 
     private void assertEverythingIsShown(SemanticDocument document, RenderLanguage language,
                                          PageSize size, String what) {
-        byte[] pdf = new PdfRenderer().render(document,
+        Rendering rendering = new PdfRenderer().renderWithReport(document,
                 RenderOptions.defaults().withLanguage(language).withPageSize(size)
-                        .withLayout(Layout.LETTER));
-        assertEquals(List.of(), missing(document, Pdf.text(pdf), language),
+                        .withFurtherDetails(FurtherDetails.ALL));
+        assertEquals(List.of(), missing(document, Pdf.text(rendering.pdf()), language),
                 what + " in " + language + " on " + size + ": every value is in the letter");
+        assertEquals(List.of(), rendering.notPrinted(), what + ": and nothing is reported");
+    }
+
+    /** Holds the default letter to its report. */
+    private static void assertNothingIsLostUnsaid(SemanticDocument document,
+                                                  RenderLanguage language, PageSize size,
+                                                  String what) {
+        assertNothingIsLostUnsaid(REGISTRY, document, language, size, what);
+    }
+
+    private static void assertNothingIsLostUnsaid(Registry registry, SemanticDocument document,
+                                                  RenderLanguage language, PageSize size,
+                                                  String what) {
+        Rendering rendering = new PdfRenderer(registry).renderWithReport(document,
+                RenderOptions.defaults().withLanguage(language).withPageSize(size));
+        String text = Pdf.text(rendering.pdf());
+        String where = what + " in " + language + " on " + size;
+        assertEquals(List.of(), LeftOut.unsaid(registry, document, language,
+                value -> Pdf.shows(text, value), rendering.notPrinted(), where),
+                where + ": every value is in the letter or in its report");
+    }
+
+    /** Holds a letter that writes codes beside names to having every code on its pages. */
+    private static void assertEveryCodeIsShown(SemanticDocument document,
+                                               RenderLanguage language, String what) {
+        Rendering rendering = new PdfRenderer().renderWithReport(document,
+                RenderOptions.defaults().withLanguage(language).withCodes(Codes.SHOWN));
+        List<String> missing = missing(document, Pdf.text(rendering.pdf()), language);
+        missing.removeIf(one -> rendering.notPrinted().stream()
+                .anyMatch(left -> one.startsWith(left.path() + " ")));
+        assertEquals(List.of(), missing, what + " in " + language + ": every code is there");
     }
 
     /** Returns the values of a document that the text of its letter does not carry. */

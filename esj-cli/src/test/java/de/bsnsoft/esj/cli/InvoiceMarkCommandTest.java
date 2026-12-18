@@ -40,6 +40,10 @@ class InvoiceMarkCommandTest {
     private static final String LEFT_OUT = "warning: the mark of a hybrid invoice was left out,"
             + " because the ";
 
+    /** What a run says whose letter leaves something out. */
+    private static final String NOT_ON_THE_PAGES = "info: 5 values are not on the pages: BT-24,"
+            + " BT-49, BT-56, BT-57, BT-58 (--details all prints them)\n";
+
     @TempDir
     private Path directory;
 
@@ -49,7 +53,7 @@ class InvoiceMarkCommandTest {
         String invoice = Fixtures.file(directory, EXAMPLE);
 
         Cli.Run unnamed = embed(invoice);
-        assertEquals("", unnamed.err(), "a sound invoice draws no word");
+        assertEquals(NOT_ON_THE_PAGES, unnamed.err(), "no word about the mark");
         assertTrue(marked(unnamed.out()), "the mark is on the first page");
         assertArrayEquals(embed(invoice, "--mark", "framed").out(), unnamed.out(),
                 "in a frame, which is the default");
@@ -129,13 +133,14 @@ class InvoiceMarkCommandTest {
 
         Cli.Run run = embed(wrong);
         assertEquals(LEFT_OUT + "document has fatal findings: BR-CO-16; esj validate says what"
-                + " they are\n", run.err());
+                + " they are\n" + NOT_ON_THE_PAGES, run.err());
         assertFalse(marked(run.out()), "no mark on it");
 
         Cli.Run without = embed(wrong, "--mark", "none");
         assertArrayEquals(without.out(), run.out(), "and the file is the one without a mark");
-        assertEquals("", without.err(), "a run that draws no mark weighs nothing");
-        assertEquals("", embed(wrong, "--template", template("none")).err(),
+        assertEquals(NOT_ON_THE_PAGES, without.err(),
+                "a run that draws no mark weighs nothing");
+        assertEquals(NOT_ON_THE_PAGES, embed(wrong, "--template", template("none")).err(),
                 "nor does one whose template says so");
         assertFalse(marked(embed(wrong, "--mark", "framed").out()),
                 "asking for the mark does not make it true");
@@ -159,7 +164,8 @@ class InvoiceMarkCommandTest {
                 "examples/invalid/arithmetic-mismatch.esj.json"));
 
         assertEquals(LEFT_OUT + "document has fatal findings: BR-48, BR-CO-16, BR-CO-25,"
-                + " BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are\n",
+                + " BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are\n"
+                + "info: 1 value is not on the pages: BT-24 (--details all prints it)\n",
                 run.err());
     }
 

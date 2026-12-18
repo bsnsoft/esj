@@ -3,9 +3,11 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.pdf.EmbedOptions;
+import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.HtmlRenderer;
 import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
+import de.bsnsoft.esj.render.NotPrinted;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.render.PaymentCode;
 import de.bsnsoft.esj.render.PdfRenderer;
@@ -14,6 +16,7 @@ import de.bsnsoft.esj.render.RenderLanguage;
 import de.bsnsoft.esj.render.RenderOptions;
 import de.bsnsoft.esj.render.RenderResult;
 import de.bsnsoft.esj.render.RenderTemplate;
+import de.bsnsoft.esj.render.Rendering;
 import de.bsnsoft.esj.render.TemplateException;
 import de.bsnsoft.esj.render.internal.InvoiceText;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
@@ -25,6 +28,7 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
 import picocli.CommandLine.Model.CommandSpec;
@@ -116,11 +120,11 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
     @Option(order = 45, names = "--layout", paramLabel = "<generic|letter>",
             description = "The page layout of the PDF: the letter layout, which is the"
                     + " shape of a business letter, or the generic layout, which is the"
-                    + " shape of the semantic model and shows every term under its own"
-                    + " label. Every term occurrence of the document reaches a page in"
-                    + " either. Without this the template decides, and where it says"
-                    + " nothing, or there is none, the PDF is the letter. The HTML page has"
-                    + " no layout of this tool's and says so. See docs/rendering.md.")
+                    + " shape of the semantic model and shows every term occurrence of the"
+                    + " document under its own label. What the letter leaves out is the"
+                    + " matter of --details. Without this the template decides, and where it"
+                    + " says nothing, or there is none, the PDF is the letter. The HTML page"
+                    + " has no layout of this tool's and says so. See docs/rendering.md.")
     private String layout;
 
     @Option(order = 50, names = "--template", paramLabel = "<file>",
@@ -139,6 +143,16 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " it out as well, and this wins over the template. See"
                     + " docs/letter-layout.md.")
     private boolean noPaymentCode;
+
+    @Option(order = 56, names = "--details", paramLabel = "<none|all>",
+            description = "Whether the letter closes with a section of further details."
+                    + " none leaves out a short list of terms, such as the specification"
+                    + " identifier BT-24 and the contact at the buyer, and names the ones"
+                    + " this document carries on the error stream; all prints every value of"
+                    + " the document and every code the letter writes by name. Letter layout"
+                    + " and --text. Without this the template decides, and where it says"
+                    + " nothing it is none. See docs/letter-layout.md.")
+    private String details;
 
     @Option(order = 57, names = "--mark", paramLabel = "<framed|plain|none>",
             description = "With --embed cii, how the first page shows that the PDF carries"
@@ -215,6 +229,11 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
             console.warning("--no-payment-code is about the payment block of the letter"
                     + " layout of the PDF; the HTML page draws no code either way");
         }
+        if (html && details != null) {
+            console.warning("--details is about the letter layout of the PDF and about the"
+                    + " text; the HTML page shows what the vendored visualization shows");
+        }
+        FurtherDetails further = details == null ? FurtherDetails.TEMPLATE : details(details);
         if (html && template != null) {
             console.warning("--template is a layout of the PDF; the HTML page is the layout"
                     + " of the vendored visualization, so the rendering is the same with and"
@@ -239,7 +258,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
         SemanticDocument document = loaded.require(console);
         Registry registry = Editions.require(document, extensions);
         if (text) {
-            byte[] rendering = text(document, registry, language, columns, console);
+            byte[] rendering = text(document, registry, language, columns, further, console);
             Output.write(out, rendering, console);
             console.verbose("rendered " + input.name() + " (" + loaded.syntax().label() + ", "
                     + document.values().size() + " values) as text in " + language.code()
@@ -256,6 +275,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
         if (noPaymentCode && !html) {
             options = options.withPaymentCode(PaymentCode.OMIT);
         }
+        options = options.withFurtherDetails(further);
 
         EmbedOptions container = null;
         if (embedding) {
@@ -366,7 +386,9 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
     }
 
     private byte[] pdfOf(SemanticDocument document, Registry registry, RenderOptions options) {
-        return pdf(document, registry, options, console);
+        Rendering rendering = pdf(document, registry, options, console);
+        reportNotPrinted(rendering.notPrinted(), "on the pages", console);
+        return rendering.pdf();
     }
 
     /**
@@ -419,20 +441,23 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
      * @param registry the registry of its edition
      * @param language the language of the labels, the dates and the numbers
      * @param columns  how many characters a line takes
+     * @param details  whether the text closes with further details
      * @param console  the streams and the options of this run
      * @return the text, in UTF-8
      * @throws CliException where the text is longer than the bound of this run
      */
     static byte[] text(SemanticDocument document, Registry registry, RenderLanguage language,
-                       int columns, Console console) {
-        byte[] rendering = InvoiceText.render(document, registry, language, columns)
-                .getBytes(StandardCharsets.UTF_8);
+                       int columns, FurtherDetails details, Console console) {
+        InvoiceText.Written written = InvoiceText.render(document, registry, language, columns,
+                details == FurtherDetails.ALL);
+        byte[] rendering = written.text().getBytes(StandardCharsets.UTF_8);
         long bound = console.options().bounds().maxOutputBytes();
         if (rendering.length > bound) {
             throw CliException.limit("the text is " + rendering.length + " bytes, more than the "
                     + bound + " bytes this run was given, so it was not written"
                     + console.options().bounds().hint(Bound.OUTPUT_BYTES));
         }
+        reportNotPrinted(written.notPrinted(), "in the text", console);
         return rendering;
     }
 
@@ -473,14 +498,35 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
      * @param registry the registry of its edition
      * @param options  the options of the rendering
      * @param console  the streams and the options of this run
-     * @return the bytes of the PDF
+     * @return the PDF, and the values of the document that are not on its pages
      * @throws CliException where a bound of this run was reached, the template does not
      *                      fit the document, or the document cannot be rendered
      */
-    static byte[] pdf(SemanticDocument document, Registry registry, RenderOptions options,
-                      Console console) {
-        return render(() -> new PdfRenderer(registry).render(document, options),
+    static Rendering pdf(SemanticDocument document, Registry registry, RenderOptions options,
+                         Console console) {
+        return render(() -> new PdfRenderer(registry).renderWithReport(document, options),
                 Bound.RENDER_PAGES, console);
+    }
+
+    /**
+     * Says on the error stream which terms of the document the letter leaves out, once each,
+     * and how to have them printed. The list of such terms is closed and short, so the line
+     * is as well. It says nothing where everything is printed.
+     *
+     * @param left    the values left out
+     * @param where   where they are not, as the sentence says it
+     * @param console the streams and the options of this run
+     */
+    private static void reportNotPrinted(List<NotPrinted> left, String where,
+                                         Console console) {
+        if (left.isEmpty()) {
+            return;
+        }
+        String terms = left.stream().map(one -> one.path().term()).distinct()
+                .collect(Collectors.joining(", "));
+        console.information(left.size() + (left.size() == 1 ? " value is" : " values are")
+                + " not " + where + ": " + terms
+                + " (--details all prints " + (left.size() == 1 ? "it" : "them") + ")");
     }
 
     /**
@@ -601,6 +647,16 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
             }
         }
         throw CliException.input("--layout takes generic or letter, not '" + token + "'");
+    }
+
+    /** Returns the choice of a {@code --details} token, which is the word a template writes. */
+    static FurtherDetails details(String token) {
+        return switch (token) {
+            case "none" -> FurtherDetails.NONE;
+            case "all" -> FurtherDetails.ALL;
+            default -> throw CliException.input("--details takes none or all, not '" + token
+                    + "'");
+        };
     }
 
     /** Returns the look of a {@code --mark} token, which is the word a template writes. */

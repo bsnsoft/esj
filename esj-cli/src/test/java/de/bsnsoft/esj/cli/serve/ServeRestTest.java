@@ -192,6 +192,36 @@ class ServeRestTest {
         }
     }
 
+    /**
+     * What the run had to say about its work comes back with the rendering: a mark that was
+     * left out and the terms that are not on the pages are said nowhere else.
+     */
+    @Test
+    void theNotesOfARenderingSayWhatIsNotOnThePagesAndWhyNoMarkIs() throws Exception {
+        byte[] sound = ServeFixture.bytes("examples/standard-invoice.esj.json");
+        byte[] wrong = ServeFixture.bytes("examples/invalid/arithmetic-mismatch.esj.json");
+        try (Http http = Http.start(ServeFixture.config(temp, ServeFixture.log()))) {
+            assertEquals(List.of("info: 5 values are not on the pages: BT-24, BT-49, BT-56,"
+                            + " BT-57, BT-58 (--details all prints them)"),
+                    notes(http, "", sound));
+            assertEquals(List.of(), notes(http, "?details=all", sound));
+            List<String> left = notes(http, "?embed=cii", wrong);
+            assertEquals(2, left.size(), left.toString());
+            assertTrue(left.get(0).startsWith("warning: the mark of a hybrid invoice was left"
+                    + " out, because the document has fatal findings: BR-48,"), left.get(0));
+        }
+    }
+
+    /** The member {@code notes} of the answer of one render call. */
+    private static List<String> notes(Http http, String query, byte[] document)
+            throws Exception {
+        HttpResponse<byte[]> response = ServeFixture.post(http.url() + "/api/render" + query,
+                document);
+        assertEquals(200, response.statusCode());
+        return ((Jv.Arr) ServeFixture.json(response).get("notes").orElseThrow()).items()
+                .stream().map(note -> ((Jv.Str) note).value()).toList();
+    }
+
     @Test
     void aValidationReportIsAnArtefactBesideTheUnchangedReport() throws Exception {
         byte[] document = ServeFixture.bytes("examples/standard-invoice.esj.json");

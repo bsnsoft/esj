@@ -484,7 +484,8 @@ final class Sheet implements AutoCloseable {
 
     /**
      * Writes one line of text. The whole line is one text-showing operation, so a reader
-     * and a text extractor see it as one run.
+     * and a text extractor see it as one run. A line that carries an {@link Aside} is one
+     * operation per part, the aside small and in the muted colour of this sheet.
      *
      * @param text     the line, already passed through {@link Fonts.Face#showable(String)}
      *                 or {@link Fonts.Face#line(String)}
@@ -502,6 +503,22 @@ final class Sheet implements AutoCloseable {
         // that the face has no glyph for, so one that got this far is written as the
         // space it stands for on one line rather than handed to the font.
         String line = text.indexOf('\n') < 0 ? text : text.replace('\n', ' ');
+        if (face.aside(line)) {
+            float at = x;
+            for (Aside.Part part : Aside.parts(line)) {
+                float set = part.aside() ? size * Aside.SCALE : size;
+                write(part.text(), at, baseline, face, set,
+                        part.aside() ? palette.muted() : ink);
+                at += face.width(part.text(), set);
+            }
+            return;
+        }
+        write(line, x, baseline, face, size, ink);
+    }
+
+    /** Writes one run of text in one size and one colour. */
+    private void write(String line, float x, float baseline, Fonts.Face face, float size,
+                       Ink ink) {
         try {
             stream.beginText();
             ink.fills(stream);
@@ -743,6 +760,83 @@ final class Sheet implements AutoCloseable {
     }
 
     /**
+     * Returns a text of one line shortened in its middle to a width, with an ellipsis where
+     * the middle was. Where the text has the separators of a path, what stands behind the
+     * last of them is kept whole if the room holds that and at least one character of the
+     * beginning — it is the file name; otherwise as much of the end is kept as of the
+     * beginning. A text that fits is returned as it is.
+     *
+     * @param path the text, already in the characters the face can show
+     * @param room how wide it may be, in points
+     * @param face the face it is set in
+     * @param size the type size
+     * @return the text, or the text shortened
+     */
+    static String shortened(String path, float room, Fonts.Face face, float size) {
+        if (face.width(path, size) <= room) {
+            return path;
+        }
+        String ellipsis = face.showable("…");
+        float left = room - face.width(ellipsis, size);
+        int[] points = path.codePoints().toArray();
+        if (left <= 0 || points.length == 0) {
+            return ellipsis;
+        }
+        float[] widths = new float[points.length];
+        for (int i = 0; i < points.length; i++) {
+            widths[i] = face.width(new String(points, i, 1), size);
+        }
+        float tailRoom = left / 2f;
+        int separator = lastSeparator(points);
+        if (separator > 0) {
+            float name = 0;
+            for (int i = separator; i < points.length; i++) {
+                name += widths[i];
+            }
+            if (name + widths[0] <= left) {
+                // A little over the sum, so that adding the widths up again from the other
+                // end cannot lose the separator to the last digit of a float.
+                tailRoom = Math.max(tailRoom, name + 0.01f);
+            }
+        }
+        int tail = points.length;
+        float used = 0;
+        while (tail > 0 && used + widths[tail - 1] <= tailRoom) {
+            used += widths[--tail];
+        }
+        int head = 0;
+        float taken = 0;
+        while (head < tail && taken + widths[head] <= left - used) {
+            taken += widths[head++];
+        }
+        String written = new String(points, 0, head) + ellipsis
+                + new String(points, tail, points.length - tail);
+        // The widths were added up one character at a time and the text is measured whole,
+        // so the two may differ in the last digit of a float; a character more comes off
+        // where they do.
+        while (face.width(written, size) > room && (head > 0 || tail < points.length)) {
+            if (head > 0) {
+                head--;
+            } else {
+                tail++;
+            }
+            written = new String(points, 0, head) + ellipsis
+                    + new String(points, tail, points.length - tail);
+        }
+        return written;
+    }
+
+    /** Returns where the last directory separator of a path stands, or -1 for none. */
+    private static int lastSeparator(int[] points) {
+        for (int i = points.length - 1; i >= 0; i--) {
+            if (points[i] == '/' || points[i] == '\\') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
      * Closes the content of the sheet and writes the footer of every page: what the
      * caller gives on the left, and the page number of the page count on the right. The
      * count is why this happens at the end.
@@ -766,11 +860,12 @@ final class Sheet implements AutoCloseable {
      * as the count does. It stands in the room {@link #headOnFollowingPages()} kept for it
      * under the top margin, which the text of those pages begins below.
      *
-     * @param identity what stands in the footer on the left, usually the invoice number
+     * @param identity what stands in the footer on the left, usually the invoice number;
+     *                 shortened in its middle where it would run into the page count
      * @param pageOf   how the page number reads, with {@code %1$d} for the page and
      *                 {@code %2$d} for the count
      * @param head     what the compact head of a following page says, or {@code null} for
-     *                 a rendering that has none
+     *                 a rendering that has none; shortened in its middle to the text width
      * @throws IllegalStateException if a head is given that no page kept room for
      */
     void finish(String identity, String pageOf, String head) {
@@ -782,7 +877,9 @@ final class Sheet implements AutoCloseable {
         close();
         float size = FOOTER_SIZE;
         Fonts.Face face = fonts.regular();
-        String left = face.line(identity);
+        // The page count is what the footer is there for, so what stands beside it gives way:
+        // an invoice number is as long as its sender makes it, and the title carries it whole.
+        String left = shortened(face.line(identity), footerRoom(pageOf), face, size);
         for (int i = 0; i < pages.size(); i++) {
             margins = i == 0 ? first : following;
             String right = face.line(
@@ -801,8 +898,8 @@ final class Sheet implements AutoCloseable {
                         palette.muted());
                 if (!written.isEmpty() && i > 0) {
                     float top = this.size.height() - margins.top();
-                    show(face.line(written), left(), top - HEAD_SIZE, face, HEAD_SIZE,
-                            palette.muted());
+                    show(shortened(face.line(written), right() - left(), face, HEAD_SIZE),
+                            left(), top - HEAD_SIZE, face, HEAD_SIZE, palette.muted());
                     rule(left(), right(),
                             top - lineHeight(HEAD_SIZE) - HEAD_RULE_GAP, palette.rule());
                 }

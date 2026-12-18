@@ -1,0 +1,8 @@
+{
+  "template": "esj-render-template/0.1",
+  "name": "Business letter with the codes beside their names",
+  "layout": "letter",
+  "letter": {
+    "codes": "shown"
+  }
+}

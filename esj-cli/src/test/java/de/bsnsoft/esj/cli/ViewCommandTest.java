@@ -230,6 +230,27 @@ class ViewCommandTest {
                 "the letter of the example draws a code, and the option takes it out");
     }
 
+    /**
+     * {@code --details all} prints in the letter of the page what it leaves out otherwise, as
+     * {@code esj render --details all} does, and in the text of {@code --text}.
+     */
+    @Test
+    void theLetterWithEveryDetailIsTheOneEsjRenderDrawsWithThem() throws IOException {
+        String input = copy(EXAMPLE);
+        Path all = out.resolve("all");
+        assertEquals(ExitCode.SUCCESS, view("view", "--out", all.toString(), "--lang", "de",
+                "--details", "all", input).exitCode());
+        Path rendered = out.resolve("all.pdf");
+        assertEquals(ExitCode.SUCCESS, Cli.run("render", input, "--lang", "de",
+                "--details", "all", "--out", rendered.toString()).exitCode());
+        assertSameBytes(rendered, all.resolve("standard-invoice.esj.letter.pdf"));
+
+        Cli.Run text = view("view", "--text", "--lang", "de", "--details", "all", input);
+        assertTrue(text.text().contains("Weitere Angaben"), text.text());
+        assertEquals("", text.err());
+        assertEquals(ExitCode.INPUT, view("view", "--details", "some", input).exitCode());
+    }
+
     @Test
     void withoutReportNoReportIsWrittenAndTheInvoiceIsNotChecked() throws IOException {
         Path directory = out.resolve("plain");

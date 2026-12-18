@@ -2,6 +2,7 @@ package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.render.NotPrinted;
 import de.bsnsoft.esj.render.RenderLanguage;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,13 +15,13 @@ import java.util.Objects;
  * <p>The text is written from {@link LetterLayout#model()}, the same collection the letter
  * draws from, so it shows the same facts under the same names, writes a value the way the
  * letter writes it — the number and date pictures of the language, a percentage as the
- * document wrote it, an IBAN in groups of four, a code by its name with the code listed once
- * under the closing heading — and has the same closing section, which carries every value no
- * block had a place for. What it leaves out is what only paper has: the address field of an
- * envelope, the foot of the first page and the payment code. The order is the one a reader
- * reads a letter in, top to bottom: the seller, the buyer, the title and the reference data,
- * the lines, the allowances and charges, the totals, the payment details, the notes and the
- * further details.
+ * document wrote it, an IBAN in groups of four, a code by its name — and leaves out the same
+ * closed list of terms unless it was asked for further details. Beyond that it leaves out
+ * what only paper has: the address field of an envelope, the foot of the first page and the
+ * payment code. The order is the one a reader reads a letter in, top to bottom: the seller,
+ * the buyer, the title and the reference data, the lines, the allowances and charges, the
+ * totals, the payment details, the notes, the supporting documents and, where there are any,
+ * the further details.
  *
  * <p>It is plain text and nothing else: rules of {@code -} and {@code =}, no colour, no
  * box-drawing character, every value in UTF-8 as the document wrote it, and nothing a
@@ -76,6 +77,34 @@ public final class InvoiceText {
      */
     public static String render(SemanticDocument document, Registry registry,
                                 RenderLanguage language, int width) {
+        return render(document, registry, language, width, false).text();
+    }
+
+    /**
+     * A document written as text, and what the text leaves out.
+     *
+     * @param text       the text, every line ended by a line feed
+     * @param notPrinted the values of the document that stand nowhere in it, in canonical
+     *                   path order
+     */
+    public record Written(String text, List<NotPrinted> notPrinted) {
+    }
+
+    /**
+     * Writes a document as text and says which of its values are not in it.
+     *
+     * @param document       the document
+     * @param registry       the registry of its edition, which gives the types and the names
+     * @param language       the language of the labels, the dates and the decimal separator
+     * @param width          how many characters a line may take, between {@link #MIN_WIDTH}
+     *                       and {@link #MAX_WIDTH}
+     * @param furtherDetails whether the text closes with every code it wrote by name and
+     *                       every value it has no place for
+     * @return the text and the values it leaves out
+     * @throws IllegalArgumentException if the width is out of bounds
+     */
+    public static Written render(SemanticDocument document, Registry registry,
+                                 RenderLanguage language, int width, boolean furtherDetails) {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(registry, "registry");
         Objects.requireNonNull(language, "language");
@@ -84,10 +113,10 @@ public final class InvoiceText {
                     + " characters wide, not " + width);
         }
         LetterLayout.Model model = new LetterLayout(document, registry, language, null, null,
-                LetterOptions.defaults(), null).model();
+                LetterOptions.defaults().withFurtherDetails(furtherDetails), null).model();
         InvoiceText text = new InvoiceText(language, width);
         text.write(model);
-        return text.joined();
+        return new Written(text.joined(), model.notPrinted());
     }
 
     // ------------------------------------------------------------------- the letter
@@ -122,6 +151,10 @@ public final class InvoiceText {
             section(Word.TOTALS);
             totals(model.totals());
         }
+        if (model.representative() != null) {
+            blank();
+            definitions(List.of(model.representative()));
+        }
         if (!model.payment().isEmpty()) {
             section(Word.PAYMENT);
             List<InvoiceLayout.Field> fields = new ArrayList<>();
@@ -129,6 +162,7 @@ public final class InvoiceText {
             definitions(fields);
         }
         notes(model.notes());
+        block(Word.ATTACHMENTS, model.attachments());
         if (!model.codes().isEmpty() || !model.rest().isEmpty()) {
             section(Word.FURTHER_DETAILS);
             definitions(model.codes());

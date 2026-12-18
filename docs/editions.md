@@ -51,7 +51,9 @@ Three components are written for one edition and say so instead of growing quiet
 The PDF rendering is this project's own layout, driven by whatever registry the document's
 edition brings. It draws designed sections for the groups it knows, and a final heading under
 which every other value stands with its label and its semantic path. A test of `esj-render`
-checks that every value of a document of every carried edition reaches the page.
+checks that every value of a document of every carried edition reaches the page. The letter leaves
+out the same short list of terms in every edition
+([the list](letter-layout.md#what-the-letter-leaves-out)).
 
 ## upgrade
 

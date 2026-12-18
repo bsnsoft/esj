@@ -6,6 +6,7 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
+import de.bsnsoft.esj.render.NotPrinted;
 import de.bsnsoft.esj.render.RenderEngineException;
 import de.bsnsoft.esj.render.RenderOptions;
 import java.io.ByteArrayOutputStream;
@@ -13,6 +14,7 @@ import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSName;
@@ -53,9 +55,9 @@ public final class InvoicePdf {
      * @param registry the registry the layout reads types and labels from
      * @param options  the options of the rendering
      * @param template the parsed template, or {@code null} for an unbranded rendering
-     * @return the PDF
+     * @return the PDF, and the values of the document that are not on its pages
      */
-    public static byte[] render(SemanticDocument document, Registry registry,
+    public static Drawn render(SemanticDocument document, Registry registry,
                                 RenderOptions options, Template template) {
         try (PDDocument pdf = new PDDocument()) {
             pdf.setDocumentId(FIXED_DOCUMENT_ID);
@@ -79,6 +81,16 @@ public final class InvoicePdf {
                 case DRAW -> base.withPaymentCode(true);
                 case OMIT -> base.withPaymentCode(false);
             };
+            letter = switch (options.furtherDetails()) {
+                case TEMPLATE -> letter;
+                case NONE -> letter.withFurtherDetails(false);
+                case ALL -> letter.withFurtherDetails(true);
+            };
+            letter = switch (options.codes()) {
+                case TEMPLATE -> letter;
+                case HIDDEN -> letter.withCodes(false);
+                case SHOWN -> letter.withCodes(true);
+            };
             Margins first = Margins.defaults();
             Margins following = Margins.defaults();
             if (layout == Layout.LETTER) {
@@ -92,6 +104,7 @@ public final class InvoicePdf {
             Fonts fonts = Fonts.embeddedIn(pdf,
                     template == null ? null : template.regularFont(),
                     template == null ? null : template.boldFont());
+            List<NotPrinted> notPrinted;
             try (Sheet sheet = new Sheet(pdf, options.pageSize(), fonts, first, following,
                     template == null ? Palette.defaults() : template.palette(),
                     Backdrop.of(pdf, template),
@@ -100,13 +113,25 @@ public final class InvoicePdf {
                     options.maxPages())) {
                 TitleMark mark = TitleMark.of(look(options, template),
                         document.semanticModel(), fonts, sheet.palette());
-                layout(document, registry, options, sheet, template, layout, letter, mark)
-                        .draw();
+                InvoiceLayout drawn = layout(document, registry, options, sheet, template,
+                        layout, letter, mark);
+                drawn.draw();
+                notPrinted = drawn.notPrinted();
             }
-            return saved(pdf);
+            return new Drawn(saved(pdf), notPrinted);
         } catch (IOException e) {
             throw new RenderEngineException("the document could not be rendered as a PDF", e);
         }
+    }
+
+    /**
+     * A rendering and what its pages leave out.
+     *
+     * @param pdf        the bytes of the file
+     * @param notPrinted the values of the document that stand nowhere on the pages, in
+     *                   canonical path order
+     */
+    public record Drawn(byte[] pdf, List<NotPrinted> notPrinted) {
     }
 
     /**

@@ -141,7 +141,29 @@ class TextRenderingTest {
                 + " none"), paper.err());
         Cli.Run code = Cli.run("render", "--text", "--no-payment-code", "--out", "-", input);
         assertArrayEquals(plain.out(), code.out());
-        assertEquals("", code.err(), "the text never draws a code, and says nothing about one");
+        assertEquals(plain.err(), code.err(),
+                "the text never draws a code, and says nothing about one");
+    }
+
+    /**
+     * The text leaves out what the letter leaves out and says so, and {@code --details all}
+     * prints it.
+     */
+    @Test
+    void whatTheTextLeavesOutIsNamedAndPrintedWhereTheCommandLineAsks() {
+        String input = copy(EXAMPLE);
+        Cli.Run none = Cli.run("render", "--text", "--lang", "en", "--out", "-", input);
+        Cli.Run all = Cli.run("render", "--text", "--lang", "en", "--details", "all", "--out",
+                "-", input);
+
+        assertEquals("info: 5 values are not in the text: BT-24, BT-49, BT-56, BT-57, BT-58"
+                + " (--details all prints them)\n", none.err());
+        assertEquals("", all.err(), "nothing is left out, and nothing is said");
+        assertFalse(none.text().contains("Further details"), none.text());
+        assertTrue(all.text().contains("Further details"), all.text());
+        assertTrue(all.text().contains("/BG-2/BT-24"), all.text());
+        assertArrayEquals(none.out(), Cli.run("render", "--text", "--lang", "en", "--details",
+                "none", "--out", "-", input).out(), "none is what a run without it gives");
     }
 
     @Test

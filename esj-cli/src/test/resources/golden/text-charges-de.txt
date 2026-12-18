@@ -15,10 +15,11 @@ Deutschland
 Rechnung RE-2026-0316
 =====================
 
-Rechnungsnummer   RE-2026-0316
-Rechnungsdatum    08.06.2026
-Fälligkeitsdatum  08.07.2026
-USt-IdNr.         ATU12345678
+Rechnungsnummer       RE-2026-0316
+Rechnungsdatum        08.06.2026
+Fälligkeitsdatum      08.07.2026
+USt-IdNr. des Kunden  DE987654321
+USt-IdNr.             ATU12345678
 
 Rechnungspositionen
 -------------------
@@ -51,6 +52,9 @@ Gesamtbeträge
                                                 ====================================================
                                                 Fälliger Betrag                         1.963,50 EUR
 
+Steuervertreter des Verkäufers  Steuervertretung Beispiel GmbH · Vertretungsweg 2 · 10117
+                                Beispielstadt · Deutschland · USt-IdNr. DE111222333
+
 Zahlungsanweisungen
 -------------------
 Zahlungsbedingungen  Payable within 30 days without deduction.
@@ -58,23 +62,3 @@ Zahlungsart          Kartenzahlung
 Zahlungsmittel       Payment by company card at delivery
 Kartennummer         ******1234
 Karteninhaber        Muster AG
-
-Weitere Angaben
----------------
-Dokumentenart          380 = Rechnung
-Einheit                C62 = Einheit
-Einheit                H87 = Stück
-Zahlungsart            48 = Kartenzahlung
-Umsatzsteuerkategorie  S = Regelsteuersatz
-Land                   AT = Österreich
-Land                   DE = Deutschland
-
-Währung (/BT-5)                      EUR
-Spezifikationskennung (/BG-2/BT-24)  urn:cen.eu:en16931:2017
-Umsatzsteuer-ID (/BG-7/BT-48)        DE987654321
-Name (/BG-11/BT-62)                  Steuervertretung Beispiel GmbH
-Umsatzsteuer-ID (/BG-11/BT-63)       DE111222333
-Adresszeile 1 (/BG-11/BG-12/BT-64)   Vertretungsweg 2
-Ort (/BG-11/BG-12/BT-66)             Beispielstadt
-PLZ (/BG-11/BG-12/BT-67)             10117
-Ländercode (/BG-11/BG-12/BT-69)      DE

@@ -18,6 +18,7 @@ Invoice RE-2026-0316
 Invoice number      RE-2026-0316
 Invoice issue date  2026-06-08
 Payment due date    2026-07-08
+Customer VAT ID     DE987654321
 VAT ID              ATU12345678
 
 Invoice lines
@@ -51,6 +52,9 @@ Document totals
                                                 ====================================================
                                                 Amount due for payment                  1,963.50 EUR
 
+Seller tax representative  Steuervertretung Beispiel GmbH · Vertretungsweg 2 · 10117 Beispielstadt ·
+                           Germany · VAT ID DE111222333
+
 Payment instructions
 --------------------
 Payment terms                        Payable within 30 days without deduction.
@@ -58,29 +62,3 @@ Payment means                        Bank card
 Payment means text                   Payment by company card at delivery
 Payment card primary account number  ******1234
 Payment card holder name             Muster AG
-
-Further details
----------------
-Document type  380 = Invoice
-Unit           C62 = one
-Unit           H87 = piece
-Payment means  48 = Bank card
-VAT category   S = Standard rate
-Country        AT = Austria
-Country        DE = Germany
-
-Invoice currency code (/BT-5)             EUR
-Specification identifier (/BG-2/BT-24)    urn:cen.eu:en16931:2017
-Buyer VAT identifier (/BG-7/BT-48)        DE987654321
-Seller tax representative name (/BG-11/BT-62)
-                                          Steuervertretung Beispiel GmbH
-Seller tax representative VAT identifier (/BG-11/BT-63)
-                                          DE111222333
-Tax representative address line 1 (/BG-11/BG-12/BT-64)
-                                          Vertretungsweg 2
-Tax representative city (/BG-11/BG-12/BT-66)
-                                          Beispielstadt
-Tax representative post code (/BG-11/BG-12/BT-67)
-                                          10117
-Tax representative country code (/BG-11/BG-12/BT-69)
-                                          DE

@@ -26,10 +26,15 @@ import java.util.Objects;
  *                      reaches, in points, which the information block starts below
  * @param paymentCode   whether the payment block carries the EPC QR code of a credit
  *                      transfer the document states
+ * @param furtherDetails whether the letter closes with every code whose name it wrote and
+ *                      every value it has no place for, or leaves out what {@link Omission}
+ *                      lists
+ * @param codes         whether a code is written beside the name the letter prints for it
  */
 record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
                      SellerDetails sellerDetails, Information information,
-                     float printedHead, boolean paymentCode) {
+                     float printedHead, boolean paymentCode, boolean furtherDetails,
+                     boolean codes) {
 
     /**
      * The deepest printed head a template may declare, in points.
@@ -144,9 +149,8 @@ record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
         FOOTER("footer"),
 
         /**
-         * Nowhere of their own: the letterhead already prints them, so they stand under
-         * the closing heading with everything else the letter has no place for. Nothing is
-         * dropped either way.
+         * Not in the foot, because the letterhead already prints them: they stand behind
+         * the payment block, under a heading of their own. Nothing is dropped either way.
          */
         DETAILS("details");
 
@@ -195,14 +199,14 @@ record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
 
     /**
      * Returns the letter a template said nothing about: form B, no marks, the reference
-     * line, the seller's details along the foot, and the code of a credit transfer in the
-     * payment block.
+     * line, the seller's details along the foot, the code of a credit transfer in the
+     * payment block, no further details and no codes.
      *
      * @return the defaults
      */
     static LetterOptions defaults() {
         return new LetterOptions(Window.DIN_5008_B, false, false, SellerDetails.FOOTER,
-                Information.LINE, 0f, true);
+                Information.LINE, 0f, true, false, false);
     }
 
     /**
@@ -214,6 +218,28 @@ record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
      */
     LetterOptions withPaymentCode(boolean value) {
         return new LetterOptions(window, foldMarks, holeMark, sellerDetails, information,
-                printedHead, value);
+                printedHead, value, furtherDetails, codes);
+    }
+
+    /**
+     * Returns these options with the closing section turned on or off, for the same reason.
+     *
+     * @param value whether the letter closes with everything it has no place for
+     * @return the options
+     */
+    LetterOptions withFurtherDetails(boolean value) {
+        return new LetterOptions(window, foldMarks, holeMark, sellerDetails, information,
+                printedHead, paymentCode, value, codes);
+    }
+
+    /**
+     * Returns these options with the codes beside the names turned on or off.
+     *
+     * @param value whether a code is written beside its name
+     * @return the options
+     */
+    LetterOptions withCodes(boolean value) {
+        return new LetterOptions(window, foldMarks, holeMark, sellerDetails, information,
+                printedHead, paymentCode, furtherDetails, value);
     }
 }

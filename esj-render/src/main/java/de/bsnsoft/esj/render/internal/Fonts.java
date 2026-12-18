@@ -141,6 +141,15 @@ final class Fonts {
         return bold;
     }
 
+    /**
+     * Has both faces set the marked part of a text aside ({@link Aside}). A face that was not
+     * asked writes the marks as it writes every character without a glyph.
+     */
+    void withAsides() {
+        regular.asides = true;
+        bold.asides = true;
+    }
+
     private static byte[] bytes(String resource) {
         try (InputStream in = Fonts.class.getResourceAsStream(resource)) {
             if (in == null) {
@@ -159,6 +168,9 @@ final class Fonts {
         private final CmapLookup cmap;
         private final Map<Integer, Boolean> glyphs = new HashMap<>();
         private final Map<String, Float> widths = new HashMap<>();
+
+        /** Whether the marks of {@link Aside} are marks to this face. */
+        private boolean asides;
 
         private Face(PDType0Font font, CmapLookup cmap) {
             this.font = font;
@@ -249,6 +261,13 @@ final class Fonts {
          * @throws RenderException if the text cannot be measured with this face
          */
         float width(String text, float size) {
+            if (asides && Aside.in(text)) {
+                float width = 0f;
+                for (Aside.Part part : Aside.parts(text)) {
+                    width += width(part.text(), part.aside() ? size * Aside.SCALE : size);
+                }
+                return width;
+            }
             Float known = widths.get(text);
             if (known == null) {
                 // A line feed is the one character a showable text keeps without a glyph,
@@ -271,8 +290,14 @@ final class Fonts {
             }
         }
 
+        /** Tells whether a line of this face carries a part that is set aside. */
+        boolean aside(String line) {
+            return asides && Aside.in(line);
+        }
+
         private boolean has(int codePoint) {
-            return glyphs.computeIfAbsent(codePoint, point -> cmap.getGlyphId(point) != 0);
+            return asides && Aside.mark(codePoint) || glyphs.computeIfAbsent(codePoint,
+                    point -> cmap.getGlyphId(point) != 0);
         }
     }
 }

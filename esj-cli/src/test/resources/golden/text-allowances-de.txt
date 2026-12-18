@@ -15,10 +15,11 @@ Deutschland
 Rechnung RE-2026-0211
 =====================
 
-Rechnungsnummer   RE-2026-0211
-Rechnungsdatum    12.05.2026
-Fälligkeitsdatum  11.06.2026
-USt-IdNr.         DE123456789
+Rechnungsnummer       RE-2026-0211
+Rechnungsdatum        12.05.2026
+Fälligkeitsdatum      11.06.2026
+USt-IdNr. des Kunden  DE987654321
+USt-IdNr.             DE123456789
 
 Rechnungspositionen
 -------------------
@@ -62,15 +63,3 @@ Zahlungsanweisungen
 Zahlungsbedingungen  Payable within 30 days without deduction.
 Zahlungsart          SEPA-Überweisung
 IBAN                 DE89 3704 0044 0532 0130 00
-
-Weitere Angaben
----------------
-Dokumentenart          380 = Rechnung
-Einheit                H87 = Stück
-Zahlungsart            58 = SEPA-Überweisung
-Umsatzsteuerkategorie  S = Regelsteuersatz
-Land                   DE = Deutschland
-
-Währung (/BT-5)                      EUR
-Spezifikationskennung (/BG-2/BT-24)  urn:cen.eu:en16931:2017
-Umsatzsteuer-ID (/BG-7/BT-48)        DE987654321

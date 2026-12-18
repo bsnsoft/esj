@@ -14,12 +14,43 @@ named here under *Format*.
   not a certificate. `RenderOptions.withHybrid(true)` says that the pages go into a hybrid
   invoice, `withMark(InvoiceMark)` and the template member `"mark"` (`framed`, `plain`, `none`)
   choose how it is drawn, and `RenderTemplate.mark()` gives what a template asks for. A
-  rendering whose caller does not say `withHybrid(true)` is byte for byte the one of 1.1.0
+  rendering whose caller does not say `withHybrid(true)` never carries it
   ([`docs/letter-layout.md`](docs/letter-layout.md#the-mark-of-a-hybrid-invoice)).
 - `esj render --mark=<framed|plain|none>`, which wins over the template.
+- `PdfRenderer.renderWithReport(document, options)` returns the pages and, as
+  `Rendering.notPrinted()`, every value of the document that is not on them, with its semantic
+  path and a reason. `esj render` and `esj view --text` name these terms in one line on the error
+  stream.
+- `"furtherDetails": "all"` in the `letter` of a template, `RenderOptions.withFurtherDetails(…)`
+  and `--details=<none|all>` of `esj render` and `esj view`: the section *Further details* of the
+  letter, which is no longer there by default (see *Changed*).
+- `"codes": "shown"` in the `letter` of a template, and `RenderOptions.withCodes(…)`: the letter
+  writes each code small beside its name, `Invoice (380)`, under the unit and the VAT rate in a
+  table. `examples/templates/letter-codes.json` is the example.
+- The answer of the `render` tool of `esj serve` and `esj mcp` has a member `notes`: what the run
+  had to say about its work, such as the terms that are not on the pages or why a mark was left
+  out. The tool takes `details`.
 
 ### Changed
 
+- **The letter layout, and the text of `--text`, no longer close with *Further details* by
+  default.** Most of what stood there has a place of its own now: the references BT-8 and BT-15 to
+  BT-19 and the buyer's VAT identifier BT-48 at the head of the letter, the delivery address of
+  BG-15 above the lines, the tax representative of BG-11 under the totals, the claims of BG-DEX-09
+  among them, the payee of BG-10 in the payment block, the supporting documents of BG-24 as a
+  list of attachments, and four or more preceding invoices under the title. What is left out is a
+  closed list: the codes the letter writes by name, the repetition of a currency and of a price
+  base quantity of one, the technical terms BT-23, BT-24 and BT-49, and the buyer's own
+  registration and contact (BT-47, BT-56 to BT-58). A value on neither side is still printed.
+  `--details all` or the template bring everything back. The generic layout, the HTML page and the
+  validation report are unchanged
+  ([`docs/letter-layout.md`](docs/letter-layout.md#what-the-letter-leaves-out)).
+- The letter writes the two dates of a period as one field, *Service period* or
+  *Leistungszeitraum*, for the invoice, its lines and their sub lines.
+- The VAT point BT-8 stands in the letter by the name of its event, not as a code.
+- The reference line takes one column more where that spares its last field a row of its own.
+- With `"sellerDetails": "details"`, or where the foot of the first page has no room for them, the
+  seller's details stand under the seller's heading behind the payment block.
 - A hybrid PDF from `esj render --embed cii`, and from the `render` tool of `esj serve` and
   `esj mcp` with `embed=cii`, carries that mark, in a frame, unless `--mark none` or the template
   leaves it out. The run weighs the document first with the structural layers and the native
@@ -29,6 +60,10 @@ named here under *Format*.
 
 ### Fixed
 
+- A VAT exemption reason longer than its column ran over its own label and out of the block of
+  totals in the letter. It now wraps inside the block.
+- A long invoice number in the page footer ran into the count of the pages where the margins leave
+  the text little width. The footer shortens the number; the title carries it whole.
 - `esj embed` and `esj render --embed cii` ended with exit code 7 for every PDF that holds a
   JPEG, a letterhead or a logo in that format included, and for every PDF whose pages and images
   decode to more than `--max-pdf-bytes`. Writing the invoice into a file copies its streams and

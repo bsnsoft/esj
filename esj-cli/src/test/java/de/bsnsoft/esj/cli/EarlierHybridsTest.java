@@ -140,7 +140,7 @@ class EarlierHybridsTest {
         Cli.Run embed = Cli.run("embed", pages.toString(), invoice,
                 "--out", embedded.toString());
         Cli.Run render = Cli.run("render", invoice, "--embed", "cii",
-                "--out", rendered.toString());
+                "--details", "all", "--out", rendered.toString());
 
         for (Cli.Run run : List.of(embed, render)) {
             assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());

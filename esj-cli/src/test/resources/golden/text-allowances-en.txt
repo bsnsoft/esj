@@ -18,6 +18,7 @@ Invoice RE-2026-0211
 Invoice number      RE-2026-0211
 Invoice issue date  2026-05-12
 Payment due date    2026-06-11
+Customer VAT ID     DE987654321
 VAT ID              DE123456789
 
 Invoice lines
@@ -62,15 +63,3 @@ Payment instructions
 Payment terms  Payable within 30 days without deduction.
 Payment means  SEPA credit transfer
 IBAN           DE89 3704 0044 0532 0130 00
-
-Further details
----------------
-Document type  380 = Invoice
-Unit           H87 = piece
-Payment means  58 = SEPA credit transfer
-VAT category   S = Standard rate
-Country        DE = Germany
-
-Invoice currency code (/BT-5)           EUR
-Specification identifier (/BG-2/BT-24)  urn:cen.eu:en16931:2017
-Buyer VAT identifier (/BG-7/BT-48)      DE987654321

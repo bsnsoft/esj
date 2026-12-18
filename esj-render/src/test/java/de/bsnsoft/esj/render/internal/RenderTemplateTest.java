@@ -488,7 +488,7 @@ class RenderTemplateTest {
                 "the layout of the example letter");
         assertEquals(new LetterOptions(LetterOptions.Window.DIN_5008_B, true, true,
                         LetterOptions.SellerDetails.FOOTER,
-                        LetterOptions.Information.LINE, 0f, true),
+                        LetterOptions.Information.LINE, 0f, true, false, false),
                 template.letter(),
                 "with its marks, its reference line, its foot and its payment code");
     }

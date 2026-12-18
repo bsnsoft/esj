@@ -865,13 +865,25 @@ The HTML rendering is the document written as the XR representation and handed t
 `xrechnung-html.xsl` of the KoSIT visualization. Its report is `XrExporter`'s, and the `extensions`
 subtree never reaches it. The PDF is PDF/A-3b, drawn with PDFBox in one of two layouts.
 `Layout.LETTER` is a business letter and the default (`RenderOptions.DEFAULT_LAYOUT`);
-`Layout.GENERIC` has the shape of the semantic model. `withTemplate(…)` brings a letterhead, a
-logo, colours, fonts, margins, places for extension terms and a layout, which `withLayout(…)`
-overrules ([`templates.md`](templates.md)). `withPaymentCode(…)` decides the EPC QR code of the
-letter. `withMaxPages(int)` (2 000) and `withMaxHtmlBytes(long)` (1 GiB of UTF-8, counted while
-written) throw `EsjLimitException`. Two runs give the same bytes. An edition the registry does not
-describe is refused with `IllegalArgumentException`. [`rendering.md`](rendering.md) is what each
-shows.
+`Layout.GENERIC` has the shape of the semantic model. `withTemplate(…)` brings a letterhead, a logo,
+colours, fonts, margins, places for extension terms and a layout, which `withLayout(…)` overrules
+([`templates.md`](templates.md)). `withPaymentCode(…)` decides the EPC QR code of the letter,
+`withCodes(…)` whether a code stands beside its name. `withMaxPages(int)` (2 000) and
+`withMaxHtmlBytes(long)` (1 GiB of UTF-8, counted while written) throw `EsjLimitException`. Two runs
+give the same bytes. An edition the registry does not describe is refused with
+`IllegalArgumentException`. [`rendering.md`](rendering.md) is what each shows.
+
+**The letter leaves out a closed list of terms** that say nothing about the sale, such as the
+specification identifier BT-24 ([the list](letter-layout.md#what-the-letter-leaves-out)).
+`withFurtherDetails(FurtherDetails.ALL)` prints them. `renderWithReport` tells you which values of
+this document are not on the pages, with the path and the reason of each:
+
+```java
+Rendering letter = pdf.renderWithReport(document, RenderOptions.defaults());
+for (NotPrinted value : letter.notPrinted()) {
+    System.out.println(value.path() + " " + value.reason());
+}
+```
 
 `withHybrid(true)` says that the pages go into a hybrid invoice, and the first one then carries the
 mark *EN 16931:2017 via ESJ* beside its title. `withMark(InvoiceMark)` chooses between `FRAMED`,

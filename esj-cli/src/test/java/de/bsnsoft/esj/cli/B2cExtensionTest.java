@@ -220,14 +220,18 @@ class B2cExtensionTest {
                 "the hybrid invoice is the same file");
     }
 
-    /** {@code render --embed cii} is the same write, and says the same line. */
+    /**
+     * {@code render --embed cii} is the same write, and says the same line after the one about
+     * what is not on the pages.
+     */
     @Test
     void namesTheTermsLeftBehindByDesignWhenItRendersTheHybrid() {
         Cli.Run run = Cli.run("render", example(), "--extension", "b2c", "--embed", "cii",
                 "--out", directory.resolve("hybrid.pdf").toString());
 
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
-        assertEquals(STAYED, run.err());
+        assertEquals("info: 1 value is not on the pages: BT-24 (--details all prints it)\n"
+                + STAYED, run.err());
     }
 
     /** Writes the report of the example in one language and returns it. */

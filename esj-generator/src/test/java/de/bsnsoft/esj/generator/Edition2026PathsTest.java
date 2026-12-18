@@ -112,6 +112,9 @@ class Edition2026PathsTest {
      *   <li>The list itself and the build that leaves its paths out.</li>
      *   <li>The machinery, which loads whatever registries are present and carries no fact
      *       of the model.</li>
+     *   <li>The letter layout, which says by identifier where on the page a term stands. The
+     *       terms the edition adds are in the same lists as the others; without the registry
+     *       no document carries one, and the layout finds nothing to place.</li>
      *   <li>Prose. Writing down an identifier, a count or a grammar is not publishing a
      *       register built from the edition, which is what the open question is about. The
      *       attribution file belongs here for the same reason: it states this project's
@@ -125,6 +128,7 @@ class Edition2026PathsTest {
             "bin/without-edition-2026.sh",
             "esj-core/src/main/java/de/bsnsoft/esj/Esj.java",
             "esj-cli/src/main/java/de/bsnsoft/esj/cli/Editions.java",
+            "esj-render/src/main/java/de/bsnsoft/esj/render/internal/LetterLayout.java",
             "esj-typed/src/main/java/de/bsnsoft/esj/typed/package-info.java",
             "NOTICE",
             "README.md",

@@ -191,6 +191,15 @@ as structured data. It is your statement about the file, not a certificate
 esj render invoice.esj.json --template letterhead.json --embed cii --mark none --out invoice.pdf
 ```
 
+**Does the letter show everything the invoice says?** Everything except a short closed list:
+technical entries such as the specification identifier BT-24, and the contact at the buyer. No
+particular German VAT law asks for is on it. `esj render` names the ones this invoice carries on the
+error stream, and `--details all` prints them
+([the list](letter-layout.md#what-the-letter-leaves-out)).
+```sh
+esj render invoice.esj.json --details all --out invoice.pdf
+```
+
 **How does a GiroCode get onto the invoice?**
 ```sh
 esj render invoice.esj.json --out invoice.pdf   # the letter layout puts it in the payment block, where the invoice states a credit transfer

@@ -62,13 +62,5 @@ Remittance information  RE-2026-0731
 
 Further details
 ---------------
-Document type  380 = Invoice
-Unit           H87 = piece
-Payment means  58 = SEPA credit transfer
-VAT category   S = Standard rate
-Country        DE = Germany
-
-Invoice currency code (/BT-5)             EUR
 Displayed invoice gross total (B2C) (/BT-B2C-010)
                                           153.47
-Specification identifier (/BG-2/BT-24)    urn:cen.eu:en16931:2017

@@ -218,6 +218,11 @@ final class Tools {
                 Param.choice("embed", "cii writes the invoice into the PDF as Factur-X /"
                         + " ZUGFeRD, so that the file is a hybrid invoice.", "none", "none",
                         "cii"),
+                new Param("details", Type.STRING, "Whether the letter closes with every value"
+                        + " it has no place for and every code it writes by name (all), or"
+                        + " leaves out a short list of terms, which the notes of the answer"
+                        + " name (none). Without it the template decides, and otherwise none.",
+                        List.of("none", "all"), Optional.empty(), false),
                 LANG));
         if (!templates.isEmpty()) {
             render.add(new Param("template", Type.STRING, "A branded template of this server:"
@@ -320,6 +325,8 @@ final class Tools {
                     if ("cii".equals(arguments.string("embed"))) {
                         command.addAll(List.of("--embed", "cii"));
                     }
+                    arguments.optional("details").ifPresent(value ->
+                            command.addAll(List.of("--details", value)));
                     Optional<String> template = arguments.optional("template");
                     if (template.isPresent() && templates.isPresent()) {
                         command.addAll(List.of("--template",

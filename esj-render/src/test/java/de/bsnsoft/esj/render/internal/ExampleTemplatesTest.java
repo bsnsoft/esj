@@ -38,7 +38,7 @@ class ExampleTemplatesTest {
     /** Every file the examples directory carries, and nothing else. */
     private static final List<String> FILES = List.of(
             "README.md", "band-first.png", "band-following.png", "gross.json", "image.json",
-            "letter.json", "letterhead.json", "letterhead.pdf", "mark.png");
+            "letter-codes.json", "letter.json", "letterhead.json", "letterhead.pdf", "mark.png");
 
     @Test
     void theLetterheadIsTheOneThisProjectDraws() {

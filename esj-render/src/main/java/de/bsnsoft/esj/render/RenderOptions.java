@@ -15,8 +15,8 @@ import java.util.Optional;
  * is measured in what it is written as.
  *
  * <p>The {@link Layout} is the one switch that moves values on the page, and it has two
- * settings, both of which show every term occurrence of the document: the letter layout,
- * which is the default, and the registry-driven generic layout. It is left empty here where
+ * settings: the letter layout, which is the default, and the registry-driven generic layout,
+ * which shows every term occurrence of the document. It is left empty here where
  * the caller did not choose, so that a {@link RenderTemplate} may choose instead and an
  * explicit choice of the caller still wins over the template; where neither chooses,
  * {@link #DEFAULT_LAYOUT} does. The HTML rendering is the layout of the KoSIT XRechnung
@@ -27,6 +27,12 @@ import java.util.Optional;
  * credit transfer the document states, and a caller that wants none says so here. It is
  * {@link PaymentCode#TEMPLATE} where the caller did not decide, and a template may then
  * decide instead. The generic layout draws no code whatever any of them says.
+ *
+ * <p>{@link FurtherDetails} and {@link Codes} say what the letter prints beyond its places:
+ * by default no closing section, and the names of codes without the codes. What a letter
+ * leaves out is a closed list of terms, and
+ * {@link PdfRenderer#renderWithReport(de.bsnsoft.esj.SemanticDocument, RenderOptions)} names
+ * the ones a document carries.
  *
  * <p>The {@link InvoiceMark} is a statement about the file the pages end up in, and both
  * layouts draw it only where {@link #hybrid()} says that the pages go into a hybrid
@@ -55,7 +61,7 @@ public final class RenderOptions {
 
     private static final RenderOptions DEFAULTS = new RenderOptions(RenderLanguage.GERMAN,
             PageSize.A4, null, 2_000, null, PaymentCode.TEMPLATE, GIB, InvoiceMark.TEMPLATE,
-            false);
+            false, FurtherDetails.TEMPLATE, Codes.TEMPLATE);
 
     private final RenderLanguage language;
     private final PageSize pageSize;
@@ -66,10 +72,13 @@ public final class RenderOptions {
     private final long maxHtmlBytes;
     private final InvoiceMark mark;
     private final boolean hybrid;
+    private final FurtherDetails furtherDetails;
+    private final Codes codes;
 
     private RenderOptions(RenderLanguage language, PageSize pageSize, RenderTemplate template,
                           int maxPages, Layout layout, PaymentCode paymentCode,
-                          long maxHtmlBytes, InvoiceMark mark, boolean hybrid) {
+                          long maxHtmlBytes, InvoiceMark mark, boolean hybrid,
+                          FurtherDetails furtherDetails, Codes codes) {
         this.language = language;
         this.pageSize = pageSize;
         this.template = template;
@@ -79,6 +88,8 @@ public final class RenderOptions {
         this.maxHtmlBytes = maxHtmlBytes;
         this.mark = mark;
         this.hybrid = hybrid;
+        this.furtherDetails = furtherDetails;
+        this.codes = codes;
     }
 
     /**
@@ -167,6 +178,24 @@ public final class RenderOptions {
     }
 
     /**
+     * Returns what the letter layout does with the values it has no place of its own for.
+     *
+     * @return the choice, {@link FurtherDetails#TEMPLATE} by default
+     */
+    public FurtherDetails furtherDetails() {
+        return furtherDetails;
+    }
+
+    /**
+     * Returns whether the letter layout writes a code beside the name it prints for it.
+     *
+     * @return the choice, {@link Codes#TEMPLATE} by default
+     */
+    public Codes codes() {
+        return codes;
+    }
+
+    /**
      * Returns how many bytes an HTML rendering may have, in UTF-8, before it is refused.
      *
      * @return the bound, one gibibyte by default
@@ -202,7 +231,8 @@ public final class RenderOptions {
      */
     public RenderOptions withLanguage(RenderLanguage value) {
         return new RenderOptions(Objects.requireNonNull(value, "language"), pageSize,
-                template, maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid);
+                template, maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
     }
 
     /**
@@ -214,7 +244,8 @@ public final class RenderOptions {
      */
     public RenderOptions withPageSize(PageSize value) {
         return new RenderOptions(language, Objects.requireNonNull(value, "pageSize"),
-                template, maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid);
+                template, maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
     }
 
     /**
@@ -226,7 +257,8 @@ public final class RenderOptions {
      */
     public RenderOptions withTemplate(RenderTemplate value) {
         return new RenderOptions(language, pageSize, Objects.requireNonNull(value, "template"),
-                maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid);
+                maxPages, layout, paymentCode, maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
     }
 
     /**
@@ -242,7 +274,8 @@ public final class RenderOptions {
                     "a rendering has at least one page, and maxPages is " + value);
         }
         return new RenderOptions(language, pageSize, template, value, layout, paymentCode,
-                maxHtmlBytes, mark, hybrid);
+                maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
     }
 
     /**
@@ -254,7 +287,8 @@ public final class RenderOptions {
      */
     public RenderOptions withLayout(Layout value) {
         return new RenderOptions(language, pageSize, template, maxPages,
-                Objects.requireNonNull(value, "layout"), paymentCode, maxHtmlBytes, mark, hybrid);
+                Objects.requireNonNull(value, "layout"), paymentCode, maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
     }
 
     /**
@@ -270,7 +304,40 @@ public final class RenderOptions {
      */
     public RenderOptions withPaymentCode(PaymentCode value) {
         return new RenderOptions(language, pageSize, template, maxPages, layout,
-                Objects.requireNonNull(value, "paymentCode"), maxHtmlBytes, mark, hybrid);
+                Objects.requireNonNull(value, "paymentCode"), maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
+    }
+
+    /**
+     * Returns these options with the section <i>Further details</i> of the letter printed,
+     * left out, or left to the template.
+     *
+     * <p>It is a decision of the letter layout. The generic layout prints every value of the
+     * document whatever this says. What the letter leaves out is in
+     * {@link Rendering#notPrinted()}.
+     *
+     * @param value the choice
+     * @return the options
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    public RenderOptions withFurtherDetails(FurtherDetails value) {
+        return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
+                maxHtmlBytes, mark, hybrid, Objects.requireNonNull(value, "furtherDetails"),
+                codes);
+    }
+
+    /**
+     * Returns these options with the codes of the document written beside the names the
+     * letter layout prints for them, left out, or left to the template.
+     *
+     * @param value the choice
+     * @return the options
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    public RenderOptions withCodes(Codes value) {
+        return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
+                maxHtmlBytes, mark, hybrid, furtherDetails,
+                Objects.requireNonNull(value, "codes"));
     }
 
     /**
@@ -291,7 +358,7 @@ public final class RenderOptions {
                     "an HTML rendering has at least one byte, and maxHtmlBytes is " + value);
         }
         return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
-                value, mark, hybrid);
+                value, mark, hybrid, furtherDetails, codes);
     }
 
     /**
@@ -306,7 +373,8 @@ public final class RenderOptions {
      */
     public RenderOptions withMark(InvoiceMark value) {
         return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
-                maxHtmlBytes, Objects.requireNonNull(value, "mark"), hybrid);
+                maxHtmlBytes, Objects.requireNonNull(value, "mark"), hybrid, furtherDetails,
+                codes);
     }
 
     /**
@@ -329,7 +397,7 @@ public final class RenderOptions {
      */
     public RenderOptions withHybrid(boolean value) {
         return new RenderOptions(language, pageSize, template, maxPages, layout, paymentCode,
-                maxHtmlBytes, mark, value);
+                maxHtmlBytes, mark, value, furtherDetails, codes);
     }
 
     /**
@@ -350,7 +418,9 @@ public final class RenderOptions {
                 && paymentCode == that.paymentCode
                 && maxHtmlBytes == that.maxHtmlBytes
                 && mark == that.mark
-                && hybrid == that.hybrid;
+                && hybrid == that.hybrid
+                && furtherDetails == that.furtherDetails
+                && codes == that.codes;
     }
 
     /**
@@ -361,7 +431,8 @@ public final class RenderOptions {
     @Override
     public int hashCode() {
         return Objects.hash(language, pageSize, template, maxPages, layout, paymentCode,
-                maxHtmlBytes, mark, hybrid);
+                maxHtmlBytes, mark, hybrid,
+                furtherDetails, codes);
     }
 
     /**
@@ -375,6 +446,7 @@ public final class RenderOptions {
                 + ", template=" + (template == null ? "none" : template.name())
                 + ", maxPages=" + maxPages + ", layout=" + (layout == null ? "none" : layout)
                 + ", paymentCode=" + paymentCode + ", maxHtmlBytes=" + maxHtmlBytes
-                + ", mark=" + mark + ", hybrid=" + hybrid + "]";
+                + ", mark=" + mark + ", hybrid=" + hybrid
+                + ", furtherDetails=" + furtherDetails + ", codes=" + codes + "]";
     }
 }

@@ -984,6 +984,7 @@ one.
 | `--layout generic\|letter` | the page layout of the PDF ([`rendering.md`](rendering.md#two-layouts)); without it the template decides, and where it says nothing, or there is none, the PDF is the letter. PDF only |
 | `--template <file>` | a branded template: letterhead, logo, colours, fonts, margins, and the places it gives to terms of a model extension ([`templates.md`](templates.md)). PDF only |
 | `--no-payment-code` | leave out the EPC QR code the letter layout draws where the invoice states a credit transfer ([`letter-layout.md`](letter-layout.md#the-payment-code)). Letter layout only |
+| `--details none\|all` | whether the letter, or the text of `--text`, closes with *Further details*. `none` leaves out a closed list of terms ([the list](letter-layout.md#what-the-letter-leaves-out)) and names the ones this document carries on the error stream; `all` prints every value and every code the letter writes by name. Without it the template decides, and where it says nothing it is `none` |
 | `--mark framed\|plain\|none` | with `--embed cii`, how the first page says that the PDF carries the invoice: *EN 16931:2017 via ESJ* beside the title, in a frame, without one, or not at all ([below](#the-mark-of-a-hybrid-invoice)). Without it the template decides, and where it says nothing the mark is framed |
 | `--embed cii` | attach the invoice to the PDF as a cross industry invoice, so that one command writes the hybrid file ([`embed`](#embed)). PDF only |
 | `--verapdf <path>` | with `--embed cii`, validate the rendering with a veraPDF of your own before writing into it ([below](#validating-the-pdfa-claim)) |
@@ -991,6 +992,7 @@ one.
 
 ```console
 $ esj render examples/standard-invoice.esj.json --out invoice.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
 $ echo $?
 0
 ```
@@ -1049,6 +1051,7 @@ check by any body. `--mark` wins over the `"mark"` of a template, and
 
 ```console
 $ esj render examples/standard-invoice.esj.json --embed cii --mark plain --out hybrid.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
 $ echo $?
 0
 ```
@@ -1062,6 +1065,7 @@ drawn, embedded and written as before, the exit code stays, and one line names t
 ```console
 $ esj render examples/invalid/arithmetic-mismatch.esj.json --embed cii --out hybrid.pdf
 warning: the mark of a hybrid invoice was left out, because the document has fatal findings: BR-48, BR-CO-16, BR-CO-25, BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are
+info: 1 value is not on the pages: BT-24 (--details all prints it)
 $ echo $?
 0
 ```
@@ -1075,9 +1079,9 @@ says so, checks nothing. Without `--embed` there is no mark, and `--mark` is tol
 `--text` writes the letter without its paper, top to bottom. First come the seller, the buyer, the
 title with the number, the dates and the references. Then come the lines as a table (number, item
 with its wrapped description, quantity and unit, unit price, VAT rate, net amount), the allowances
-and charges, the totals, the payment details and the notes. Last come the further details, with
-every value no block has a place for. The facts, names and number formats are the letter's, in the
-language of `--lang`.
+and charges, the totals, the payment details, the notes and the attachments. What the letter leaves
+out, the text leaves out too, and `--details all` adds it at the end. The facts, names and number
+formats are the letter's, in the language of `--lang`.
 
 ```console
 $ esj render examples/standard-invoice.esj.json --text --lang en --width 80 --out -
@@ -1127,6 +1131,7 @@ embeds.
 
 ```console
 $ esj render examples/standard-invoice.esj.json --out pages.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
 $ esj embed pages.pdf examples/standard-invoice.esj.json --out invoice.pdf
 $ esj validate invoice.pdf
 ...
@@ -1158,6 +1163,7 @@ the directory and the entries that offer it under *Open with*.
 | `--lang de\|en` | language of the page, the letter, the KoSIT rendering and the report. Default: German where `LC_ALL`, `LC_MESSAGES` or `LANG` (on Windows the user's locale) says so, English otherwise |
 | `--template <file>` | the letter on a branded template, as under `render` |
 | `--no-payment-code` | the letter without the EPC QR code, as under `render` |
+| `--details none\|all` | the letter, and the text of `--text`, without or with every value it has no place for, as under `render` |
 | `--out <dir>` | write into this directory and open nothing. Default: a new directory below `esj-view` in the downloads on Linux, in the temporary directory elsewhere |
 | `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the state, the files, the message and the validation |
 | `--pack`, `--packs` | with `--report`, as for `validate` |

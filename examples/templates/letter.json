@@ -19,6 +19,8 @@
     "foldMarks": true,
     "holeMark": true,
     "sellerDetails": "footer",
-    "paymentCode": true
+    "paymentCode": true,
+    "furtherDetails": "none",
+    "codes": "hidden"
   }
 }

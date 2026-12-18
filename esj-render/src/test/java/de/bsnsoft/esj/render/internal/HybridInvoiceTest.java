@@ -21,6 +21,7 @@ import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PdfRenderer;
 import de.bsnsoft.esj.render.RenderOptions;
+import de.bsnsoft.esj.render.RenderTemplate;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -191,6 +192,21 @@ class HybridInvoiceTest {
     }
 
     /**
+     * A letterhead and a logo that are JPEG files stay an archival file too: the pages carry
+     * the JPEG data as it is, and the container copies it without decoding it.
+     */
+    @Test
+    void aPageOnAJpegLetterheadIsStillAnArchivalHybrid() {
+        SemanticDocument document = Corpus.example("standard-invoice");
+
+        byte[] hybrid = embedded(document, RenderOptions.defaults().withHybrid(true)
+                .withTemplate(RenderTemplate.read(Templates.artwork().resolve("jpeg.json"))));
+
+        assertPdfa("an invoice on a JPEG letterhead", hybrid);
+        assertReadsBack("an invoice on a JPEG letterhead", document, hybrid);
+    }
+
+    /**
      * The file this project writes over the generic rendering of the standard example,
      * byte for byte. The digest is the golden: the rendering and the embedding are each a
      * function of the document, so the file is.
@@ -303,13 +319,17 @@ class HybridInvoiceTest {
      * EN 16931 invoice, and the same three lines cover both.
      */
     private static byte[] embedded(SemanticDocument document) {
+        return embedded(document, RenderOptions.defaults().withHybrid(true));
+    }
+
+    /** Does the same with a rendering of other options. */
+    private static byte[] embedded(SemanticDocument document, RenderOptions options) {
         FacturXProfile profile = FacturXProfile.ofSpecificationIdentifier(
                         document.value(SemanticPath.of("/BG-2/BT-24"))
                                 .map(SemanticValue::content).orElse(null))
                 .orElseThrow(() -> new IllegalStateException(
                         "the document names no profile in BT-24"));
-        byte[] pages = new PdfRenderer().render(document,
-                RenderOptions.defaults().withHybrid(true));
+        byte[] pages = new PdfRenderer().render(document, options);
         return FacturX.embed(pages, document, EmbedOptions.defaults().withProfile(profile));
     }
 

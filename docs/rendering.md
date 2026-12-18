@@ -50,9 +50,9 @@ consumers belong to a model extension and to a renderer you asked for them
 
 The `extensions` subtree holds data that belongs to no business term. It has no place in the
 XR representation and therefore none in the HTML rendering. `HtmlRenderer.renderWithReport`
-names it in an `ExportReport`, with everything else that did not reach the stylesheet. A PDF
-names the owner of every extension subtree at the end and says that it does not print the data
-below it.
+names it in an `ExportReport`, with everything else that did not reach the stylesheet. The generic
+PDF, and a letter with further details, name the owner of every extension subtree at the end and
+say that they do not print the data below it.
 
 ## What the HTML rendering shows
 
@@ -165,11 +165,11 @@ the generic layout.
 | | `Layout.GENERIC` | `Layout.LETTER` |
 |---|---|---|
 | Shape | the semantic model, section by section | a business letter |
-| Codes | as the document writes them | under their names, each code listed once at the end |
+| Codes | as the document writes them | under their names; the codes beside them or listed at the end where you ask for them |
 | Recipient | in the block of parties | in the address field of a window envelope |
 | Totals | a table | a narrow block against the right edge |
 | Seller | in the block of parties | along the foot of the letter, except BT-31 and BT-32, which stand in the reference line |
-| Every term occurrence on a page | yes | yes |
+| Every term occurrence on a page | yes, always: the complete view of the document | yes, except a closed list of terms that say nothing about the sale ([the list](letter-layout.md#what-the-letter-leaves-out)); `--details all` prints them too |
 
 [`letter-layout.md`](letter-layout.md) is the letter: its blocks, its geometry, the display
 names, the payment code and what a template decides. The rest of this page holds for both, and so
@@ -206,9 +206,15 @@ claims to carry anything.
 
 ### Every value is on a page
 
+This holds for the generic layout and for a letter with `FurtherDetails.ALL`. A letter without
+further details leaves out [a closed list](letter-layout.md#what-the-letter-leaves-out), and
+`PdfRenderer.renderWithReport(document, options)` names every value of the document that is not on
+the pages for that reason.
+
 A test renders every instance of the conformance corpus, every example of the repository and a
 document with a value at each of the 203 value paths of the registry. It extracts the text with
-PDFBox and asks for every value and every supplementary component, in both layouts. The one
+PDFBox and asks for every value and every supplementary component, in both layouts. For the default
+letter it asks for every value the report does not name. The one
 value the PDF does not print is the content of an attachment (BT-125). It prints its file name,
 its media type and its size, so a PDF rendering is *smaller* than the attachment of the invoice
 where the HTML rendering is larger.
@@ -377,12 +383,11 @@ artefact this project publishes.
 
 ## Branded templates
 
-`--template` puts a letterhead under the page, a logo on it, a colour scheme over it, your fonts
-in it and your margins around it. It also gives terms of a model extension the places the
-template declares for them. A template is a JSON file of the shape
-`schema/render-template.schema.json`. It decides what the page looks like, not what it says:
-the same sections in the same order, every value of the document on a page, the figures of
-EN 16931-1 still the net ones, the file still PDF/A-3b and still the same bytes twice.
+`--template` puts a letterhead under the page, a logo on it, a colour scheme over it, your fonts in
+it and your margins around it. It also gives terms of a model extension the places the template
+declares for them. A template is a JSON file of the shape `schema/render-template.schema.json`. It
+decides what the page looks like, not what it says: the same sections in the same order, the figures
+of EN 16931-1 still the net ones, the file still PDF/A-3b and still the same bytes twice.
 
 **The gross layout is one of those places, and only the document opens it.** A column beside a
 net figure or a row among the totals appears where the document carries the extension term the

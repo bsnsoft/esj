@@ -3,6 +3,7 @@ package de.bsnsoft.esj.render.internal;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PaymentCode;
 import de.bsnsoft.esj.render.PdfRenderer;
@@ -167,7 +168,7 @@ class PaymentCodeRenderingTest {
     @Test
     void theSectionAfterThePaymentBlockClearsTheCode() {
         byte[] letter = new PdfRenderer().render(invoice(),
-                RenderOptions.defaults().withLayout(Layout.LETTER));
+                RenderOptions.defaults().withFurtherDetails(FurtherDetails.ALL));
         int page = pageOfTheCode(letter);
         float caption = Float.MAX_VALUE;
         float heading = 0;

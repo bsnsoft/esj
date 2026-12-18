@@ -147,6 +147,8 @@ render-embed-unmarked render --embed cii --out @OUT $EXAMPLES/invalid/arithmetic
 render-template-b2c render --extension b2c --template $EXAMPLES/templates/gross.json --out @OUT $EXAMPLES/b2c-gross.esj.json
 render-layout-generic render --layout generic --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-letter render --template $EXAMPLES/templates/letter.json --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-template-codes render --template $EXAMPLES/templates/letter-codes.json --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-details-all render --details all --out @OUT $EXAMPLES/allowances.esj.json
 render-artwork-jpeg render --template $ARTWORK/jpeg.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-icc render --template $ARTWORK/icc.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-png render --template $ARTWORK/png.json --out @OUT $EXAMPLES/standard-invoice.esj.json

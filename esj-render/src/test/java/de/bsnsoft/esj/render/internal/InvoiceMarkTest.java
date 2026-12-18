@@ -288,6 +288,8 @@ class InvoiceMarkTest {
                                 .withTemplate(template(members)));
 
                         assertStandsFree(pdf, look + " on " + size + " with " + members);
+                        assertEquals(List.of(), Pdf.overprinted(pdf, 1),
+                                look + " on " + size + " with " + members);
                     }
                 }
             }

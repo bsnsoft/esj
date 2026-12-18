@@ -136,14 +136,32 @@ enum Word {
     /** The heading over the supporting documents. */
     SUPPORTING_DOCUMENTS("Supporting documents", "Anlagen und Belege"),
 
+    /** The heading over the list of supporting documents that closes the letter. */
+    ATTACHMENTS("Attachments", "Anlagen"),
+
+    /** The caption over the place the goods were delivered to, where the letter states one. */
+    DELIVERY_ADDRESS("Delivery address", "Lieferanschrift"),
+
+    /** The caption over what of the recipient the address field had no room for. */
+    BUYER_CONTINUED("Buyer, continued", "Käufer, Fortsetzung"),
+
+    /** The caption over preceding invoices the line under the title does not hold. */
+    PRECEDING_LIST("Preceding invoices", "Vorausgegangene Rechnungen"),
+
     /** The heading over everything the layout above has no place of its own for. */
     OTHER_TERMS("Other terms", "Weitere Angaben"),
 
-    /** The closing heading of the letter layout, which does the same work. */
+    /**
+     * The closing heading of the letter layout, which a letter carries where it was asked
+     * for everything, or where the document states a value the letter has no place for.
+     */
     FURTHER_DETAILS("Further details", "Weitere Angaben"),
 
     /** Names the code of the document type where the page shows its name instead. */
     CODE_DOCUMENT_TYPE("Document type", "Dokumentenart"),
+
+    /** Names the event the VAT falls due with, BT-8, beside its name and beside its code. */
+    CODE_VAT_POINT("VAT point", "Entstehung der Umsatzsteuer"),
 
     /** Names a unit code where the page shows the name of the unit instead. */
     CODE_UNIT("Unit", "Einheit"),
@@ -159,6 +177,25 @@ enum Word {
 
     /** What the block beside the address field calls the buyer identifier BT-46. */
     CUSTOMER_NUMBER("Customer number", "Kundennummer"),
+
+    /**
+     * What that block calls the buyer's VAT identifier BT-48, which stands beside the
+     * seller's and must not be taken for it.
+     */
+    CUSTOMER_VAT_IDENTIFIER("Customer VAT ID", "USt-IdNr. des Kunden"),
+
+    /**
+     * What the letter calls an invoicing period, BT-73 and BT-74 as one field and BT-134
+     * with BT-135 under a line. The localization calls the two dates <i>Von</i> and
+     * <i>Bis</i>, which says nothing without the heading they stand under there.
+     */
+    SERVICE_PERIOD("Service period", "Leistungszeitraum"),
+
+    /** Introduces a period that states its first day alone. */
+    PERIOD_FROM("from", "ab"),
+
+    /** Introduces a period that states its last day alone. */
+    PERIOD_UNTIL("until", "bis"),
 
     /** What that block calls the seller's VAT identifier BT-31. */
     VAT_IDENTIFIER("VAT ID", "USt-IdNr."),

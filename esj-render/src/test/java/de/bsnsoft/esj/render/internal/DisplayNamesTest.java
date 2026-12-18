@@ -87,6 +87,15 @@ class DisplayNamesTest {
     }
 
     /**
+     * The names of the VAT point are this project's, because the code list names a qualifier
+     * and not a date; the codes are the ones of the snapshot, every one of them.
+     */
+    @Test
+    void theVatPointNamesEveryCodeOfItsSnapshotInItsOwnWords() {
+        assertEquals(snapshot(List.of("untdid-2005")).keySet(), names("vat-point").keySet());
+    }
+
+    /**
      * Tells whether an English name that differs from its snapshot is one of the two the
      * files state a reason for.
      *
@@ -128,6 +137,30 @@ class DisplayNamesTest {
         }
 
         assertEquals(List.of(), wrong, list + " names every code differently");
+    }
+
+    /**
+     * Beside a quantity a unit is written without the qualifier in brackets, and a letter
+     * shows no code next to it: two units must not read alike that way either.
+     */
+    @ParameterizedTest
+    @EnumSource(RenderLanguage.class)
+    void noTwoUnitsReadAlikeBesideAQuantity(RenderLanguage language) {
+        Map<String, String> seen = new LinkedHashMap<>();
+        List<String> wrong = new ArrayList<>();
+        for (String code : names("unit").keySet()) {
+            for (Optional<String> name : List.of(
+                    DisplayNames.of(DisplayNames.CodeList.UNIT, code, language),
+                    DisplayNames.ofSeveral(DisplayNames.CodeList.UNIT, code, language))) {
+                String other = seen.putIfAbsent(
+                        LetterLayout.onPage(name.orElseThrow()), code);
+                if (other != null && !other.equals(code)) {
+                    wrong.add(code + " and " + other + " both read " + name.get());
+                }
+            }
+        }
+
+        assertEquals(List.of(), wrong, "every unit is told apart in " + language);
     }
 
     /** Every table names every code in both languages, and carries at least one. */
@@ -177,12 +210,13 @@ class DisplayNamesTest {
             }
         }));
 
-        assertEquals(List.of("UNTDID 1001", "UN/ECE Recommendation 20 with Rec 21 extension",
-                        "UNTDID 4461", "UNTDID 5305", "ISO 3166-1 alpha-2"),
+        assertEquals(List.of("UNTDID 1001", "UNTDID 2005",
+                        "UN/ECE Recommendation 20 with Rec 21 extension", "UNTDID 4461",
+                        "UNTDID 5305", "ISO 3166-1 alpha-2"),
                 named.stream().sorted(Comparator.comparing(
                         list -> DisplayNames.CodeList.of(list).orElseThrow().ordinal())).toList(),
-                "the five lists the letter writes under their names");
-        assertEquals(List.of("ISO 4217 alpha-3", "UNTDID 2005", "UNTDID 4451", "UNTDID 5189",
+                "the six lists the letter writes under their names");
+        assertEquals(List.of("ISO 4217 alpha-3", "UNTDID 4451", "UNTDID 5189",
                         "UNTDID 7161", "VATEX"),
                 left.stream().sorted().toList(),
                 "and the ones whose codes stay codes");

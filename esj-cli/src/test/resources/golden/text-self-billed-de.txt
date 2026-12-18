@@ -15,11 +15,12 @@ Deutschland
 Gutschrift im Gutschriftverfahren GS-2026-0009
 ==============================================
 
-Rechnungsnummer   GS-2026-0009
-Rechnungsdatum    01.07.2026
-Fälligkeitsdatum  15.07.2026
-Käuferreferenz    GS-RAHMEN-2026
-USt-IdNr.         DE123456789
+Rechnungsnummer       GS-2026-0009
+Rechnungsdatum        01.07.2026
+Fälligkeitsdatum      15.07.2026
+Käuferreferenz        GS-RAHMEN-2026
+USt-IdNr. des Kunden  DE987654321
+USt-IdNr.             DE123456789
 
 Rechnungspositionen
 -------------------
@@ -53,6 +54,7 @@ Gesamtbeträge
 Zahlungsanweisungen
 -------------------
 Zahlungsbedingungen  Settled by direct debit on the due date.
+Zahlungsempfänger    Beispiel Factoring GmbH · 4399903000030 (0088)
 Zahlungsart          SEPA-Lastschrift
 Verwendungszweck     GS-2026-0009
 Mandatsreferenznr.   MND-2026-0042
@@ -63,18 +65,3 @@ Bemerkungen zur Rechnung
 ------------------------
 Betreff: AAB
 Self-billed invoice issued by the buyer on behalf of the seller.
-
-Weitere Angaben
----------------
-Dokumentenart          389 = Gutschrift im Gutschriftverfahren
-Einheit                HUR = Stunde
-Zahlungsart            59 = SEPA-Lastschrift
-Umsatzsteuerkategorie  AE = Steuerschuldnerschaft des Leistungsempfängers
-Umsatzsteuerkategorie  S = Regelsteuersatz
-Land                   DE = Deutschland
-
-Währung (/BT-5)                      EUR
-Spezifikationskennung (/BG-2/BT-24)  urn:cen.eu:en16931:2017
-Umsatzsteuer-ID (/BG-7/BT-48)        DE987654321
-Name (/BG-10/BT-59)                  Beispiel Factoring GmbH
-Kennung (/BG-10/BT-60)               4399903000030 (Schema der Kennung: 0088)

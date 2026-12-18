@@ -408,7 +408,26 @@ public final class Template {
                 information == null ? defaults.information()
                         : LetterOptions.Information.of(information),
                 printedHead == null ? defaults.printedHead() : printedHead,
-                flag(options, "paymentCode", defaults.paymentCode()));
+                flag(options, "paymentCode", defaults.paymentCode()),
+                either(options, "furtherDetails", "none", "all", defaults.furtherDetails()),
+                either(options, "codes", "hidden", "shown", defaults.codes()));
+    }
+
+    /**
+     * Returns whether a member of the letter is the second of two words, or a default where
+     * the template says nothing.
+     */
+    private static boolean either(Object options, String name, String off, String on,
+                                  boolean absent) {
+        String written = TemplateJson.text(options, name, "letter");
+        if (written == null) {
+            return absent;
+        }
+        if (!written.equals(off) && !written.equals(on)) {
+            throw new TemplateException("letter: " + name + " is " + off + " or " + on
+                    + ", not '" + written + "'");
+        }
+        return written.equals(on);
     }
 
     /** Returns a boolean member of the letter, false where the template says nothing. */

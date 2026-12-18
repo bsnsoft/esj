@@ -1,6 +1,6 @@
 # Example render templates
 
-Four templates for `esj render --template`, and the artwork they stand on. The format is
+Five templates for `esj render --template`, and the artwork they stand on. The format is
 [`schema/render-template.schema.json`](../../schema/render-template.schema.json) and
 [`docs/templates.md`](../../docs/templates.md) is what each member does.
 
@@ -10,13 +10,14 @@ Four templates for `esj render --template`, and the artwork they stand on. The f
 | `image.json` | a letterhead as two PNGs, with `mark.png` placed as a logo on the first page |
 | `gross.json` | the PDF letterhead, and a place for the four displayed gross figures of the B2C extension |
 | `letter.json` | the same letterhead in the **letter layout**: address field, reference line, fold and punch marks; the seller's business details stand in the foot of the first page, in the band that page reserves for them |
+| `letter-codes.json` | a letter on plain paper that writes each code of the document small beside its name: `"codes": "shown"` |
 | `letterhead.pdf` | the letterhead, two A4 pages |
 | `band-first.png`, `band-following.png` | the same letterhead as images, one point per pixel; an image carries no text, so they carry the hairline alone |
 | `mark.png` | the logo |
 
 The first three name the generic layout, the shape of the semantic model, in their `"layout"`
-member. A template that names none is drawn in the letter layout, the default; `letter.json`
-names it all the same.
+member. A template that names none is drawn in the letter layout, the default; the two letters
+name it all the same.
 
 ```console
 esj render invoice.xml --template examples/templates/letterhead.json --out invoice.pdf

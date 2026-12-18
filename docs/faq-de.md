@@ -191,6 +191,15 @@ die Rechnung als strukturierte Daten enthält. Es ist Ihre Aussage über die Dat
 esj render invoice.esj.json --template letterhead.json --embed cii --mark none --out invoice.pdf
 ```
 
+**Steht auf dem Brief alles, was in der Rechnung steht?** Alles außer einer kurzen, festen Liste:
+technische Angaben wie die Spezifikationskennung BT-24 und der Ansprechpartner beim Käufer. Es ist
+keine Pflichtangabe dabei. `esj render` nennt auf der Fehlerausgabe, was davon diese Rechnung
+enthält, und `--details all` druckt es mit
+([die Liste](letter-layout.md#what-the-letter-leaves-out)).
+```sh
+esj render invoice.esj.json --details all --out invoice.pdf
+```
+
 **Wie kommt ein GiroCode auf die Rechnung?**
 ```sh
 esj render invoice.esj.json --out invoice.pdf   # das Brief-Layout setzt ihn in den Zahlungsblock, wo die Rechnung eine Überweisung nennt
