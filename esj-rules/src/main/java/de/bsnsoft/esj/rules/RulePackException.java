@@ -1,6 +1,8 @@
 package de.bsnsoft.esj.rules;
 
 import de.bsnsoft.esj.EsjException;
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
 
 /**
  * A rule pack that cannot be compiled.
@@ -37,5 +39,16 @@ public final class RulePackException extends EsjException {
      */
     public RulePackException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#SETUP}, because a rule pack is
+     * what the operator mends; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.SETUP, getMessage()).build();
     }
 }

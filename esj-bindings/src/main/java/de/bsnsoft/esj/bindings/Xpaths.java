@@ -35,14 +35,14 @@ final class Xpaths {
         for (String part : split(xpath)) {
             if (part.isEmpty()) {
                 if (descendant) {
-                    throw new BindingFormatException("a binding XPath has an empty step: "
+                    throw BindingFormatException.ofTable("a binding XPath has an empty step: "
                             + xpath);
                 }
                 descendant = true;
                 continue;
             }
             if (part.startsWith("@")) {
-                throw new BindingFormatException("an attribute step stands at the end of an"
+                throw BindingFormatException.ofTable("an attribute step stands at the end of an"
                         + " XPath and nowhere else: " + xpath);
             }
             int bracket = part.indexOf('[');
@@ -57,7 +57,7 @@ final class Xpaths {
             descendant = false;
         }
         if (descendant || steps.isEmpty()) {
-            throw new BindingFormatException("a binding XPath ends in an axis without a"
+            throw BindingFormatException.ofTable("a binding XPath ends in an axis without a"
                     + " step: " + xpath);
         }
         return steps;
@@ -92,7 +92,7 @@ final class Xpaths {
             } else if (!quoted && c == '[') {
                 if (depth == 0) {
                     if (start >= 0 || i > bracket && part.charAt(i - 1) != ']') {
-                        throw new BindingFormatException("a step of a binding XPath writes"
+                        throw BindingFormatException.ofTable("a step of a binding XPath writes"
                                 + " its predicates one after another: " + xpath);
                     }
                     start = i + 1;
@@ -108,7 +108,7 @@ final class Xpaths {
         }
         if (depth != 0 || quoted || start >= 0
                 || part.charAt(part.length() - 1) != ']') {
-            throw new BindingFormatException("a step of a binding XPath has an unclosed"
+            throw BindingFormatException.ofTable("a step of a binding XPath has an unclosed"
                     + " predicate: " + xpath);
         }
         return bodies;
@@ -147,7 +147,7 @@ final class Xpaths {
      */
     private static List<String> split(String xpath) {
         if (!xpath.startsWith("/")) {
-            throw new BindingFormatException("a binding XPath is absolute: " + xpath);
+            throw BindingFormatException.ofTable("a binding XPath is absolute: " + xpath);
         }
         List<String> parts = new ArrayList<>();
         StringBuilder part = new StringBuilder();
@@ -169,7 +169,7 @@ final class Xpaths {
             part.append(c);
         }
         if (depth != 0 || quoted) {
-            throw new BindingFormatException("a binding XPath has an unclosed predicate or"
+            throw BindingFormatException.ofTable("a binding XPath has an unclosed predicate or"
                     + " string: " + xpath);
         }
         parts.add(part.toString());
@@ -183,12 +183,12 @@ final class Xpaths {
         String local = colon < 0 ? step : step.substring(colon + 1);
         String namespace = namespaces.get(prefix);
         if (namespace == null) {
-            throw new BindingFormatException("the binding table gives the prefix "
+            throw BindingFormatException.ofTable("the binding table gives the prefix "
                     + (prefix.isEmpty() ? "of the default namespace" : prefix)
                     + " no namespace, and " + xpath + " uses it");
         }
         if (local.isEmpty()) {
-            throw new BindingFormatException("a binding XPath has a step without a name: "
+            throw BindingFormatException.ofTable("a binding XPath has a step without a name: "
                     + xpath);
         }
         return new Name(namespace, local);
@@ -202,12 +202,12 @@ final class Xpaths {
         if (body.startsWith("not(") && body.endsWith(")")) {
             String negated = body.substring(4, body.length() - 1).strip();
             if (!negated.startsWith("@")) {
-                throw new BindingFormatException("a negated predicate reads an attribute of"
+                throw BindingFormatException.ofTable("a negated predicate reads an attribute of"
                         + " the element, and this one does not: " + xpath);
             }
             int equals = negated.indexOf('=');
             if (equals < 0) {
-                throw new BindingFormatException("a negated predicate compares an attribute"
+                throw BindingFormatException.ofTable("a negated predicate compares an attribute"
                         + " with a string, and this one does not: " + xpath);
             }
             return new Predicate(Predicate.Kind.ATTRIBUTE_NOT_EQUALS,
@@ -225,7 +225,7 @@ final class Xpaths {
         }
         int equals = body.indexOf('=');
         if (equals < 0) {
-            throw new BindingFormatException("a predicate on an element step compares it"
+            throw BindingFormatException.ofTable("a predicate on an element step compares it"
                     + " with a string, and this one does not: " + xpath);
         }
         return new Predicate(Predicate.Kind.CHILD_EQUALS, null,
@@ -248,7 +248,7 @@ final class Xpaths {
             List<Name> reference = new ArrayList<>();
             for (BindingTable.Step step : steps(right, namespaces)) {
                 if (!step.predicates().isEmpty() || step.descendant()) {
-                    throw new BindingFormatException("the element a predicate refers to is"
+                    throw BindingFormatException.ofTable("the element a predicate refers to is"
                             + " named by a path of plain child steps: " + xpath);
                 }
                 reference.add(new Name(step.namespace(), step.localName()));
@@ -276,7 +276,7 @@ final class Xpaths {
         String body = text.strip();
         if (body.length() < 2 || body.charAt(0) != '\''
                 || body.charAt(body.length() - 1) != '\'') {
-            throw new BindingFormatException("a predicate compares with a string in single"
+            throw BindingFormatException.ofTable("a predicate compares with a string in single"
                     + " quotes, and this one does not: " + xpath);
         }
         return body.substring(1, body.length() - 1);

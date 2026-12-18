@@ -4,6 +4,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.typed.internal.TermPaths;
+import de.bsnsoft.esj.typed.internal.Writing;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -252,7 +253,7 @@ public final class Totals {
             if (stated == null || options.overwriteLines()) {
                 Computed computed = compute(line, price, base);
                 net = computed.value();
-                builder.set(netPath, SemanticValue.ofDecimal(net));
+                Writing.set(builder, netPath, () -> SemanticValue.ofDecimal(net));
                 written.add(new DerivationReport.Derived(netPath, "BT-131", net, computed.rounded(),
                         stated != null && stated.compareTo(net) != 0,
                         "invoiced quantity (BT-129) times item net price (BT-146) over item price"
@@ -393,10 +394,11 @@ public final class Totals {
                         ? "no VAT is levied under this VAT category, so the tax amount is zero"
                         : "the VAT category taxable amount (BT-116) times the VAT category rate"
                                 + " (BT-119) over one hundred");
-                builder.set(TermPaths.value(instance, "BT-118"),
-                        SemanticValue.of(category.code()));
+                Writing.set(builder, TermPaths.value(instance, "BT-118"),
+                        () -> SemanticValue.of(category.code()));
                 if (rate != null) {
-                    builder.set(TermPaths.value(instance, "BT-119"), SemanticValue.ofDecimal(rate));
+                    Writing.set(builder, TermPaths.value(instance, "BT-119"),
+                            () -> SemanticValue.ofDecimal(rate));
                 }
                 if (before != null) {
                     before.restoreExemption(builder, instance);
@@ -532,7 +534,7 @@ public final class Totals {
         private void write(SemanticPath parent, String termId, BigDecimal value, boolean rounded,
                            BigDecimal before, String how) {
             SemanticPath path = TermPaths.value(parent, termId);
-            builder.set(path, SemanticValue.ofDecimal(value));
+            Writing.set(builder, path, () -> SemanticValue.ofDecimal(value));
             written.add(new DerivationReport.Derived(path, termId, value, rounded,
                     before != null && before.compareTo(value) != 0, how));
         }

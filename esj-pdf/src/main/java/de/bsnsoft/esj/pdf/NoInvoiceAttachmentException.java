@@ -1,5 +1,7 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.List;
 import java.util.Objects;
 
@@ -73,5 +75,20 @@ public final class NoInvoiceAttachmentException extends PdfException {
      */
     public List<LocatedAttachment> unestablished() {
         return unestablished;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, no code, and the
+     * numbers of attachments as the arguments {@code attachments} and
+     * {@code unestablished}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .argument("attachments", attachments == null ? null : attachments.size())
+                .argument("unestablished", unestablished == null ? null : unestablished.size())
+                .build();
     }
 }

@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.syntax;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Signals that the engine has no artefacts for this document, and therefore reached no
  * verdict.
@@ -20,5 +23,16 @@ public final class SyntaxNotSupportedException extends SyntaxException {
      */
     public SyntaxNotSupportedException(String message) {
         super(message);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#SETUP}, because this
+     * installation cannot serve the request; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.SETUP, getMessage()).build();
     }
 }

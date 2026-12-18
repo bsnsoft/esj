@@ -23,6 +23,7 @@ import de.bsnsoft.esj.typed.build.InvoiceBuilder;
 import de.bsnsoft.esj.typed.build.InvoiceDraft;
 import de.bsnsoft.esj.typed.build.InvoiceRules;
 import de.bsnsoft.esj.typed.build.Profile;
+import de.bsnsoft.esj.validate.FindingCode;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDate;
@@ -210,12 +211,14 @@ public final class Draft {
     public Draft buyer(Party party) {
         Objects.requireNonNull(party, "party");
         once("BG-7", "BUYER");
-        refuse(party.identifiers().size() > 1, "the buyer has one identifier (BT-46) and this"
-                + " party states " + party.identifiers().size());
-        refuse(party.taxRegistration().isPresent(), "a tax registration identifier (BT-32) is a"
-                + " term of the seller, and the buyer has none");
-        refuse(party.additionalLegalInformation().isPresent(), "additional legal information"
-                + " (BT-33) is a term of the seller, and the buyer has none");
+        refuseIdentifiers(party, Refusals.BUYER, "BT-46", "the buyer has one identifier (BT-46)"
+                + " and this party states " + party.identifiers().size());
+        refuse(party.taxRegistration().isPresent(), Refusals.BUYER, "BT-32", "taxRegistration",
+                "a tax registration identifier (BT-32) is a term of the seller, and the buyer"
+                        + " has none");
+        refuse(party.additionalLegalInformation().isPresent(), Refusals.BUYER, "BT-33",
+                "additionalLegalInformation", "additional legal information (BT-33) is a term"
+                        + " of the seller, and the buyer has none");
         BuyerEditor buyer = invoice.buyer();
         buyer.name(party.name());
         party.tradingName().ifPresent(buyer::tradingName);
@@ -256,18 +259,23 @@ public final class Draft {
     public Draft payee(Party party) {
         Objects.requireNonNull(party, "party");
         once("BG-10", "PAYEE");
-        refuse(party.identifiers().size() > 1, "the payee has one identifier (BT-60) and this party"
-                + " states " + party.identifiers().size());
-        refuse(party.vatId().isPresent(), "the payee has no VAT identifier (BT-31, BT-48)");
-        refuse(party.taxRegistration().isPresent(),
+        refuseIdentifiers(party, Refusals.PAYEE, "BT-60", "the payee has one identifier (BT-60)"
+                + " and this party states " + party.identifiers().size());
+        refuse(party.vatId().isPresent(), Refusals.PAYEE, "BT-31", "vatId",
+                "the payee has no VAT identifier (BT-31, BT-48)");
+        refuse(party.taxRegistration().isPresent(), Refusals.PAYEE, "BT-32", "taxRegistration",
                 "the payee has no tax registration identifier (BT-32)");
-        refuse(party.additionalLegalInformation().isPresent(),
+        refuse(party.additionalLegalInformation().isPresent(), Refusals.PAYEE, "BT-33",
+                "additionalLegalInformation",
                 "the payee has no additional legal information (BT-33)");
-        refuse(party.tradingName().isPresent(), "the payee has no trading name (BT-28, BT-45)");
-        refuse(party.electronicAddress().isPresent(),
+        refuse(party.tradingName().isPresent(), Refusals.PAYEE, "BT-28", "tradingName",
+                "the payee has no trading name (BT-28, BT-45)");
+        refuse(party.electronicAddress().isPresent(), Refusals.PAYEE, "BT-34", "electronicAddress",
                 "the payee has no electronic address (BT-34, BT-49)");
-        refuse(party.contact().isPresent(), "the payee has no contact point (BG-6, BG-9)");
-        refuse(party.address().isPresent(), "the payee has no postal address (BG-5, BG-8)");
+        refuse(party.contact().isPresent(), Refusals.PAYEE, "BG-6", "contact",
+                "the payee has no contact point (BG-6, BG-9)");
+        refuse(party.address().isPresent(), Refusals.PAYEE, "BG-5", "address",
+                "the payee has no postal address (BG-5, BG-8)");
         PayeeEditor payee = invoice.payee();
         payee.name(party.name());
         for (Identifier identifier : party.identifiers()) {
@@ -385,12 +393,19 @@ public final class Draft {
      */
     public Draft allowance(Allowance allowance) {
         Objects.requireNonNull(allowance, "allowance");
-        Vat vat = allowance.vat().orElseThrow(() -> new IllegalArgumentException(
-                "a document level allowance (BG-20) states the VAT category code (BT-95) it is"
-                        + " taxed under; Allowance.vat(...) writes it"));
+        SemanticPath instance = Refusals.instance(invoice.path(), "BG-20",
+                invoice.documentLevelAllowances().size());
+        Vat vat = allowance.vat().orElseThrow(() -> new InvoiceArgumentException(
+                Refusals.of(Refusals.MISSING, "a document level allowance (BG-20) states the VAT"
+                                + " category code (BT-95) it is taxed under; Allowance.vat(...)"
+                                + " writes it")
+                        .path(instance)
+                        .term("BT-95")
+                        .argument("member", "vat")
+                        .build()));
         BigDecimal amount = amountOf(allowance.amount().orElse(null),
                 allowance.percentage().orElse(null), allowance.base().orElse(null),
-                "document level allowance", "BT-93");
+                "document level allowance", "BT-93", instance);
         invoice.documentLevelAllowance(a -> {
             a.amount(amount);
             allowance.base().ifPresent(a::baseAmount);
@@ -415,12 +430,19 @@ public final class Draft {
      */
     public Draft charge(Charge charge) {
         Objects.requireNonNull(charge, "charge");
-        Vat vat = charge.vat().orElseThrow(() -> new IllegalArgumentException(
-                "a document level charge (BG-21) states the VAT category code (BT-102) it is taxed"
-                        + " under; Charge.vat(...) writes it"));
+        SemanticPath instance = Refusals.instance(invoice.path(), "BG-21",
+                invoice.documentLevelCharges().size());
+        Vat vat = charge.vat().orElseThrow(() -> new InvoiceArgumentException(
+                Refusals.of(Refusals.MISSING, "a document level charge (BG-21) states the VAT"
+                                + " category code (BT-102) it is taxed under; Charge.vat(...)"
+                                + " writes it")
+                        .path(instance)
+                        .term("BT-102")
+                        .argument("member", "vat")
+                        .build()));
         BigDecimal amount = amountOf(charge.amount().orElse(null),
                 charge.percentage().orElse(null), charge.base().orElse(null),
-                "document level charge", "BT-100");
+                "document level charge", "BT-100", instance);
         invoice.documentLevelCharge(c -> {
             c.amount(amount);
             charge.base().ifPresent(c::baseAmount);
@@ -925,13 +947,15 @@ public final class Draft {
         for (Allowance allowance : line.allowances()) {
             BigDecimal base = allowance.base().or(line::netBase).orElse(null);
             BigDecimal amount = amountOf(allowance.amount().orElse(null),
-                    allowance.percentage().orElse(null), base, "invoice line allowance", "BT-137");
+                    allowance.percentage().orElse(null), base, "invoice line allowance", "BT-137",
+                    Refusals.instance(editor.path(), "BG-27", editor.allowances().size()));
             editor.allowance(a -> writeAdjustment(a, amount, base, allowance));
         }
         for (Charge charge : line.charges()) {
             BigDecimal base = charge.base().or(line::netBase).orElse(null);
             BigDecimal amount = amountOf(charge.amount().orElse(null),
-                    charge.percentage().orElse(null), base, "invoice line charge", "BT-142");
+                    charge.percentage().orElse(null), base, "invoice line charge", "BT-142",
+                    Refusals.instance(editor.path(), "BG-28", editor.charges().size()));
             editor.charge(c -> writeAdjustment(c, amount, base, charge));
         }
     }
@@ -968,14 +992,20 @@ public final class Draft {
      * because the result is of the semantic data type Amount.
      */
     private static BigDecimal amountOf(BigDecimal amount, BigDecimal percentage, BigDecimal base,
-                                       String what, String baseTerm) {
+                                       String what, String baseTerm, SemanticPath instance) {
         if (amount != null) {
             return amount;
         }
         if (base == null) {
-            throw new IllegalArgumentException("the " + what + " is " + percentage.toPlainString()
-                    + " per cent of a base amount (" + baseTerm + ") that neither it nor its line"
-                    + " states; base(...) writes one");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.MISSING, "the " + what
+                            + " is " + percentage.toPlainString() + " per cent of a base amount ("
+                            + baseTerm + ") that neither it nor its line states; base(...)"
+                            + " writes one")
+                    .path(instance)
+                    .term(baseTerm)
+                    .argument("member", "base")
+                    .argument("percentage", percentage.toPlainString())
+                    .build());
         }
         return base.multiply(percentage)
                 .divide(BigDecimal.valueOf(100), Amounts.AMOUNT_SCALE, RoundingMode.HALF_UP);
@@ -1001,9 +1031,33 @@ public final class Draft {
         });
     }
 
-    private static void refuse(boolean wrong, String message) {
+    /**
+     * Refuses a member of a party that the role it is written in has no term for; the
+     * problem names the role's group and the term the member is for the seller.
+     */
+    private static void refuse(boolean wrong, SemanticPath group, String term, String member,
+                               String message) {
         if (wrong) {
-            throw new IllegalArgumentException(message);
+            throw new InvoiceArgumentException(Refusals.of(Refusals.NOT_ALLOWED, message)
+                    .path(group)
+                    .term(term)
+                    .argument("member", member)
+                    .build());
+        }
+    }
+
+    /** Refuses a party that states more identifiers than the role has room for. */
+    private static void refuseIdentifiers(Party party, SemanticPath group, String term,
+                                          String message) {
+        int count = party.identifiers().size();
+        if (count > 1) {
+            throw new InvoiceArgumentException(Refusals.of(
+                            FindingCode.ESJ_L3_MAX_CARDINALITY.code(), message)
+                    .path(group)
+                    .term(term)
+                    .argument("max", 1)
+                    .argument("count", count)
+                    .build());
         }
     }
 }

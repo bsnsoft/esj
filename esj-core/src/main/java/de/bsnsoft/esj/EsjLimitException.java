@@ -1,8 +1,10 @@
 package de.bsnsoft.esj;
 
 import de.bsnsoft.esj.internal.Messages;
+import de.bsnsoft.esj.internal.Problems;
 import de.bsnsoft.esj.validate.FindingCode;
 import java.io.Serializable;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -238,5 +240,32 @@ public class EsjLimitException extends EsjException {
      */
     public String subject() {
         return location == null ? "" : location;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#LIMIT}, the code
+     * {@code ESJ-L1-LIMIT}, the path where one is named, and the bound as the arguments
+     * {@code bound} (its name), {@code limit} (its value) and {@code unit}; a subject
+     * becomes the argument {@code subject}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        Problems.Builder problem = Problems.of(Problem.Kind.LIMIT, getMessage())
+                .code(code());
+        if (path != null && !path.isEmpty()) {
+            problem.path(path());
+        }
+        if (bound != null) {
+            problem.argument("bound", bound.name())
+                    .argument("limit", bound.value())
+                    .argument("unit", bound.unit());
+        }
+        if (location != null && !location.isEmpty()) {
+            problem.arguments(Map.of("subject",
+                    Messages.abbreviated(location, Problems.ARGUMENT_LENGTH)));
+        }
+        return problem.build();
     }
 }

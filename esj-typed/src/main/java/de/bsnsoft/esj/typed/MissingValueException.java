@@ -1,7 +1,10 @@
 package de.bsnsoft.esj.typed;
 
 import de.bsnsoft.esj.EsjException;
+import de.bsnsoft.esj.Problem;
 import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.internal.Problems;
+import de.bsnsoft.esj.validate.FindingCode;
 import java.util.Objects;
 
 /**
@@ -37,5 +40,24 @@ public final class MissingValueException extends EsjException {
      */
     public SemanticPath path() {
         return path;
+    }
+
+    /**
+     * Returns the problem as data, in the shape a validator reports a mandatory term that
+     * is missing: the kind {@link Problem.Kind#DATA}, the code
+     * {@code ESJ-L3-MISSING-TERM}, the group instance the term is missing from as the path
+     * (the root for a term at the top level of the document) and the missing term as the
+     * term.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        Problems.Builder problem = Problems.of(Problem.Kind.DATA, getMessage())
+                .code(FindingCode.ESJ_L3_MISSING_TERM);
+        if (path != null && !path.isRoot()) {
+            problem.path(path.parent()).term(path.term());
+        }
+        return problem.build();
     }
 }

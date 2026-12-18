@@ -1,5 +1,7 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.List;
 import java.util.Objects;
 
@@ -46,5 +48,18 @@ public final class AmbiguousInvoiceAttachmentException extends PdfException {
      */
     public List<LocatedAttachment> candidates() {
         return candidates;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, no code, and the
+     * number of candidates as the argument {@code candidates}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .argument("candidates", candidates == null ? null : candidates.size())
+                .build();
     }
 }

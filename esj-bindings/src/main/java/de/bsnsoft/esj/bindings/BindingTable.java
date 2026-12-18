@@ -116,7 +116,7 @@ final class BindingTable {
         try (JsonParser parser = factory().createParser(in)) {
             return read(parser, syntax);
         } catch (StreamReadException e) {
-            throw new BindingFormatException("the binding table of " + syntax
+            throw BindingFormatException.ofTable("the binding table of " + syntax
                     + " is not a JSON text this reader accepts", e);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -445,7 +445,7 @@ final class BindingTable {
 
     private static void expect(boolean condition, String what) {
         if (!condition) {
-            throw new BindingFormatException("a binding table is malformed: " + what);
+            throw BindingFormatException.ofTable("a binding table is malformed: " + what);
         }
     }
 
@@ -473,7 +473,7 @@ final class BindingTable {
                 try (InputStream in =
                              BindingTable.class.getResourceAsStream(file(syntax))) {
                     if (in == null) {
-                        throw new BindingFormatException("the binding table "
+                        throw BindingFormatException.ofTable("the binding table "
                                 + file(syntax) + " is not on the classpath of this module");
                     }
                     tables.put(syntax, BindingTable.load(in, syntax));

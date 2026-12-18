@@ -1,5 +1,7 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.Objects;
 
 /**
@@ -46,5 +48,18 @@ public final class UnsupportedInvoiceException extends PdfException {
      */
     public LocatedAttachment attachment() {
         return attachment;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, no code, and the
+     * name of the attachment as the argument {@code attachment}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .argument("attachment", attachment == null ? null : attachment.file().name())
+                .build();
     }
 }

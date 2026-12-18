@@ -1,6 +1,8 @@
 package de.bsnsoft.esj.typed.build;
 
 import de.bsnsoft.esj.EsjException;
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.List;
 import java.util.Objects;
 
@@ -45,5 +47,23 @@ public final class BuildException extends EsjException {
             text.append("\n  ").append(line);
         }
         return text.toString();
+    }
+
+    /**
+     * Returns the first problem that stops the build, in the order of
+     * {@link BuildReport#problems()}, with that problem's own message; the whole list is
+     * {@code report().problems()}.
+     *
+     * @return the first problem that stops the build
+     */
+    @Override
+    public Problem problem() {
+        if (report != null) {
+            List<Problem> stopping = report.stopping();
+            if (!stopping.isEmpty()) {
+                return stopping.get(0);
+            }
+        }
+        return Problems.of(Problem.Kind.DATA, getMessage()).build();
     }
 }

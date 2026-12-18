@@ -1,7 +1,9 @@
 package de.bsnsoft.esj.typed;
 
 import de.bsnsoft.esj.EsjException;
+import de.bsnsoft.esj.Problem;
 import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.Objects;
 
 /**
@@ -49,5 +51,20 @@ public final class DerivationException extends EsjException {
      */
     public String term() {
         return term;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, the path and the
+     * term the derivation stopped at, and no code — a derivation refuses for reasons of
+     * its own, which the message names.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .path(path == null || path.isRoot() ? null : path)
+                .term(term)
+                .build();
     }
 }

@@ -614,7 +614,7 @@ final class SyntaxWriter {
             SchemaTable.Child declared =
                     type == null ? null : type.child(convention.name());
             if (declared == null) {
-                throw new BindingFormatException("a convention of the binding table of "
+                throw BindingFormatException.ofTable("a convention of the binding table of "
                         + syntax + " writes " + convention.element() + ", and the schema of"
                         + " this syntax declares no such element");
             }

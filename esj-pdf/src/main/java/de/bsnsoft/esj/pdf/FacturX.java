@@ -265,7 +265,8 @@ public final class FacturX {
             throw new EmbedRefusedException("this document carries no specification"
                     + " identifier in BT-24, so nothing in it says that it is an invoice of"
                     + " the profile " + Messages.quoted(options.profile().conformanceLevel())
-                    + " the container would declare");
+                    + " the container would declare",
+                    SPECIFICATION_IDENTIFIER);
         }
         Optional<FacturXProfile> written =
                 FacturXProfile.ofSpecificationIdentifier(identifier.get());
@@ -273,7 +274,8 @@ public final class FacturX {
             throw new EmbedRefusedException("the specification identifier "
                     + Messages.quoted(identifier.get()) + " of this document names no"
                     + " profile this module knows, and the container would declare "
-                    + Messages.quoted(options.profile().conformanceLevel()));
+                    + Messages.quoted(options.profile().conformanceLevel()),
+                    SPECIFICATION_IDENTIFIER);
         }
         if (written.get() != options.profile()) {
             throw new EmbedRefusedException("this document is written in the profile "
@@ -281,7 +283,8 @@ public final class FacturX {
                     + " container would declare "
                     + Messages.quoted(options.profile().conformanceLevel())
                     + ", so a consumer that reads the container and one that reads the"
-                    + " invoice would be told two different things");
+                    + " invoice would be told two different things",
+                    SPECIFICATION_IDENTIFIER);
         }
     }
 

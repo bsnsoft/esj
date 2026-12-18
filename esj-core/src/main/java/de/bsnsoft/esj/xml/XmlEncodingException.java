@@ -1,7 +1,9 @@
 package de.bsnsoft.esj.xml;
 
 import de.bsnsoft.esj.EsjException;
+import de.bsnsoft.esj.Problem;
 import de.bsnsoft.esj.imports.ImportNote;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.Optional;
 
 /**
@@ -107,5 +109,21 @@ public final class XmlEncodingException extends EsjException {
      */
     public boolean repairable() {
         return repairable;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, no code and no path,
+     * and the arguments {@code declared} (where the document declares an encoding),
+     * {@code assumed} and {@code repairable}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .argument("declared", declared)
+                .argument("assumed", assumed)
+                .argument("repairable", repairable)
+                .build();
     }
 }

@@ -1,7 +1,9 @@
 package de.bsnsoft.esj.b2c;
 
 import de.bsnsoft.esj.EsjException;
+import de.bsnsoft.esj.Problem;
 import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.Objects;
 
 /**
@@ -77,5 +79,22 @@ public final class PolicyPreconditionException extends EsjException {
      */
     public String term() {
         return term;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, the path and the
+     * term the precondition is about, and the policy and the precondition as the
+     * arguments {@code policy} and {@code precondition}; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .path(path == null || path.isRoot() ? null : path)
+                .term(term)
+                .argument("policy", policy)
+                .argument("precondition", precondition)
+                .build();
     }
 }

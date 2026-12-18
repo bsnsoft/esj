@@ -67,7 +67,11 @@ public final class Attachment {
                                       String filename) {
         Objects.requireNonNull(content, "content");
         if (content.length == 0) {
-            throw new IllegalArgumentException("an embedded document (BT-125) carries bytes");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.MISSING,
+                            "an embedded document (BT-125) carries bytes")
+                    .term("BT-125")
+                    .argument("member", "content")
+                    .build());
         }
         return new Attachment(Amounts.text(reference, "reference"), null, null, content.clone(),
                 Amounts.text(mimeCode, "mimeCode"), Amounts.text(filename, "filename"));

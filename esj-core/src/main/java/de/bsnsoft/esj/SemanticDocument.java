@@ -360,10 +360,11 @@ public final class SemanticDocument {
             Objects.requireNonNull(path, "path");
             Objects.requireNonNull(value, "value");
             if (!path.isValuePath()) {
-                throw new EsjFormatException("a value lies at a business term, not at " + path);
+                throw notAtATerm(path);
             }
             if (values.putIfAbsent(path, value) != null) {
-                throw new EsjFormatException("the document already carries a value at " + path);
+                throw new EsjFormatException("the document already carries a value at " + path,
+                        null, path, null, null);
             }
             return this;
         }
@@ -458,10 +459,19 @@ public final class SemanticDocument {
             Objects.requireNonNull(path, "path");
             Objects.requireNonNull(value, "value");
             if (!path.isValuePath()) {
-                throw new EsjFormatException("a value lies at a business term, not at " + path);
+                throw notAtATerm(path);
             }
             values.put(path, value);
             return this;
+        }
+
+        /**
+         * The refusal of a value at a path that does not end at a business term; it names
+         * that path, which is where the caller tried to write.
+         */
+        private static EsjFormatException notAtATerm(SemanticPath path) {
+            return new EsjFormatException("a value lies at a business term, not at " + path,
+                    null, path.isRoot() ? null : path, null, null);
         }
 
         /**

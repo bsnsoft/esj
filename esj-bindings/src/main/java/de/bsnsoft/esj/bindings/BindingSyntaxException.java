@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.bindings;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Signals that the root element of a document belongs to no syntax this module reads.
  *
@@ -54,5 +57,19 @@ public final class BindingSyntaxException extends BindingException {
      */
     public String localName() {
         return localName;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, no code, and the
+     * root element as the arguments {@code namespace} and {@code localName}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage())
+                .argument("namespace", namespace)
+                .argument("localName", localName)
+                .build();
     }
 }

@@ -1,7 +1,12 @@
 package de.bsnsoft.esj;
 
 import de.bsnsoft.esj.internal.Messages;
+import de.bsnsoft.esj.internal.Problems;
 import de.bsnsoft.esj.validate.FindingCode;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 /**
@@ -25,6 +30,14 @@ import java.util.Optional;
  * conformant, and a caller that must handle both portably catches the exception and
  * branches on its code exactly as it would on a finding's (specification, sections 3.2,
  * 9.5 and 9.6).
+ *
+ * <p>A writer throws it with the same code a validator would report for the value: a date
+ * whose year has three digits is {@code ESJ-L2-DATE}, an empty scheme is
+ * {@code ESJ-L1-EMPTY-STRING}. A value built on its own knows no place; the layer that
+ * writes it into a document adds the place with {@link #at(SemanticPath)}, so that the
+ * exception a caller of the typed editor or of the domain API meets names the path it
+ * wrote to. {@link #problem()} carries all of it as data, with the values a sentence about
+ * the problem needs.
  */
 public final class EsjFormatException extends EsjException {
 
@@ -61,6 +74,14 @@ public final class EsjFormatException extends EsjException {
      *         where the thrower named none
      */
     private final String path;
+
+    /**
+     * The values a sentence about the problem needs.
+     *
+     * @serial the arguments by name, in order, each value escaped and held to an excerpt,
+     *         or {@code null} where there are none
+     */
+    private final LinkedHashMap<String, String> arguments;
 
     /**
      * Creates an exception with a message and no code or location.
@@ -124,13 +145,145 @@ public final class EsjFormatException extends EsjException {
                               SemanticPath path,
                               String location,
                               Throwable cause) {
-        super(location == null || location.isEmpty()
-                ? message
-                : message + " (at " + Messages.abbreviated(location, LOCATION_IN_MESSAGE) + ")",
-                cause);
+        this(located(message, location), code, path == null ? null : path.toString(),
+                location, null, cause);
+    }
+
+    /**
+     * Creates the exception with its message already complete.
+     *
+     * @param message   the whole detail message
+     * @param code      the finding code, or {@code null}
+     * @param path      the text of the path, or {@code null}
+     * @param location  the subject, or {@code null}
+     * @param arguments the arguments as a problem carries them, or {@code null}
+     * @param cause     the underlying failure, or {@code null}
+     */
+    private EsjFormatException(String message,
+                               FindingCode code,
+                               String path,
+                               String location,
+                               Map<String, String> arguments,
+                               Throwable cause) {
+        super(message, cause);
         this.code = code;
         this.location = location;
-        this.path = path == null ? null : path.toString();
+        this.path = path;
+        this.arguments = arguments == null || arguments.isEmpty()
+                ? null
+                : new LinkedHashMap<>(arguments);
+    }
+
+    /**
+     * Creates an exception that names the kind of problem and the values a sentence about
+     * it needs, and no place: what a value built on its own, before it stands anywhere in
+     * a document, throws.
+     *
+     * <p>The arguments are kept in the order given. Every value is escaped as a message
+     * escapes document content (specification, section 9.5) and held to an excerpt, because
+     * an argument is as likely to be content a stranger wrote as a message is.
+     *
+     * @param message   the detail message, in English
+     * @param code      the finding code of the specification, section 9.6
+     * @param arguments the values a sentence about the problem needs, by name
+     * @return the exception
+     * @throws NullPointerException if an argument, a name or a value is {@code null}
+     */
+    public static EsjFormatException of(String message,
+                                        FindingCode code,
+                                        Map<String, String> arguments) {
+        Objects.requireNonNull(message, "message");
+        Objects.requireNonNull(code, "code");
+        Map<String, String> held = new LinkedHashMap<>();
+        for (Map.Entry<String, String> argument : arguments.entrySet()) {
+            held.put(Objects.requireNonNull(argument.getKey(), "name"),
+                    Problems.argument(Objects.requireNonNull(argument.getValue(), "value")));
+        }
+        return new EsjFormatException(message, code, null, null, held, null);
+    }
+
+    /**
+     * Returns this problem placed at a path: the exception a writer throws when the value
+     * it was about to write at {@code place} was refused.
+     *
+     * <p>The new exception carries the same code and arguments, the path, the subject the
+     * specification, section 9.5 fixes for that code — empty for a grammar code such as
+     * {@code ESJ-L2-DATE}, the member of {@code values} for the content of a value and that
+     * member's component for a component — and this exception as its cause. Its message is
+     * this message with the place appended. An exception that already names a path is
+     * returned as it is, so that a value refused deep down keeps the place it was refused
+     * at, however many layers it passes on its way out.
+     *
+     * @param place the value path the refused value was to be written at
+     * @return the placed exception, or this one where it already names a path
+     * @throws NullPointerException if {@code place} is {@code null}
+     */
+    public EsjFormatException at(SemanticPath place) {
+        Objects.requireNonNull(place, "place");
+        if (path != null && !path.isEmpty()) {
+            return this;
+        }
+        String subject = location != null ? location : subjectAt(place);
+        String message = location != null
+                ? getMessage()
+                : getMessage() + " (at " + (subject.isEmpty()
+                        ? place.toString()
+                        : Messages.abbreviated(subject, LOCATION_IN_MESSAGE)) + ")";
+        return new EsjFormatException(message, code, place.toString(),
+                subject.isEmpty() ? null : subject, arguments, this);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, the finding code,
+     * the path where one is named, the term the path ends at and the arguments; a subject
+     * becomes the argument {@code subject}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        Problems.Builder problem = Problems.of(Problem.Kind.DATA, getMessage())
+                .code(code);
+        if (path != null && !path.isEmpty()) {
+            problem.path(path());
+        }
+        if (arguments != null) {
+            problem.arguments(Collections.unmodifiableMap(arguments));
+        }
+        if (location != null && !location.isEmpty()) {
+            problem.arguments(Map.of("subject",
+                    Messages.abbreviated(location, Problems.ARGUMENT_LENGTH)));
+        }
+        return problem.build();
+    }
+
+    /**
+     * Returns the subject the specification, section 9.5 fixes for this code at a path.
+     */
+    private String subjectAt(SemanticPath place) {
+        if (code == null) {
+            return "";
+        }
+        String member = "values[\"" + Messages.forSubject(place.toString()) + "\"]";
+        String component = arguments == null ? null : arguments.get("member");
+        return switch (code) {
+            case ESJ_L1_EMPTY_STRING, ESJ_L1_VALUE_MEMBER, ESJ_L1_JSON_TYPE,
+                 ESJ_L1_VALUE_SHAPE, ESJ_L1_SURROGATE, ESJ_L1_DUPLICATE_MEMBER ->
+                    component == null || component.equals("value")
+                            ? member
+                            : member + "." + component;
+            case ESJ_L2_COMPONENT_NOT_ALLOWED, ESJ_L2_COMPONENT_MISSING ->
+                    component == null ? "" : component;
+            case ESJ_L2_UNKNOWN_TERM, ESJ_L2_INDEX_REQUIRED, ESJ_L2_INDEX_FORBIDDEN,
+                 ESJ_L2_PARENT_CHAIN -> place.isRoot() ? "" : place.term();
+            default -> "";
+        };
+    }
+
+    private static String located(String message, String location) {
+        return location == null || location.isEmpty()
+                ? message
+                : message + " (at " + Messages.abbreviated(location, LOCATION_IN_MESSAGE) + ")";
     }
 
     /**
@@ -157,12 +310,20 @@ public final class EsjFormatException extends EsjException {
      * Returns the semantic path of the finding this exception stands for: the member of
      * {@code values} the problem sits in, and the root path where it sits in no such member
      * or the thrower named no place. It is the {@code path} a reader that reports would have
-     * given the same finding (specification, section 9.5).
+     * given the same finding (specification, section 9.5). A builder that refuses a value at
+     * a path that ends at a group names that group path.
      *
      * @return the path, the root path where there is none
      */
     public SemanticPath path() {
-        return path == null || path.isEmpty() ? SemanticPath.root() : SemanticPath.of(path);
+        if (path == null || path.isEmpty()) {
+            return SemanticPath.root();
+        }
+        try {
+            return SemanticPath.of(path);
+        } catch (EsjFormatException notAValuePath) {
+            return SemanticPath.group(path);
+        }
     }
 
     /**

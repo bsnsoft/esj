@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * Signals that a byte sequence is no PDF this module can read: it does not begin with the
  * file header, it is truncated, its object structure is damaged past what PDFBox can
@@ -29,5 +32,15 @@ public final class PdfFormatException extends PdfException {
      */
     public PdfFormatException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.DATA, getMessage()).build();
     }
 }

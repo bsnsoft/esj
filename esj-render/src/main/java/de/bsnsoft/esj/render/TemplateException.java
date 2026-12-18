@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.render;
 
+import de.bsnsoft.esj.Problem;
+import de.bsnsoft.esj.internal.Problems;
+
 /**
  * A branded template could not be read.
  *
@@ -30,5 +33,16 @@ public final class TemplateException extends RenderException {
      */
     public TemplateException(String message, Throwable cause) {
         super(message, cause);
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#SETUP}, because the template is
+     * what the operator mends; no code.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        return Problems.of(Problem.Kind.SETUP, getMessage()).build();
     }
 }

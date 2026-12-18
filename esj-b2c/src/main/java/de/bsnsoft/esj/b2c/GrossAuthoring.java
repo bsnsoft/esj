@@ -6,6 +6,7 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.typed.DerivationReport;
 import de.bsnsoft.esj.typed.Totals;
 import de.bsnsoft.esj.typed.TotalsOptions;
+import de.bsnsoft.esj.typed.internal.Writing;
 import java.math.BigDecimal;
 import java.util.Map;
 import java.util.Objects;
@@ -240,7 +241,7 @@ public final class GrossAuthoring {
         } else {
             run.write(ROUNDING_AMOUNT, "BT-114", required, why);
         }
-        run.builder().set(AMOUNT_DUE, SemanticValue.ofDecimal(due));
+        Writing.set(run.builder(), AMOUNT_DUE, () -> SemanticValue.ofDecimal(due));
         run.written().add(new AuthoringReport.Written(AMOUNT_DUE, "BT-115", due,
                 "the displayed invoice gross total (BT-B2C-010) " + target.toPlainString()
                         + " less the paid amount (BT-113) " + paid.toPlainString()

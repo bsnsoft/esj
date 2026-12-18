@@ -2,8 +2,10 @@ package de.bsnsoft.esj.typed;
 
 import de.bsnsoft.esj.EsjException;
 import de.bsnsoft.esj.EsjFormatException;
+import de.bsnsoft.esj.Problem;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
+import de.bsnsoft.esj.internal.Problems;
 import java.util.Objects;
 
 /**
@@ -60,5 +62,29 @@ public final class ValueTypeException extends EsjException {
      */
     public SemanticType expected() {
         return expected;
+    }
+
+    /**
+     * Returns the problem as data: the kind {@link Problem.Kind#DATA}, the code and the
+     * arguments of the refused content's own problem ({@code ESJ-L2-DATE} for a date that
+     * is no date, and so on), the path the view read and the term it ends at, and the
+     * expected semantic data type as the argument {@code datatype}.
+     *
+     * @return the problem
+     */
+    @Override
+    public Problem problem() {
+        Problems.Builder problem = Problems.of(Problem.Kind.DATA, getMessage());
+        if (getCause() instanceof EsjFormatException refused) {
+            Problem cause = refused.problem();
+            problem.code(cause.code().orElse(null)).arguments(cause.arguments());
+        }
+        if (path != null) {
+            problem.path(path);
+        }
+        if (expected != null) {
+            problem.argument("datatype", expected.registryDatatype());
+        }
+        return problem.build();
     }
 }

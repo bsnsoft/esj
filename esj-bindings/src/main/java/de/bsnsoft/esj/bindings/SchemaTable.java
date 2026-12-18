@@ -111,7 +111,7 @@ final class SchemaTable {
         try (JsonParser parser = factory().createParser(in)) {
             return read(parser, document);
         } catch (StreamReadException e) {
-            throw new BindingFormatException("a schema table is not a JSON text this"
+            throw BindingFormatException.ofTable("a schema table is not a JSON text this"
                     + " reader accepts", e);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
@@ -235,7 +235,7 @@ final class SchemaTable {
                     return model;
                 }
             }
-            throw new BindingFormatException("a schema table names the content model "
+            throw BindingFormatException.ofTable("a schema table names the content model "
                     + token + ", and a complex type of this syntax is a sequence, a choice"
                     + " or simple content");
         }
@@ -340,7 +340,7 @@ final class SchemaTable {
                 String resource = syntax == InvoiceSyntax.CII ? CII_RESOURCE : UBL_RESOURCE;
                 try (InputStream in = SchemaTable.class.getResourceAsStream(resource)) {
                     if (in == null) {
-                        throw new BindingFormatException("the schema table " + resource
+                        throw BindingFormatException.ofTable("the schema table " + resource
                                 + " is not on the classpath of this module");
                     }
                     tables.put(syntax, load(in, syntax.localName()));
@@ -499,7 +499,7 @@ final class SchemaTable {
 
     private static void expect(boolean condition, String what) {
         if (!condition) {
-            throw new BindingFormatException("a schema table is malformed: " + what);
+            throw BindingFormatException.ofTable("a schema table is malformed: " + what);
         }
     }
 }

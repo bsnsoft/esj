@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.invoice;
 
+import de.bsnsoft.esj.SemanticPath;
 import java.time.LocalDate;
 import java.util.Objects;
 import java.util.Optional;
@@ -17,6 +18,9 @@ import java.util.Optional;
  * original is unchanged.
  */
 public final class PaymentTerms {
+
+    /** The payment due date (BT-9), which a number of days after issue comes to. */
+    private static final SemanticPath DUE_DATE = SemanticPath.of("/BT-9");
 
     private final Integer days;
 
@@ -49,12 +53,20 @@ public final class PaymentTerms {
      *
      * @param days how many days after the issue date (BT-2) payment is due
      * @return the payment terms
-     * @throws IllegalArgumentException if the number of days is negative
+     * @throws InvoiceArgumentException if the number of days is negative
+     *                                   ({@code ESJ-ARG-RANGE} at the payment due date,
+     *                                   BT-9, with the arguments {@code value} and
+     *                                   {@code min})
      */
     public static PaymentTerms days(int days) {
         if (days < 0) {
-            throw new IllegalArgumentException(
-                    "payment falls due on or after the issue date, not " + days + " days before");
+            throw new InvoiceArgumentException(Refusals.of(Refusals.RANGE,
+                            "payment falls due on or after the issue date, not " + days
+                                    + " days before")
+                    .path(DUE_DATE)
+                    .argument("value", days)
+                    .argument("min", 0)
+                    .build());
         }
         return new PaymentTerms(days, null, null);
     }

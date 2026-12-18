@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetTime;
 import java.util.Base64;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -37,6 +39,11 @@ import java.util.Objects;
  * {@link #ofTime(OffsetTime)} and {@link #binary(byte[], String, String)}, which produce
  * the canonical spelling of that value.
  *
+ * <p>Every refusal carries the finding code a validator would report for the same value,
+ * and the values a sentence about it needs, but no path: a value built on its own stands
+ * nowhere yet. The layer that writes it adds the place
+ * ({@link EsjFormatException#at(SemanticPath)}).
+ *
  * <p>A component that is absent is {@code null}. Instances are immutable, and two values a
  * document would write down alike are equal.
  *
@@ -55,6 +62,12 @@ public record SemanticValue(String content,
     /** The longest fragment of content the description of a value reproduces. */
     private static final int DESCRIPTION_EXCERPT = 40;
 
+    /** The first year the date form of the specification, section 6.5, can write. */
+    private static final int MIN_YEAR = 1000;
+
+    /** The last year the date form of the specification, section 6.5, can write. */
+    private static final int MAX_YEAR = 9999;
+
     /**
      * Normalizes line endings in every string, rejects an empty one and rejects a scheme
      * version that stands without a scheme (specification, section 6.6, rule 4).
@@ -65,17 +78,21 @@ public record SemanticValue(String content,
      * @param mimeCode      the media type of a binary object, or {@code null}
      * @param filename      the file name of a binary object, or {@code null}
      * @throws EsjFormatException   if a string is empty, or a scheme version is present
-     *                              without a scheme
+     *                              without a scheme; the exception carries
+     *                              {@code ESJ-L1-EMPTY-STRING} or
+     *                              {@code ESJ-L1-VALUE-MEMBER} and the member as the
+     *                              argument {@code member}
      * @throws NullPointerException if {@code content} is {@code null}
      */
     public SemanticValue {
-        content = ValueSupport.required(content, "value");
-        scheme = ValueSupport.optional(scheme, "scheme");
-        schemeVersion = ValueSupport.optional(schemeVersion, "schemeVersion");
-        mimeCode = ValueSupport.optional(mimeCode, "mimeCode");
-        filename = ValueSupport.optional(filename, "filename");
+        content = ValueSupport.member(content, "value");
+        scheme = ValueSupport.optionalMember(scheme, "scheme");
+        schemeVersion = ValueSupport.optionalMember(schemeVersion, "schemeVersion");
+        mimeCode = ValueSupport.optionalMember(mimeCode, "mimeCode");
+        filename = ValueSupport.optionalMember(filename, "filename");
         if (schemeVersion != null && scheme == null) {
-            throw new EsjFormatException("schemeVersion is present only beside scheme");
+            throw EsjFormatException.of("schemeVersion is present only beside scheme",
+                    FindingCode.ESJ_L1_VALUE_MEMBER, Map.of("member", "schemeVersion"));
         }
     }
 
@@ -138,7 +155,8 @@ public record SemanticValue(String content,
         Objects.requireNonNull(mimeCode, "mimeCode");
         Objects.requireNonNull(filename, "filename");
         if (bytes.length == 0) {
-            throw new EsjFormatException("value is a non-empty string");
+            throw EsjFormatException.of("value is a non-empty string",
+                    FindingCode.ESJ_L1_EMPTY_STRING, Map.of("member", "value"));
         }
         return new SemanticValue(Base64.getEncoder().encodeToString(bytes),
                 null, null, mimeCode, filename);
@@ -153,7 +171,8 @@ public record SemanticValue(String content,
      * @param value the number
      * @return the value
      * @throws EsjFormatException   if the canonical decimal form is longer than 64
-     *                              characters
+     *                              characters; the exception carries
+     *                              {@code ESJ-L2-DECIMAL}
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public static SemanticValue ofDecimal(BigDecimal value) {
@@ -166,14 +185,21 @@ public record SemanticValue(String content,
      *
      * @param value the date, from {@code 1000-01-01} to {@code 9999-12-31}
      * @return the value
-     * @throws EsjFormatException   if the year lies outside the representable range
+     * @throws EsjFormatException   if the year lies outside the representable range; the
+     *                              exception carries {@code ESJ-L2-DATE} and the
+     *                              arguments {@code value} (the year), {@code min} and
+     *                              {@code max}
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public static SemanticValue ofDate(LocalDate value) {
         Objects.requireNonNull(value, "value");
-        if (value.getYear() < 1000 || value.getYear() > 9999) {
-            throw new EsjFormatException(
-                    "a date carries a year from 1000 to 9999, not " + value.getYear());
+        if (value.getYear() < MIN_YEAR || value.getYear() > MAX_YEAR) {
+            throw EsjFormatException.of(
+                    "a date carries a year from 1000 to 9999, not " + value.getYear(),
+                    FindingCode.ESJ_L2_DATE, arguments(
+                            "value", Integer.toString(value.getYear()),
+                            "min", Integer.toString(MIN_YEAR),
+                            "max", Integer.toString(MAX_YEAR)));
         }
         return of(value.toString());
     }
@@ -192,24 +218,36 @@ public record SemanticValue(String content,
      * @return the value
      * @throws EsjFormatException   if the time carries fractional seconds, or an offset
      *                              that is not a whole number of minutes or lies outside
-     *                              the range from {@code -14:00} to {@code +14:00}
+     *                              the range from {@code -14:00} to {@code +14:00}; the
+     *                              exception carries {@code ESJ-L2-TIME}
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public static SemanticValue ofTime(OffsetTime value) {
         Objects.requireNonNull(value, "value");
         if (value.getNano() != 0) {
-            throw new EsjFormatException(
+            throw EsjFormatException.of(
                     "a time carries no fraction of a second, and this one carries "
-                            + value.getNano() + " nanoseconds");
+                            + value.getNano() + " nanoseconds",
+                    FindingCode.ESJ_L2_TIME, arguments(
+                            "value", value.toString(),
+                            "nanoseconds", Integer.toString(value.getNano())));
         }
         int offset = value.getOffset().getTotalSeconds();
         if (offset % 60 != 0) {
-            throw new EsjFormatException("an offset is a whole number of minutes, and "
-                    + value.getOffset().getId() + " is not");
+            throw EsjFormatException.of("an offset is a whole number of minutes, and "
+                    + value.getOffset().getId() + " is not",
+                    FindingCode.ESJ_L2_TIME, arguments(
+                            "value", value.toString(),
+                            "offset", value.getOffset().getId()));
         }
         String violation = Grammars.offsetViolation(value.getOffset());
         if (violation != null) {
-            throw new EsjFormatException("a time " + violation);
+            throw EsjFormatException.of("a time " + violation,
+                    FindingCode.ESJ_L2_TIME, arguments(
+                            "value", value.toString(),
+                            "offset", value.getOffset().getId(),
+                            "min", "-14:00",
+                            "max", "+14:00"));
         }
         return of(Grammars.printTime(value));
     }
@@ -265,9 +303,9 @@ public record SemanticValue(String content,
      */
     public BigDecimal asDecimal() {
         if (content.length() > Grammars.MAX_DECIMAL_LENGTH || !Grammars.isDecimal(content)) {
-            throw new EsjFormatException(
+            throw EsjFormatException.of(
                     Grammars.excerpt(content) + " " + Grammars.decimalViolation(content),
-                    FindingCode.ESJ_L2_DECIMAL, null);
+                    FindingCode.ESJ_L2_DECIMAL, Map.of("value", content));
         }
         return new BigDecimal(content);
     }
@@ -284,9 +322,9 @@ public record SemanticValue(String content,
     public LocalDate asDate() {
         LocalDate parsed = Grammars.parseDate(content);
         if (parsed == null) {
-            throw new EsjFormatException(
+            throw EsjFormatException.of(
                     Grammars.excerpt(content) + " " + Grammars.dateViolation(content),
-                    FindingCode.ESJ_L2_DATE, null);
+                    FindingCode.ESJ_L2_DATE, Map.of("value", content));
         }
         return parsed;
     }
@@ -303,9 +341,9 @@ public record SemanticValue(String content,
     public OffsetTime asTime() {
         OffsetTime parsed = Grammars.parseTime(content);
         if (parsed == null) {
-            throw new EsjFormatException(
+            throw EsjFormatException.of(
                     Grammars.excerpt(content) + " " + Grammars.timeViolation(content),
-                    FindingCode.ESJ_L2_TIME, null);
+                    FindingCode.ESJ_L2_TIME, Map.of("value", content));
         }
         return parsed;
     }
@@ -324,9 +362,9 @@ public record SemanticValue(String content,
      */
     public byte[] asBytes() {
         if (!Grammars.isBase64(content)) {
-            throw new EsjFormatException(
+            throw EsjFormatException.of(
                     "a binary object value " + Grammars.base64Violation(content),
-                    FindingCode.ESJ_L2_BASE64, null);
+                    FindingCode.ESJ_L2_BASE64, Map.of());
         }
         return Base64.getDecoder().decode(content);
     }
@@ -348,6 +386,14 @@ public record SemanticValue(String content,
         append(text, "mimeCode", mimeCode);
         append(text, "filename", filename);
         return text.append(']').toString();
+    }
+
+    private static Map<String, String> arguments(String... namesAndValues) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            arguments.put(namesAndValues[i], namesAndValues[i + 1]);
+        }
+        return arguments;
     }
 
     private static void append(StringBuilder text, String name, String value) {
