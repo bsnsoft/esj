@@ -29,7 +29,9 @@
 # a PNG that is not plain 8-bit RGB through the PNG reader of ImageIO, whose
 # rasters and colour models differ by bit depth. The templates under
 # dist/artwork bring one of each, as letterhead and as logo; without them a
-# native executable ended on the first JPEG logo with an internal error.
+# native executable ended on the first JPEG logo with an internal error. Each of
+# them is drawn twice, the second time with the invoice written into the file,
+# which opens the rendering again and has to copy its images undecoded.
 #
 # Nor is a sound document all an input can be. The XML parser of the Java
 # runtime formats the message of every error it finds from a resource bundle,
@@ -147,6 +149,10 @@ render-artwork-jpeg render --template $ARTWORK/jpeg.json --out @OUT $EXAMPLES/st
 render-artwork-icc render --template $ARTWORK/icc.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-png render --template $ARTWORK/png.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-grey render --template $ARTWORK/grey.json --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-jpeg render --template $ARTWORK/jpeg.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-icc render --template $ARTWORK/icc.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-png render --template $ARTWORK/png.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-grey render --template $ARTWORK/grey.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-no-payment-code render --no-payment-code --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-letter-pages render --out @OUT $EXAMPLES/multiple-lines.esj.json
 validate-hybrid validate @FROM:render-embed

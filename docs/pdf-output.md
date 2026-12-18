@@ -12,7 +12,9 @@ is the writing side; [`pdf-input.md`](pdf-input.md) reads, [`rendering.md`](rend
 
 Both write a PDF/A-3 file that carries one embedded file, the cross industry invoice of
 [`CiiWriter`](bindings.md), as an associated file, as Factur-X asks. Neither converts a page and
-neither draws one over another: the file stays what it is.
+neither draws one over another: the file stays what it is. Its streams are copied with the bytes
+they have, so an image may be in any format PDF knows: a JPEG letterhead comes out as the same
+JPEG.
 
 ## The file is PDF/A-3b
 

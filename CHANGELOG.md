@@ -6,6 +6,16 @@ named here under *Format*.
 
 ## [1.1.1] — unreleased
 
+### Fixed
+
+- `esj embed` and `esj render --embed cii` ended with exit code 7 for every PDF that holds a
+  JPEG, a letterhead or a logo in that format included, and for every PDF whose pages and images
+  decode to more than `--max-pdf-bytes`. Writing the invoice into a file copies its streams and
+  decodes none of them, so they are no longer measured as if it did: an image goes into the hybrid
+  byte for byte, in any format. Whatever is decoded keeps its bounds. A file whose streams
+  overlap, so that copying each once would take more bytes than the file has, is refused with
+  exit code 2.
+
 ## [1.1.0] — 2026-12-18
 
 ### Added

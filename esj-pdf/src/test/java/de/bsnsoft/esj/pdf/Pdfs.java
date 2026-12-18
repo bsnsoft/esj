@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.zip.Deflater;
 import org.apache.pdfbox.cos.COSArray;
@@ -495,6 +496,63 @@ final class Pdfs {
         pdf.writeBytes(entries);
         text(pdf, "\nendstream\nendobj\nstartxref\n" + xref + "\n%%EOF\n");
         return pdf.toByteArray();
+    }
+
+    /**
+     * Returns a PDF/A-3B file whose streams lie inside one another: the length of each
+     * reaches past the objects behind it to the one {@code endstream} they all share.
+     *
+     * <p>Every object is where the table says it is and every length ends at an
+     * {@code endstream}, so a parser has nothing to object to. Each stream holds the
+     * payload, so the file is a little longer than one payload and its streams together
+     * are {@code count} of them.
+     *
+     * @param count   how many streams share the payload
+     * @param payload how many bytes they share
+     * @return the file
+     */
+    static byte[] overlappingStreams(int count, int payload) {
+        byte[] xmp = pdfaXmp(3, "B").getBytes(StandardCharsets.UTF_8);
+        ByteArrayOutputStream pdf = new ByteArrayOutputStream();
+        List<Integer> offsets = new ArrayList<>();
+        pdf.writeBytes(HEADER.getBytes(StandardCharsets.ISO_8859_1));
+        offsets.add(pdf.size());
+        text(pdf, "1 0 obj\n<< /Type /Catalog /Pages 2 0 R /Metadata 4 0 R >>\nendobj\n");
+        offsets.add(pdf.size());
+        text(pdf, "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+        offsets.add(pdf.size());
+        StringBuilder contents = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            contents.append(5 + i).append(" 0 R ");
+        }
+        text(pdf, "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents ["
+                + contents + "] >>\nendobj\n");
+        offsets.add(pdf.size());
+        text(pdf, "4 0 obj\n<< /Type /Metadata /Subtype /XML /Length " + xmp.length
+                + " >>\nstream\n");
+        pdf.writeBytes(xmp);
+        text(pdf, "\nendstream\nendobj\n");
+        // Every head is written in one width, so the length of each is known beforehand.
+        int head = nestedHead(5, 0).length();
+        for (int i = 0; i < count; i++) {
+            offsets.add(pdf.size());
+            text(pdf, nestedHead(5 + i, (count - 1 - i) * head + payload));
+        }
+        pdf.writeBytes(new byte[payload]);
+        text(pdf, "\nendstream\nendobj\n");
+        int xref = pdf.size();
+        text(pdf, "xref\n0 " + (offsets.size() + 1) + "\n0000000000 65535 f \n");
+        for (int offset : offsets) {
+            text(pdf, String.format(Locale.ROOT, "%010d 00000 n \n", offset));
+        }
+        text(pdf, "trailer\n<< /Size " + (offsets.size() + 1) + " /Root 1 0 R >>\nstartxref\n"
+                + xref + "\n%%EOF\n");
+        return pdf.toByteArray();
+    }
+
+    private static String nestedHead(int number, int length) {
+        return String.format(Locale.ROOT, "%06d 0 obj\n<< /Length %010d >>\nstream\n",
+                number, length);
     }
 
     /** Writes one cross-reference stream entry in the widths {@code /W [1 4 2]}. */

@@ -255,12 +255,12 @@ library's lexer: a comment between a name and its value, a name spelled with `#x
 length written as a reference are all places where two readings part. **The library hands both
 over.** It builds every stream in one place, whichever way the parser found it, and that place
 has the dictionary and the extent together. This reader supplies the view the stream is read
-through. The first time anything reads it (when the library begins to decode it, not earlier),
-the view runs it through the same bounded decoder, counts the output and charges it to one
-budget for the whole container. The budget is `--max-pdf-bytes` by default and grows where a
-run's attachment bounds are larger. A second number stands beside it, the objects an object
-stream declares in `/N`. Bytes bound bytes, and 3 million empty strings cost a few bytes each
-in the stream and a few dozen each once the library has built them.
+through. When the library begins to decode it, and not earlier, the view runs it through the
+same bounded decoder, counts the output and charges it to one budget for the whole container.
+The budget is `--max-pdf-bytes` by default and grows where a run's attachment bounds are larger.
+A second number stands beside it, the objects an object stream declares in `/N`. Bytes bound
+bytes, and 3 million empty strings cost a few bytes each in the stream and a few dozen each once
+the library has built them.
 
 The budget is **suspended for one stream** while this module decodes that stream itself, and
 for no other. The suspension names the stream, not the container, so ESJ still measures every
@@ -273,6 +273,13 @@ objects cost more to hold than its bytes cost to decode. The figures under *A pr
 heap its bounds imply* in [`deployment.md`](deployment.md) are measured on documents, not on
 adversaries. The memory ceiling of the process answers the rest: a limit given from outside,
 exit 3, no verdict.
+
+**A copy is not a decode.** `esj embed` and `esj render --embed` write a PDF back, and that
+copies the bytes of every stream as they stand. ESJ neither measures a copy nor charges it to
+the budget, so an image passes in any filter, however much it would decode to. The exemption
+names one stream and lasts for the copy of its bytes. Anything that decodes the same stream
+before or after is measured. One save copies at most as many bytes as the file has; where streams
+overlap and add up to more, ESJ refuses to write the invoice into the file (exit code 2).
 
 ### Nothing is written to the error stream
 
@@ -368,6 +375,7 @@ that library reads a file. They were read out of its published sources, not assu
 |---|---|
 | every stream of a parsed file is built in one place, which is handed the dictionary the stream was parsed from and asks the parser for the view of the stream's raw bytes | `COSDocument.createCOSStream(COSDictionary, long, long)` |
 | the parsers of an object stream and of a cross-reference stream decode through a view that runs the whole filter chain into a buffer of the library's own, so nothing outside can bound it after the fact | `PDFObjectStreamParser`, `PDFXrefStreamParser`, `COSStream.createView()`, `Filter.decode(…)` |
+| the raw bytes of a stream are fetched with one call, whether they are about to be decoded or written out; the writer writes the dictionary first, then copies those bytes, and resolves no reference while it copies | `COSStream.createRawInputStream()`, `COSStream.createInputStream()`, `COSWriter.visitFromStream(COSStream)` |
 | a Flate or LZW stage with `/Predictor` greater than one allocates two buffers of one row, computed from the parameters, before the decoder writes a byte; the only guard is against a negative length, and the row is `(columns × (colors × bitsPerComponent) + 7) / 8` in 32-bit arithmetic, with `/Colors` clamped to 32 and nothing clamped from below | `Predictor.wrapPredictor(…)`, `Predictor.calculateRowLength(…)`, `PredictorOutputStream` |
 | the encryption dictionary is asked for at one point, and the security handler that decrypts a stream is built there and nowhere else, so refusing there refuses before any plaintext exists | `COSParser.prepareDecryption()`, `COSDocument.getEncryptionDictionary()` |
 | that question is answered from the trailer, and a trailer rebuilt after an unusable `startxref` carries `/Encrypt` only when a catalog and an info dictionary were both found; the fallback drops it, and it dereferences the objects of the file body only — an object compressed into an object stream that nothing refers to is registered and never parsed | `BruteForceParser.rebuildTrailer(…)`, `bfSearchForTrailer(…)`, `searchForTrailerItems(…)`, `bfSearchForObjStreams(…)` |
