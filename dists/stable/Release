@@ -2,28 +2,28 @@ Acquire-By-Hash: yes
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Fri, 18 Dec 2026 11:35:22 +0000
+Date: Sat, 19 Dec 2026 04:24:24 +0000
 Description: esj, the command line tool of EN16931 Semantic JSON: every release and release candidate
 Label: esj
 Origin: BSNSoft Solutions GmbH
 Suite: stable
 MD5Sum:
- 4577fe2fe48e7a82aad589f400f5925b            10743 main/binary-amd64/Packages
- 94d9822512424b5365fe1e1bb516a165             2368 main/binary-amd64/Packages.gz
- b3c8599097d1317ae808f488e16ace45            10741 main/binary-arm64/Packages
- 164d32cc25616adbd258320a4291a83e             2374 main/binary-arm64/Packages.gz
+ ccd90f39dfce2bad1b1e190d6983d8d4             7134 main/binary-amd64/Packages
+ ffdcccaa5bb8a945c1fefa8f7716b05b             1787 main/binary-amd64/Packages.gz
+ dd17af7d0a0f67c5f40f99ccb0e6b515             7134 main/binary-arm64/Packages
+ 4eabdc39bd91675102cd23235e5a6973             1785 main/binary-arm64/Packages.gz
 SHA1:
- e38e4dd13f556b1330019b90fe35ad911c00fb5b            10743 main/binary-amd64/Packages
- 6f0eb35308e313b677aec46322aefcf21e7424c5             2368 main/binary-amd64/Packages.gz
- 248d18d967024f167b2cd0e309186f8db278f7c3            10741 main/binary-arm64/Packages
- fe5212b9edaf046e8475e62509c591f7eca69e69             2374 main/binary-arm64/Packages.gz
+ 5e4195f8eb9175e518bac632326eca80ed14c8a3             7134 main/binary-amd64/Packages
+ f0e2379eb5e4c545032f474d900a9af4f19649ae             1787 main/binary-amd64/Packages.gz
+ 4d9788e30fbad8338ebc706666761d1e41a3d283             7134 main/binary-arm64/Packages
+ 2e25c7b4d2b459a14260e1546169ce3f0d071883             1785 main/binary-arm64/Packages.gz
 SHA256:
- 6ebec26bcde39487de949fdb768182f31312cf767ba1e7519386e5f14915134f            10743 main/binary-amd64/Packages
- 190e77cdb86c907133bde24e3eb070a81beb25a3c97795ba512c06435d43b051             2368 main/binary-amd64/Packages.gz
- b3a08240cff9f9c45a1b8e76ce6050f83491e76f00b195becbb0e7214dab923a            10741 main/binary-arm64/Packages
- 9d93839432528d4b6575d84544f84c53285781f31ada230f562b0c84359306af             2374 main/binary-arm64/Packages.gz
+ c6ba46e494fe2f0c35f6e7770c425c6cb7337f387a50e3e04c83f22e2ccfa0d2             7134 main/binary-amd64/Packages
+ 8642ee8adb66b0a1b6f2424b843e84155bcce830d16a4f6270dcb2e374e0de16             1787 main/binary-amd64/Packages.gz
+ 4fcff8edb69cce8e754555b85f2470f65721e75609e163c676764253236d0cf5             7134 main/binary-arm64/Packages
+ 604e1f82ce12d0e3f9a550240e455ed07346b67b452d8221e29ec323768a9006             1785 main/binary-arm64/Packages.gz
 SHA512:
- ccab9ebc1fe534ded78b210923dba820c66b664fd3b13aa2e30643d472f839110b525eb91d969677ac0c8347c4d6e84ca0a1b7ab2338fd12da4b37a7fff78a97            10743 main/binary-amd64/Packages
- 14d7992f5e9f814298834e58b36b84488c9e72bcb187e610be46fb3ecd2d6296e7ffb5756ba481697cabfbbc10e8de9c3769ca17d8f636f7811425be3c512c8f             2368 main/binary-amd64/Packages.gz
- 5b92cc7945b174d4e4e464d81170b9d5b8127eff9e7754e7c2ecbb9b4605d263bfd7f88a8f73a17bf979c35610d853c933f4342ce17c49a2adbaddec62c92d7d            10741 main/binary-arm64/Packages
- f869638967bcc4ecf382306b9d40297f14e631f843574842a704d86d18a3cc094c1ab30cc3854b970f5da1ced666bcc2996dd64df834b2a2dd0c1df66b866edc             2374 main/binary-arm64/Packages.gz
+ 26317b63878ca48d941b506e94f4a958a0b561c130ce5b7d355e0ac9655d9119aad262ac57dc0fbfc45b00e78b1b7e3f5276ae9add80941bbd69d552842aa636             7134 main/binary-amd64/Packages
+ 23900402a1ad14e4ff1c305e7275ef76f0853406f31cae724ef6af823047b0f111b70251ad06af1255e5bb80e0f67915532e53ddb9681c63996de09ef2e5892b             1787 main/binary-amd64/Packages.gz
+ fc86f7c272c37d2c2cf36bed2af37712ae80ae8b88ad222da4c48affe04b768854b33f0f8e2502c27b8b0550e641e419d0331aa168127e2049a3957521bb0726             7134 main/binary-arm64/Packages
+ 10f2201aaebcc1d2411b2adca98e17b115b7a46428a30e3914bc8622929540a97c5b4e6737ec5b99cb7cfa3b772a397016b3bad2edcaeae94d1e1a3e3824c84a             1785 main/binary-arm64/Packages.gz
