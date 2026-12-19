@@ -172,8 +172,9 @@ class HybridInvoiceTest {
     }
 
     /**
-     * The mark of a hybrid invoice is set type and paths, in both of its looks, on both
-     * layouts and on a letterhead: the file around it is still an archival one.
+     * The mark of a hybrid invoice is set type and paths with a link over them, in both of
+     * its looks, on both layouts and on a letterhead: the file around it is still an archival
+     * one.
      */
     @Test
     void aPageWithTheMarkIsStillAnArchivalHybrid() {

@@ -12,6 +12,10 @@ package de.bsnsoft.esj.render;
  *
  * <p>The year is the one of the edition the document names. The words are the same in every
  * language.
+ *
+ * <p>The mark is a link to {@code https://github.com/bsnsoft/esj}. The address is fixed, a
+ * reader follows it only by clicking, and nothing is fetched when the file is opened. Who
+ * wants no link leaves out the mark.
  */
 public enum InvoiceMark {
 

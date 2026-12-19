@@ -71,6 +71,43 @@ class LetterCoverageTest {
     }
 
     /**
+     * A letter whose letterhead prints the seller's details leaves them out, names each one it
+     * left out and keeps the seller's name and whole address.
+     */
+    @ParameterizedTest
+    @MethodSource("instances")
+    void whatTheLetterheadPrintsIsMissingAndReported(String instance) {
+        SemanticDocument document = Corpus.instance(instance);
+        RenderOptions options = RenderOptions.defaults().withTemplate(Templates.of("""
+                {"template": "esj-render-template/0.1", "layout": "letter",
+                 "letter": {"sellerDetails": "none"}}"""));
+        for (RenderLanguage language : RenderLanguage.values()) {
+            Rendering rendering = new PdfRenderer().renderWithReport(document,
+                    options.withLanguage(language));
+            String text = Pdf.text(rendering.pdf());
+            List<String> letterhead = new ArrayList<>(LeftOut.LETTERHEAD);
+            // The line behind the payment block has the whole address, and the one over the
+            // address field the country of a seller in another one than the buyer's.
+            boolean line = text.lines().anyMatch(Word.SELLER.in(language)::equals);
+            if (line || !content(document, "/BG-4/BG-5/BT-40")
+                    .equals(content(document, "/BG-7/BG-8/BT-55"))) {
+                letterhead.remove("/BG-4/BG-5/BT-40");
+            }
+            if (line) {
+                letterhead.remove("/BG-4/BG-5/BT-39");
+            }
+            String where = instance + " in " + language;
+            assertEquals(List.of(), LeftOut.unsaid(REGISTRY, document, language,
+                    value -> Pdf.shows(text, value), rendering.notPrinted(), letterhead, where),
+                    where + ": every value is in the letter or in its report");
+        }
+    }
+
+    private static String content(SemanticDocument document, String path) {
+        return document.value(SemanticPath.of(path)).map(SemanticValue::content).orElse("");
+    }
+
+    /**
      * No document of the corpus needs the section <i>Further details</i>: every value of a
      * real invoice has a place in the letter or is on the list of what it leaves out. The
      * section is the net under a term nobody thought of, and a letter that shows it for an
@@ -231,6 +268,11 @@ class LetterCoverageTest {
         List<String> missing = missing(document, Pdf.text(rendering.pdf()), language);
         missing.removeIf(one -> rendering.notPrinted().stream()
                 .anyMatch(left -> one.startsWith(left.path() + " ")));
+        document.values().forEach((path, value) -> {
+            if (LeftOut.zeroSum(path, value)) {
+                missing.remove(path + " = " + value.content());
+            }
+        });
         assertEquals(List.of(), missing, what + " in " + language + ": every code is there");
     }
 

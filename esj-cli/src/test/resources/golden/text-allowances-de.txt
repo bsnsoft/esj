@@ -49,10 +49,8 @@ Gesamtbeträge
 -------------
                                                 Summe Nachlässe                           150,00 EUR
                                                 Gesamtsumme netto                       1.905,00 EUR
-                                                Steuerbasisbetrag 19 %                    980,00 EUR
-                                                Umsatzsteuerbetrag 19 %                   186,20 EUR
-                                                Steuerbasisbetrag 7 %                     925,00 EUR
-                                                Umsatzsteuerbetrag 7 %                     64,75 EUR
+                                                Umsatzsteuer 19 % auf 980,00 EUR          186,20 EUR
+                                                Umsatzsteuer 7 % auf 925,00 EUR            64,75 EUR
                                                 Summe Umsatzsteuer                        250,95 EUR
                                                 Gesamtsumme brutto                      2.155,95 EUR
                                                 ====================================================

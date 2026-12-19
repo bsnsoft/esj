@@ -80,10 +80,12 @@ import java.util.Objects;
  * <h2>Untrusted content</h2>
  *
  * <p>The text of an invoice is written into the page as text. Nothing of a document becomes
- * an instruction of the PDF: there is no script, no action, no link and no embedded file in
- * what this renderer writes, whatever the invoice says. A character the vendored font has
- * no glyph for is replaced by a question mark rather than raised as an error, because an
- * invoice with one unusual character in a product description still has to be readable.
+ * an instruction of the PDF: there is no script, no form and no embedded file in what this
+ * renderer writes, whatever the invoice says. There is no action and no link either, with
+ * one exception that no document and no template has a say in: the mark of a hybrid invoice
+ * ({@link InvoiceMark}) links to the project. A character the vendored font has no glyph
+ * for is replaced by a question mark rather than raised as an error, because an invoice
+ * with one unusual character in a product description still has to be readable.
  *
  * <p>Instances are immutable and safe to share between threads.
  */

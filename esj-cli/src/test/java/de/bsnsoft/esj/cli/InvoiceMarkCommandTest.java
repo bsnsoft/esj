@@ -67,6 +67,33 @@ class InvoiceMarkCommandTest {
                 "the generic layout carries it too");
     }
 
+    /**
+     * The link over the mark is an annotation, and an annotation is one of the places a PDF
+     * can carry a file in. This one carries none: {@code inspect} and {@code validate} say of
+     * the file what they say of the one without a mark, apart from its length and its digest.
+     */
+    @Test
+    void theLinkOfTheMarkIsNoAttachmentAndNoFinding() throws IOException {
+        String invoice = Fixtures.file(directory, EXAMPLE);
+        byte[] marked = embed(invoice).out();
+        byte[] without = embed(invoice, "--mark", "none").out();
+        try (PDDocument document = Loader.loadPDF(marked)) {
+            assertEquals("Link", document.getPage(0).getAnnotations().get(0).getSubtype(),
+                    "the mark brings an annotation");
+        }
+
+        for (String command : List.of("inspect", "validate")) {
+            List<String> said = new ArrayList<>();
+            for (byte[] pdf : List.of(marked, without)) {
+                Cli.Run run = Cli.run(command, Fixtures.write(directory, "hybrid.pdf", pdf));
+                assertEquals(command.equals("validate") ? ExitCode.SUCCESS
+                        : ExitCode.INDETERMINATE, run.exitCode(), run.err());
+                said.add(run.text().replace(String.valueOf(pdf.length), "<length>"));
+            }
+            assertEquals(said.get(1), said.get(0), command);
+        }
+    }
+
     /** The word of the command line wins over the one of the template. */
     @Test
     void theCommandLineWinsOverTheTemplate() {

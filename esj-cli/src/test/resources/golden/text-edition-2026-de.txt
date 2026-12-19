@@ -39,9 +39,7 @@ Nr.  Bezeichnung           Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag (E
 Gesamtbeträge
 -------------
                                                 Gesamtsumme netto                       1.000,00 EUR
-                                                Steuerbasisbetrag 19 %                  1.000,00 EUR
-                                                Umsatzsteuerbetrag 19 %                   190,00 EUR
-                                                Summe Umsatzsteuer                        190,00 EUR
+                                                Umsatzsteuer 19 %                         190,00 EUR
                                                 Gesamtsumme brutto                      1.190,00 EUR
                                                 ====================================================
                                                 Fälliger Betrag                         1.215,00 EUR

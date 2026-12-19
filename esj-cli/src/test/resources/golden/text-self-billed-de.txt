@@ -36,20 +36,14 @@ Nr.  Bezeichnung                          Menge  Einzelpreis, netto (EUR)  USt. 
 Gesamtbeträge
 -------------
                                                 Gesamtsumme netto                       4.840,00 EUR
-                                                Steuerbasisbetrag 19 %                  3.400,00 EUR
-                                                Umsatzsteuerbetrag 19 %                   646,00 EUR
-                                                Steuerbasisbetrag 0 %                   1.440,00 EUR
-                                                Steuerschuldnerschaft des
-                                                Leistungsempfängers
-                                                Umsatzsteuerbetrag 0 %                      0,00 EUR
-                                                Steuerschuldnerschaft des
-                                                Leistungsempfängers
-                                                Befreiungsgrund                       Reverse charge
-                                                Kennung für den Befreiungsgrund          VATEX-EU-AE
+                                                Umsatzsteuer 19 % auf 3.400,00 EUR        646,00 EUR
+                                                Umsatzsteuer 0 % auf 1.440,00 EUR           0,00 EUR
                                                 Summe Umsatzsteuer                        646,00 EUR
                                                 Gesamtsumme brutto                      5.486,00 EUR
                                                 ====================================================
                                                 Fälliger Betrag                         5.486,00 EUR
+
+Umsatzsteuer 0 % auf 1.440,00 EUR: Steuerschuldnerschaft des Leistungsempfängers, Reverse charge
 
 Zahlungsanweisungen
 -------------------

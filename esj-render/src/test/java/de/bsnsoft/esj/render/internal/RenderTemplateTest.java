@@ -545,13 +545,13 @@ class RenderTemplateTest {
     }
 
     @Test
-    void theSellerDetailsGoToOneOfTwoPlaces() {
+    void theSellerDetailsGoToOneOfTwoPlacesOrNowhere() {
         TemplateException refused = assertThrows(TemplateException.class,
                 () -> Templates.of("{\"template\": \"esj-render-template/0.1\","
                         + " \"letter\": {\"sellerDetails\": \"nowhere\"}}"));
 
-        assertTrue(refused.getMessage().contains("footer or details"),
-                "the refusal names the two: " + refused.getMessage());
+        assertTrue(refused.getMessage().contains("footer, details or none"),
+                "the refusal names the three: " + refused.getMessage());
     }
 
     @Test

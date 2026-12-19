@@ -14,7 +14,9 @@ named here under *Format*.
   not a certificate. `RenderOptions.withHybrid(true)` says that the pages go into a hybrid
   invoice, `withMark(InvoiceMark)` and the template member `"mark"` (`framed`, `plain`, `none`)
   choose how it is drawn, and `RenderTemplate.mark()` gives what a template asks for. A
-  rendering whose caller does not say `withHybrid(true)` never carries it
+  rendering whose caller does not say `withHybrid(true)` never carries it. The mark is a link to
+  `https://github.com/bsnsoft/esj`, the only link of a rendering; its address is fixed, and nothing
+  is fetched when the file is opened
   ([`docs/letter-layout.md`](docs/letter-layout.md#the-mark-of-a-hybrid-invoice)).
 - `esj render --mark=<framed|plain|none>`, which wins over the template.
 - `PdfRenderer.renderWithReport(document, options)` returns the pages and, as
@@ -27,6 +29,10 @@ named here under *Format*.
 - `"codes": "shown"` in the `letter` of a template, and `RenderOptions.withCodes(…)`: the letter
   writes each code small beside its name, `Invoice (380)`, under the unit and the VAT rate in a
   table. `examples/templates/letter-codes.json` is the example.
+- `"sellerDetails": "none"` in the `letter` of a template, for a letterhead that prints the
+  seller's details. The name and the address of the seller stay on the page, and
+  `Rendering.notPrinted()` names everything left out with the new reason `LETTERHEAD`
+  ([`docs/letter-layout.md`](docs/letter-layout.md#the-sellers-details)).
 - The answer of the `render` tool of `esj serve` and `esj mcp` has a member `notes`: what the run
   had to say about its work, such as the terms that are not on the pages or why a mark was left
   out. The tool takes `details`.
@@ -39,16 +45,28 @@ named here under *Format*.
   BG-15 above the lines, the tax representative of BG-11 under the totals, the claims of BG-DEX-09
   among them, the payee of BG-10 in the payment block, the supporting documents of BG-24 as a
   list of attachments, and four or more preceding invoices under the title. What is left out is a
-  closed list: the codes the letter writes by name, the repetition of a currency and of a price
-  base quantity of one, the technical terms BT-23, BT-24 and BT-49, and the buyer's own
-  registration and contact (BT-47, BT-56 to BT-58). A value on neither side is still printed.
-  `--details all` or the template bring everything back. The generic layout, the HTML page and the
-  validation report are unchanged
+  closed list: the codes the letter writes by name, the repetition of a currency, of a price base
+  quantity of one and of the figures of a single VAT breakdown, a sum of zero (BT-107, BT-108,
+  BT-113, BT-114), the technical terms BT-23, BT-24 and BT-49 and the exemption code BT-121 beside
+  its text, and the buyer's own registration and contact (BT-47, BT-56 to BT-58). A value on
+  neither side is still printed. `--details all` or the template bring everything back. The generic
+  layout, the HTML page and the validation report are unchanged
   ([`docs/letter-layout.md`](docs/letter-layout.md#what-the-letter-leaves-out)).
+- **The totals of the letter and of `--text` carry one row of VAT per breakdown**, with the rate,
+  the taxable amount and the tax: `VAT 19 % on 1,000.00 EUR`. An invoice with one breakdown reads
+  net total, VAT, gross total; its taxable amount and the VAT total are printed where they differ
+  from the figures beside them. What the VAT is stands as a sentence under the block: the name of
+  the category and the reason BT-120, for every category but a standard rate above zero
+  ([`docs/letter-layout.md`](docs/letter-layout.md#the-vat)).
+- The sender line of the letter names the seller's country where it is not the buyer's.
+- The letter writes a text once that a supporting document states as its reference, its
+  description and its file name.
 - The letter writes the two dates of a period as one field, *Service period* or
   *Leistungszeitraum*, for the invoice, its lines and their sub lines.
 - The VAT point BT-8 stands in the letter by the name of its event, not as a code.
 - The reference line takes one column more where that spares its last field a row of its own.
+- The payment code of the letter has no caption any more, unless the invoice states more than one
+  account and the caption says which of them the code pays into.
 - With `"sellerDetails": "details"`, or where the foot of the first page has no room for them, the
   seller's details stand under the seller's heading behind the payment block.
 - A hybrid PDF from `esj render --embed cii`, and from the `render` tool of `esj serve` and
@@ -61,7 +79,12 @@ named here under *Format*.
 ### Fixed
 
 - A VAT exemption reason longer than its column ran over its own label and out of the block of
-  totals in the letter. It now wraps inside the block.
+  totals in the letter. It now stands under the block, across the width of the text.
+- A sender line of more than two rows ran over the recipient in the address field of the letter.
+  It is now shortened in the middle.
+- The text of the letter began 16 mm under the address field instead of 8, and 8 mm under the top
+  margin a template states. It now begins 8 mm under the field or at the margin, whichever is
+  lower: the reference line stands at 98 mm from the top of the paper.
 - A long invoice number in the page footer ran into the count of the pages where the margins leave
   the text little width. The footer shortens the number; the title carries it whole.
 - `esj embed` and `esj render --embed cii` ended with exit code 7 for every PDF that holds a

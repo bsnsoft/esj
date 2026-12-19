@@ -38,9 +38,7 @@ Nr.  Bezeichnung             Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag 
 Gesamtbeträge
 -------------
                                                 Gesamtsumme netto                         299,00 EUR
-                                                Steuerbasisbetrag 19 %                    299,00 EUR
-                                                Umsatzsteuerbetrag 19 %                    56,81 EUR
-                                                Summe Umsatzsteuer                         56,81 EUR
+                                                Umsatzsteuer 19 %                          56,81 EUR
                                                 Gesamtsumme brutto                        355,81 EUR
                                                 ====================================================
                                                 Gutschriftsbetrag                         355,81 EUR

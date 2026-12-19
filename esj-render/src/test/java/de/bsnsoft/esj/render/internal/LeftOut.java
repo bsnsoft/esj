@@ -35,6 +35,15 @@ final class LeftOut {
             "BT-57", NotPrinted.Reason.BUYER_ORGANIZATION,
             "BT-58", NotPrinted.Reason.BUYER_ORGANIZATION);
 
+    /** The details of the seller a letter leaves to the letterhead where it is told to. */
+    static final List<String> LETTERHEAD = List.of("/BG-4/BT-28", "/BG-4/BT-29", "/BG-4/BT-30",
+            "/BG-4/BT-33", "/BG-4/BT-34", "/BG-4/BG-5/BT-39", "/BG-4/BG-5/BT-40",
+            "/BG-4/BG-6/BT-41", "/BG-4/BG-6/BT-42", "/BG-4/BG-6/BT-43");
+
+    /** The sums that are a row of the totals only where they are not zero. */
+    private static final List<String> SUMS =
+            List.of("/BG-22/BT-107", "/BG-22/BT-108", "/BG-22/BT-113", "/BG-22/BT-114");
+
     private LeftOut() {
         throw new AssertionError("no instances");
     }
@@ -45,7 +54,8 @@ final class LeftOut {
      * reason, in canonical order, and nothing else.
      *
      * <p>A code counts as shown where its name is, in the words of the table the letter takes
-     * it from, and the VAT category {@code S} where the rate beside it is.
+     * it from, and the VAT category {@code S} where the rate beside it is. A sum of
+     * {@link #SUMS} that is zero is neither shown nor reported.
      *
      * @param registry the registry of the edition of the document
      * @param document the document
@@ -59,10 +69,25 @@ final class LeftOut {
     static List<String> unsaid(Registry registry, SemanticDocument document,
                                RenderLanguage language, Predicate<String> shown,
                                List<NotPrinted> report, String what) {
+        return unsaid(registry, document, language, shown, report, List.of(), what);
+    }
+
+    /**
+     * The same for a letter that leaves details of the seller to its letterhead.
+     *
+     * @param letterhead the paths of {@link #LETTERHEAD} this letter leaves out
+     */
+    static List<String> unsaid(Registry registry, SemanticDocument document,
+                               RenderLanguage language, Predicate<String> shown,
+                               List<NotPrinted> report, List<String> letterhead, String what) {
         Map<String, String> expected = new LinkedHashMap<>();
         for (SemanticPath path : document.values().keySet()) {
             if (TERMS.containsKey(path.term())) {
                 expected.put(path.toString(), TERMS.get(path.term()).name());
+            } else if (path.term().equals("BT-121") && !reason(document, path).isBlank()) {
+                expected.put(path.toString(), NotPrinted.Reason.TECHNICAL.name());
+            } else if (letterhead.contains(place(path))) {
+                expected.put(path.toString(), NotPrinted.Reason.LETTERHEAD.name());
             }
         }
         Map<String, String> said = new LinkedHashMap<>();
@@ -72,7 +97,7 @@ final class LeftOut {
         List<String> unsaid = new ArrayList<>();
         for (Map.Entry<SemanticPath, SemanticValue> entry : document.values().entrySet()) {
             SemanticPath path = entry.getKey();
-            if (said.containsKey(path.toString())
+            if (said.containsKey(path.toString()) || zeroSum(path, entry.getValue())
                     || stands(registry, entry.getValue(), path, language, shown)
                     || named(registry, document, path, language, shown)) {
                 continue;
@@ -80,6 +105,22 @@ final class LeftOut {
             unsaid.add(path + " = " + entry.getValue().content());
         }
         return unsaid;
+    }
+
+    /** Tells whether a value is one of the sums a letter writes only where they are not zero. */
+    static boolean zeroSum(SemanticPath path, SemanticValue value) {
+        return SUMS.contains(place(path)) && new BigDecimal(value.content()).signum() == 0;
+    }
+
+    /** Returns a path without the numbers of its group instances. */
+    private static String place(SemanticPath path) {
+        return path.toString().replaceAll("/\\d+(?=/|$)", "");
+    }
+
+    /** Returns the exemption reason in words beside its code, or the empty string. */
+    private static String reason(SemanticDocument document, SemanticPath code) {
+        return document.value(SemanticPath.of(code.toString().replace("BT-121", "BT-120")))
+                .map(SemanticValue::content).orElse("");
     }
 
     /** Tells whether a value stands in a rendering, with every component it carries. */

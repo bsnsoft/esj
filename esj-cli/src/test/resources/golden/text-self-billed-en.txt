@@ -36,16 +36,14 @@ No.  Item                            Quantity  Unit price, net (EUR)  VAT   Net 
 Document totals
 ---------------
                                                 Invoice total amount without VAT        4,840.00 EUR
-                                                Taxable amount 19 %                     3,400.00 EUR
-                                                VAT amount 19 %                           646.00 EUR
-                                                Taxable amount 0 % VAT Reverse charge   1,440.00 EUR
-                                                VAT amount 0 % VAT Reverse charge           0.00 EUR
-                                                VAT exemption reason text             Reverse charge
-                                                VAT exemption reason code                VATEX-EU-AE
+                                                VAT 19 % on 3,400.00 EUR                  646.00 EUR
+                                                VAT 0 % on 1,440.00 EUR                     0.00 EUR
                                                 Invoice total VAT amount                  646.00 EUR
                                                 Invoice total amount with VAT           5,486.00 EUR
                                                 ====================================================
                                                 Amount due for payment                  5,486.00 EUR
+
+VAT 0 % on 1,440.00 EUR: VAT Reverse charge, Reverse charge
 
 Payment instructions
 --------------------

@@ -82,11 +82,16 @@ class FurtherDetailsTest {
      * addresses, the tax number and the VAT identifiers of both, the number and the date, what
      * was supplied, how much and when, the payment by date, the amounts by rate, the reason for
      * an exemption, and what says that the buyer owes the tax or issued the document.
+     *
+     * <p>A few that are such a particular are on it for the case that the page says them in
+     * another place, or that they are zero: the seller's country, the taxable amount and the
+     * VAT total of a single breakdown, the code of an exemption and the paid amount.
+     * {@link LetterVatTest} and {@link SellerDetailsTest} hold the letter to those cases.
      */
     @Test
     void noParticularTheVatActAsksForIsOnTheList() {
         for (String path : List.of("/BG-4/BT-27", "/BG-4/BG-5/BT-35", "/BG-4/BG-5/BT-37",
-                "/BG-4/BG-5/BT-38", "/BG-4/BG-5/BT-40", "/BG-7/BT-44", "/BG-7/BG-8/BT-50",
+                "/BG-4/BG-5/BT-38", "/BG-7/BT-44", "/BG-7/BG-8/BT-50",
                 "/BG-7/BG-8/BT-52", "/BG-7/BG-8/BT-53", "/BG-7/BG-8/BT-55", "/BG-4/BT-31",
                 "/BG-4/BT-32", "/BG-7/BT-48", "/BG-11/BT-62", "/BG-11/BT-63",
                 "/BG-11/BG-12/BT-64", "/BT-1", "/BT-2", "/BT-3", "/BT-7", "/BT-8",
@@ -95,9 +100,9 @@ class FurtherDetailsTest {
                 "/BG-25/0/BT-130", "/BG-25/0/BT-131", "/BG-25/0/BG-29/BT-146",
                 "/BG-25/0/BG-30/BT-151", "/BG-25/0/BG-30/BT-152", "/BG-25/0/BG-31/BT-153",
                 "/BG-25/0/BG-31/BT-154", "/BG-20/0/BT-92", "/BG-20/0/BT-97", "/BT-20",
-                "/BG-22/BT-109", "/BG-22/BT-110", "/BG-22/BT-112", "/BG-22/BT-113",
-                "/BG-23/0/BT-116", "/BG-23/0/BT-117", "/BG-23/0/BT-118", "/BG-23/0/BT-119",
-                "/BG-23/0/BT-120", "/BG-23/0/BT-121", "/BG-1/0/BT-22", "/BG-3/0/BT-25",
+                "/BG-22/BT-109", "/BG-22/BT-112", "/BG-22/BT-115",
+                "/BG-23/0/BT-117", "/BG-23/0/BT-118", "/BG-23/0/BT-119",
+                "/BG-23/0/BT-120", "/BG-1/0/BT-22", "/BG-3/0/BT-25",
                 "/BG-3/0/BT-26", "/BG-25/0/BG-32/0/BT-160", "/BG-25/0/BG-32/0/BT-161")) {
             assertEquals(Optional.empty(), Omission.of(SemanticPath.of(path)), path);
         }
@@ -306,7 +311,7 @@ class FurtherDetailsTest {
 
         int party = text.indexOf("Fiscalia SARL · 1 rue Exemple · 69001 Lyon · Frankreich ·"
                 + " USt-IdNr. FR12345678901");
-        assertTrue(party > text.indexOf(Word.COLUMN_VAT_AMOUNT.in(RenderLanguage.GERMAN))
+        assertTrue(party > text.indexOf("Fälliger Betrag")
                 && party < text.indexOf(" " + Word.PAYMENT.in(RenderLanguage.GERMAN) + " "),
                 "between the totals and the payment: " + text);
     }
@@ -348,6 +353,24 @@ class FurtherDetailsTest {
         assertUnspoiled(pdf, "a letter with attachments");
     }
 
+    /** A text that is the reference, the description and the file name at once stands once. */
+    @Test
+    void anAttachmentNamesAThingOnce() {
+        SemanticDocument document = invoice().toBuilder()
+                .put("/BG-24/0/BT-122", "Beleg.pdf").put("/BG-24/0/BT-123", "Beleg.pdf")
+                .set(SemanticPath.of("/BG-24/0/BT-125"), new SemanticValue("JVBERi0=", null,
+                        null, "application/pdf", "Beleg.pdf"))
+                .put("/BG-24/1/BT-122", "A-2").put("/BG-24/1/BT-123", "plan.pdf")
+                .set(SemanticPath.of("/BG-24/1/BT-125"), new SemanticValue("JVBERi0=", null,
+                        null, "application/pdf", "plan.pdf")).build();
+
+        String text = letter(document, RenderOptions.defaults());
+
+        assertTrue(text.contains(" Beleg.pdf · application/pdf, "), text);
+        assertFalse(text.contains("Beleg.pdf · Beleg.pdf"), text);
+        assertTrue(text.contains("A-2 · plan.pdf · application/pdf, "), text);
+    }
+
     /**
      * The claims of third parties a German construction invoice may collect stand before the
      * amount due, which is the total with them.
@@ -364,33 +387,6 @@ class FurtherDetailsTest {
         int claim = text.indexOf("100,00 EUR City tax · TP-1");
         assertTrue(claim > 0 && claim < text.indexOf("Fälliger Betrag"), text);
         assertFalse(text.contains("/BG-DEX-09"), text);
-    }
-
-    /**
-     * The reason for a VAT exemption is a sentence, and it wraps inside the block of totals
-     * rather than running over its own label and out of the block.
-     */
-    @Test
-    void aLongExemptionReasonWrapsInsideTheBlockOfTotals() {
-        SemanticDocument document = invoice().toBuilder().put("/BG-23/0/BT-120",
-                "Steuerschuldnerschaft des Leistungsempfängers nach § 13b UStG, "
-                        + "weil der Leistungsempfänger Bauleistungen erbringt.").build();
-
-        byte[] pdf = new PdfRenderer().render(document, RenderOptions.defaults());
-
-        assertTrue(Pdf.flat(pdf).contains("Steuerschuldnerschaft des Leistungsempfängers"),
-                "the reason is on the page in words: " + Pdf.flat(pdf));
-        assertUnspoiled(pdf, "a long exemption reason");
-        int lines = 0;
-        for (int page = 1; page <= Pdf.pages(pdf); page++) {
-            for (Pdf.Run run : Pdf.runs(pdf, page)) {
-                if (run.text().contains("13b") || run.text().contains("Bauleistungen")) {
-                    lines++;
-                    assertTrue(run.left() > 300f, "it stays in the block: " + run);
-                }
-            }
-        }
-        assertTrue(lines > 0, "and takes lines of its own");
     }
 
     // ---------------------------------------------------------------- codes beside names

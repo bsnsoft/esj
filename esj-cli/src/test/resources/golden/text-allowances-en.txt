@@ -49,10 +49,8 @@ Document totals
 ---------------
                                                 Sum of allowances on document level       150.00 EUR
                                                 Invoice total amount without VAT        1,905.00 EUR
-                                                Taxable amount 19 %                       980.00 EUR
-                                                VAT amount 19 %                           186.20 EUR
-                                                Taxable amount 7 %                        925.00 EUR
-                                                VAT amount 7 %                             64.75 EUR
+                                                VAT 19 % on 980.00 EUR                    186.20 EUR
+                                                VAT 7 % on 925.00 EUR                      64.75 EUR
                                                 Invoice total VAT amount                  250.95 EUR
                                                 Invoice total amount with VAT           2,155.95 EUR
                                                 ====================================================

@@ -305,8 +305,10 @@ digits of another script.
 ### What a document from a stranger can do to its own PDF
 
 Less than to its HTML. The renderer draws the text as text, and nothing of the document becomes
-an instruction of the file. It writes no script, no action, no link, no form and no embedded
-file, whatever the invoice says, and prints BT-124 as the text it is. A character the embedded
+an instruction of the file. It writes no script, no form and no embedded file, whatever the invoice
+says, and prints BT-124 as the text it is. It writes one link, over the mark of a hybrid invoice,
+and no document and no template reaches its address, `https://github.com/bsnsoft/esj`
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). A character the embedded
 faces cannot show becomes a question mark, a control character a space, and a character that
 directs the reading order a space as well. A line end of any kind (CR LF, CR, VT, FF, U+0085,
 U+2028, U+2029) breaks a block as a line feed does. On a line that has to stay one, it is a

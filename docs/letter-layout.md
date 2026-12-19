@@ -10,16 +10,17 @@ name wins over the one a template names.
 
 | Block | What stands in it |
 |---|---|
-| address field | the buyer of BG-7 with the address of BG-8, under a sender line taken from BG-4 |
+| address field | the buyer of BG-7 with the address of BG-8, under a sender line taken from BG-4: name, street, post code and town, and the country where it is not the buyer's. The line takes two rows at most; a longer one is shortened in the middle |
 | reference line, under it | BT-1, BT-2, the delivery date BT-72, the invoicing period of BG-14, the VAT point BT-7 or BT-8, BT-9, the references BT-10 to BT-19 the document carries, the buyer identifier BT-46, the VAT identifier of the buyer BT-48 and the one of the seller BT-31, and the tax registration identifier BT-32 — small labels over their values, in equal columns across the text width. `"information": "block"` puts the same fields in a block beside the address field instead |
 | title | the name of the document type behind BT-3, with the invoice number ([below](#document-types)); under it, for every type, the preceding invoices of BG-3 with their dates where the document names one to three: *zur Rechnung RE-2026-0042 vom 03.02.2026*, *to invoices A of …, B of …*. At the right end of its row, in a hybrid invoice, the mark ([below](#the-mark-of-a-hybrid-invoice)) |
 | between title and table | paragraphs: four or more preceding invoices, what the address field had no room for, the notes of BG-1, and the delivery address of BG-15 with BT-70 and BT-71 |
 | lines | a table: position, item with what hangs under it, quantity with the name of its unit, net unit price, VAT rate, net amount. A hairline closes every row. The sum of the lines BT-106 closes the table, after its last row and on that page only: its figure in the net amount column, its label to the left of it |
 | allowances, charges | the document ones of BG-20 and BG-21, each a table |
-| totals | a narrow block against the right edge: the sums of BG-22 that follow BT-106, with the VAT breakdown of BG-23 and the reason for an exemption inside them, the claims of third parties of BG-DEX-09, the amount due last and in bold. Under the block, the seller's tax representative of BG-11 with its VAT identifier |
+| totals | a narrow block of figures against the right edge: the sums of BG-22 that follow BT-106, one row of VAT per breakdown of BG-23 ([below](#the-vat)), the claims of third parties of BG-DEX-09, the amount due last and in bold |
+| under the totals | what the VAT is in words ([below](#the-vat)), and the seller's tax representative of BG-11 with its VAT identifier |
 | payment | the terms of BT-20, the payee of BG-10 where it is not the seller, the means of BG-16 by name, then each account whole (IBAN in groups of four, BIC, holder), the mandate and the card data, and at the right of them the payment code ([below](#the-payment-code)) |
-| foot of the first page | the seller's business details in columns, in the band that page reserves for them before it is filled, written compactly — the value first, an identifier followed by the code of its scheme or, where the document states none, by a short word (`HRB 12345 (Registernummer)`), and no label in front of a value that says what it is; what the reference line already carries is not repeated there, and a template may send them behind the payment block instead |
-| attachments | the supporting documents of BG-24, one line each: reference, description, external location, and the name, the media type and the size of an embedded file |
+| foot of the first page | the seller's business details in columns, in the band that page reserves for them before it is filled, written compactly — the value first, an identifier followed by the code of its scheme or, where the document states none, by a short word (`HRB 12345 (Registernummer)`), and no label in front of a value that says what it is; what the reference line already carries is not repeated there, and a template may send them behind the payment block instead or leave them to the letterhead ([below](#the-sellers-details)) |
+| attachments | the supporting documents of BG-24, one line each: reference, description, external location, and the name, the media type and the size of an embedded file; a text that several of these share stands once |
 | **Further details** | only where you ask for it, or where the document carries a value nobody had a place for ([below](#what-the-letter-leaves-out)) |
 | every page after the first | a compact head with the title and the invoice number, under the top margin and over the text; whatever opens the page stands as far under the rule of the head as the first section of page one under the rule of the title; the footer counts the pages, so the number stands once; the table repeats its column header |
 
@@ -38,7 +39,7 @@ renderer holds them as points, 1 mm = 72/25.4 pt.
 | address field, `none` | no field; the recipient stands at the head of the letter in the flow |
 | reference line (default) | in the flow between the margins, under the address zone and over the title |
 | information block | from 125 to the right margin, at 45 from the top or under `printedHead`, whichever is lower |
-| text | from 20 to 200 |
+| text | from 20 to 200, and from 8 under the address field, or under the information block where that reaches lower |
 | white below the text | 25, which the page footer sits in |
 | foot of the first page | what the seller's details need, measured before the page is filled and added to the bottom margin: the text of the letter stops above the band, the page footer stays under it, and a sender with more details gets a shorter first page rather than a line of the letter over its own foot. Details taller than half of what that page has for text are not a foot at all and stand behind the payment block instead |
 | fold marks, punch mark | at 105 and 210 from the top, and 148.5, in the left margin |
@@ -47,9 +48,61 @@ A section that a page could hold whole begins on the page it fits on, or on a fr
 payment block and the attachments are never two rows at a foot and the rest overleaf. A section
 taller than a page breaks, and the payment block then repeats its heading and keeps every account
 whole. A `margins` member of the template goes over these values, which a letterhead with a tall
-band needs ([`templates.md`](templates.md#the-letterhead)). **The left and the right margin hold for
+band needs ([`templates.md`](templates.md#the-letterhead)). A top margin moves the text of the first
+page down, never up into the address field. **The left and the right margin hold for
 every block of the letter except the address field**, whose place a window envelope fixes. If your
 letterhead prints along an edge, state a margin to keep the text clear of it, and nothing else.
+
+## The VAT
+
+Each breakdown of BG-23 is one row of the totals: the rate, the amount the tax is charged on and the
+tax, `VAT 19 % on 1,000.00 EUR   190.00 EUR`. An invoice with one breakdown reads shorter, because
+two of its figures are numbers the block has already:
+
+```text
+Invoice total amount without VAT        2,450.00 EUR
+VAT 19 %                                  465.50 EUR
+Invoice total amount with VAT           2,915.50 EUR
+====================================================
+Amount due for payment                  2,915.50 EUR
+```
+
+The taxable amount BT-116 is left out of the row where it is the same number as the total without
+VAT BT-109, and the VAT total BT-110 where it is the same number as the tax BT-117. Where one
+differs, the block prints both figures: a wrong invoice has to look wrong.
+
+A rate above zero in the category `S` explains itself. Every other category stands in words under
+the block, across the width of the text: the reason BT-120 where it contains the name of the
+category, and otherwise the name with the reason behind it.
+
+| BT-118, BT-120, BT-121 | On a German page |
+|---|---|
+| `AE`, *Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge)*, `VATEX-EU-AE` | Steuerschuldnerschaft des Leistungsempfängers (Reverse Charge) |
+| `AE`, *Reverse charge* | Steuerschuldnerschaft des Leistungsempfängers: Reverse charge |
+| `E`, no text, `VATEX-EU-132-1I` | Steuerfrei (VATEX-EU-132-1I) |
+| `E`, *als gemeinnützig anerkannt*, one of several breakdowns | Umsatzsteuer 0 % auf 500,00 EUR: steuerfrei, als gemeinnützig anerkannt |
+
+It is a sentence of the letter in the size of its notes, not a small row between the figures, and it
+carries no label. For a reverse charge, § 14a (5) UStG asks for the words *Steuerschuldnerschaft des
+Leistungsempfängers*, and for an exemption § 14 (4) no. 8 UStG asks for a note that there is one. A
+German page has the words whatever language the sender wrote the reason in. The name EN 16931-1 gives
+BT-120, *VAT exemption reason text*, would be wrong above half of these sentences: a reverse charge
+is no exemption, and neither is a supply outside the scope of VAT.
+
+## The seller's details
+
+`"sellerDetails"` says where the seller's business details go. `footer` sets them in columns along
+the foot of the first page, `details` behind the payment block under the seller's heading. `none` is
+for a letterhead that prints them: the letter leaves out the trade name BT-28, the identifiers BT-29
+and BT-30, the legal information BT-33, the electronic address BT-34, the subdivision BT-39, the
+country BT-40 where it is the buyer's too, and the contact BT-41 to BT-43. `notPrinted()` names each
+one the document has. The renderer cannot see what your letterhead prints, so compare that list with
+it once.
+
+The name and the address of the seller stay on the page. The sender line over the address field
+carries them. Where it does not, they stand in one line behind the payment block: without an address
+field, with a second or a third address line (BT-36, BT-162), and where the sender line had to be
+shortened. The VAT identifier and the tax number stand at the head of the letter as always.
 
 ## Codes under their names
 
@@ -104,9 +157,9 @@ one element per line. So no element may carry a line end of any kind: a reader t
 Unicode does would read the next element one line too far down. Nor may it carry another control
 character, a character that directs the reading order or half a surrogate pair. Where the
 beneficiary, BT-83 or the invoice number standing in for it holds one, the letter draws no code, and
-that row names the element. Where the document states more than one account or instruction, the
-caption names the one the code pays into. A credit note or a self-billed invoice gets no code
-([below](#document-types)).
+that row names the element. Where the document states more than one account or instruction, a
+caption under the code names the one it pays into; otherwise the code has none. A credit note or a
+self-billed invoice gets no code ([below](#document-types)).
 
 ## The mark of a hybrid invoice
 
@@ -128,6 +181,10 @@ you tell it that they go into a hybrid invoice: with `RenderOptions.withHybrid(t
 `--embed cii`, which leaves the mark out of a document with fatal findings ([`cli.md`](cli.md#render)).
 A rendering without an embedded invoice never carries it, and neither do the HTML page, the text,
 the validation report and the pages of `esj view`.
+
+The mark is a link to the project, `https://github.com/bsnsoft/esj`. It is the only link of a
+rendering, its address is fixed, and nothing is fetched when the file is opened. `none` leaves out
+the link with the mark.
 
 The mark has the heading colour of the template, or the text colour where the heading colour has
 less than 4.5:1 of contrast on white paper. It ends at the right edge of the text, and the title
@@ -157,15 +214,18 @@ is closed, and each entry has its reason:
 | What | Why it is not on the page |
 |---|---|
 | the code where its name is: BT-3, BT-8, BT-81, the units, the VAT categories, the countries | the reader reads *piece* and has no use for a line that says *H87 = piece* |
-| a value the page shows elsewhere: the currency BT-5 and the VAT accounting currency BT-6, where an amount is written with them; a price base quantity BT-149 of one, with its unit BT-150 | it would say the same thing twice |
-| the business process BT-23, the specification identifier BT-24, the buyer's electronic address BT-49 | they are for the programs that send and check the file, and say nothing about the sale |
+| a value the page shows elsewhere: the currency BT-5 and the VAT accounting currency BT-6, where an amount is written with them; a price base quantity BT-149 of one, with its unit BT-150; in an invoice with one VAT breakdown its taxable amount BT-116 and the VAT total BT-110, where they are the numbers of BT-109 and BT-117 | it would say the same thing twice |
+| a sum that is zero: the allowances BT-107, the charges BT-108, the paid amount BT-113, the rounding amount BT-114 | software writes them into every file, and a row of zero says that there is nothing to say. Every other total is printed, zero or not |
+| the business process BT-23, the specification identifier BT-24, the buyer's electronic address BT-49; the code of an exemption reason BT-121, where BT-120 gives the reason in words | they are for the programs that send and check the file, and say nothing about the sale |
 | the buyer's registration identifier BT-47 and the contact at the buyer BT-56, BT-57, BT-58 | the letter is addressed to the party they are about |
+| with `"sellerDetails": "none"`, the seller's details except the name and the address ([above](#the-sellers-details)) | the letterhead prints them |
 
 The `extensions` object of a document ([`SPEC.md`](../SPEC.md)) holds data of applications and no
 values of the invoice. No layout prints it; the generic one and a letter of everything name its
 owners.
 
-No particular that § 14 (4) or § 14a UStG asks for on an invoice is on the list. In a hybrid
+No particular that § 14 (4) or § 14a UStG asks for on an invoice goes missing by the list: where a
+value on it is one, the page says it in another place. In a hybrid
 invoice the embedded XML carries every one of these values, and so does the document you rendered.
 
 **A value that is neither in a place of its own nor on the list is printed**, under the heading
@@ -180,7 +240,7 @@ You can ask for everything and you can ask what is missing:
   name, and every value it has no place for. Every term occurrence is then on a page, as it always
   is in the generic layout.
 - `PdfRenderer.renderWithReport(document, options)` returns the pages together with the values of
-  the last two rows of the table that the document carries, each with its path and its reason.
+  the last three rows of the table that the document carries, each with its path and its reason.
   `esj render` names them in one line on the error stream.
 
 A test holds both over the conformance corpus, both languages and both papers: the text of the pages
@@ -189,11 +249,12 @@ is searched for every value, and what is missing is exactly what the report name
 
 ## What it never does
 
-- derive: no carried-forward sum, no computed gross figure, no sentence that combines two
-  values into a statement. The letter only formats a value: the number picture and the date
+- derive: no carried-forward sum, no computed gross figure, no sentence of its own about the
+  invoice. The letter only formats a value: the number picture and the date
   picture of the language, a percentage with the decimal places the document wrote and no
   others (`19 %`, `10,7 %`, nothing rounded), and an account identifier that is an IBAN in
-  groups of four. One format takes two values: the first and the last day of a period are one
+  groups of four. Two formats take more than one value. The VAT category stands with its reason
+  in one sentence ([above](#the-vat)). And the first and the last day of a period are one
   field, `Service period 2026-01-05 – 2026-01-30`, in German *Leistungszeitraum*. A period that
   states one of the two says so (*from …*, *until …*), and a period of one day is that day. The
   same holds for the period of an invoice line;
@@ -220,7 +281,7 @@ is searched for every value, and what is missing is exactly what the report name
 | `information` | `line` (default), the reference line in the flow; or `block`, the block beside the address field, for paper whose top right is free |
 | `printedHead` | with `block`: how far below the top edge the printed head of the letterhead reaches, in points, 0 to 400. The block starts under it |
 | `foldMarks`, `holeMark` | `true`, `false` (default); a letterhead carrying its own wants neither |
-| `sellerDetails` | `footer` (default), or `details` for a letterhead that prints them already — they then stand behind the payment block, where details too tall for a foot go as well |
+| `sellerDetails` | `footer` (default); `details`, behind the payment block, where details too tall for a foot go as well; `none` for a letterhead that prints them ([above](#the-sellers-details)) |
 | `paymentCode` | `true` (default), `false` to leave the code of a credit transfer out |
 | `furtherDetails` | `none` (default), `all` to print every value and every code ([above](#what-the-letter-leaves-out)) |
 | `codes` | `hidden` (default), `shown` to write each code small beside its name |

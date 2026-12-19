@@ -45,9 +45,7 @@ Gesamtbeträge
 -------------
                                                 Summe Zuschläge                            85,00 EUR
                                                 Gesamtsumme netto                       1.650,00 EUR
-                                                Steuerbasisbetrag 19 %                  1.650,00 EUR
-                                                Umsatzsteuerbetrag 19 %                   313,50 EUR
-                                                Summe Umsatzsteuer                        313,50 EUR
+                                                Umsatzsteuer 19 %                         313,50 EUR
                                                 Gesamtsumme brutto                      1.963,50 EUR
                                                 ====================================================
                                                 Fälliger Betrag                         1.963,50 EUR

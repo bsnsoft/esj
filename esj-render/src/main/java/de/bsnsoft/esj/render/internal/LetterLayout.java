@@ -11,6 +11,7 @@ import de.bsnsoft.esj.render.RenderLanguage;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -43,10 +44,11 @@ import java.util.regex.Pattern;
  * out and reported ({@link #notPrinted()}); where {@link LetterOptions#furtherDetails()} asks
  * for everything, they and every code the page wrote by name stand under that heading too.
  *
- * <p>Nothing is derived: no carried-forward sum, no computed gross figure, no sentence that
- * combines two values into a statement. What is done to a value is formatting — the number
- * picture and the date picture of the language, an account identifier that is an IBAN
- * written in groups of four, and the two dates of a period written as one field.
+ * <p>Nothing is derived: no carried-forward sum, no computed gross figure, no sentence of its
+ * own about the invoice. What is done to a value is formatting — the number picture and the
+ * date picture of the language, an account identifier that is an IBAN written in groups of
+ * four, the two dates of a period written as one field, and the category of a VAT breakdown
+ * written as one sentence with its reason.
  *
  * <h2>The geometry</h2>
  *
@@ -153,6 +155,9 @@ final class LetterLayout extends InvoiceLayout {
     /** How much of its top the sender line takes. */
     private static final float SENDER_BAND = 5f * Sheet.MM;
 
+    /** The most lines of the sender line that stand in that band, clear of the recipient. */
+    private static final int SENDER_LINES = 2;
+
     /** How far from the left edge the information block begins. */
     private static final float INFO_LEFT = 125f * Sheet.MM;
 
@@ -243,6 +248,9 @@ final class LetterLayout extends InvoiceLayout {
      */
     static final Set<String> SELF_BILLED = Set.of("389", "471", "473", "500", "501", "527");
 
+    /** White space of any kind and length between two words. */
+    private static final Pattern WHITE_SPACE = Pattern.compile("[\\s\\p{Z}]+");
+
     /** The terms of a period: its first day, and the last day that belongs to it. */
     private static final Map<String, String> PERIODS =
             Map.of("BT-73", "BT-74", "BT-134", "BT-135");
@@ -267,8 +275,15 @@ final class LetterLayout extends InvoiceLayout {
     /** The lines of the recipient the address field had no room for. */
     private final List<String> unaddressed = new ArrayList<>();
 
-    /** The sender's details in the columns of the foot, where the foot does not carry them. */
-    private List<List<String>> outsideTheFoot = List.of();
+    /**
+     * What stands behind the payment block under the heading of the seller, one list per
+     * paragraph: the columns of the foot where the foot does not carry them, or the name and
+     * the address where the letterhead prints the rest.
+     */
+    private List<List<String>> behindThePayment = List.of();
+
+    /** Whether the line over the address field shows the sender, and shows it whole. */
+    private boolean senderLineWhole;
 
     /** Whether the VAT accounting currency was written with the VAT total stated in it. */
     private boolean accountingCurrencyShown;
@@ -406,13 +421,14 @@ final class LetterLayout extends InvoiceLayout {
         AdjustmentTable allowances = adjustmentTable("BG-20");
         AdjustmentTable charges = adjustmentTable("BG-21");
         List<Row> totals = totalRows(List.of());
+        List<String> vat = vatSentences();
         Optional<Field> representative = representative();
         List<List<Field>> payment = paymentParts();
         List<String> attachments = attachmentList();
         leaveOut();
         List<Field> rest = disambiguate(remainingFields());
         return new Model(seller, List.copyOf(recipient), title, preceding, List.copyOf(facts),
-                notes, lines, allowances, charges, totals, representative.orElse(null),
+                notes, lines, allowances, charges, totals, vat, representative.orElse(null),
                 payment, attachments, codeRows(), rest, notPrinted());
     }
 
@@ -735,11 +751,11 @@ final class LetterLayout extends InvoiceLayout {
      *
      * <p>A column of a line is narrow and a category of the standard has a long name —
      * <i>Steuerschuldnerschaft des Leistungsempfängers</i> is one — so the name goes where
-     * there is room for it and where a reader looks for it anyway: the VAT breakdown in the
-     * block of totals, which names every category the invoice uses. A category the breakdown
-     * does not name is listed under the closing heading, so a rate of zero can always be
-     * traced back to the category it belongs to. Where the document states no rate at all,
-     * the cell carries the name rather than nothing.
+     * there is room for it and where a reader looks for it anyway: into the sentence under
+     * the block of totals ({@link #vatSentences()}), which names the category of every
+     * breakdown. A category no breakdown names is listed under the closing heading, so a rate
+     * of zero can always be traced back to the category it belongs to. Where the document
+     * states no rate at all, the cell carries the name rather than nothing.
      */
     @Override
     String vatShown(SemanticPath prefix, String categoryTerm, String rateTerm) {
@@ -802,27 +818,46 @@ final class LetterLayout extends InvoiceLayout {
      * asked for the block rather than for the reference line, on the first page.
      *
      * @param reference the head data, for the block
-     * @return the lowest y anything of the head reached, so that the text can begin under it
+     * @return the lower edge of the address field or the y the block ends at, whichever is
+     *         lower, so that the text can begin under it
      */
     private float head(List<Field> reference) {
-        float lowest = sheet.y();
+        float lowest = sheet.pageHeight();
         if (letter.window() != LetterOptions.Window.NONE) {
-            lowest = Math.min(lowest, window());
+            lowest -= letter.window().topInMillimetres() * Sheet.MM;
+            window(lowest);
+            lowest -= WINDOW_HEIGHT;
         }
         return letter.information() == LetterOptions.Information.BLOCK
                 ? Math.min(lowest, information(reference)) : lowest;
     }
 
-    /** Draws the sender line and the recipient into the address field. */
-    private float window() {
-        float top = sheet.pageHeight() - letter.window().topInMillimetres() * Sheet.MM;
+    /**
+     * Draws the sender line and the recipient into the address field.
+     *
+     * @param top the upper edge of the field
+     */
+    private void window(float top) {
         Fonts.Face face = sheet.fonts().regular();
         String sender = senderLine();
+        List<String> wrapped =
+                Sheet.wrap(face.showable(sender), face, SENDER_SIZE, WINDOW_WIDTH);
+        senderLineWhole = wrapped.size() <= SENDER_LINES;
+        if (!senderLineWhole) {
+            // The band over the recipient is as tall as it is. What does not fit gives way in
+            // the middle, so that the town at the end stays.
+            sender = wrapped.get(0) + "\n" + Sheet.shortened(
+                    String.join(" ", wrapped.subList(1, wrapped.size())), WINDOW_WIDTH, face,
+                    SENDER_SIZE);
+        }
         if (!sender.isEmpty()) {
             sheet.blockAt(sender, LEFT, top, WINDOW_WIDTH, face, SENDER_SIZE, palette.muted());
         }
-        List<String> written = recipient(WINDOW_WIDTH, WINDOW_HEIGHT - SENDER_BAND);
-        return lines(written, LEFT, top - SENDER_BAND, WINDOW_WIDTH, RECIPIENT_SIZE);
+        float y = top - SENDER_BAND;
+        for (String line : recipient(WINDOW_WIDTH, WINDOW_HEIGHT - SENDER_BAND)) {
+            y -= sheet.blockAt(line, LEFT, y, WINDOW_WIDTH, face, RECIPIENT_SIZE,
+                    palette.text());
+        }
     }
 
     /**
@@ -846,9 +881,10 @@ final class LetterLayout extends InvoiceLayout {
     /**
      * Returns the one line above the address field: the sender, as an envelope shows it.
      *
-     * <p>Nothing here is marked placed. The line repeats what the letter says elsewhere —
-     * in its foot, or behind the payment block where the letterhead already prints it — and a
-     * repetition that claimed a value would take it away from the place it belongs.
+     * <p>Nothing here is marked placed. The line repeats what the letter says elsewhere, in
+     * its foot or behind the payment block, and a repetition that claimed a value would take
+     * it away from the place it belongs. The one letter it is not a repetition in is the one
+     * whose letterhead prints the details, and that one claims them ({@link #nameAndAddress()}).
      */
     private String senderLine() {
         SemanticPath seller = SemanticPath.group("/BG-4");
@@ -864,7 +900,21 @@ final class LetterLayout extends InvoiceLayout {
         if (!town.isEmpty()) {
             parts.add(town);
         }
+        if (abroad()) {
+            String code = read(path(address, "BT-40"));
+            parts.add(codeBehind(nameOf("BT-40", code).orElse(code), "BT-40", code));
+        }
         return String.join(" · ", parts);
+    }
+
+    /**
+     * Tells whether the seller states a country that is not the buyer's. One both share goes
+     * without saying on a letter, which is how an address is written.
+     */
+    private boolean abroad() {
+        String seller = content(SemanticPath.of("/BG-4/BG-5/BT-40"));
+        return !seller.isEmpty()
+                && !seller.equals(content(SemanticPath.of("/BG-7/BG-8/BT-55")));
     }
 
     /**
@@ -969,16 +1019,6 @@ final class LetterLayout extends InvoiceLayout {
         List<String> left() {
             return left;
         }
-    }
-
-    /** Writes a block of lines at a place of the page and returns the y it ended at. */
-    private float lines(List<String> written, float x, float top, float width, float size) {
-        float y = top;
-        Fonts.Face face = sheet.fonts().regular();
-        for (String line : written) {
-            y -= sheet.blockAt(line, x, y, width, face, size, palette.text());
-        }
-        return y;
     }
 
     /**
@@ -1274,7 +1314,11 @@ final class LetterLayout extends InvoiceLayout {
                 codeBehind(name, "BT-8", code), false));
     }
 
-    /** Moves the cursor under whatever the head of the letter reached. */
+    /**
+     * Moves the cursor under the head of the letter. The margin of the page is there already
+     * where nothing but the address field stands over the text; what moves the cursor is an
+     * information block that reaches lower, or a template whose margin is less than that.
+     */
     private void settle(float lowest) {
         float target = lowest - BODY_GAP;
         if (sheet.y() > target) {
@@ -1533,8 +1577,10 @@ final class LetterLayout extends InvoiceLayout {
     // ---------------------------------------------------------------- the money
 
     /**
-     * Draws the totals: the sums of the document, the VAT per category out of the
-     * breakdown, and the amount due last and in bold.
+     * Draws the totals: the sums of the document, the VAT of every breakdown, and the amount
+     * due last and in bold. Under the block stands what the VAT is in words, as a paragraph of
+     * the letter: the block is figures, and a sentence between them is a sentence to read past
+     * on the way to the amount due.
      */
     private void totals() {
         List<Placement> displayed =
@@ -1543,16 +1589,41 @@ final class LetterLayout extends InvoiceLayout {
         if (rows == null) {
             return;
         }
-        drawTotals(rows);
+        List<String> sentences = vatSentences();
+        float under = displayed.isEmpty() ? 0f : displayedNoteHeight();
+        Fonts.Face face = sheet.fonts().regular();
+        if (!sentences.isEmpty()) {
+            under += SECTION_GAP;
+            for (String sentence : sentences) {
+                under += Sheet.measure(sentence, face, NOTE_SIZE, sheet.width())
+                        + PARAGRAPH_GAP;
+            }
+        }
+        drawTotals(rows, under);
         if (!displayed.isEmpty()) {
             displayedNote();
+        }
+        if (!sentences.isEmpty()) {
+            sheet.down(SECTION_GAP);
+            for (String sentence : sentences) {
+                sheet.block(sentence, sheet.left(), sheet.width(), face, NOTE_SIZE,
+                        palette.text());
+                sheet.down(PARAGRAPH_GAP);
+            }
         }
     }
 
     /**
-     * Returns the rows of the totals — the sums of the document, the VAT per category out
-     * of the breakdown, the amount due, and the figures a template placed among them — and
-     * marks them placed.
+     * Returns the rows of the totals — the sums of the document, the VAT of every breakdown,
+     * the amount due, and the figures a template placed among them — and marks them placed.
+     *
+     * <p>Most invoices have one breakdown, and then two of its figures are numbers the block
+     * has already: the taxable amount is the total without VAT, and the VAT total is the tax
+     * of the breakdown. They are left out where they are the same number
+     * ({@link Omission#REPEATED}), so that the block reads as a net total, its VAT and a gross
+     * total. Where either differs, it is written: a wrong invoice has to look wrong. A sum
+     * that is zero is left out ({@link Omission#ZERO_SUM}). A letter of everything writes all
+     * of them.
      *
      * @param displayed the placements of the template among the totals
      * @return the rows, or {@code null} where the document states none of them
@@ -1572,13 +1643,22 @@ final class LetterLayout extends InvoiceLayout {
                 }
             }
         }
-        for (SemanticPath category : breakdown) {
-            vatRows(rows, category);
+        SemanticPath sums = breakdown.size() == 1 && documents.size() == 1
+                && !letter.furtherDetails() ? documents.get(0) : null;
+        boolean once = false;
+        for (SemanticPath one : breakdown) {
+            vatRow(rows, one, sums);
+            once = sums != null && breakdownCurrency(one).equals(currency)
+                    && sameNumber(content(path(one, "BT-117")), content(path(sums, "BT-110")));
         }
         for (SemanticPath totals : documents) {
             for (String term : new String[] {"BT-110", "BT-111", "BT-112", "BT-113",
                                              "BT-114"}) {
-                row(rows, totals, term, false);
+                if (once && "BT-110".equals(term)) {
+                    cell(totals, term);
+                } else {
+                    row(rows, totals, term, false);
+                }
             }
             for (SemanticPath claim : claims) {
                 claim(rows, claim);
@@ -1634,7 +1714,9 @@ final class LetterLayout extends InvoiceLayout {
     private void row(List<Row> rows, SemanticPath totals, String term, boolean due) {
         SemanticPath path = path(totals, term);
         String value = cell(totals, term);
-        if (value.isEmpty()) {
+        if (value.isEmpty() || !letter.furtherDetails()
+                && Omission.of(path).filter(Omission.ZERO_SUM::equals).isPresent()
+                && sameNumber(content(path), "0")) {
             return;
         }
         String name = "BT-115".equals(term) && creditNote()
@@ -1674,35 +1756,115 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
-     * Adds the rows of one category of the VAT breakdown: the tax under the name of the
-     * category and the rate, the amount it was calculated on under it, and the reason the
-     * document states where it states one.
+     * Adds the row of one VAT breakdown: the tax, with its rate and the amount it was charged
+     * on. What the category is stands under the block ({@link #vatSentences()}), and whatever
+     * else a breakdown states goes where every value without a place of its own goes: the
+     * block carries figures only.
+     *
+     * @param rows      the rows of the totals
+     * @param breakdown the breakdown
+     * @param sums      the totals of a document with this one breakdown, whose figures it may
+     *                  repeat, or {@code null}
      */
-    private void vatRows(List<Row> rows, SemanticPath category) {
-        String code = cell(category, "BT-118");
-        String rate = cell(category, "BT-119");
-        // The standard rate is what a rate beside a percentage means, so naming it there
-        // would only be the page saying the same thing twice.
-        String named = codeName("BT-118", code);
-        String vat = codeBehind(standardRate(code, category, "BT-119") ? rate
-                : join(rate, named), "BT-118", code);
-        String base = cell(category, "BT-116");
-        if (!base.isEmpty()) {
-            // The base belongs to the rate under it and has to say so: a column of figures
-            // that names one of two rows leaves a reader guessing which base bore which
-            // tax. Both rows are set at the same size for the same reason — they are one
-            // statement about one category, not a figure and a remark about it.
-            rows.add(new Row(join(Word.COLUMN_TAXABLE.in(language), vat), amount(base),
-                    false, false));
+    private void vatRow(List<Row> rows, SemanticPath breakdown, SemanticPath sums) {
+        String on = taxable(breakdown);
+        String tax = cell(breakdown, "BT-117");
+        String in = breakdownCurrency(breakdown);
+        // Without its figure a row that gave way on the taxable amount too would say nothing.
+        if (sums != null && !tax.isEmpty() && in.equals(currency)
+                && sameNumber(content(path(breakdown, "BT-116")),
+                        content(path(sums, "BT-109")))) {
+            on = "";
         }
-        String tax = cell(category, "BT-117");
-        if (!tax.isEmpty() || !vat.isEmpty()) {
-            rows.add(new Row(join(Word.COLUMN_VAT_AMOUNT.in(language), vat), amount(tax),
-                    false, false));
+        if (!on.isEmpty() || !tax.isEmpty()) {
+            cell(breakdown, "BT-184");
+            currencyShown |= !in.isEmpty() && in.equals(currency);
         }
-        for (Field field : collect(category)) {
-            rows.add(new Row(field.label(), field.value(), false, true));
+        String rated = codeBehind(rated(breakdown), "BT-118", cell(breakdown, "BT-118"));
+        rows.add(new Row(join(rated, on), amount(tax, in), false, false));
+    }
+
+    /** Returns the word VAT with the rate of a breakdown behind it. */
+    private String rated(SemanticPath breakdown) {
+        return join(Word.VAT.in(language), cell(breakdown, "BT-119"));
+    }
+
+    /** Returns what the VAT of a breakdown was charged on, or the empty string. */
+    private String taxable(SemanticPath breakdown) {
+        String base = cell(breakdown, "BT-116");
+        return base.isEmpty() ? ""
+                : Word.VAT_ON.in(language) + " " + amount(base, breakdownCurrency(breakdown));
+    }
+
+    /**
+     * Returns what the VAT of the document is, in words, one sentence per breakdown that needs
+     * one, and marks the category and the reason placed.
+     *
+     * <p>A rate above zero beside the word VAT is the standard rate and needs none. For every
+     * other category the sentence carries its name, because for a reverse charge and for an
+     * exemption that is a particular the invoice has to state. No label stands in front of it:
+     * the word the register has for BT-120 is wrong over half of what stands there. A reverse
+     * charge is not an exemption, and neither is a supply outside the scope of VAT. Where the
+     * block has more than one row of VAT, the sentence says which of them it is about.
+     *
+     * @return the sentences, in the order of the document
+     */
+    private List<String> vatSentences() {
+        List<SemanticPath> breakdowns = instances(SemanticPath.root(), "BG-23");
+        List<String> sentences = new ArrayList<>();
+        for (SemanticPath breakdown : breakdowns) {
+            String code = cell(breakdown, "BT-118");
+            String name = codeName("BT-118", code);
+            String reason = cell(breakdown, "BT-120");
+            // Beside the reason in words its code is one for programs (Omission#TECHNICAL).
+            String reasonCode = reason.isBlank() ? cell(breakdown, "BT-121") : "";
+            if (standardRate(code, breakdown, "BT-119") && reason.isBlank()
+                    && reasonCode.isEmpty()) {
+                continue;
+            }
+            boolean alone = breakdowns.size() == 1;
+            boolean known = nameOf("BT-118", code).isPresent();
+            String said;
+            if (name.isEmpty() || known && says(reason, name)) {
+                said = reason.isBlank() ? reasonCode : reason;
+            } else {
+                said = (alone && known ? capitalized(name) : name)
+                        + (reason.isBlank() ? "" : (alone ? ": " : ", ") + reason)
+                        + (reasonCode.isEmpty() ? "" : " (" + reasonCode + ")");
+            }
+            if (!said.isBlank()) {
+                sentences.add(alone ? said
+                        : join(rated(breakdown), taxable(breakdown)) + ": " + said);
+            }
         }
+        return sentences;
+    }
+
+    /** Returns a text with a capital at its beginning. */
+    private static String capitalized(String text) {
+        int first = text.codePointAt(0);
+        return Character.toString(Character.toTitleCase(first))
+                + text.substring(Character.charCount(first));
+    }
+
+    /**
+     * Tells whether a text carries a name word for word, whatever its case is and wherever its
+     * lines break. A longer word that begins with it is another word.
+     */
+    private static boolean says(String text, String name) {
+        return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(name)
+                        + "(?![\\p{L}\\p{N}])",
+                Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
+                .matcher(WHITE_SPACE.matcher(text).replaceAll(" ")).find();
+    }
+
+    /**
+     * Returns the currency the figures of a breakdown are stated in: its own (BT-184) where an
+     * edition lets it name one, and otherwise the currency of the document.
+     */
+    private String breakdownCurrency(SemanticPath breakdown) {
+        String own = content(path(breakdown, "BT-184"));
+        return own.isEmpty() ? currency : own;
     }
 
     /** Returns an amount with the currency of the document behind it. */
@@ -1733,9 +1895,12 @@ final class LetterLayout extends InvoiceLayout {
      * a table is: a reader reads the sums as one thing, and a page break between the net
      * total and the amount due is a reader turning the page to find out what to pay. A
      * block too tall for a page of its own flows, and the amount due keeps the rule above
-     * it either way.
+     * it either way. What stands under the block stays with it where a page can hold both.
+     *
+     * @param stated the rows
+     * @param under  how tall the text under the block is
      */
-    private void drawTotals(List<Row> stated) {
+    private void drawTotals(List<Row> stated, float under) {
         float width = Math.min(TOTALS_WIDTH, sheet.width());
         float x = sheet.right() - width;
         List<Row> rows = new ArrayList<>(stated.size());
@@ -1746,7 +1911,7 @@ final class LetterLayout extends InvoiceLayout {
             block += height(row, width);
         }
         if (block <= sheet.nextPageHeight()) {
-            sheet.require(block);
+            sheet.require(block + (block + under <= sheet.nextPageHeight() ? under : 0f));
         }
         Fonts.Face regular = sheet.fonts().regular();
         for (int i = 0; i < rows.size(); i++) {
@@ -1782,7 +1947,7 @@ final class LetterLayout extends InvoiceLayout {
 
     /**
      * Returns a row as the block has room for it. A figure stands at the right edge on one
-     * line; a value that is a sentence — the reason for a VAT exemption is one — would run
+     * line; a value that is a text — an extension may state one among the totals — would run
      * over its own label and out of the block, so it follows the label and wraps with it.
      */
     private Row inTheBlock(Row row, float width) {
@@ -2117,45 +2282,44 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
-     * Returns the caption under the code: the name a reader knows it by, and before it
-     * the name and number of the account it pays into where the document states more
-     * than one.
+     * Returns the lines of the caption under the code: the name and number of the account it
+     * pays into, and the name a reader knows the code by.
      *
      * <p>A letter that prints three accounts and one code has to say which of them the
      * code is for, and it says it in the words the block above already numbers them in.
-     * A document with one account is not told a number, because a number that is always
-     * one tells a reader nothing.
+     * Where the block numbers none, the code beside the account data explains itself and
+     * carries no caption.
      *
      * @param code the code
-     * @return the caption
+     * @return the lines, none where the block numbers neither instructions nor accounts
      */
-    private String codeCaption(EpcQrCode code) {
-        return instructionQualifier(code.instruction())
-                + groupQualifier(code.instruction(), path(code.account(), "BT-84"))
-                + Word.PAYMENT_CODE.in(language);
-    }
-
-    /** Returns the lines the caption of a code takes under it. */
     private List<String> captionLines(EpcQrCode code) {
+        String which = instructionQualifier(code.instruction())
+                + groupQualifier(code.instruction(), path(code.account(), "BT-84"));
+        if (which.isEmpty()) {
+            return List.of();
+        }
         Fonts.Face face = sheet.fonts().regular();
-        return Sheet.wrap(face.showable(codeCaption(code)), face, FOOT_SIZE, CODE_SIDE);
+        return Sheet.wrap(face.showable(which + Word.PAYMENT_CODE.in(language)), face,
+                FOOT_SIZE, CODE_SIDE);
     }
 
     /**
-     * Returns how tall a code stands with its caption under it.
+     * Returns how tall a code stands, with the caption under it where it has one.
      *
      * @param code the code
      * @return the height, in points
      */
     private float codeHeight(EpcQrCode code) {
-        return CODE_SIDE + CODE_CAPTION_GAP
-                + captionLines(code).size() * Sheet.lineHeight(FOOT_SIZE);
+        int lines = captionLines(code).size();
+        return lines == 0 ? CODE_SIDE
+                : CODE_SIDE + CODE_CAPTION_GAP + lines * Sheet.lineHeight(FOOT_SIZE);
     }
 
     /**
-     * Draws the payment code at the right of the payment block, with its caption under
-     * it, and leaves the cursor where it found it: the account data is set in the width
-     * beside the code and runs on under it at the full width of the page.
+     * Draws the payment code at the right of the payment block and the caption under it
+     * where it has one, and leaves the cursor where it found it: the account data is set in
+     * the width beside the code and runs on under it at the full width of the page.
      *
      * <p>The modules are filled squares of the page rather than a picture. The colour is
      * black whatever a template's palette says, because what has to be read here is not a
@@ -2456,10 +2620,18 @@ final class LetterLayout extends InvoiceLayout {
      * <p>A foot the page cannot give the room for is not a foot. The details of a sender
      * that states pages of legal information would stand over the letter rather than under
      * it, so where they need more than {@link Sheet#roomAtFoot()} they are written behind
-     * the payment block instead, exactly as for a letterhead that prints them already
+     * the payment block instead, exactly as where the template sends them there
      * ({@link #sellerDetails()}). Nothing is dropped either way.
+     *
+     * <p>A template whose letterhead prints the details has neither
+     * ({@link LetterOptions.SellerDetails#NONE}), unless the letter was asked for everything.
      */
     private void footOfTheFirstPage() {
+        if (letter.sellerDetails() == LetterOptions.SellerDetails.NONE
+                && !letter.furtherDetails()) {
+            behindThePayment = nameAndAddress();
+            return;
+        }
         List<List<String>> columns = foot();
         float height = footHeight(columns);
         if (letter.sellerDetails() == LetterOptions.SellerDetails.FOOTER
@@ -2467,16 +2639,49 @@ final class LetterLayout extends InvoiceLayout {
             drawFoot(columns, sheet.reserveAtFoot(height), height);
             return;
         }
-        outsideTheFoot = columns;
+        behindThePayment = columns;
     }
 
     /**
-     * Writes the sender's business details under a heading of their own, where the foot of the
-     * first page does not carry them: what a column of the foot lists is one paragraph here.
+     * Returns what a letter says of the seller behind its payment block where the letterhead
+     * prints the details: nothing, or one line with the name and the whole address.
+     *
+     * <p>Both are particulars of an invoice, so they do not depend on what somebody had
+     * printed on the paper. The line over the address field carries them, and then they stand
+     * on the page and are marked placed here. It does not where the letter has no address
+     * field, where the line was too long for it, and where the address has a second or a third
+     * address line, which the line over the address field has no room for.
+     *
+     * @return the line, or an empty list where the page has the name and the address already
+     */
+    private List<List<String>> nameAndAddress() {
+        SemanticPath seller = SemanticPath.group("/BG-4");
+        SemanticPath address = child(seller, "BG-5");
+        if (senderLineWhole && read(path(address, "BT-36")).isEmpty()
+                && read(path(address, "BT-162")).isEmpty()) {
+            for (SemanticPath path : List.of(path(seller, "BT-27"), path(address, "BT-35"),
+                    path(address, "BT-38"), path(address, "BT-37"))) {
+                place(path, read(path));
+            }
+            if (abroad()) {
+                codeName("BT-40", cell(address, "BT-40"));
+            }
+            return List.of();
+        }
+        List<String> line = new ArrayList<>();
+        plain(line, path(seller, "BT-27"));
+        address(line, address, "BT-35", "BT-36", "BT-162", "BT-38", "BT-37", "BT-39",
+                "BT-40");
+        return line.isEmpty() ? List.of() : List.of(line);
+    }
+
+    /**
+     * Writes what the foot of the first page does not carry of the sender under a heading of
+     * its own: what a column of the foot lists is one paragraph here.
      */
     private void sellerDetails() {
-        List<String> paragraphs = new ArrayList<>(outsideTheFoot.size());
-        outsideTheFoot.forEach(column -> paragraphs.add(String.join(" · ", column)));
+        List<String> paragraphs = new ArrayList<>(behindThePayment.size());
+        behindThePayment.forEach(part -> paragraphs.add(String.join(" · ", part)));
         listed(Word.SELLER, paragraphs);
     }
 
@@ -2494,13 +2699,16 @@ final class LetterLayout extends InvoiceLayout {
     private List<String> attachmentList() {
         List<String> written = new ArrayList<>();
         for (SemanticPath supporting : instances(SemanticPath.root(), "BG-24")) {
-            List<String> parts = new ArrayList<>();
+            // Software that has one name for a file writes it as the reference, as the
+            // description and as the file name, and one is enough to read.
+            List<String> stated = new ArrayList<>();
             for (String term : new String[] {"BT-122", "BT-123", "BT-124"}) {
-                plain(parts, path(supporting, term));
+                plain(stated, path(supporting, term));
             }
+            List<String> parts = new ArrayList<>(new LinkedHashSet<>(stated));
             SemanticPath file = path(supporting, "BT-125");
             document.value(file).filter(value -> placed.add(file)).ifPresent(value ->
-                    parts.add(attachment(value, read(path(supporting, "BT-122")))));
+                    parts.add(attachment(value, stated)));
             rest(parts, supporting);
             written.add(String.join(" · ", parts));
         }
@@ -2656,7 +2864,7 @@ final class LetterLayout extends InvoiceLayout {
             if (placed.contains(path)) {
                 continue;
             }
-            Omission.of(path).filter(group -> group != Omission.REPEATED || repeated(path))
+            Omission.of(path).filter(group -> group.reason().isPresent() || repeated(path))
                     .ifPresent(group -> {
                         placed.add(path);
                         group.reason().ifPresent(
@@ -2666,9 +2874,10 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
-     * Tells whether the page shows a value of {@link Omission#REPEATED} in another place. The
-     * price base quantity is decided where its line is written ({@link #priceOfOne}), and
-     * one that comes this far says something the line does not.
+     * Tells whether the page shows a value that is left out without a word in another place.
+     * The price base quantity is decided where its line is written ({@link #priceOfOne}), and
+     * the figures of the totals where the block is ({@link #totalRows}); one that comes this
+     * far says something its block does not.
      */
     private boolean repeated(SemanticPath path) {
         return switch (path.term()) {
@@ -2785,6 +2994,7 @@ final class LetterLayout extends InvoiceLayout {
      * @param allowances the table of allowances on the document level, or {@code null}
      * @param charges    the table of charges on the document level, or {@code null}
      * @param totals     the rows of the totals, or {@code null}
+     * @param vat        what the VAT is in words, one sentence per breakdown that needs one
      * @param representative the seller's tax representative, or {@code null}
      * @param payment    the parts of the payment block
      * @param attachments the supporting documents, one line each
@@ -2795,7 +3005,8 @@ final class LetterLayout extends InvoiceLayout {
     record Model(List<List<String>> seller, List<String> recipient, String title,
                  String preceding, List<Field> reference, List<Note> notes, LineTable lines,
                  AdjustmentTable allowances, AdjustmentTable charges, List<Row> totals,
-                 Field representative, List<List<Field>> payment, List<String> attachments,
-                 List<Field> codes, List<Field> rest, List<NotPrinted> notPrinted) {
+                 List<String> vat, Field representative, List<List<Field>> payment,
+                 List<String> attachments, List<Field> codes, List<Field> rest,
+                 List<NotPrinted> notPrinted) {
     }
 }

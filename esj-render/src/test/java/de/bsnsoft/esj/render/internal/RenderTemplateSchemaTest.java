@@ -15,6 +15,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -123,6 +124,22 @@ class RenderTemplateSchemaTest {
         String unknown = withMark("stamp");
         assertFalse(validate(unknown).isEmpty(), "the schema refuses any other word");
         assertThrows(TemplateException.class, () -> readTemplate(unknown));
+    }
+
+    /** And so are the places of the seller's details. */
+    @Test
+    void thePlacesOfTheSellersDetailsAreTheSameInBoth() {
+        for (LetterOptions.SellerDetails place : LetterOptions.SellerDetails.values()) {
+            String word = place.name().toLowerCase(Locale.ROOT);
+            assertEquals(List.of(), validate(withSellerDetails(word)), "it allows " + word);
+            assertEquals(place, readTemplate(withSellerDetails(word)).letter().sellerDetails());
+        }
+        assertFalse(validate(withSellerDetails("nowhere")).isEmpty(), "and no other word");
+    }
+
+    private static String withSellerDetails(String word) {
+        return "{\"template\": \"esj-render-template/0.1\","
+                + " \"letter\": {\"sellerDetails\": \"" + word + "\"}}";
     }
 
     private static String withMark(String word) {

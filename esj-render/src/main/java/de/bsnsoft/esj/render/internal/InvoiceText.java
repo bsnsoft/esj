@@ -151,6 +151,10 @@ public final class InvoiceText {
             section(Word.TOTALS);
             totals(model.totals());
         }
+        if (!model.vat().isEmpty()) {
+            blank();
+            model.vat().forEach(sentence -> out.addAll(wrap(plain(sentence), width)));
+        }
         if (model.representative() != null) {
             blank();
             definitions(List.of(model.representative()));

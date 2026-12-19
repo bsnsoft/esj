@@ -13,12 +13,20 @@ import de.bsnsoft.esj.render.RenderOptions;
 import de.bsnsoft.esj.render.RenderTemplate;
 import de.bsnsoft.esj.render.TemplateException;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSObject;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -26,6 +34,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -176,11 +185,12 @@ class InvoiceMarkTest {
         try (PDDocument pdf = new PDDocument()) {
             Fonts fonts = Fonts.embeddedIn(pdf);
             assertEquals("EN 16931:2017", TitleMark.of(InvoiceMark.FRAMED,
-                    "EN16931-1:2017+A1:2019/AC:2020", fonts, Palette.defaults()).standard());
+                    "EN16931-1:2017+A1:2019/AC:2020", RenderLanguage.GERMAN, fonts,
+                    Palette.defaults()).standard());
             assertEquals("EN 16931:2031", TitleMark.of(InvoiceMark.PLAIN, "EN16931-1:2031",
-                    fonts, Palette.defaults()).standard());
-            assertNull(TitleMark.of(InvoiceMark.OMIT, "EN16931-1:2017", fonts,
-                    Palette.defaults()), "a mark that is left out is none");
+                    RenderLanguage.GERMAN, fonts, Palette.defaults()).standard());
+            assertNull(TitleMark.of(InvoiceMark.OMIT, "EN16931-1:2017", RenderLanguage.GERMAN,
+                    fonts, Palette.defaults()), "a mark that is left out is none");
         }
     }
 
@@ -199,31 +209,160 @@ class InvoiceMarkTest {
             Fonts fonts = Fonts.embeddedIn(pdf);
             Ink blue = Ink.parse("#123a63", "heading");
             Ink yellow = Ink.parse("#f2c230", "heading");
-            assertEquals(blue, TitleMark.of(InvoiceMark.FRAMED, "EN16931-1:2017", fonts,
-                    headed(blue)).ink(), "a dark heading colour");
-            assertEquals(Ink.BLACK, TitleMark.of(InvoiceMark.FRAMED, "EN16931-1:2017", fonts,
-                    headed(yellow)).ink(), "a light one");
+            assertEquals(blue, TitleMark.of(InvoiceMark.FRAMED, "EN16931-1:2017",
+                    RenderLanguage.GERMAN, fonts, headed(blue)).ink(), "a dark heading colour");
+            assertEquals(Ink.BLACK, TitleMark.of(InvoiceMark.FRAMED, "EN16931-1:2017",
+                    RenderLanguage.GERMAN, fonts, headed(yellow)).ink(), "a light one");
         }
     }
 
-    /** It is set type and paths: no picture, no link, nothing a reader could click. */
+    /** It is set type and paths: no picture and no form. */
     @Test
-    void theMarkBringsNoPictureAndNoAnnotation() {
+    void theMarkBringsNoPicture() throws IOException {
         for (InvoiceMark look : DRAWN) {
             for (Layout layout : Layout.values()) {
                 byte[] pdf = new PdfRenderer().render(Corpus.example("standard-invoice"),
                         hybrid().withLayout(layout).withMark(look));
                 try (PDDocument document = Loader.loadPDF(pdf)) {
                     for (PDPage page : document.getPages()) {
-                        assertEquals(List.of(), page.getAnnotations(), "no annotation");
-                        assertFalse(page.getResources().getXObjectNames().iterator().hasNext(),
-                                "no picture and no form");
+                        assertFalse(page.getResources().getXObjectNames().iterator().hasNext());
                     }
-                } catch (IOException e) {
-                    throw new UncheckedIOException(e);
                 }
             }
         }
+    }
+
+    // ------------------------------------------------------------ where it leads
+
+    /**
+     * The mark is a link to the project, over the whole of it and no further. That link is
+     * the one annotation and the one action in the file. PDF/A-3 wants the annotation printed
+     * and not hidden; the page wants it without a border, because the mark is drawn already.
+     */
+    @Test
+    void theMarkIsTheOneLinkOfTheFile() throws IOException {
+        for (RenderLanguage language : RenderLanguage.values()) {
+            for (Layout layout : Layout.values()) {
+                for (InvoiceMark look : DRAWN) {
+                    byte[] pdf = new PdfRenderer().render(Corpus.example("standard-invoice"),
+                            hybrid().withLanguage(language).withLayout(layout).withMark(look));
+                    String what = language + ", " + layout + ", " + look;
+
+                    try (PDDocument document = Loader.loadPDF(pdf)) {
+                        List<PDAnnotation> annotations = new ArrayList<>();
+                        for (PDPage page : document.getPages()) {
+                            annotations.addAll(page.getAnnotations());
+                        }
+                        assertEquals(1, annotations.size(), what);
+                        PDAnnotationLink link = assertInstanceOf(PDAnnotationLink.class,
+                                annotations.get(0), what);
+                        assertEquals(link.getCOSObject(), document.getPage(0).getAnnotations()
+                                .get(0).getCOSObject(), what + ": on the first page");
+                        assertEquals("https://github.com/bsnsoft/esj",
+                                assertInstanceOf(PDActionURI.class, link.getAction(), what)
+                                        .getURI(), what);
+                        assertEquals(4, link.getAnnotationFlags(), what + ": printed, no more");
+                        assertEquals(List.of(0, 0, 0), link.getBorder().toCOSNumberIntegerList(),
+                                what + ": no border");
+                        assertEquals(language == RenderLanguage.GERMAN
+                                ? "Link zum Projekt ESJ auf GitHub"
+                                : "Link to the ESJ project on GitHub", link.getContents(), what);
+                        Box mark = box(pdf);
+                        PDRectangle over = link.getRectangle();
+                        assertEquals(mark.left(), over.getLowerLeftX(), 0.6f, what);
+                        assertEquals(mark.right(), over.getUpperRightX(), 0.6f, what);
+                        assertTrue(over.getLowerLeftY() <= mark.bottom()
+                                && over.getLowerLeftY() > mark.bottom() - 4f, what);
+                        assertTrue(over.getUpperRightY() >= mark.top() - 0.1f
+                                && over.getUpperRightY() < mark.top() + 4f, what);
+                        assertEquals(1, actions(document), what + ": one action");
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Over the whole corpus, and over a document whose values are addresses: a page without
+     * the mark carries no annotation and the file no action, and with the mark there is the
+     * one that leads to the project, whatever the invoice says.
+     */
+    @Test
+    void noOtherPageAndNoOtherValueIsALink() throws IOException {
+        List<SemanticDocument> documents = new ArrayList<>();
+        instances().forEach(instance -> documents.add(Corpus.instance(instance)));
+        documents.add(Corpus.example("standard-invoice").toBuilder()
+                .set(SemanticPath.of("/BT-1"), SemanticValue.of("https://example.invalid/1"))
+                .put("/BG-24/0/BT-122", "https://example.invalid/2")
+                .put("/BG-24/0/BT-124", "https://example.invalid/3").build());
+        for (SemanticDocument document : documents) {
+            for (Layout layout : Layout.values()) {
+                RenderOptions options = RenderOptions.defaults().withLayout(layout);
+                try (PDDocument unmarked = Loader.loadPDF(
+                        new PdfRenderer().render(document, options));
+                     PDDocument omitted = Loader.loadPDF(new PdfRenderer().render(document,
+                             options.withHybrid(true).withMark(InvoiceMark.OMIT)));
+                     PDDocument marked = Loader.loadPDF(
+                             new PdfRenderer().render(document, options.withHybrid(true)))) {
+                    assertEquals(List.of(), addresses(unmarked));
+                    assertEquals(0, actions(unmarked));
+                    assertEquals(List.of(), addresses(omitted));
+                    assertEquals(0, actions(omitted));
+                    assertEquals(List.of(TitleMark.PROJECT), addresses(marked));
+                    assertEquals(1, actions(marked));
+                }
+            }
+        }
+    }
+
+    /** Returns where the annotations of all pages lead, one entry for each annotation. */
+    private static List<String> addresses(PDDocument document) throws IOException {
+        List<String> found = new ArrayList<>();
+        for (PDPage page : document.getPages()) {
+            for (PDAnnotation annotation : page.getAnnotations()) {
+                found.add(annotation instanceof PDAnnotationLink link
+                        && link.getAction() instanceof PDActionURI action
+                        ? action.getURI() : annotation.getSubtype());
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Counts the actions in every object of the file, wherever they hang: at an annotation,
+     * at the catalogue as what happens when the file opens, or at a page.
+     */
+    private static int actions(PDDocument document) {
+        int found = 0;
+        for (COSObject object : objects(document)) {
+            found += actions(object.getObject());
+        }
+        return found;
+    }
+
+    private static List<COSObject> objects(PDDocument document) {
+        return document.getDocument().getXrefTable().keySet().stream()
+                .map(document.getDocument()::getObjectFromPool).toList();
+    }
+
+    /** Counts the actions in a direct value; what it refers to is counted on its own. */
+    private static int actions(COSBase value) {
+        int found = 0;
+        if (value instanceof COSArray array) {
+            for (COSBase item : array) {
+                found += actions(item);
+            }
+        } else if (value instanceof COSDictionary dictionary) {
+            for (COSName key : List.of(COSName.A, COSName.AA, COSName.OPEN_ACTION)) {
+                if (dictionary.containsKey(key)) {
+                    found++;
+                }
+            }
+            for (COSBase item : dictionary.getValues()) {
+                found += actions(item);
+            }
+        }
+        return found;
     }
 
     // ------------------------------------------------------------ where it stands

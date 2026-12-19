@@ -67,9 +67,10 @@ enum Word {
     PAYMENT_INSTRUCTION("Payment instruction", "Zahlungsanweisung"),
 
     /**
-     * The caption under the QR code of a credit transfer, which is the name a reader of
-     * the letter knows the code by: the guideline calls it the EPC QR code, and in Germany
-     * it is printed under the name a payer looks for.
+     * The name a reader of the letter knows the QR code of a credit transfer by: the
+     * guideline calls it the EPC QR code, and in Germany a payer looks for another name. It
+     * stands in the caption that says which of several accounts the code pays into, and as
+     * the label of what the payment block has to say about the code.
      */
     PAYMENT_CODE("EPC QR code", "GiroCode"),
 
@@ -287,6 +288,12 @@ enum Word {
     /** The column of the VAT of a category. */
     COLUMN_VAT_AMOUNT("VAT amount", "Umsatzsteuerbetrag"),
 
+    /** The row of one VAT breakdown in the totals of the letter. */
+    VAT("VAT", "Umsatzsteuer"),
+
+    /** What stands between a rate of VAT and the amount it was charged on. */
+    VAT_ON("on", "auf"),
+
     /** What a sub invoice line of the XRechnung extension is called. */
     SUB_LINE("Sub line", "Unterposition"),
 
@@ -326,6 +333,9 @@ enum Word {
 
     /** Says that the detail lines under the repeated header belong to a row of the page before. */
     CONTINUED("continued", "Fortsetzung"),
+
+    /** What a reader of the page is told about the link over the mark of a hybrid invoice. */
+    MARK_LINK("Link to the ESJ project on GitHub", "Link zum Projekt ESJ auf GitHub"),
 
     /** The footer: the page number of the page count. */
     PAGE_OF("Page %1$d of %2$d", "Seite %1$d von %2$d");

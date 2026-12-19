@@ -112,7 +112,8 @@ public final class InvoicePdf {
                             ? PageMarks.of(letter.foldMarks(), letter.holeMark()) : null,
                     options.maxPages())) {
                 TitleMark mark = TitleMark.of(look(options, template),
-                        document.semanticModel(), fonts, sheet.palette());
+                        document.semanticModel(), options.language(), fonts,
+                        sheet.palette());
                 InvoiceLayout drawn = layout(document, registry, options, sheet, template,
                         layout, letter, mark);
                 drawn.draw();

@@ -19,8 +19,9 @@ public record NotPrinted(SemanticPath path, Reason reason) {
 
         /**
          * The value is there for the programs that send and check the invoice: the business
-         * process (BT-23), the specification the document follows (BT-24) and the buyer's
-         * electronic address (BT-49).
+         * process (BT-23), the specification the document follows (BT-24), the buyer's
+         * electronic address (BT-49), and the code of a VAT exemption reason (BT-121) where
+         * the page says the reason in words (BT-120).
          */
         TECHNICAL,
 
@@ -28,7 +29,17 @@ public record NotPrinted(SemanticPath path, Reason reason) {
          * The value is about the buyer's own organization, which the buyer knows: its legal
          * registration identifier (BT-47) and its contact (BT-56, BT-57, BT-58).
          */
-        BUYER_ORGANIZATION
+        BUYER_ORGANIZATION,
+
+        /**
+         * The value is a detail of the seller, and the template says that the letterhead
+         * prints those ({@code "sellerDetails": "none"}): the trade name (BT-28), the
+         * identifiers (BT-29, BT-30), the legal information (BT-33), the electronic address
+         * (BT-34), the subdivision and the country (BT-39, BT-40) and the contact (BT-41,
+         * BT-42, BT-43). The layout has not seen the letterhead and cannot say whether it
+         * does. The seller's name and address are on the page either way.
+         */
+        LETTERHEAD
     }
 
     /**

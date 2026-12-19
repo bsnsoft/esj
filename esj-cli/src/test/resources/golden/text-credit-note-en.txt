@@ -38,9 +38,7 @@ No.  Item                  Quantity  Unit price, net (EUR)  VAT   Net amount (EU
 Document totals
 ---------------
                                                 Invoice total amount without VAT          299.00 EUR
-                                                Taxable amount 19 %                       299.00 EUR
-                                                VAT amount 19 %                            56.81 EUR
-                                                Invoice total VAT amount                   56.81 EUR
+                                                VAT 19 %                                   56.81 EUR
                                                 Invoice total amount with VAT             355.81 EUR
                                                 ====================================================
                                                 Amount credited                           355.81 EUR

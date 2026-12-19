@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.render.InvoiceMark;
+import de.bsnsoft.esj.render.RenderLanguage;
 import java.io.IOException;
 import java.util.List;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -21,15 +22,23 @@ import org.apache.pdfbox.pdmodel.PDPageContentStream;
  * on its grid of 256 units. A curve of the icon is an arc of eight units there and a Bézier
  * curve here.
  *
+ * <p>The whole of it is a link to the project. That link is the one annotation and the one
+ * action a rendering carries, and its address is a constant: nothing of a document and
+ * nothing of a template reaches it.
+ *
  * @param framed        whether it is drawn in a frame on a ground of its own
  * @param standard      the standard and the year of its edition, as the bold face writes it
  * @param tool          the tool, as the regular face writes it
  * @param standardWidth how wide the first is
  * @param textWidth     how wide the two are together
  * @param ink           the colour of the frame, the symbol and the standard
+ * @param description   what the link leads to, in the language of the page
  */
 record TitleMark(boolean framed, String standard, String tool, float standardWidth,
-                 float textWidth, Ink ink) {
+                 float textWidth, Ink ink, String description) {
+
+    /** Where the mark leads. */
+    static final String PROJECT = "https://github.com/bsnsoft/esj";
 
     /** The white between the title and the mark. */
     static final float TITLE_AIR = 12f;
@@ -118,13 +127,15 @@ record TitleMark(boolean framed, String standard, String tool, float standardWid
     /**
      * Returns the mark of a document.
      *
-     * @param look    how it is drawn
-     * @param edition the {@code semanticModel} of the document
-     * @param fonts   the faces of the rendering
-     * @param palette the colours of the rendering
+     * @param look     how it is drawn
+     * @param edition  the {@code semanticModel} of the document
+     * @param language the language of the rendering
+     * @param fonts    the faces of the rendering
+     * @param palette  the colours of the rendering
      * @return the mark, or {@code null} where the look is neither framed nor plain
      */
-    static TitleMark of(InvoiceMark look, String edition, Fonts fonts, Palette palette) {
+    static TitleMark of(InvoiceMark look, String edition, RenderLanguage language,
+                        Fonts fonts, Palette palette) {
         if (look != InvoiceMark.FRAMED && look != InvoiceMark.PLAIN) {
             return null;
         }
@@ -136,7 +147,8 @@ record TitleMark(boolean framed, String standard, String tool, float standardWid
         Ink ink = palette.heading().contrastOnWhite() < READABLE
                 ? palette.text() : palette.heading();
         return new TitleMark(framed, standard, tool, standardWidth,
-                standardWidth + fonts.regular().width(tool, size), ink);
+                standardWidth + fonts.regular().width(tool, size), ink,
+                Word.MARK_LINK.in(language));
     }
 
     /**
@@ -200,7 +212,10 @@ record TitleMark(boolean framed, String standard, String tool, float standardWid
         sheet.block(title, sheet.left(), sheet.width(), face, size, color);
     }
 
-    /** Draws the mark at the right edge of the text, for a title on a baseline. */
+    /**
+     * Draws the mark at the right edge of the text, for a title on a baseline, and makes
+     * the place it takes the link.
+     */
     private void draw(Sheet sheet, float baseline) {
         float left = sheet.right() - width();
         if (framed) {
@@ -208,6 +223,7 @@ record TitleMark(boolean framed, String standard, String tool, float standardWid
         } else {
             plain(sheet, left, baseline);
         }
+        sheet.link(left, baseline - below(), width(), above() + below(), PROJECT, description);
     }
 
     private void framed(Sheet sheet, float left, float baseline) {

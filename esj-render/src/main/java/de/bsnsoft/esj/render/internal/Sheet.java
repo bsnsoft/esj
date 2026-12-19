@@ -7,10 +7,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 
 /**
  * A stack of pages with a cursor, and the few things that may be drawn on it.
@@ -676,6 +680,38 @@ final class Sheet implements AutoCloseable {
             stream.restoreGraphicsState();
         } catch (IOException e) {
             throw new RenderEngineException("a drawing could not be written", e);
+        }
+    }
+
+    /**
+     * Makes a rectangle of the current page a link to an address, without changing how it
+     * looks: the annotation has no border.
+     *
+     * <p>PDF/A-3 asks an annotation for the flags that say it is printed and not hidden
+     * (ISO 19005-3, 6.3.2), and a reader that shows no pages reads the description out.
+     *
+     * @param x           the left edge
+     * @param y           the lower edge
+     * @param width       how wide it is
+     * @param height      how tall it is
+     * @param address     the address
+     * @param description what the link leads to, in the language of the page
+     */
+    void link(float x, float y, float width, float height, String address,
+              String description) {
+        PDActionURI action = new PDActionURI();
+        action.setURI(address);
+        PDAnnotationLink link = new PDAnnotationLink();
+        link.setRectangle(new PDRectangle(x, y, width, height));
+        link.setPrinted(true);
+        link.setBorder(new COSArray(List.of(COSInteger.ZERO, COSInteger.ZERO,
+                COSInteger.ZERO)));
+        link.setContents(description);
+        link.setAction(action);
+        try {
+            pages.get(pages.size() - 1).getAnnotations().add(link);
+        } catch (IOException e) {
+            throw new RenderEngineException("a link could not be written", e);
         }
     }
 

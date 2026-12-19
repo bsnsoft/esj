@@ -14,6 +14,7 @@ import de.bsnsoft.esj.render.NotPrinted;
 import de.bsnsoft.esj.render.RenderLanguage;
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
@@ -57,6 +58,12 @@ abstract class InvoiceLayout {
 
     /** How much of the width of a field block the label takes. */
     static final float LABEL_SHARE = 0.42f;
+
+    /** The type size of the sentence about the figures a template placed. */
+    private static final float DISPLAYED_SIZE = 7.2f;
+
+    /** The air above that sentence. */
+    private static final float DISPLAYED_GAP = 2f;
 
     /** The gap between a label and the value beside it. */
     static final float LABEL_GAP = 6f;
@@ -537,7 +544,7 @@ abstract class InvoiceLayout {
     }
 
     String attachment(SemanticValue value) {
-        return attachment(value, "");
+        return attachment(value, List.of());
     }
 
     /**
@@ -545,13 +552,13 @@ abstract class InvoiceLayout {
      * that its content is not printed.
      *
      * @param value the attachment
-     * @param named what the line already calls the document; a file name that says the same
-     *              is not written again
+     * @param named what the line already calls the document; a file name that says the same as
+     *              one of these is not written again
      * @return the facts
      */
-    String attachment(SemanticValue value, String named) {
+    String attachment(SemanticValue value, Collection<String> named) {
         List<String> parts = new ArrayList<>();
-        if (value.filename() != null && !value.filename().equals(named)) {
+        if (value.filename() != null && !named.contains(value.filename())) {
             parts.add(value.filename());
         }
         if (value.mimeCode() != null) {
@@ -912,6 +919,27 @@ abstract class InvoiceLayout {
     }
 
     /**
+     * Tells whether two values are the same number, however the document spells each:
+     * {@code 2450} and {@code 2450.00} are. A value that is missing or is no number is the
+     * same as nothing.
+     *
+     * @param one   the content of a value, or the empty string for one the document does not
+     *              carry
+     * @param other the content of the other
+     * @return whether both are numbers and the same one
+     */
+    static boolean sameNumber(String one, String other) {
+        if (one.isEmpty() || other.isEmpty()) {
+            return false;
+        }
+        try {
+            return new BigDecimal(one).compareTo(new BigDecimal(other)) == 0;
+        } catch (NumberFormatException e) {
+            return false;
+        }
+    }
+
+    /**
      * Returns the unit price of a line: the net price, and where the document states a
      * base quantity for it, the quantity that price is for.
      *
@@ -1188,9 +1216,15 @@ abstract class InvoiceLayout {
      * EN 16931-1 rather than instead of them.
      */
     void displayedNote() {
-        sheet.down(2f);
+        sheet.down(DISPLAYED_GAP);
         sheet.block(Word.DISPLAYED_NOTE.in(language), sheet.left(), sheet.width(),
-                sheet.fonts().regular(), 7.2f, palette.muted());
+                sheet.fonts().regular(), DISPLAYED_SIZE, palette.muted());
+    }
+
+    /** Returns how tall that sentence is, with the air above it. */
+    float displayedNoteHeight() {
+        return DISPLAYED_GAP + Sheet.measure(Word.DISPLAYED_NOTE.in(language),
+                sheet.fonts().regular(), DISPLAYED_SIZE, sheet.width());
     }
 
     /** Returns the path a placement fills under a group instance. */

@@ -45,9 +45,7 @@ Document totals
 ---------------
                                                 Sum of charges on document level           85.00 EUR
                                                 Invoice total amount without VAT        1,650.00 EUR
-                                                Taxable amount 19 %                     1,650.00 EUR
-                                                VAT amount 19 %                           313.50 EUR
-                                                Invoice total VAT amount                  313.50 EUR
+                                                VAT 19 %                                  313.50 EUR
                                                 Invoice total amount with VAT           1,963.50 EUR
                                                 ====================================================
                                                 Amount due for payment                  1,963.50 EUR

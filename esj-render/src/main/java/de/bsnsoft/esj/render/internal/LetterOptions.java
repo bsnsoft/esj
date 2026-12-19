@@ -150,9 +150,17 @@ record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
 
         /**
          * Not in the foot, because the letterhead already prints them: they stand behind
-         * the payment block, under a heading of their own. Nothing is dropped either way.
+         * the payment block, under a heading of their own.
          */
-        DETAILS("details");
+        DETAILS("details"),
+
+        /**
+         * Nowhere, because the letterhead prints them. The name and the address stay on the
+         * page all the same, and everything left out is reported
+         * ({@link Omission#LETTERHEAD}). A letter asked for further details prints them as
+         * {@link #DETAILS} does.
+         */
+        NONE("none");
 
         private final String token;
 
@@ -165,7 +173,7 @@ record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
          *
          * @param written the word in the template
          * @return the choice
-         * @throws TemplateException if it is neither
+         * @throws TemplateException if it is none of them
          */
         static SellerDetails of(String written) {
             for (SellerDetails where : values()) {
@@ -173,8 +181,8 @@ record LetterOptions(Window window, boolean foldMarks, boolean holeMark,
                     return where;
                 }
             }
-            throw new TemplateException("letter: sellerDetails is footer or details, not '"
-                    + written + "'");
+            throw new TemplateException("letter: sellerDetails is footer, details or none,"
+                    + " not '" + written + "'");
         }
     }
 

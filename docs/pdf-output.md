@@ -26,7 +26,8 @@ Every rendering of `esj-render` is an archival file: `ISO 19005-3`, conformance 
 | an output intent for the device-dependent greys | `icc/sRGB2014.icc`, the ICC's v2 sRGB profile, embedded whole |
 | XMP declaring `pdfaid:part` 3 and `pdfaid:conformance` `B` | written by `Pdfa`, uncompressed stream |
 | XMP and the information dictionary in agreement | the packet is written out of that dictionary; title = BT-1, creator and producer = the tool |
-| PDF 1.7, no encryption, no transparency, no action, no script | the layout writes none of them |
+| PDF 1.7, no encryption, no transparency, no script and none of the actions the profile forbids | the layout writes none of them; its one action is the link over the mark of a hybrid invoice |
+| every annotation printed and not hidden | that link is the only annotation, and its flags say so |
 
 Level B, not level A: no `MarkInfo` and no structure tree
 ([design-decisions.md](design-decisions.md)). A branded template brings its own letterhead, logo

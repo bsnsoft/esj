@@ -58,8 +58,8 @@
           "type": "boolean"
         },
         "sellerDetails": {
-          "description": "Where the seller's own business details go: along the foot of the letter in columns, or behind the payment block under a heading of their own, for a letterhead that prints them already. Nothing is dropped either way. Default: footer.",
-          "enum": ["footer", "details"]
+          "description": "Where the seller's own business details go: along the foot of the letter in columns, or behind the payment block under a heading of their own, or nowhere, for a letterhead that prints them already. With none the letter keeps the name and the address of the seller and reports every other detail it leaves out; furtherDetails all prints them as details does. Default: footer.",
+          "enum": ["footer", "details", "none"]
         },
         "furtherDetails": {
           "description": "Whether the letter closes with the section Further details: none prints every value that has a place in the letter and leaves out a closed list of terms, which docs/letter-layout.md gives with a reason each; all prints every code whose name the letter shows and every remaining value under its label and its semantic path. A value that has no place and is not on that list is printed either way. Default: none.",

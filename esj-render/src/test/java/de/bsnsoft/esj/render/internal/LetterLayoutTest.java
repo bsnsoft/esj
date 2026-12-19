@@ -250,6 +250,76 @@ class LetterLayoutTest {
     }
 
     /**
+     * The text begins eight millimetres under the address field, at 98 mm from the top for
+     * form B and at 80 for form A, on either paper. A top margin the template states moves
+     * it down, and one over the lower edge of the field does not move it up into the field.
+     * Without a field the recipient stands at the margin.
+     *
+     * @param size the paper
+     */
+    @ParameterizedTest
+    @EnumSource(PageSize.class)
+    void theTextBeginsEightMillimetresUnderTheAddressField(PageSize size) {
+        assertEquals(98 * MM, textTop(size, "\"letter\": {}", "Rechnungsnummer"), 0.05f);
+        assertEquals(80 * MM, textTop(size, "\"letter\": {\"addressWindow\": \"din5008-a\"}",
+                "Rechnungsnummer"), 0.05f, "form A");
+        assertEquals(320f, textTop(size, "\"margins\": {\"first\": {\"top\": 320}}",
+                "Rechnungsnummer"), 0.05f, "the margin of a template");
+        assertEquals(98 * MM, textTop(size, "\"margins\": {\"first\": {\"top\": 60}}",
+                "Rechnungsnummer"), 0.05f, "a margin that ends in the address field");
+        assertEquals(45 * MM, textTop(size, "\"letter\": {\"addressWindow\": \"none\"}",
+                "Muster AG"), 0.05f, "no field");
+    }
+
+    /**
+     * The information block pushes the text down only where it reaches lower than the address
+     * field, and the text then keeps the same eight millimetres from the block.
+     */
+    @Test
+    void theTextBeginsEightMillimetresUnderALongInformationBlock() {
+        String block = "\"letter\": {\"information\": \"block\"}";
+        SemanticDocument brief = invoice().toBuilder().remove("/BT-13").remove("/BT-12")
+                .remove("/BT-10").remove("/BT-19").build();
+        SemanticDocument ample = invoice().toBuilder().put("/BT-11", "Project 7")
+                .put("/BT-14", "SO-1").put("/BT-15", "R-1").put("/BT-16", "D-1")
+                .put("/BT-17", "T-1").put("/BT-18", "O-1").build();
+
+        // The title keeps two points of air over itself, wherever it stands.
+        assertEquals(98 * MM + 2f, textTop(brief, PageSize.A4, block, "Rechnung RE-2026-0042"),
+                0.05f, "a short block ends beside the address field");
+        byte[] pdf = new PdfRenderer().render(ample, RenderOptions.defaults()
+                .withTemplate(Templates.of("{\"template\": \"esj-render-template/0.1\","
+                        + " \"layout\": \"letter\", " + block + "}")));
+        List<Pdf.Run> runs = Pdf.runs(pdf, 1);
+        Pdf.Run title = first(runs, "Rechnung RE-2026-0042");
+        Pdf.Run last = null;
+        for (Pdf.Run run : runs) {
+            if (run.left() > 120 * MM && run.baseline() > title.top()
+                    && (last == null || run.baseline() < last.baseline())) {
+                last = run;
+            }
+        }
+        // The block ends a point under the line its last field is set on.
+        float foot = last.lineTop() - Sheet.lineHeight(last.size()) - 1f;
+        assertTrue(PageSize.A4.height() - foot > 95 * MM, "the block reaches lower: " + foot);
+        assertEquals(8 * MM + 2f, foot - title.lineTop(), 0.05f);
+    }
+
+    /** Returns how far from the top a line of the first page of the example begins. */
+    private static float textTop(PageSize size, String members, String text) {
+        return textTop(invoice(), size, members, text);
+    }
+
+    private static float textTop(SemanticDocument document, PageSize size, String members,
+                                 String text) {
+        byte[] pdf = new PdfRenderer().render(document, RenderOptions.defaults()
+                .withPageSize(size).withTemplate(Templates.of(
+                        "{\"template\": \"esj-render-template/0.1\", \"layout\": \"letter\", "
+                                + members + "}")));
+        return size.height() - first(Pdf.runs(pdf, 1), text).lineTop();
+    }
+
+    /**
      * The seller's VAT identifier stands in the head data too, under the word a business
      * letter uses for it, and stands there once: the foot of a letter is on its last page,
      * and a recipient who checks a business invoice by that number reads it on the page in
@@ -499,13 +569,13 @@ class LetterLayoutTest {
     @EnumSource(RenderLanguage.class)
     void theRoundingAmountIsLabelledAsTheRoundingAmount(RenderLanguage language) {
         SemanticDocument document = Documents.oneLineAtNineteenPerCent().toBuilder()
-                .remove("/BG-22/BT-114").put("/BG-22/BT-114", "0.00").build();
+                .remove("/BG-22/BT-114").put("/BG-22/BT-114", "0.02").build();
         String label = Labels.of(de.bsnsoft.esj.model.Registry.en16931(), language)
                 .of("BT-114");
 
         String text = Pdf.flat(new PdfRenderer().render(document, letter(language)));
 
-        assertTrue(text.contains(label + " " + Formats.decimal("0.00", 2, language)),
+        assertTrue(text.contains(label + " " + Formats.decimal("0.02", 2, language)),
                 "the rounding amount stands under its own label: " + text);
     }
 
@@ -1147,9 +1217,8 @@ class LetterLayoutTest {
                 .set(SemanticPath.of("/BT-3"), SemanticValue.of("380")).build();
         byte[] control = new PdfRenderer().render(invoice, RenderOptions.defaults()
                 .withTemplate(asking));
-        assertTrue(Pdf.flat(control).contains(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN)),
-                "the same document as an invoice carries the code");
-        assertEquals(1, symbolsDrawn(control), "drawn as one symbol");
+        assertEquals(1, symbolsDrawn(control),
+                "the same document as an invoice carries the code, drawn as one symbol");
     }
 
     /**
@@ -1198,9 +1267,8 @@ class LetterLayoutTest {
                 .set(SemanticPath.of("/BT-3"), SemanticValue.of("380")).build();
         byte[] control = new PdfRenderer().render(invoice, RenderOptions.defaults()
                 .withTemplate(asking));
-        assertTrue(Pdf.flat(control).contains(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN)),
-                "the same document as an invoice carries the code");
-        assertEquals(1, symbolsDrawn(control), "drawn as one symbol");
+        assertEquals(1, symbolsDrawn(control),
+                "the same document as an invoice carries the code, drawn as one symbol");
     }
 
     /**
@@ -1289,8 +1357,7 @@ class LetterLayoutTest {
         String line = Pdf.textInArea(pdf, 1, 20 * MM, 95 * MM, 180 * MM, 45 * MM);
         assertTrue(line.contains(german ? "Rechnungsnummer" : "Invoice number"),
                 "a corrected invoice is an invoice: " + line);
-        assertTrue(Pdf.flat(pdf).contains(Word.PAYMENT_CODE.in(language)),
-                "and its credit transfer carries a code");
+        assertEquals(1, symbolsDrawn(pdf), "and its credit transfer carries a code");
     }
 
     /**
@@ -1532,9 +1599,10 @@ class LetterLayoutTest {
      */
     @Test
     void theLastRowOfTheTotalsNeverOpensAPageOnItsOwn() {
-        SemanticDocument document = Documents.withManyVatCategories(32);
+        SemanticDocument document = Documents.withManyVatCategories(60);
         List<String> wrong = new ArrayList<>();
-        for (int bottom = 104; bottom <= 120; bottom++) {
+        int flowing = 0;
+        for (int bottom = 116; bottom <= 132; bottom++) {
             RenderTemplate template = Templates.of("""
                     {"template": "esj-render-template/0.1", "layout": "letter",
                      "margins": {"first": {"bottom": %d}}}""".formatted(bottom));
@@ -1544,13 +1612,17 @@ class LetterLayoutTest {
 
             for (int page = 1; page <= Pdf.pages(pdf); page++) {
                 String text = Pdf.flat(Pdf.textOfPage(pdf, page));
-                if (text.contains("Fälliger Betrag") && !text.contains("Gesamtsumme brutto")
-                        && !text.contains("Umsatzsteuerbetrag")) {
+                boolean due = text.contains("Fälliger Betrag");
+                if (text.contains("Umsatzsteuer 1 %") && !due) {
+                    flowing++;
+                }
+                if (due && !text.contains("Gesamtsumme brutto")) {
                     wrong.add("a bottom margin of " + bottom + " points leaves the amount"
                             + " due alone on page " + page);
                 }
             }
         }
+        assertEquals(17, flowing, "the block is taller than a page under every margin");
         assertEquals(List.of(), wrong, "the amount due keeps a row of its block with it");
     }
 

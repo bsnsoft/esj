@@ -25,8 +25,9 @@ Nr.  Bezeichnung             Menge  Einzelpreis, netto (EUR)  USt.      Nettobet
 Gesamtbeträge
 -------------
                                                 Gesamtsumme netto                         100,00 EUR
-                                                Steuerbasisbetrag Nullsatz                100,00 EUR
-                                                Umsatzsteuerbetrag Nullsatz                 0,00 EUR
+                                                Umsatzsteuer                                0,00 EUR
                                                 Gesamtsumme brutto                        100,00 EUR
                                                 ====================================================
                                                 Fälliger Betrag                           100,00 EUR
+
+Nullsatz
