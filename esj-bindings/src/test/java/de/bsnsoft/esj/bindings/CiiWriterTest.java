@@ -41,10 +41,45 @@ class CiiWriterTest {
     void declaresEveryNamespaceOfTheSyntaxOnTheDocumentElement() {
         String xml = write(SemanticDocument.builder().put("/BT-1", "RE-1").build());
         assertTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                + "<rsm:CrossIndustryInvoice "), xml.substring(0, 120));
+                + "<!-- created with ESJ, https://github.com/bsnsoft/esj -->\n"
+                + "<rsm:CrossIndustryInvoice "), xml.substring(0, 180));
         for (String prefix : List.of("qdt", "ram", "rsm", "udt")) {
             assertContains(xml, "xmlns:" + prefix + "=\"urn:un:unece:uncefact:data:standard:");
         }
+    }
+
+    /**
+     * The comment that names the writer stands before the document element in both shapes,
+     * is the only comment, and is all that its switch changes.
+     */
+    @Test
+    void namesItselfInOneCommentThatMayBeLeftOut() {
+        SemanticDocument document = SemanticDocument.builder().put("/BT-1", "RE-1").build();
+        String comment = "<!-- created with ESJ, https://github.com/bsnsoft/esj -->";
+        for (WriterOptions options : List.of(WriterOptions.defaults(),
+                WriterOptions.defaults().withIndent(false))) {
+            String end = options.indent() ? "\n" : "";
+            for (boolean cii : new boolean[] {true, false}) {
+                String with = written(document, options, cii);
+                String without = written(document, options.withOriginComment(false), cii);
+                assertFalse(without.contains("<!--"), without);
+                assertEquals(without, with.replace(comment + end, ""));
+                assertEquals(with.indexOf("<!--"), with.lastIndexOf("<!--"));
+                assertTrue(with.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + end
+                        + comment + end + "<"), with.substring(0, 140));
+            }
+        }
+        assertTrue(WriterOptions.defaults().originComment());
+        assertFalse(WriterOptions.defaults().withOriginComment(false).withIndent(false)
+                .withMaxOutputBytes(1000).withTaxRegistrationScheme("FC")
+                .withDocument(UblWriter.DocumentType.INVOICE).withExtensions(List.of())
+                .originComment());
+    }
+
+    private static String written(SemanticDocument document, WriterOptions options,
+                                  boolean cii) {
+        return new String(cii ? CiiWriter.write(document, options)
+                : UblWriter.write(document, options), StandardCharsets.UTF_8);
     }
 
     /** A date is written in the eight digit form the format qualifier of the element says. */
@@ -601,7 +636,8 @@ class CiiWriterTest {
         assertEquals("WriterOptions[indent=true, maxOutputBytes="
                 + WriterOptions.defaults().maxOutputBytes() + ", document=AUTO,"
                 + " taxRegistrationScheme="
-                + WriterOptions.defaults().taxRegistrationScheme() + ", extensions=[]]",
+                + WriterOptions.defaults().taxRegistrationScheme()
+                + ", extensions=[], originComment=true]",
                 WriterOptions.defaults().toString());
         assertContains(WriterOptions.defaults()
                 .withExtensions(List.of(Registry.b2cExtension())).toString(),
