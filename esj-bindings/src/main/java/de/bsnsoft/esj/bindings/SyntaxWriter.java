@@ -109,6 +109,13 @@ final class SyntaxWriter {
     /** The attribute a UBL amount carries the currency of the document in. */
     private static final String CURRENCY_ID = "currencyID";
 
+    /**
+     * The comment before the document element. It carries no version and nothing of the
+     * document, so the bytes of a document do not change with a release.
+     */
+    private static final String ORIGIN =
+            "<!-- created with ESJ, https://github.com/bsnsoft/esj -->";
+
     /** The business term the currency of a UBL amount is taken from. */
     private static final SemanticPath DOCUMENT_CURRENCY = SemanticPath.of("/BT-5");
 
@@ -1470,6 +1477,12 @@ final class SyntaxWriter {
             out.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
             if (options.indent()) {
                 out.append('\n');
+            }
+            if (options.originComment()) {
+                out.append(ORIGIN);
+                if (options.indent()) {
+                    out.append('\n');
+                }
             }
             declare(root);
             root.write(out, 0, options.indent());

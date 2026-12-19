@@ -30,6 +30,11 @@ named here under *Format*.
 - The answer of the `render` tool of `esj serve` and `esj mcp` has a member `notes`: what the run
   had to say about its work, such as the terms that are not on the pages or why a mark was left
   out. The tool takes `details`.
+- The XML of `CiiWriter` and `UblWriter`, and with it of `esj convert`, `esj embed` and
+  `esj render --embed`, starts with the comment
+  `<!-- created with ESJ, https://github.com/bsnsoft/esj -->`. It says nothing about the invoice
+  and no reader, schema or Schematron sees it. `WriterOptions.withOriginComment(false)` leaves
+  it out.
 
 ### Changed
 

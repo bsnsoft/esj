@@ -9,7 +9,7 @@ import java.util.Objects;
 /**
  * What a run of a writer of this module is allowed to do and how it shapes its output.
  *
- * <p>Four things are settings rather than rules of the format. The <em>indentation</em>
+ * <p>Five things are settings rather than rules of the format. The <em>indentation</em>
  * decides whether the document is written one element to a line, which is what a person
  * reads and a diff compares, or as one line, which is what a channel that pays for every
  * byte wants; both are the same document to a parser and both are deterministic. The
@@ -19,7 +19,8 @@ import java.util.Objects;
  * scheme</em> is the one convention of a binding table whose value is a caller's to choose:
  * UBL asks which tax a registration belongs to and the semantic model says only that BT-32
  * is not the value added tax, so the writer states a code and the caller may state another
- * one.
+ * one. And the <em>origin comment</em> names this project in an XML comment, which says
+ * nothing about the invoice and may be left out.
  *
  * <p>One more is a fact rather than a setting, handed over because only the caller knows it:
  * the <em>extension registries</em> the terms of the document come from. A registry may
@@ -42,30 +43,33 @@ public final class WriterOptions {
     private static final String TAX_REGISTRATION_SCHEME = "taxRegistrationScheme";
 
     private static final WriterOptions DEFAULTS = new WriterOptions(true,
-            64L * 1024L * 1024L, UblWriter.DocumentType.AUTO, "FC", List.of());
+            64L * 1024L * 1024L, UblWriter.DocumentType.AUTO, "FC", List.of(), true);
 
     private final boolean indent;
     private final long maxOutputBytes;
     private final UblWriter.DocumentType document;
     private final String taxRegistrationScheme;
     private final List<Registry> extensions;
+    private final boolean originComment;
 
     private WriterOptions(boolean indent,
                           long maxOutputBytes,
                           UblWriter.DocumentType document,
                           String taxRegistrationScheme,
-                          List<Registry> extensions) {
+                          List<Registry> extensions,
+                          boolean originComment) {
         this.indent = indent;
         this.maxOutputBytes = maxOutputBytes;
         this.document = document;
         this.taxRegistrationScheme = taxRegistrationScheme;
         this.extensions = List.copyOf(extensions);
+        this.originComment = originComment;
     }
 
     /**
      * Returns the options a caller with no opinion gets: an indented document, the default
      * bound on its size, the UBL document chosen by the invoice type code, {@code FC} for
-     * BT-32 and no extension registries.
+     * BT-32, no extension registries and the comment that names the writer.
      *
      * @return the defaults
      */
@@ -137,6 +141,19 @@ public final class WriterOptions {
     }
 
     /**
+     * Tells whether the document says in an XML comment before its first element that this
+     * project wrote it, with the address of the project.
+     *
+     * <p>The comment is the same for every document and every version. It is no part of the
+     * invoice: a schema, a Schematron and a reader do not see it.
+     *
+     * @return {@code true} if the comment is written, as it is by default
+     */
+    public boolean originComment() {
+        return originComment;
+    }
+
+    /**
      * Returns these options writing one element to a line, or the whole document as one
      * line.
      *
@@ -145,7 +162,7 @@ public final class WriterOptions {
      */
     public WriterOptions withIndent(boolean value) {
         return new WriterOptions(value, maxOutputBytes, document, taxRegistrationScheme,
-                extensions);
+                extensions, originComment);
     }
 
     /**
@@ -159,7 +176,8 @@ public final class WriterOptions {
         if (value <= 0) {
             throw new IllegalArgumentException("a bound on the output is positive: " + value);
         }
-        return new WriterOptions(indent, value, document, taxRegistrationScheme, extensions);
+        return new WriterOptions(indent, value, document, taxRegistrationScheme, extensions,
+                originComment);
     }
 
     /**
@@ -171,7 +189,8 @@ public final class WriterOptions {
      */
     public WriterOptions withDocument(UblWriter.DocumentType value) {
         return new WriterOptions(indent, maxOutputBytes,
-                Objects.requireNonNull(value, "document"), taxRegistrationScheme, extensions);
+                Objects.requireNonNull(value, "document"), taxRegistrationScheme, extensions,
+                originComment);
     }
 
     /**
@@ -200,7 +219,8 @@ public final class WriterOptions {
                     + " added tax identifier, and BT-32 is by definition a"
                     + " registration for another tax");
         }
-        return new WriterOptions(indent, maxOutputBytes, document, value, extensions);
+        return new WriterOptions(indent, maxOutputBytes, document, value, extensions,
+                originComment);
     }
 
     /**
@@ -218,7 +238,18 @@ public final class WriterOptions {
      */
     public WriterOptions withExtensions(Collection<Registry> value) {
         return new WriterOptions(indent, maxOutputBytes, document, taxRegistrationScheme,
-                List.copyOf(Objects.requireNonNull(value, "extensions")));
+                List.copyOf(Objects.requireNonNull(value, "extensions")), originComment);
+    }
+
+    /**
+     * Returns these options with or without the comment that names the writer.
+     *
+     * @param value {@code true} to write the comment
+     * @return the options
+     */
+    public WriterOptions withOriginComment(boolean value) {
+        return new WriterOptions(indent, maxOutputBytes, document, taxRegistrationScheme,
+                extensions, value);
     }
 
     /**
@@ -255,7 +286,8 @@ public final class WriterOptions {
                 && maxOutputBytes == that.maxOutputBytes
                 && document == that.document
                 && taxRegistrationScheme.equals(that.taxRegistrationScheme)
-                && extensions.equals(that.extensions);
+                && extensions.equals(that.extensions)
+                && originComment == that.originComment;
     }
 
     /**
@@ -266,7 +298,7 @@ public final class WriterOptions {
     @Override
     public int hashCode() {
         return Objects.hash(indent, maxOutputBytes, document, taxRegistrationScheme,
-                extensions);
+                extensions, originComment);
     }
 
     /**
@@ -282,6 +314,7 @@ public final class WriterOptions {
         }
         return "WriterOptions[indent=" + indent + ", maxOutputBytes=" + maxOutputBytes
                 + ", document=" + document + ", taxRegistrationScheme="
-                + taxRegistrationScheme + ", extensions=" + editions + "]";
+                + taxRegistrationScheme + ", extensions=" + editions
+                + ", originComment=" + originComment + "]";
     }
 }
