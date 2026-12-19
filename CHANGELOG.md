@@ -95,6 +95,10 @@ named here under *Format*.
 
 ### Fixed
 
+- The cost of a PDF grew with the square of the number of invoice lines, because the layout looked
+  through the whole document for every line. It reads the values of the line now: 10,000 lines
+  take half a minute instead of a whole one
+  ([measured](docs/deployment-measurements.md#rendering)).
 - A VAT exemption reason longer than its column ran over its own label and out of the block of
   totals in the letter. It now stands under the block, across the width of the text.
 - A sender line of more than two rows ran over the recipient in the address field of the letter.

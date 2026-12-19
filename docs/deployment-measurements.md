@@ -356,13 +356,14 @@ image where a document is large enough for the just-in-time compiler to earn its
 memory, so the cost follows the pages. One value of a megabyte in a narrow column comes close to
 300 of them. Each cell is *wall clock in seconds / peak resident set in MiB*, one run at a load
 average between 2.6 and 15. Read the times as an order of magnitude. The PDF was drawn in the
-generic layout, the default of `esj render` before 0.9.2.
+generic layout, the default of `esj render` before 0.9.2. The PDF of 10 000 lines was measured
+again for 1.2.0, which reads each line once where 1.1.0 read the whole document for each.
 
 | Document | Rendering | `-Xmx256m` | `-Xmx512m` | `-Xmx1g` | `-Xmx2g` |
 |---|---|---|---|---|---|
 | `examples/standard-invoice.esj.json`, 81 values on 1 page | PDF | 0.6 / 133 | 0.6 / 135 | — | — |
 | the same | HTML | 0.8 / 173 | — | — | — |
-| 10 000 lines, 150 041 values, 7.8 MB of ESJ → 1251 pages, 2.3 MB | PDF | 93.6 / 381 | 67.2 / 620 | 65.1 / 614 | — |
+| 10 000 lines, 150 041 values, 7.8 MB of ESJ → 1430 pages, 2.6 MB | PDF | 50.2 / 409 | 32.6 / 629 | 35.7 / 683 | — |
 | the same → 132 MB of HTML | HTML | exit 3 after 1.2 s / 374 | exit 3 after 2.6 s / 693 | 3.1 / 1182 | 3.4 / 1321 |
 | 20 lines carrying 1000 kB of text each → 21 MB of ESJ, 5773 pages | PDF | — | 97.1 / 616 | 95.0 / 617 | — |
 | 50 lines carrying 1000 kB of text each → 51 MB of ESJ, 14 430 pages | PDF | — | exit 7 at 300 s / 642 | — | exit 7 at 300 s / 779 |
@@ -373,7 +374,7 @@ Four things follow:
 
 - **An ordinary invoice renders in well under a second in 256 MiB**, either way.
 - **The PDF is slow where the HTML is fast, and the HTML is large where the PDF is small.** 10 000
-  lines take a minute and 1251 pages of PDF, or 3 seconds and 132 MB of HTML.
+  lines take half a minute and 1430 pages of PDF, or 3 seconds and 132 MB of HTML.
 - **A rendering can be far larger than the document it renders**, and it takes no large document:
   every bound of `--limits` is about the input. The wide rows sit inside the default profile and
   cost minutes and hundreds of megabytes at about 6 000 and 14 000 pages. The last row is half a

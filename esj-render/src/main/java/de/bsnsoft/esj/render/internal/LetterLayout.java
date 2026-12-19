@@ -1338,8 +1338,8 @@ final class LetterLayout extends InvoiceLayout {
         }
         List<SemanticPath> found = new ArrayList<>();
         int depth = path.segments().size() + 1;
-        for (SemanticPath candidate : document.values().keySet()) {
-            if (candidate.segments().size() == depth && candidate.startsWith(path)) {
+        for (SemanticPath candidate : under(document, path)) {
+            if (candidate.segments().size() == depth) {
                 found.add(candidate);
             }
         }
@@ -2574,8 +2574,8 @@ final class LetterLayout extends InvoiceLayout {
      */
     private List<SemanticPath> sellerIdentifiers(SemanticPath seller) {
         List<SemanticPath> found = new ArrayList<>();
-        for (SemanticPath path : document.values().keySet()) {
-            if (path.startsWith(seller) && "BT-29".equals(path.term())) {
+        for (SemanticPath path : under(document, seller)) {
+            if ("BT-29".equals(path.term())) {
                 found.add(path);
             }
         }
@@ -2591,8 +2591,8 @@ final class LetterLayout extends InvoiceLayout {
      * @param seller the seller group
      */
     private void rest(List<String> column, SemanticPath seller) {
-        for (SemanticPath path : List.copyOf(document.values().keySet())) {
-            if (path.startsWith(seller) && !path.equals(seller)) {
+        for (SemanticPath path : under(document, seller)) {
+            if (!path.equals(seller)) {
                 footLine(column, path, qualifiedLabel(seller, path) + ": ");
             }
         }

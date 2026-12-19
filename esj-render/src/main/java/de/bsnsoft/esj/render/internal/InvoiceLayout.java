@@ -477,15 +477,40 @@ abstract class InvoiceLayout {
      */
     List<Field> collect(SemanticPath prefix) {
         List<Field> fields = new ArrayList<>();
-        for (Map.Entry<SemanticPath, SemanticValue> entry : document.values().entrySet()) {
-            SemanticPath path = entry.getKey();
-            if (!path.startsWith(prefix) || path.equals(prefix) || placed.contains(path)) {
+        for (SemanticPath path : under(document, prefix)) {
+            if (path.equals(prefix) || placed.contains(path)) {
                 continue;
             }
             placed.add(path);
-            fields.add(collected(prefix, path, entry.getValue()));
+            fields.add(collected(prefix, path, document.value(path).orElseThrow()));
         }
         return fields;
+    }
+
+    /**
+     * Returns the paths of the values at and below a prefix, in canonical order.
+     *
+     * <p>The values are in that order, in which everything below a prefix follows it without
+     * a gap, so this reads the values it returns and one more. A layout asks for every line of
+     * an invoice several times, and looking at the whole document each time would make the cost
+     * of a rendering grow with the square of the number of lines.
+     *
+     * @param document the document
+     * @param prefix   the path
+     * @return the paths
+     */
+    static List<SemanticPath> under(SemanticDocument document, SemanticPath prefix) {
+        if (prefix.isRoot()) {
+            return List.copyOf(document.values().keySet());
+        }
+        List<SemanticPath> paths = new ArrayList<>();
+        for (SemanticPath path : document.values().tailMap(prefix).keySet()) {
+            if (!path.startsWith(prefix)) {
+                break;
+            }
+            paths.add(path);
+        }
+        return paths;
     }
 
     /**
@@ -1437,10 +1462,7 @@ abstract class InvoiceLayout {
                                         String groupId) {
         Set<SemanticPath> found = new LinkedHashSet<>();
         int depth = prefix.segments().size();
-        for (SemanticPath path : document.values().keySet()) {
-            if (!path.startsWith(prefix)) {
-                continue;
-            }
+        for (SemanticPath path : under(document, prefix)) {
             List<PathSegment> segments = path.segments();
             if (segments.size() <= depth
                     || !(segments.get(depth) instanceof PathSegment.Term term)
