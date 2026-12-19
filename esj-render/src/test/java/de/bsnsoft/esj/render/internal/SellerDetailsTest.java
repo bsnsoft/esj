@@ -48,10 +48,12 @@ class SellerDetailsTest {
         String text = Pdf.flat(rendering.pdf());
         for (String gone : List.of("Example Systems", "4399901000018", "HRB 12345",
                 "Managing director", "invoices@example.invalid", "Accounts receivable",
-                "+49 30 1234567", "billing@example.invalid",
-                " " + Word.SELLER.in(language) + " ")) {
+                "+49 30 1234567", "billing@example.invalid")) {
             assertFalse(text.contains(gone), "'" + gone + "': " + text);
         }
+        assertFalse(Pdf.runs(rendering.pdf(), 1).stream()
+                .anyMatch(run -> run.text().strip().equals(Word.SELLER.in(language))),
+                "no heading of the seller: " + text);
         assertTrue(text.startsWith("Example GmbH · Musterweg 12 · 10117 Beispielstadt Muster AG"),
                 text);
         assertTrue(text.contains("DE123456789"), "the VAT identifier: " + text);
@@ -66,7 +68,7 @@ class SellerDetailsTest {
         String text = Pdf.flat(rendering.pdf());
         assertTrue(text.contains("Verkäufer Example GmbH · Musterweg 12 · 10117 Beispielstadt ·"
                 + " Deutschland"), text);
-        assertTrue(text.indexOf("Verkäufer") > text.indexOf("IBAN"), text);
+        assertTrue(text.indexOf("Verkäufer Example") > text.indexOf("IBAN"), text);
         assertFalse(letterhead(rendering).contains("/BG-4/BG-5/BT-40"), "the country is there");
         assertTrue(letterhead(rendering).contains("/BG-4/BT-30"), "the rest is not");
     }

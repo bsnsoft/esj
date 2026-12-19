@@ -15,22 +15,21 @@ Deutschland
 Rechnung RE-2026-0211
 =====================
 
-Rechnungsnummer       RE-2026-0211
-Rechnungsdatum        12.05.2026
-Fälligkeitsdatum      11.06.2026
-USt-IdNr. des Kunden  DE987654321
-USt-IdNr.             DE123456789
+Rechnungsnummer           RE-2026-0211
+Rechnungsdatum            12.05.2026
+Fälligkeitsdatum          11.06.2026
+USt-IdNr. des Kunden      DE987654321
+USt-IdNr. des Verkäufers  DE123456789
 
 Rechnungspositionen
 -------------------
 Nr.  Bezeichnung                    Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag (EUR)
 ---  -------------------------  ---------  ------------------------  ----  -----------------
 1    Sensor module SM-100       100 Stück                     12,00  19 %           1.080,00
-     Nachlass 120,00 EUR · Prozentsatz 10 % · Grundbetrag 1.200,00 EUR · Quantity discount · Code
-       für den Nachlassgrund 95
+     Nachlass 120,00 EUR · Prozentsatz 10 % · Grundbetrag 1.200,00 EUR · Quantity discount
 
 2    Printed documentation set    5 Stück                    200,00  7 %              975,00
-     Nachlass 25,00 EUR · Damaged packaging · Code für den Nachlassgrund 64
+     Nachlass 25,00 EUR · Damaged packaging
 ---  -------------------------  ---------  ------------------------  ----  -----------------
                                                    Summe aller Positionen           2.055,00
 
@@ -39,10 +38,7 @@ Nachlässe auf Dokumentenebene
 Grund                 Grundbetrag (EUR)  Prozentsatz  USt.  Betrag (EUR)
 --------------------  -----------------  -----------  ----  ------------
 Annual volume rebate                                  19 %        100,00
-  Kennung für den Nachlassgrund: 100
-
 Annual volume rebate                                  7 %          50,00
-  Kennung für den Nachlassgrund: 100
 --------------------  -----------------  -----------  ----  ------------
 
 Gesamtbeträge

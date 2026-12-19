@@ -185,7 +185,7 @@ $ esj convert --to cii --out invoice.cii.xml --output json \
   "to": "cii",
   "wrote": "a cross industry invoice",
   "out": "invoice.cii.xml",
-  "bytes": 8209,
+  "bytes": 8267,
   "values": 64,
   "complete": true,
   "dropped": 0,
@@ -205,6 +205,7 @@ the list of what it would have lost, and leaves with 8.
 | `--out <file>` | write the result to this file; without it, the invoice goes to the standard output |
 | `--to cii\|ubl` | write a cross industry invoice, or an OASIS UBL 2.1 Invoice or Credit Note |
 | `--fail-on-loss` | write nothing and leave with exit code 8 where the target syntax has no place for part of the document |
+| `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the written document ([`bindings.md`](bindings.md)) |
 | `--ubl-document invoice\|creditnote\|auto` | which UBL document to write; `auto` is the default and takes it from the invoice type code BT-3, and the run says which it wrote |
 
 ```console
@@ -987,6 +988,7 @@ one.
 | `--details none\|all` | whether the letter, or the text of `--text`, closes with *Further details*. `none` leaves out a closed list of terms ([the list](letter-layout.md#what-the-letter-leaves-out)) and names the ones this document carries on the error stream; `all` prints every value and every code the letter writes by name. Without it the template decides, and where it says nothing it is `none` |
 | `--mark framed\|plain\|none` | with `--embed cii`, how the first page says that the PDF carries the invoice: *EN 16931:2017 via ESJ* beside the title, in a frame, without one, or not at all ([below](#the-mark-of-a-hybrid-invoice)). Without it the template decides, and where it says nothing the mark is framed |
 | `--embed cii` | attach the invoice to the PDF as a cross industry invoice, so that one command writes the hybrid file ([`embed`](#embed)). PDF only |
+| `--no-origin-comment` | with `--embed cii`, leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
 | `--verapdf <path>` | with `--embed cii`, validate the rendering with a veraPDF of your own before writing into it ([below](#validating-the-pdfa-claim)) |
 | `--from`, `--extension` | as for every other command |
 
@@ -1056,23 +1058,29 @@ $ echo $?
 0
 ```
 
-Before it draws the mark, the run weighs the document: the structural layers L1 to L3 and the native
-business rules, as [`validate`](#validate) runs them, at the levels the profile of BT-24 has for the
-attached cross industry invoice. It does not run the XML Schema or the Schematron; `esj validate`
-over the written file does. A fatal finding leaves the mark out and nothing else: the invoice is
-drawn, embedded and written as before, the exit code stays, and one line names the first 5 rules.
+**The mark stands only on a file `esj validate` calls `VALID`.** Before it draws the pages, the run
+writes the cross industry invoice it is about to attach and checks it as [`validate`](#validate)
+does: the XML Schema, the Schematron of the profile BT-24 names, the structural layers and the
+native rules. The attachment also has to carry all of the document, apart from the terms their
+registry keeps out of every syntax; two preceding invoices BG-3, for example, are one more than it
+holds. Where one of the two fails, the mark is left out and nothing else: the invoice is drawn,
+embedded and written as before, the exit code stays, and one line names the reason.
 
 ```console
 $ esj render examples/invalid/arithmetic-mismatch.esj.json --embed cii --out hybrid.pdf
-warning: the mark of a hybrid invoice was left out, because the document has fatal findings: BR-48, BR-CO-16, BR-CO-25, BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are
+warning: the mark of a hybrid invoice was left out, because the attached invoice is not valid: BR-48, BR-CO-16, BR-CO-25, BR-CO-26, BR-Z-02 and 1 more; esj validate over the written file says more
 info: 1 value is not on the pages: BT-24 (--details all prints it)
 $ echo $?
 0
 ```
 
-The mark is also left out, with a line of its own, where the rules could not run at all: a document
-with terms of an extension you did not load with `--extension`. `--mark none`, or a template that
-says so, checks nothing. Without `--embed` there is no mark, and `--mark` is told it took no effect.
+**The check costs what `esj validate` costs, less the start of the process.** On an Apple M5 with the
+jar, `examples/standard-invoice.esj.json` takes 0.7 seconds and 175 MiB without it, and 1.5 seconds
+and 295 MiB with it. For an invoice of 1000 lines, it adds one to three seconds to seven. Give the
+run the heap `validate` needs ([`deployment.md`](deployment.md)). The check may use half of the time
+the run has left; one that reaches a limit costs the mark and not the rendering. `--mark none`, or a
+template that says so, checks nothing. Without `--embed` there is no mark, and `--mark` is told it
+took no effect.
 
 ### The invoice as text
 
@@ -1126,6 +1134,7 @@ embeds.
 | `--out <file\|->` | where the hybrid invoice goes; required |
 | `--profile <profile>` | what the container declares: `EN16931`, `BASIC`, `EXTENDED` or `XRECHNUNG`. Default: the profile BT-24 of the document names |
 | `--name <name>` | the container specification the file declares itself under, named by its attachment: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 and later) or `zugferd-invoice.xml` (ZUGFeRD 2.0). It decides the XMP namespace and `Version` with the name. Default: `factur-x.xml` |
+| `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
 | `--verapdf <path>` | validate the input PDF with a veraPDF of your own instead of believing its own declaration; a file it rejects is refused |
 | `--from`, `--extension` | as for every other command |
 

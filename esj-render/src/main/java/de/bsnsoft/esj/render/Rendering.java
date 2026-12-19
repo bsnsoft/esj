@@ -22,10 +22,10 @@ public final class Rendering {
     /**
      * Returns the PDF.
      *
-     * @return the bytes of the file; the array is the caller's and is not copied
+     * @return the bytes of the file, as a copy the caller may change
      */
     public byte[] pdf() {
-        return pdf;
+        return pdf.clone();
     }
 
     /**

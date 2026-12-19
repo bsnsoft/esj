@@ -336,7 +336,7 @@ WriteResult ubl = UblWriter.writeWithReport(document, WriterOptions.defaults());
 **Wie erzeuge ich das Hybrid-PDF aus Java?**
 ```java
 byte[] pages = new PdfRenderer().render(invoice,
-        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH).withHybrid(true));
+        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH));
 EmbedResult hybrid = FacturX.embedWithReport(pages, invoice,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 ```

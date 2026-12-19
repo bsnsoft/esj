@@ -11,7 +11,7 @@ name wins over the one a template names.
 | Block | What stands in it |
 |---|---|
 | address field | the buyer of BG-7 with the address of BG-8, under a sender line taken from BG-4: name, street, post code and town, and the country where it is not the buyer's. The line takes two rows at most; a longer one is shortened in the middle |
-| reference line, under it | BT-1, BT-2, the delivery date BT-72, the invoicing period of BG-14, the VAT point BT-7 or BT-8, BT-9, the references BT-10 to BT-19 the document carries, the buyer identifier BT-46, the VAT identifier of the buyer BT-48 and the one of the seller BT-31, and the tax registration identifier BT-32 — small labels over their values, in equal columns across the text width. `"information": "block"` puts the same fields in a block beside the address field instead |
+| reference line, under it | BT-1, BT-2, the delivery date BT-72, the invoicing period of BG-14, the VAT point BT-7 or BT-8, BT-9, the references BT-10 to BT-19 the document carries, the buyer identifier BT-46, the VAT identifier of the buyer BT-48 and the one of the seller BT-31, which says whose it is where both are there, and the tax registration identifier BT-32 — small labels over their values, in equal columns across the text width. `"information": "block"` puts the same fields in a block beside the address field instead |
 | title | the name of the document type behind BT-3, with the invoice number ([below](#document-types)); under it, for every type, the preceding invoices of BG-3 with their dates where the document names one to three: *zur Rechnung RE-2026-0042 vom 03.02.2026*, *to invoices A of …, B of …*. At the right end of its row, in a hybrid invoice, the mark ([below](#the-mark-of-a-hybrid-invoice)) |
 | between title and table | paragraphs: four or more preceding invoices, what the address field had no room for, the notes of BG-1, and the delivery address of BG-15 with BT-70 and BT-71 |
 | lines | a table: position, item with what hangs under it, quantity with the name of its unit, net unit price, VAT rate, net amount. A hairline closes every row. The sum of the lines BT-106 closes the table, after its last row and on that page only: its figure in the net amount column, its label to the left of it |
@@ -73,7 +73,8 @@ differs, the block prints both figures: a wrong invoice has to look wrong.
 
 A rate above zero in the category `S` explains itself. Every other category stands in words under
 the block, across the width of the text: the reason BT-120 where it contains the name of the
-category, and otherwise the name with the reason behind it.
+category, the name where it contains the reason (*VAT Reverse charge*), and otherwise the name with
+the reason behind it.
 
 | BT-118, BT-120, BT-121 | On a German page |
 |---|---|
@@ -99,6 +100,10 @@ country BT-40 where it is the buyer's too, and the contact BT-41 to BT-43. `notP
 one the document has. The renderer cannot see what your letterhead prints, so compare that list with
 it once.
 
+The details a business letter needs by law are then your letterhead's to print, in Germany those of
+§ 35a GmbHG, § 80 AktG and their like: the register and its number, the seat, the management. The
+pages do not carry them.
+
 The name and the address of the seller stay on the page. The sender line over the address field
 carries them. Where it does not, they stand in one line behind the payment block: without an address
 field, with a second or a third address line (BT-36, BT-162), and where the sender line had to be
@@ -106,12 +111,14 @@ shortened. The VAT identifier and the tax number stand at the head of the letter
 
 ## Codes under their names
 
-Where a reader does not read the code, the letter writes the name: `H87` becomes `piece`. A code
-no table names is printed as the code. The generic layout uses none of the tables.
+Where a reader does not read the code, the letter writes the name: `H87` becomes `piece`, in a sub
+line as in the table, and the country of origin BT-159 of an item is a country. A code no table names
+is printed as the code. The generic layout uses none of the tables.
 
 Do you want the codes on the page as well? There are two ways. `"codes": "shown"` in the template,
 or `RenderOptions.withCodes(Codes.SHOWN)`, writes each one small and muted beside its name: under
-the unit and the VAT rate in the table, in parentheses elsewhere (`Invoice (380) RE-2026-0042`).
+the unit and the VAT rate in the table, in parentheses elsewhere (`Invoice (380) RE-2026-0042`,
+`Annual volume rebate (100)`).
 `"furtherDetails": "all"` lists each one once at the end, as `Unit H87 = piece`.
 
 Beside a quantity, the letter writes the unit the way a quantity is read. It takes the name for
@@ -176,11 +183,13 @@ title row. The generic layout draws the mark in the same place. `"mark"` in the 
 | `none` | nothing |
 
 **It is a statement of the sender about the file, not a certificate, and not the result of a check
-by any body.** The renderer does not see what becomes of its pages. So it draws the mark only where
-you tell it that they go into a hybrid invoice: with `RenderOptions.withHybrid(true)`, or with
-`--embed cii`, which leaves the mark out of a document with fatal findings ([`cli.md`](cli.md#render)).
-A rendering without an embedded invoice never carries it, and neither do the HTML page, the text,
-the validation report and the pages of `esj view`.
+by any body.** `esj render --embed cii` makes it only where `esj validate` calls the attached invoice
+`VALID` and the attachment carries all of the document; otherwise the pages have no mark, and a
+warning says why ([`cli.md`](cli.md#the-mark-of-a-hybrid-invoice)). The library does not see what
+becomes of its pages, so there you decide it and say `RenderOptions.withHybrid(true)`
+([`java-api.md`](java-api.md#rendering-an-invoice-for-a-reader)). A rendering without an embedded
+invoice never carries it, and neither do the HTML page, the text, the validation report and the
+pages of `esj view`.
 
 The mark is a link to the project, `https://github.com/bsnsoft/esj`. It is the only link of a
 rendering, its address is fixed, and nothing is fetched when the file is opened. `none` leaves out
@@ -216,7 +225,8 @@ is closed, and each entry has its reason:
 | the code where its name is: BT-3, BT-8, BT-81, the units, the VAT categories, the countries | the reader reads *piece* and has no use for a line that says *H87 = piece* |
 | a value the page shows elsewhere: the currency BT-5 and the VAT accounting currency BT-6, where an amount is written with them; a price base quantity BT-149 of one, with its unit BT-150; in an invoice with one VAT breakdown its taxable amount BT-116 and the VAT total BT-110, where they are the numbers of BT-109 and BT-117 | it would say the same thing twice |
 | a sum that is zero: the allowances BT-107, the charges BT-108, the paid amount BT-113, the rounding amount BT-114 | software writes them into every file, and a row of zero says that there is nothing to say. Every other total is printed, zero or not |
-| the business process BT-23, the specification identifier BT-24, the buyer's electronic address BT-49; the code of an exemption reason BT-121, where BT-120 gives the reason in words | they are for the programs that send and check the file, and say nothing about the sale |
+| the business process BT-23, the specification identifier BT-24, the buyer's electronic address BT-49 | they are for the programs that send and check the file, and say nothing about the sale |
+| a code where the document has the words: the reason codes BT-98, BT-105, BT-121, BT-140 and BT-145 beside BT-97, BT-104, BT-120, BT-139 and BT-144, the subject code BT-21 beside the note BT-22 | the words say it. A code that stands alone is printed |
 | the buyer's registration identifier BT-47 and the contact at the buyer BT-56, BT-57, BT-58 | the letter is addressed to the party they are about |
 | with `"sellerDetails": "none"`, the seller's details except the name and the address ([above](#the-sellers-details)) | the letterhead prints them |
 
@@ -239,8 +249,8 @@ You can ask for everything and you can ask what is missing:
   `esj render --details all` closes the letter with that section: every code the letter writes by
   name, and every value it has no place for. Every term occurrence is then on a page, as it always
   is in the generic layout.
-- `PdfRenderer.renderWithReport(document, options)` returns the pages together with the values of
-  the last three rows of the table that the document carries, each with its path and its reason.
+- `PdfRenderer.renderWithReport(document, options)` returns the pages together with the values the
+  document carries of every row but the first two, each with its path and its reason.
   `esj render` names them in one line on the error stream.
 
 A test holds both over the conformance corpus, both languages and both papers: the text of the pages

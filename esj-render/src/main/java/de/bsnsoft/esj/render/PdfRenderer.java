@@ -147,7 +147,7 @@ public final class PdfRenderer {
      * @throws NullPointerException     if an argument is {@code null}
      */
     public byte[] render(SemanticDocument document, RenderOptions options) {
-        return renderWithReport(document, options).pdf();
+        return draw(document, options).pdf();
     }
 
     /**
@@ -171,6 +171,11 @@ public final class PdfRenderer {
      * @throws NullPointerException     if an argument is {@code null}
      */
     public Rendering renderWithReport(SemanticDocument document, RenderOptions options) {
+        InvoicePdf.Drawn drawn = draw(document, options);
+        return new Rendering(drawn.pdf(), drawn.notPrinted());
+    }
+
+    private InvoicePdf.Drawn draw(SemanticDocument document, RenderOptions options) {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(options, "options");
         if (!registry.describes(document.semanticModel())) {
@@ -178,9 +183,8 @@ public final class PdfRenderer {
                     + document.semanticModel() + " and this renderer knows "
                     + registry.semanticModel());
         }
-        InvoicePdf.Drawn drawn = InvoicePdf.render(document, registry, options,
+        return InvoicePdf.render(document, registry, options,
                 options.template().map(RenderTemplate::model).orElse(null));
-        return new Rendering(drawn.pdf(), drawn.notPrinted());
     }
 
     /**

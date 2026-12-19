@@ -90,7 +90,7 @@ class InvoiceTextTest {
         assertTrue(text.startsWith("Verkäufer\n---------\n"), text);
         assertTrue(text.contains("\nGutschrift GU-2026-0004\n=======================\n"
                 + "zur Rechnung RE-2026-0042 vom 03.02.2026\n"), text);
-        assertTrue(text.contains("\nGutschriftsnummer     GU-2026-0004\n"), text);
+        assertTrue(text.matches("(?s).*\nGutschriftsnummer +GU-2026-0004\n.*"), text);
         assertTrue(text.matches("(?s).*=+\n +Gutschriftsbetrag +355,81 EUR\n.*"), text);
     }
 

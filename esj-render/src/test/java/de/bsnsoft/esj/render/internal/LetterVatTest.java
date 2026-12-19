@@ -147,16 +147,21 @@ class LetterVatTest {
     // ---------------------------------------------------------------- the sentence
 
     /**
-     * The reason stands alone where it says the name of the category, whatever its case is.
-     * Otherwise the name leads, so that a German page has the German words.
+     * The reason stands alone where it says the name of the category, whatever its case is,
+     * and the name where it says the reason: a page says a thing once. Otherwise the name
+     * leads, so that a German page has the German words.
      */
     @Test
     void theSentenceCarriesTheNameOfTheCategory() {
         String reverse = "Steuerschuldnerschaft des Leistungsempfängers";
         assertSentence(reverse + " (Reverse Charge)", "VAT Reverse charge: " + reverse
                 + " (Reverse Charge)", "AE", reverse + " (Reverse Charge)", "VATEX-EU-AE");
-        assertSentence(reverse + ": Reverse charge", "VAT Reverse charge: Reverse charge",
+        assertSentence(reverse + ": Reverse charge", "VAT Reverse charge",
                 "AE", "Reverse charge", null);
+        assertSentence(reverse + ": reverse\ncharge.".replace("\n", " "), "VAT Reverse charge",
+                "AE", "reverse\ncharge.", null);
+        assertSentence(reverse + ": Reverse charges", "VAT Reverse charge: Reverse charges",
+                "AE", "Reverse charges", null);
         assertSentence("Es gilt die STEUERSCHULDNERSCHAFT des Leistungsempfängers.",
                 "VAT Reverse charge: Es gilt die STEUERSCHULDNERSCHAFT des Leistungsempfängers.",
                 "AE", "Es gilt die STEUERSCHULDNERSCHAFT des\nLeistungsempfängers.", null);
@@ -306,9 +311,12 @@ class LetterVatTest {
             assertFalse(text.contains(" 0,00 EUR"), text);
             assertFalse(text.contains("/BG-22"), text);
         }
-        assertEquals(new PdfRenderer().renderWithReport(invoice(), RenderOptions.defaults())
-                .notPrinted(), new PdfRenderer().renderWithReport(zero, RenderOptions.defaults())
-                .notPrinted(), "there is nothing to report about it");
+        assertEquals(List.of("/BG-22/BT-107", "/BG-22/BT-108", "/BG-22/BT-113", "/BG-22/BT-114"),
+                new PdfRenderer().renderWithReport(zero, RenderOptions.defaults()).notPrinted()
+                        .stream().filter(left -> left.reason() == NotPrinted.Reason.ZERO)
+                        .map(left -> left.path().toString()).toList(), "a caller is told");
+        assertEquals(List.of(), new PdfRenderer().renderWithReport(zero, RenderOptions.defaults()
+                .withFurtherDetails(FurtherDetails.ALL)).notPrinted(), "unless all is printed");
         assertEquals(4, letter(zero, RenderOptions.defaults()
                 .withFurtherDetails(FurtherDetails.ALL)).split("0,00 EUR", -1).length
                 - letter(invoice(), RenderOptions.defaults()

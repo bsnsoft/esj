@@ -20,10 +20,18 @@ public record NotPrinted(SemanticPath path, Reason reason) {
         /**
          * The value is there for the programs that send and check the invoice: the business
          * process (BT-23), the specification the document follows (BT-24), the buyer's
-         * electronic address (BT-49), and the code of a VAT exemption reason (BT-121) where
-         * the page says the reason in words (BT-120).
+         * electronic address (BT-49), and a code whose meaning the page says in the sender's
+         * own words: of a VAT exemption reason (BT-121 beside BT-120), of the reason of an
+         * allowance or a charge (BT-98, BT-105, BT-140, BT-145 beside BT-97, BT-104, BT-139,
+         * BT-144), and of the subject of a note (BT-21 beside BT-22).
          */
         TECHNICAL,
+
+        /**
+         * The value is a sum of zero: of the allowances (BT-107), of the charges (BT-108), the
+         * paid amount (BT-113) or the rounding amount (BT-114). The totals leave its row out.
+         */
+        ZERO,
 
         /**
          * The value is about the buyer's own organization, which the buyer knows: its legal

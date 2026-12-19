@@ -24,9 +24,10 @@ import org.junit.jupiter.api.io.TempDir;
  * documents it is left out of.
  *
  * <p>{@code esj render --embed} makes a statement for its caller, so the half of this test
- * that matters is the one about the documents: a fatal finding of the checks
- * {@code esj validate} runs leaves the mark out and says so, and changes nothing else. What
- * the mark looks like and where it stands is checked in {@code esj-render}.
+ * that matters is the one about the documents: an attached invoice {@code esj validate} does
+ * not call valid, or one that does not carry all of the document, leaves the mark out, and the
+ * run says so and changes nothing else. What the mark looks like and where it stands is
+ * checked in {@code esj-render}.
  */
 class InvoiceMarkCommandTest {
 
@@ -38,7 +39,9 @@ class InvoiceMarkCommandTest {
 
     /** What every warning about a mark that was left out begins with. */
     private static final String LEFT_OUT = "warning: the mark of a hybrid invoice was left out,"
-            + " because the ";
+            + " because the attached invoice ";
+
+    private static final String MORE = "; esj validate over the written file says more";
 
     /** What a run says whose letter leaves something out. */
     private static final String NOT_ON_THE_PAGES = "info: 5 values are not on the pages: BT-24,"
@@ -159,8 +162,8 @@ class InvoiceMarkCommandTest {
         String wrong = changed("\"/BG-22/BT-115\": \"2915.5\"", "\"/BG-22/BT-115\": \"2900\"");
 
         Cli.Run run = embed(wrong);
-        assertEquals(LEFT_OUT + "document has fatal findings: BR-CO-16; esj validate says what"
-                + " they are\n" + NOT_ON_THE_PAGES, run.err());
+        assertEquals(LEFT_OUT + "is not valid: BR-CO-16" + MORE + "\n" + NOT_ON_THE_PAGES,
+                run.err());
         assertFalse(marked(run.out()), "no mark on it");
 
         Cli.Run without = embed(wrong, "--mark", "none");
@@ -173,15 +176,64 @@ class InvoiceMarkCommandTest {
                 "asking for the mark does not make it true");
     }
 
-    /** A finding of the structural layers counts as one of the rules does. */
+    /** A value that is not of its type counts as a broken rule does. */
     @Test
-    void aStructuralFindingLeavesTheMarkOutToo() {
+    void aValueOfTheWrongFormLeavesTheMarkOutToo() {
         String wrong = changed("\"/BT-9\": \"2026-03-05\"", "\"/BT-9\": \"2026-02-30\"");
 
         Cli.Run run = embed(wrong);
-        assertTrue(run.err().startsWith(LEFT_OUT + "document has fatal findings: ESJ-L2-DATE;"),
+        assertTrue(run.err().startsWith(LEFT_OUT + "is not valid: CII-DT-097"), run.err());
+        assertFalse(marked(run.out()), "no mark on it");
+    }
+
+    /**
+     * The profile a document names has rules of its own, and they count. An XRechnung without
+     * the buyer reference is an invoice to EN 16931 and no XRechnung: nothing but the
+     * Schematron of that profile says so, and {@code esj validate} refuses the file over it.
+     */
+    @Test
+    void aRuleOfTheNamedProfileLeavesTheMarkOut() {
+        assertTrue(marked(embed(xrechnung(true)).out()), "an XRechnung carries the mark");
+
+        Cli.Run run = embed(xrechnung(false));
+
+        assertTrue(run.err().startsWith(LEFT_OUT + "is not valid: BR-DE-15" + MORE + "\n"),
                 run.err());
         assertFalse(marked(run.out()), "no mark on it");
+        assertEquals(ExitCode.VALIDATION, validated(run.out()).exitCode());
+    }
+
+    /**
+     * An attachment that lost a part of the document is not the invoice the pages show, even
+     * where it is valid: a cross industry invoice has room for one preceding invoice.
+     */
+    @Test
+    void anInvoiceTheSyntaxDoesNotHoldWholeIsNotMarked() {
+        String two = changed("\"/BG-4/BT-27\"", "\"/BG-3/0/BT-25\": \"RE-2026-0017\","
+                + " \"/BG-3/1/BT-25\": \"RE-2026-0021\", \"/BG-4/BT-27\"");
+
+        Cli.Run run = embed(two);
+
+        assertTrue(run.err().startsWith(LEFT_OUT + "does not carry all of the document;"
+                + " left behind: /BG-3/1/BT-25\n"), run.err());
+        assertFalse(marked(run.out()), "no mark on it");
+        assertEquals(ExitCode.SUCCESS, validated(run.out()).exitCode(), "valid, and half of it");
+    }
+
+    /**
+     * The check is a service to the page, so it never costs the page: where it runs into a
+     * bound of the run, here the one on the bytes of an XML, the mark is left out and the rest
+     * of the run is the one without it.
+     */
+    @Test
+    void aCheckThatReachesALimitCostsTheMarkAndNotTheRendering() {
+        String invoice = Fixtures.file(directory, EXAMPLE);
+
+        Cli.Run run = embed(invoice, "--max-input-bytes", "8k");
+
+        assertEquals(LEFT_OUT + "was not checked to the end within the limits of this run" + MORE
+                + "\n" + NOT_ON_THE_PAGES, run.err());
+        assertArrayEquals(embed(invoice, "--mark", "none").out(), run.out());
     }
 
     /** However much is wrong with a document, the warning stays one line of a few names. */
@@ -190,8 +242,8 @@ class InvoiceMarkCommandTest {
         Cli.Run run = embed(Fixtures.file(directory,
                 "examples/invalid/arithmetic-mismatch.esj.json"));
 
-        assertEquals(LEFT_OUT + "document has fatal findings: BR-48, BR-CO-16, BR-CO-25,"
-                + " BR-CO-26, BR-Z-02 and 1 more; esj validate says what they are\n"
+        assertEquals(LEFT_OUT + "is not valid: BR-48, BR-CO-16, BR-CO-25,"
+                + " BR-CO-26, BR-Z-02 and 1 more" + MORE + "\n"
                 + "info: 1 value is not on the pages: BT-24 (--details all prints it)\n",
                 run.err());
     }
@@ -200,9 +252,9 @@ class InvoiceMarkCommandTest {
      * The levels are the ones the profile of BT-24 has for a cross industry invoice, which
      * is what is attached. The XRechnung extension profile lets an invoice with third party
      * payments break the sum of BR-CO-16 in one syntax and not in the other: the cross
-     * industry invoice that does so is valid and carries the mark; the UBL invoice of the
-     * same profile becomes a cross industry invoice that {@code esj validate} refuses, so it
-     * carries none.
+     * industry invoice that does so is valid and carries the mark. The UBL invoice of the same
+     * profile states those payments, which have no place in a cross industry invoice, and what
+     * is left of it breaks the sum.
      */
     @Test
     void theLevelsAreTheOnesOfTheAttachedSyntax() {
@@ -213,29 +265,27 @@ class InvoiceMarkCommandTest {
                 "and the file is valid");
 
         Cli.Run strict = extended("05.01a-INVOICE_ubl.xml");
-        assertTrue(strict.err().contains(LEFT_OUT + "document has fatal findings: BR-CO-16;"),
-                strict.err());
+        assertTrue(strict.err().contains(LEFT_OUT + "does not carry all of the document; left"
+                + " behind: /BG-DEX-09/0/BT-DEX-001,"), strict.err());
         assertFalse(marked(strict.out()), "no mark on it");
         assertEquals(ExitCode.VALIDATION, validated(strict.out()).exitCode(),
                 "a file this tool then calls invalid");
     }
 
     /**
-     * Where the rules could not run, nothing was found because nothing was asked. The mark
-     * is left out, and the line says that rather than naming a rule.
+     * A term its registry keeps out of every syntax is no loss. The run that loads the registry
+     * knows that and draws the mark; the one that does not sees terms that stayed behind.
      */
     @Test
-    void aDocumentTheRulesCouldNotRunOverIsNotMarked() {
+    void aTermLeftBehindByDesignIsNoLoss() {
         String gross = Fixtures.file(directory, "examples/b2c-gross.esj.json");
 
-        Cli.Run run = embed(gross);
-        assertTrue(run.err().contains(LEFT_OUT + "business rules could not be run over the"
-                + " document (extension-registry-missing); esj validate says what is missing"),
-                run.err());
-        assertFalse(marked(run.out()), "no mark on it");
+        assertTrue(marked(embed(gross, "--extension", "b2c").out()), "by design");
 
-        assertTrue(marked(embed(gross, "--extension", "b2c").out()),
-                "with the registry of its extension the document is weighed, and sound");
+        Cli.Run run = embed(gross);
+        assertTrue(run.err().contains(LEFT_OUT + "does not carry all of the document; left"
+                + " behind: /BT-B2C-010, "), run.err());
+        assertFalse(marked(run.out()), "no mark on it");
     }
 
     /** A document no container can be declared for is refused without a word of the mark. */
@@ -284,6 +334,17 @@ class InvoiceMarkCommandTest {
                 text.replace(member, with).getBytes(StandardCharsets.UTF_8));
     }
 
+    /** Writes the standard example as an XRechnung, with its buyer reference or without. */
+    private String xrechnung(boolean reference) {
+        return Fixtures.write(directory, "xrechnung.esj.json", Fixtures.text(EXAMPLE)
+                .replace("\"/BG-2/BT-24\": \"urn:cen.eu:en16931:2017\"",
+                        "\"/BG-2/BT-23\": \"urn:fdc:peppol.eu:2017:poacc:billing:01:1.0\","
+                                + " \"/BG-2/BT-24\": \"urn:cen.eu:en16931:2017#compliant"
+                                + "#urn:xeinkauf.de:kosit:xrechnung_3.0\"")
+                .replace(reference ? "" : "\"/BT-10\": \"KOST-4711\",", "")
+                .getBytes(StandardCharsets.UTF_8));
+    }
+
     /** Writes a template that says nothing but how the mark is drawn. */
     private String template(String mark) {
         return Fixtures.write(directory, "mark-" + mark + ".json",
@@ -292,7 +353,7 @@ class InvoiceMarkCommandTest {
     }
 
     /** Tells whether the first page of a rendering carries the words of the mark. */
-    private static boolean marked(byte[] pdf) {
+    static boolean marked(byte[] pdf) {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             PDFTextStripper stripper = new PDFTextStripper();
             stripper.setEndPage(1);

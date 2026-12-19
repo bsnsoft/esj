@@ -57,8 +57,9 @@ import picocli.CommandLine.Spec;
  * the invoice a machine reads are then one file — and {@code esj embed} is the same step over
  * a PDF that came from somewhere else. What the attachment had no place for is written to
  * the error stream, as {@code esj convert --to cii} writes it. The pages of such a file
- * carry a mark that says so, unless {@code --mark none} or the template leaves it out, and
- * unless the document has a fatal finding ({@link MarkCheck}), which a warning then names.
+ * carry a mark that says so, unless {@code --mark none} or the template leaves it out. It is
+ * drawn only where {@code esj validate} calls the attached invoice valid and the attachment
+ * carries all of the document ({@link MarkCheck}); otherwise a warning says why it is not.
  *
  * <p>{@code --page} and {@code --layout} are properties of the PDF. The HTML page is laid
  * out by a browser and has neither, so a run that names one of them with {@code --html} is
@@ -158,10 +159,11 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
             description = "With --embed cii, how the first page shows that the PDF carries"
                     + " the invoice as structured data: a small page symbol and"
                     + " \"EN 16931:2017 via ESJ\" at the right end of the title row, in a"
-                    + " frame, without one, or not at all. It is left out, with a warning,"
-                    + " where the document has a fatal finding. Without this the template"
-                    + " decides, and where it says nothing the mark is framed. See"
-                    + " docs/letter-layout.md.")
+                    + " frame, without one, or not at all. It is drawn where esj validate"
+                    + " calls the attached invoice VALID, which this run checks, and left out"
+                    + " with a warning where it does not; none checks nothing. Without this"
+                    + " the template decides, and where it says nothing the mark is framed."
+                    + " See docs/letter-layout.md.")
     private String mark;
 
     @Option(order = 60, names = "--embed", paramLabel = "<cii>",
@@ -188,6 +190,12 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " of your own: the directory it was installed into, or its"
                     + " executable.")
     private String verapdf;
+
+    @Option(order = 100, names = "--no-origin-comment",
+            description = "With --embed cii, leave out the XML comment that names this"
+                    + " project at the top of the attached invoice. A reader and a validator"
+                    + " of the invoice do not see it.")
+    private boolean noOriginComment;
 
     RenderCommand(Console console) {
         this.console = console;
@@ -246,6 +254,11 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " this run embeds nothing; the rendering is the same with and without"
                     + " it");
         }
+        if (noOriginComment && !embedding) {
+            console.warning("--no-origin-comment is about the invoice written into the PDF,"
+                    + " and this run embeds nothing; the rendering is the same with and"
+                    + " without it");
+        }
         if (verapdf != null && !embedding) {
             console.warning("--verapdf checks the file the invoice is written into, and"
                     + " this run embeds nothing; nothing was validated");
@@ -281,10 +294,10 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
         if (embedding) {
             // Asked before anything is drawn: a document the container cannot declare is
             // refused, and it is refused without a word about the mark.
-            container = Embedding.options(null, null, verapdf, extensions, document, console,
-                    deadline);
-            options = options.withMark(look)
-                    .withHybrid(marked(options, look, input, loaded, extensions, deadline));
+            container = Embedding.options(null, null, verapdf, !noOriginComment, extensions,
+                    document, console, deadline);
+            options = options.withMark(look).withHybrid(
+                    marked(options, look, document, container, extensions, deadline));
         }
 
         byte[] rendering = html
@@ -346,22 +359,20 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
 
     /**
      * Tells whether the pages of a hybrid invoice carry the mark, and says on the error
-     * stream why they do not where the document is the reason.
+     * stream why they do not where the attached invoice is the reason.
      *
      * <p>Where the command line or the template leaves the mark out, there is nothing to
      * weigh and the run does not pay for it.
      */
-    private boolean marked(RenderOptions options, InvoiceMark look, Input input,
-                           Loaded loaded, Extensions extensions, Deadline deadline) {
+    private boolean marked(RenderOptions options, InvoiceMark look, SemanticDocument document,
+                           EmbedOptions container, Extensions extensions, Deadline deadline) {
         InvoiceMark drawn = look != InvoiceMark.TEMPLATE ? look
                 : options.template().map(RenderTemplate::mark).orElse(InvoiceMark.FRAMED);
         if (drawn == InvoiceMark.OMIT) {
             return false;
         }
-        Optional<String> refusal = deadline.within(
-                input.name() + ": the structural layers and the business rules",
-                () -> MarkCheck.refusal(loaded, PackChoice.of(null, List.of(), console),
-                        extensions));
+        Optional<String> refusal = MarkCheck.refusal(document, container, extensions, console,
+                deadline);
         refusal.ifPresent(console::warning);
         return refusal.isEmpty();
     }

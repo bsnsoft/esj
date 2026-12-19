@@ -92,6 +92,12 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
                     + " into, or its executable. A file the validator rejects is refused.")
     private String verapdf;
 
+    @Option(order = 70, names = "--no-origin-comment",
+            description = "Leave out the XML comment that names this project at the top of the"
+                    + " attached invoice. A reader and a validator of the invoice do not see"
+                    + " it.")
+    private boolean noOriginComment;
+
     EmbedCommand(Console console) {
         this.console = console;
         this.flags = new GlobalFlags(console.options());
@@ -108,8 +114,8 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
         SemanticDocument document = loaded.require(console);
 
         byte[] hybrid = Embedding.into(container.bytes(), document,
-                Embedding.options(profile, name, verapdf, extensions, document, console,
-                        deadline),
+                Embedding.options(profile, name, verapdf, !noOriginComment, extensions,
+                        document, console, deadline),
                 console);
         Output.write(out, hybrid, console);
         console.verbose("embedded " + invoice.name() + " (" + loaded.syntax().label() + ", "

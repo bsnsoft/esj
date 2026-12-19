@@ -15,12 +15,12 @@ Deutschland
 Gutschrift im Gutschriftverfahren GS-2026-0009
 ==============================================
 
-Rechnungsnummer       GS-2026-0009
-Rechnungsdatum        01.07.2026
-Fälligkeitsdatum      15.07.2026
-Käuferreferenz        GS-RAHMEN-2026
-USt-IdNr. des Kunden  DE987654321
-USt-IdNr.             DE123456789
+Rechnungsnummer           GS-2026-0009
+Rechnungsdatum            01.07.2026
+Fälligkeitsdatum          15.07.2026
+Käuferreferenz            GS-RAHMEN-2026
+USt-IdNr. des Kunden      DE987654321
+USt-IdNr. des Verkäufers  DE123456789
 
 Rechnungspositionen
 -------------------
@@ -57,5 +57,4 @@ IBAN                 DE89370400440532013000
 
 Bemerkungen zur Rechnung
 ------------------------
-Betreff: AAB
 Self-billed invoice issued by the buyer on behalf of the seller.

@@ -49,17 +49,23 @@ enum Omission {
      * file, and a row of zero in the totals says that there is nothing to say. Any other
      * number is a row of the block, and so is a zero in any other total.
      */
-    ZERO_SUM(null, "/BG-22/BT-107", "/BG-22/BT-108", "/BG-22/BT-113", "/BG-22/BT-114"),
+    ZERO_SUM(NotPrinted.Reason.ZERO, "/BG-22/BT-107", "/BG-22/BT-108", "/BG-22/BT-113",
+            "/BG-22/BT-114"),
 
     /**
      * What the programs read that send and check the invoice: the business process BT-23,
      * the specification the document follows BT-24, and the buyer's electronic address
-     * BT-49. They say how the file travels and nothing about the sale. The code of a VAT
-     * exemption reason BT-121 is one of them where its breakdown states the reason in words
-     * (BT-120); the layout checks that, and a code that stands alone is printed.
+     * BT-49. They say how the file travels and nothing about the sale.
+     *
+     * <p>A code is one of them where the document says in words, beside it, what it stands
+     * for: the code of a VAT exemption reason BT-121 beside BT-120, of the reason of an
+     * allowance or a charge BT-98, BT-105, BT-140 and BT-145 beside its text, and the subject
+     * code of a note BT-21 beside the note. The layout checks that, and a code that stands
+     * alone is printed.
      */
     TECHNICAL(NotPrinted.Reason.TECHNICAL, "/BG-2/BT-23", "/BG-2/BT-24", "/BG-7/BT-49",
-            "/BG-23/BT-121"),
+            "/BG-23/BT-121", "/BG-20/BT-98", "/BG-21/BT-105", "/BG-25/BG-27/BT-140",
+            "/BG-25/BG-28/BT-145", "/BG-1/BT-21"),
 
     /**
      * What the document says about the buyer's own organization beyond its name, its address

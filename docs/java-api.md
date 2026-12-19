@@ -780,8 +780,9 @@ WriteReport report = ubl.report();
 
 `write(document)` returns the bytes alone and discards the report. If you have to know whether a
 value was left behind, use `writeWithReport`. `WriterOptions` decides whether the output is
-indented, and `maxOutputBytes`, which the command line sets with `--max-output-bytes`. The output
-is UTF-8 and deterministic.
+indented, whether it starts with the comment that names ESJ (`withOriginComment(false)` leaves it
+out), and `maxOutputBytes`, which the command line sets with `--max-output-bytes`. The output is
+UTF-8 and deterministic.
 
 UBL has two document types where the semantic model has one, and `WriterOptions.document()`
 chooses. `AUTO`, the default, writes a credit note where BT-3 is a code the artefacts admit on a
@@ -886,10 +887,22 @@ for (NotPrinted value : letter.notPrinted()) {
 ```
 
 `withHybrid(true)` says that the pages go into a hybrid invoice, and the first one then carries the
-mark *EN 16931:2017 via ESJ* beside its title. `withMark(InvoiceMark)` chooses between `FRAMED`,
-`PLAIN`, `OMIT` and `TEMPLATE`, the default. **You answer for that statement**: embed the invoice
-into those pages ([`pdf-output.md`](pdf-output.md#embedding-the-invoice)), and only one whose rules
-you checked. It is the sender's word about the file, not a certificate.
+mark *EN 16931:2017 via ESJ* beside its title. **You answer for that statement**, so decide it over
+the invoice as you attach it:
+
+```java
+WriteResult attached = CiiWriter.writeWithReport(invoice, WriterOptions.defaults());
+List<RuleFinding> findings = En16931Pack.engine(Registry.en16931()).evaluate(invoice);
+SyntaxReport official = SyntaxValidator.validate(attached.xml());
+boolean sound = attached.report().isFaithful()
+        && findings.stream().noneMatch(RuleFinding::fatal)
+        && official.verdict() == ValidationStatus.VALID;
+```
+
+Render with `withHybrid(sound)` and embed the invoice into those pages
+([`pdf-output.md`](pdf-output.md#embedding-the-invoice));
+[`HybridInvoice.java`](../examples/java/HybridInvoice.java) does both. `withMark(InvoiceMark)`
+chooses between `FRAMED`, `PLAIN`, `OMIT` and `TEMPLATE`, the default.
 
 ## Validating against the official artefacts
 

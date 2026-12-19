@@ -16,13 +16,13 @@ Gutschrift GU-2026-0004
 =======================
 zur Rechnung RE-2026-0042 vom 03.02.2026
 
-Gutschriftsnummer     GU-2026-0004
-Gutschriftsdatum      20.02.2026
-Fälligkeitsdatum      20.03.2026
-Käuferreferenz        KOST-4711
-Bestellnummer         BE-2026-0091
-USt-IdNr. des Kunden  DE987654321
-USt-IdNr.             DE123456789
+Gutschriftsnummer         GU-2026-0004
+Gutschriftsdatum          20.02.2026
+Fälligkeitsdatum          20.03.2026
+Käuferreferenz            KOST-4711
+Bestellnummer             BE-2026-0091
+USt-IdNr. des Kunden      DE987654321
+USt-IdNr. des Verkäufers  DE123456789
 
 Rechnungspositionen
 -------------------

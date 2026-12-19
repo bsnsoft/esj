@@ -19,18 +19,17 @@ Invoice number      RE-2026-0211
 Invoice issue date  2026-05-12
 Payment due date    2026-06-11
 Customer VAT ID     DE987654321
-VAT ID              DE123456789
+Seller VAT ID       DE123456789
 
 Invoice lines
 -------------
 No.  Item                         Quantity  Unit price, net (EUR)  VAT   Net amount (EUR)
 ---  -------------------------  ----------  ---------------------  ----  ----------------
 1    Sensor module SM-100       100 pieces                  12.00  19 %          1,080.00
-     Allowance 120.00 EUR · Percentage 10 % · Base amount 1,200.00 EUR · Quantity discount ·
-       Invoice line allowance reason code 95
+     Allowance 120.00 EUR · Percentage 10 % · Base amount 1,200.00 EUR · Quantity discount
 
 2    Printed documentation set    5 pieces                 200.00  7 %             975.00
-     Allowance 25.00 EUR · Damaged packaging · Invoice line allowance reason code 64
+     Allowance 25.00 EUR · Damaged packaging
 ---  -------------------------  ----------  ---------------------  ----  ----------------
                                          Sum of Invoice line net amount          2,055.00
 
@@ -39,10 +38,7 @@ Document level allowances
 Reason                Base amount (EUR)  Percentage  VAT   Amount (EUR)
 --------------------  -----------------  ----------  ----  ------------
 Annual volume rebate                                 19 %        100.00
-  Document level allowance reason code: 100
-
 Annual volume rebate                                 7 %          50.00
-  Document level allowance reason code: 100
 --------------------  -----------------  ----------  ----  ------------
 
 Document totals

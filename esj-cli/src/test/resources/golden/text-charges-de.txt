@@ -15,19 +15,18 @@ Deutschland
 Rechnung RE-2026-0316
 =====================
 
-Rechnungsnummer       RE-2026-0316
-Rechnungsdatum        08.06.2026
-Fälligkeitsdatum      08.07.2026
-USt-IdNr. des Kunden  DE987654321
-USt-IdNr.             ATU12345678
+Rechnungsnummer           RE-2026-0316
+Rechnungsdatum            08.06.2026
+Fälligkeitsdatum          08.07.2026
+USt-IdNr. des Kunden      DE987654321
+USt-IdNr. des Verkäufers  ATU12345678
 
 Rechnungspositionen
 -------------------
 Nr.  Bezeichnung               Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag (EUR)
 ---  --------------------  ---------  ------------------------  ----  -----------------
 1    Sensor module SM-100   20 Stück                     45,00  19 %             945,00
-     Zuschlag 45,00 EUR · Prozentsatz 5 % · Grundbetrag 900,00 EUR · Packing · Code für den
-       Zuschlagsgrund PC
+     Zuschlag 45,00 EUR · Prozentsatz 5 % · Grundbetrag 900,00 EUR · Packing
 
 2    Calibration service   2 Einheit                    310,00  19 %             620,00
 ---  --------------------  ---------  ------------------------  ----  -----------------
@@ -38,7 +37,6 @@ Zuschläge auf Dokumentenebene
 Grund    Grundbetrag (EUR)  Prozentsatz  USt.  Betrag (EUR)
 -------  -----------------  -----------  ----  ------------
 Freight                                  19 %         85,00
-  Kennung für den Zuschlagsgrund: FC
 -------  -----------------  -----------  ----  ------------
 
 Gesamtbeträge

@@ -27,7 +27,7 @@ Buyer reference             RAHMEN-2026
 Contract reference          RV-2024-007
 Project reference           PRJ-2026-03
 Customer VAT ID             DE987654321
-VAT ID                      DE123456789
+Seller VAT ID               DE123456789
 Delivery address            Muster AG, Werk Nord · Nordstrasse 88 · 20097 Musterstadt · Germany ·
                             4399901234567 (0088)
 
@@ -48,12 +48,12 @@ No.  Item                                    Quantity  Unit price, net (EUR)  VA
        identifier: 26.0301)
      Item classification identifier: EX-SENS-01 (Item classification identifier identification
        scheme identifier: ZZZ)
-     Item country of origin: DE
+     Country of origin: Germany
 
 2    Actuator AC-200                        12 pieces                  42.50  19 %            510.00
      Attribute Stroke: 50 mm
      Service period: 2026-03-01 – 2026-03-31
-     Item country of origin: DE
+     Country of origin: Germany
 
 3    Control unit CU-300                     5 pieces                 118.00  19 %            590.00
      Service period: 2026-03-01 – 2026-03-31

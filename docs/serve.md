@@ -38,10 +38,10 @@ names. A file a call writes over HTTP is an artefact, `GET /api/artifacts/<id>`,
 Validate a rendered hybrid PDF by its id. `GET /` names the endpoints. A value comes back exactly
 as the document states it. A value longer than 32 Ki characters is not carried: `omitted` names it
 with its length (`convert to=esj` writes the whole document). With `embed=cii` the first page of a
-rendering carries the mark *EN 16931:2017 via ESJ*, unless the template says `"mark": "none"` or the
-document has a fatal finding ([`cli.md`](cli.md#the-mark-of-a-hybrid-invoice)). `notes` says so, and
-it names the terms the letter leaves out, in the words of the command line. `details=all` prints
-them ([the list](letter-layout.md#what-the-letter-leaves-out)).
+rendering carries the mark *EN 16931:2017 via ESJ* where the attached invoice is valid, unless the
+template says `"mark": "none"` ([`cli.md`](cli.md#the-mark-of-a-hybrid-invoice)). `notes` says why it
+does not, and names the terms the letter leaves out, in the words of the command line. `details=all`
+prints them ([the list](letter-layout.md#what-the-letter-leaves-out)).
 
 ## REST
 

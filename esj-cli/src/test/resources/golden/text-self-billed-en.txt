@@ -20,7 +20,7 @@ Invoice issue date  2026-07-01
 Payment due date    2026-07-15
 Buyer reference     GS-RAHMEN-2026
 Customer VAT ID     DE987654321
-VAT ID              DE123456789
+Seller VAT ID       DE123456789
 
 Invoice lines
 -------------
@@ -43,7 +43,7 @@ Document totals
                                                 ====================================================
                                                 Amount due for payment                  5,486.00 EUR
 
-VAT 0 % on 1,440.00 EUR: VAT Reverse charge, Reverse charge
+VAT 0 % on 1,440.00 EUR: VAT Reverse charge
 
 Payment instructions
 --------------------
@@ -57,5 +57,4 @@ Debited account identifier         DE89370400440532013000
 
 Invoice notes
 -------------
-Invoice note subject code: AAB
 Self-billed invoice issued by the buyer on behalf of the seller.

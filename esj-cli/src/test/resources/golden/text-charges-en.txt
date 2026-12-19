@@ -19,15 +19,14 @@ Invoice number      RE-2026-0316
 Invoice issue date  2026-06-08
 Payment due date    2026-07-08
 Customer VAT ID     DE987654321
-VAT ID              ATU12345678
+Seller VAT ID       ATU12345678
 
 Invoice lines
 -------------
 No.  Item                   Quantity  Unit price, net (EUR)  VAT   Net amount (EUR)
 ---  --------------------  ---------  ---------------------  ----  ----------------
 1    Sensor module SM-100  20 pieces                  45.00  19 %            945.00
-     Charge 45.00 EUR · Percentage 5 % · Base amount 900.00 EUR · Packing · Invoice line charge
-       reason code PC
+     Charge 45.00 EUR · Percentage 5 % · Base amount 900.00 EUR · Packing
 
 2    Calibration service       2 one                 310.00  19 %            620.00
 ---  --------------------  ---------  ---------------------  ----  ----------------
@@ -38,7 +37,6 @@ Document level charges
 Reason   Base amount (EUR)  Percentage  VAT   Amount (EUR)
 -------  -----------------  ----------  ----  ------------
 Freight                                 19 %         85.00
-  Document level charge reason code: FC
 -------  -----------------  ----------  ----  ------------
 
 Document totals

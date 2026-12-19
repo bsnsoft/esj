@@ -78,12 +78,15 @@ class HybridInvoiceTest {
      * rendering, the invoice or the container changes, which is when somebody should look.
      */
     private static final String GENERIC_HYBRID =
+            "05484f627fa1d96d5fd54a999e90a3eba805899bffb6674e3ee9806efe0b3549";
+
+    /** The same file without the comment in the attachment, which version 1.1.0 wrote. */
+    private static final String GENERIC_HYBRID_UNNAMED =
             "b53cbb53128a0043a50997f08b4f1148f00672ec6bfa40191ed0a044c3bc1ef3";
 
     /** The body of the embedding snippet of {@code docs/pdf-output.md}, as the page prints it. */
     private static final String SNIPPET = """
-            byte[] rendering = new PdfRenderer().render(document,
-                    RenderOptions.defaults().withHybrid(true));
+            byte[] rendering = new PdfRenderer().render(document, RenderOptions.defaults());
             byte[] hybrid = FacturX.embed(rendering, document,
                     EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));""";
 
@@ -218,10 +221,12 @@ class HybridInvoiceTest {
         byte[] rendering = new PdfRenderer().render(document,
                 RenderOptions.defaults().withLayout(Layout.GENERIC));
 
-        byte[] hybrid = FacturX.embed(rendering, document,
-                EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
+        EmbedOptions options = EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931);
+        byte[] hybrid = FacturX.embed(rendering, document, options);
 
         assertEquals(GENERIC_HYBRID, sha256(hybrid), "the hybrid invoice, by its digest");
+        assertEquals(GENERIC_HYBRID_UNNAMED, sha256(FacturX.embed(rendering, document,
+                options.withOriginComment(false))), "and without the comment");
         try (PdfContainer container = PdfContainer.open(hybrid)) {
             assertEquals(1, container.embeddedFiles().size(), "the invoice alone");
         }
@@ -280,8 +285,7 @@ class HybridInvoiceTest {
         SemanticDocument document = Corpus.example("standard-invoice");
 
         // docs/pdf-output.md: Embedding the invoice
-        byte[] rendering = new PdfRenderer().render(document,
-                RenderOptions.defaults().withHybrid(true));
+        byte[] rendering = new PdfRenderer().render(document, RenderOptions.defaults());
         byte[] hybrid = FacturX.embed(rendering, document,
                 EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 

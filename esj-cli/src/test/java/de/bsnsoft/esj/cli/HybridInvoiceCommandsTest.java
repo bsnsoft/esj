@@ -110,6 +110,9 @@ class HybridInvoiceCommandsTest {
                 "the container this tool wrote, read by this tool: " + validated.text());
         assertTrue(validated.text().contains(INVOICE_VALID),
                 "and the invoice inside it: " + validated.text());
+        assertEquals(!rendered.err().contains("no place in this syntax"),
+                InvoiceMarkCommandTest.marked(read(pdf)),
+                "a valid file that carries all of the document has the mark: " + rendered.err());
     }
 
     /**
@@ -193,6 +196,49 @@ class HybridInvoiceCommandsTest {
         assertArrayEquals(read(twoSteps), read(oneStep),
                 "the rendering and the embedding are each a function of the document, so"
                         + " the order they are asked for in changes nothing");
+    }
+
+    /**
+     * The comment at the top of the attachment that names this project is there by default
+     * and left out on request, by both commands. Nothing else of the invoice changes, and
+     * {@code esj convert} writes the same bytes either way.
+     */
+    @Test
+    void theCommentOfTheAttachmentCanBeLeftOut() {
+        String invoice = Fixtures.file(directory, EXAMPLE);
+        String pages = directory.resolve("pages.pdf").toString();
+        Cli.run("render", invoice, "--out", pages);
+        String comment = "<!-- created with ESJ, https://github.com/bsnsoft/esj -->\n";
+
+        for (List<String> more : List.of(List.<String>of(), List.of("--no-origin-comment"))) {
+            String converted = Cli.run(with(more, "convert", invoice, "--to", "cii")).text();
+            assertEquals(more.isEmpty(), converted.contains(comment), converted);
+            for (String[] command : List.of(
+                    with(more, "render", invoice, "--embed", "cii", "--out", "-"),
+                    with(more, "embed", pages, invoice, "--out", "-"))) {
+                Cli.Run run = Cli.run(command);
+                assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+                assertEquals(converted, Cli.run("extract", Fixtures.write(directory,
+                        "hybrid.pdf", run.out()), "--out", "-").text(), command[0]);
+            }
+        }
+    }
+
+    /** A run that embeds nothing is told that the option has nothing to leave out. */
+    @Test
+    void leavingOutACommentOfNoAttachmentIsSaid() {
+        Cli.Run run = Cli.run("render", Fixtures.file(directory, EXAMPLE),
+                "--no-origin-comment", "--out", "-");
+
+        assertEquals(ExitCode.SUCCESS, run.exitCode());
+        assertTrue(run.err().contains("--no-origin-comment is about the invoice written into"
+                + " the PDF, and this run embeds nothing"), run.err());
+    }
+
+    private static String[] with(List<String> more, String... command) {
+        List<String> all = new ArrayList<>(List.of(command));
+        all.addAll(more);
+        return all.toArray(String[]::new);
     }
 
     /** A file that already carries an invoice is refused rather than given a second one. */

@@ -268,11 +268,6 @@ class LetterCoverageTest {
         List<String> missing = missing(document, Pdf.text(rendering.pdf()), language);
         missing.removeIf(one -> rendering.notPrinted().stream()
                 .anyMatch(left -> one.startsWith(left.path() + " ")));
-        document.values().forEach((path, value) -> {
-            if (LeftOut.zeroSum(path, value)) {
-                missing.remove(path + " = " + value.content());
-            }
-        });
         assertEquals(List.of(), missing, what + " in " + language + ": every code is there");
     }
 

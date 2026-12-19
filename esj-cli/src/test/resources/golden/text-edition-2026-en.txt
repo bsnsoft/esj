@@ -30,7 +30,7 @@ No.  Item                Quantity  Unit price, net (EUR)  VAT   Net amount (EUR)
      Invoice line actual delivery date: 2026-08-28
      Service period: 2026-08-24 – 2026-08-28
      Invoice line deliver to city: Trier
-     Invoice line deliver to country code: DE
+     Country: Germany
      Line-level preceding invoice reference: RE-2026-0488
      Line-level preceding invoice issue date: 2026-08-03
 ---  ------------------  --------  ---------------------  ----  ----------------

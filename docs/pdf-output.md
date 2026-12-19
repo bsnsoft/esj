@@ -36,21 +36,22 @@ and fonts into the file, so what it brought is part of the conformance ([`templa
 ## Embedding the invoice
 
 ```java
-byte[] rendering = new PdfRenderer().render(document,
-        RenderOptions.defaults().withHybrid(true));
+byte[] rendering = new PdfRenderer().render(document, RenderOptions.defaults());
 byte[] hybrid = FacturX.embed(rendering, document,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 ```
 
-`withHybrid(true)` has the first page say that the file carries the invoice: *EN 16931:2017 via ESJ*
-beside the title ([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). It is your
-statement about the file, not a certificate, and you answer for it: the renderer does not see
-what becomes of its pages. `esj render --embed` makes it for a document without fatal findings;
-`esj embed` draws nothing on a page.
+The first page can say that the file carries the invoice: *EN 16931:2017 via ESJ* beside the title
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). `esj render --embed` draws
+that mark where `esj validate` calls the attached invoice `VALID`. Your program decides it itself
+and says so with `withHybrid(true)`
+([`java-api.md`](java-api.md#rendering-an-invoice-for-a-reader)). `esj embed` draws nothing on a
+page.
 
 `EmbedOptions` carries the profile, the `HybridFlavour`, the `PdfLimits` the input is opened
-under, an optional `PdfaCheck` you lend, and the extension registries the writer of the
-attachment gets (`withExtensions(…)`). The call writes:
+under, an optional `PdfaCheck` you lend, the extension registries the writer of the attachment
+gets (`withExtensions(…)`), and whether the attachment starts with the XML comment that names ESJ
+(`withOriginComment(false)` leaves it out). The call writes:
 
 | What | Written as |
 |---|---|

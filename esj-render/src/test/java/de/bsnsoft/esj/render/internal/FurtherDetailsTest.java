@@ -63,6 +63,8 @@ class FurtherDetailsTest {
         }
         assertArrayEquals(rendering.pdf(), new PdfRenderer()
                 .render(invoice(), RenderOptions.defaults()), "the pages are the same");
+        rendering.pdf()[0] = 0;
+        assertEquals('%', rendering.pdf()[0], "the array is a copy");
     }
 
     /** A letter asked for everything and the generic layout leave nothing out. */
@@ -281,6 +283,26 @@ class FurtherDetailsTest {
         assertUnspoiled(pdf, information);
     }
 
+    /**
+     * Where the VAT identifiers of both parties stand at the head of the letter, each says
+     * whose it is. The seller's alone needs no such word.
+     */
+    @Test
+    void twoVatIdentifiersSayWhoseTheyAre() {
+        String both = letter(invoice(), RenderOptions.defaults());
+        String alone = letter(invoice().toBuilder().remove("/BG-7/BT-48").build(),
+                RenderOptions.defaults());
+        String english = letter(invoice(), RenderOptions.defaults()
+                .withLanguage(RenderLanguage.ENGLISH));
+
+        assertTrue(both.contains("USt-IdNr. des Verkäufers"), both);
+        assertTrue(both.contains("USt-IdNr. des Kunden"), both);
+        assertTrue(english.contains("Seller VAT ID") && english.contains("Customer VAT ID"),
+                english);
+        assertTrue(alone.contains("USt-IdNr. DE123456789"), alone);
+        assertFalse(alone.contains("des Verkäufers"), alone);
+    }
+
     /** Where the goods went stands between the title and the table, on one line. */
     @Test
     void theDeliveryAddressStandsAboveTheTable() {
@@ -414,6 +436,90 @@ class FurtherDetailsTest {
         assertFalse(text.contains(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN)), text);
     }
 
+    /**
+     * A code the document explains in words beside it is for programs: the codes of the
+     * reasons of allowances and charges, and the subject code of a note. The letter prints the
+     * words and reports the code. A letter with codes has it behind the words, and one of
+     * everything under its label.
+     */
+    @Test
+    void aCodeBesideTheSendersOwnWordsIsLeftOut() {
+        SemanticDocument document = explained(true);
+        Rendering rendering = new PdfRenderer()
+                .renderWithReport(document, RenderOptions.defaults());
+        List<String> codes = List.of("/BG-1/0/BT-21", "/BG-20/0/BT-98", "/BG-21/0/BT-105",
+                "/BG-25/0/BG-27/0/BT-140", "/BG-25/0/BG-28/0/BT-145");
+
+        assertEquals(codes, rendering.notPrinted().stream()
+                .filter(left -> left.reason() == NotPrinted.Reason.TECHNICAL)
+                .map(left -> left.path().toString()).filter(codes::contains).toList());
+        String text = Pdf.flat(rendering.pdf());
+        for (String words : List.of("Please note.", "Volume rebate", "Freight by road",
+                "· Damaged goods", "· Packing in wood")) {
+            assertTrue(text.contains(words), "'" + words + "': " + text);
+        }
+        for (String code : List.of("AAI", "ABL", "PC", "grund", "Betreff")) {
+            assertFalse(text.contains(code), "'" + code + "': " + text);
+        }
+
+        String shown = letter(document, RenderOptions.defaults().withCodes(Codes.SHOWN));
+        for (String both : List.of("Please note. (AAI)", "Volume rebate (100)",
+                "Freight by road (FC)", "Damaged goods (ABL)", "Packing in wood (PC)")) {
+            assertTrue(shown.contains(both), "'" + both + "': " + shown);
+        }
+        String all = letter(document, RenderOptions.defaults()
+                .withFurtherDetails(FurtherDetails.ALL));
+        for (String one : List.of("Betreff: AAI", "Kennung für den Nachlassgrund: 100",
+                "Kennung für den Zuschlagsgrund: FC", "Code für den Nachlassgrund ABL",
+                "Code für den Zuschlagsgrund PC")) {
+            assertTrue(all.contains(one), "'" + one + "': " + all);
+        }
+    }
+
+    /** Where the document has the code alone, the code is what it says, and it is printed. */
+    @Test
+    void aCodeWithoutWordsIsPrinted() {
+        Rendering rendering = new PdfRenderer()
+                .renderWithReport(explained(false), RenderOptions.defaults());
+
+        String text = Pdf.flat(rendering.pdf());
+        for (String one : List.of("Betreff: AAI", "Kennung für den Nachlassgrund: 100",
+                "Kennung für den Zuschlagsgrund: FC", "Code für den Nachlassgrund ABL",
+                "Code für den Zuschlagsgrund PC")) {
+            assertTrue(text.contains(one), "'" + one + "': " + text);
+        }
+        assertFalse(rendering.notPrinted().stream().anyMatch(left -> List.of("BT-21", "BT-98",
+                "BT-105", "BT-140", "BT-145").contains(left.path().term())));
+    }
+
+    /**
+     * A code that hangs under a line is written by its name as anywhere in the letter: the
+     * country an item comes from, and the unit and the VAT category of a sub line, the unit in
+     * the number its quantity asks for. One no table names keeps its label and its code.
+     */
+    @Test
+    void aCodeUnderALineIsWrittenByItsName() {
+        SemanticDocument document = Documents.withSubLines().toBuilder()
+                .put("/BG-25/0/BG-31/BT-159", "DE").build();
+
+        String text = letter(document, RenderOptions.defaults());
+        for (String one : List.of("Herkunftsland: Deutschland", "1 · Einheit: Stück",
+                "2 · Einheit: Stunden", "Einheit: Stunde ",
+                "Umsatzsteuerkategorie: Regelsteuersatz")) {
+            assertTrue(text.contains(one), "'" + one + "': " + text);
+        }
+        for (String code : List.of("H87", "HUR", "Code des Herkunftslandes", ": DE", ": S ")) {
+            assertFalse(text.contains(code), "'" + code + "': " + text);
+        }
+        assertTrue(letter(document, RenderOptions.defaults().withCodes(Codes.SHOWN))
+                .contains("Herkunftsland: Deutschland (DE)"), "and with its code where asked");
+        assertTrue(letter(document, RenderOptions.defaults()
+                .withLanguage(RenderLanguage.ENGLISH)).contains("Country of origin: Germany"));
+        assertTrue(letter(document.toBuilder().set(SemanticPath.of("/BG-25/0/BG-31/BT-159"),
+                        SemanticValue.of("QQ")).build(), RenderOptions.defaults())
+                .contains("Code des Herkunftslandes: QQ"), "a code without a name");
+    }
+
     /** With codes beside the names, a letter of everything lists no code a second time. */
     @Test
     void aLetterOfEverythingListsNoCodeItShows() {
@@ -521,6 +627,29 @@ class FurtherDetailsTest {
     private static SemanticDocument basedOnAHundred() {
         return Documents.oneLineAtNineteenPerCent().toBuilder()
                 .put("/BG-25/0/BG-29/BT-149", "100").put("/BG-25/0/BG-29/BT-150", "H87").build();
+    }
+
+    /**
+     * Returns an invoice with a note, an allowance and a charge, on the document and on a line,
+     * each with its code and, where asked, with the words for it.
+     */
+    private static SemanticDocument explained(boolean words) {
+        SemanticDocument.Builder builder = Documents.oneLineAtNineteenPerCent().toBuilder()
+                .put("/BG-1/0/BT-21", "AAI")
+                .put("/BG-20/0/BT-92", "1.00").put("/BG-20/0/BT-95", "S")
+                .put("/BG-20/0/BT-96", "19").put("/BG-20/0/BT-98", "100")
+                .put("/BG-21/0/BT-99", "1.00").put("/BG-21/0/BT-102", "S")
+                .put("/BG-21/0/BT-103", "19").put("/BG-21/0/BT-105", "FC")
+                .put("/BG-25/0/BG-27/0/BT-136", "1.00").put("/BG-25/0/BG-27/0/BT-140", "ABL")
+                .put("/BG-25/0/BG-28/0/BT-141", "1.00").put("/BG-25/0/BG-28/0/BT-145", "PC");
+        if (words) {
+            builder.put("/BG-1/0/BT-22", "Please note.")
+                    .put("/BG-20/0/BT-97", "Volume rebate")
+                    .put("/BG-21/0/BT-104", "Freight by road")
+                    .put("/BG-25/0/BG-27/0/BT-139", "Damaged goods")
+                    .put("/BG-25/0/BG-28/0/BT-144", "Packing in wood");
+        }
+        return builder.build();
     }
 
     private static NotPrinted left(String path, NotPrinted.Reason reason) {

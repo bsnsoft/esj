@@ -100,6 +100,18 @@ final class Deadline {
     }
 
     /**
+     * Returns a deadline of its own for a step the command can do without, with half of what
+     * is left, so that a step that runs out leaves the command the time to finish.
+     *
+     * @param next the step the time is for, named in English for the message
+     * @return the deadline, whose clock starts now
+     * @throws CliException if no time is left
+     */
+    Deadline half(String next) {
+        return new Deadline(remaining(next).dividedBy(2));
+    }
+
+    /**
      * Returns what is left of the time, for a step that measures itself.
      *
      * @param next the step the time is for, named in English for the message

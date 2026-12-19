@@ -208,7 +208,7 @@ class ServeRestTest {
             List<String> left = notes(http, "?embed=cii", wrong);
             assertEquals(2, left.size(), left.toString());
             assertTrue(left.get(0).startsWith("warning: the mark of a hybrid invoice was left"
-                    + " out, because the document has fatal findings: BR-48,"), left.get(0));
+                    + " out, because the attached invoice is not valid: BR-48,"), left.get(0));
         }
     }
 

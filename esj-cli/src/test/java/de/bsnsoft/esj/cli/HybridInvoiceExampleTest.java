@@ -109,7 +109,14 @@ class HybridInvoiceExampleTest {
         assertEquals("VALID", after(printed, "official verdict: "),
                 "and neither of them found anything");
 
+        String decision = source().substring(source().indexOf("        WriteResult attached"),
+                source().indexOf("        attached.report().notes()"))
+                .stripTrailing().stripIndent();
+        assertTrue(Fixtures.text("docs/java-api.md").contains("```java\n" + decision + "\n```\n"),
+                "docs/java-api.md shows how the program decides the mark: " + decision);
+
         byte[] pdf = Files.readAllBytes(output.resolve("invoice.pdf"));
+        assertTrue(InvoiceMarkCommandTest.marked(pdf), "and this invoice has it");
         assertEquals("%PDF-", new String(pdf, 0, 5, StandardCharsets.ISO_8859_1),
                 "the program wrote a PDF");
         try (PdfContainer container = PdfContainer.open(pdf)) {

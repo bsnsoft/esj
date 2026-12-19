@@ -14,7 +14,8 @@ named here under *Format*.
   not a certificate. `RenderOptions.withHybrid(true)` says that the pages go into a hybrid
   invoice, `withMark(InvoiceMark)` and the template member `"mark"` (`framed`, `plain`, `none`)
   choose how it is drawn, and `RenderTemplate.mark()` gives what a template asks for. A
-  rendering whose caller does not say `withHybrid(true)` never carries it. The mark is a link to
+  rendering whose caller does not say `withHybrid(true)` never carries it;
+  `examples/java/HybridInvoice.java` shows how to decide that. The mark is a link to
   `https://github.com/bsnsoft/esj`, the only link of a rendering; its address is fixed, and nothing
   is fetched when the file is opened
   ([`docs/letter-layout.md`](docs/letter-layout.md#the-mark-of-a-hybrid-invoice)).
@@ -36,14 +37,27 @@ named here under *Format*.
 - The answer of the `render` tool of `esj serve` and `esj mcp` has a member `notes`: what the run
   had to say about its work, such as the terms that are not on the pages or why a mark was left
   out. The tool takes `details`.
-- The XML of `CiiWriter` and `UblWriter`, and with it of `esj convert`, `esj embed` and
-  `esj render --embed`, starts with the comment
-  `<!-- created with ESJ, https://github.com/bsnsoft/esj -->`. It says nothing about the invoice
-  and no reader, schema or Schematron sees it. `WriterOptions.withOriginComment(false)` leaves
-  it out.
+- `WriterOptions.withOriginComment(boolean)`, `EmbedOptions.withOriginComment(boolean)` and
+  `--no-origin-comment` of `esj convert`, `esj embed` and `esj render`, for the comment under
+  *Changed*.
 
 ### Changed
 
+- **`esj render --embed cii` draws the mark by default**, and so does the `render` tool of
+  `esj serve` and `esj mcp` with `embed=cii`. The first page of a hybrid invoice then says
+  `EN 16931:2017 via ESJ`. For pages without it, pass `--mark none` or write `"mark": "none"`
+  into the template. The mark stands only where `esj validate` calls the attached
+  invoice `VALID` and the attachment carries all of the document. The run checks that before it
+  draws the pages, and otherwise leaves the mark out with one warning that names the reason. The
+  exit code and everything else of the file stay. The check takes time, which
+  [`docs/cli.md`](docs/cli.md#the-mark-of-a-hybrid-invoice) states; `none` checks nothing.
+- **The XML of `CiiWriter` and `UblWriter` starts with a comment by default**, and with it the
+  output of `esj convert`, `esj embed` and `esj render --embed`:
+  `<!-- created with ESJ, https://github.com/bsnsoft/esj -->`. Every written XML therefore has
+  other bytes, and another digest, than in 1.1.0. It says nothing about the invoice, and no
+  reader, schema or Schematron sees it. `--no-origin-comment`,
+  `WriterOptions.withOriginComment(false)` and `EmbedOptions.withOriginComment(false)` leave it
+  out and give the bytes of 1.1.0.
 - **The letter layout, and the text of `--text`, no longer close with *Further details* by
   default.** Most of what stood there has a place of its own now: the references BT-8 and BT-15 to
   BT-19 and the buyer's VAT identifier BT-48 at the head of the letter, the delivery address of
@@ -52,10 +66,11 @@ named here under *Format*.
   list of attachments, and four or more preceding invoices under the title. What is left out is a
   closed list: the codes the letter writes by name, the repetition of a currency, of a price base
   quantity of one and of the figures of a single VAT breakdown, a sum of zero (BT-107, BT-108,
-  BT-113, BT-114), the technical terms BT-23, BT-24 and BT-49 and the exemption code BT-121 beside
-  its text, and the buyer's own registration and contact (BT-47, BT-56 to BT-58). A value on
-  neither side is still printed. `--details all` or the template bring everything back. The generic
-  layout, the HTML page and the validation report are unchanged
+  BT-113, BT-114), the technical terms BT-23, BT-24 and BT-49, a code beside the document's own
+  words for it (BT-21, BT-98, BT-105, BT-121, BT-140, BT-145), and the buyer's own registration
+  and contact (BT-47, BT-56 to BT-58). A value on neither side is still printed. `--details all`
+  or the template bring everything back. The generic layout, the HTML page and the validation
+  report are unchanged
   ([`docs/letter-layout.md`](docs/letter-layout.md#what-the-letter-leaves-out)).
 - **The totals of the letter and of `--text` carry one row of VAT per breakdown**, with the rate,
   the taxable amount and the tax: `VAT 19 % on 1,000.00 EUR`. An invoice with one breakdown reads
@@ -68,18 +83,15 @@ named here under *Format*.
   description and its file name.
 - The letter writes the two dates of a period as one field, *Service period* or
   *Leistungszeitraum*, for the invoice, its lines and their sub lines.
-- The VAT point BT-8 stands in the letter by the name of its event, not as a code.
+- The letter writes more codes by their names: the event of the VAT point BT-8, the country of
+  origin BT-159 of an item, and the units and VAT categories of sub lines.
+- The reference line says whose a VAT identifier is where both are there: *Seller VAT ID* beside
+  *Customer VAT ID*.
 - The reference line takes one column more where that spares its last field a row of its own.
 - The payment code of the letter has no caption any more, unless the invoice states more than one
   account and the caption says which of them the code pays into.
 - With `"sellerDetails": "details"`, or where the foot of the first page has no room for them, the
   seller's details stand under the seller's heading behind the payment block.
-- A hybrid PDF from `esj render --embed cii`, and from the `render` tool of `esj serve` and
-  `esj mcp` with `embed=cii`, carries that mark, in a frame, unless `--mark none` or the template
-  leaves it out. The run weighs the document first with the structural layers and the native
-  business rules; where one of them has a fatal finding, the mark is left out and one warning
-  names the rules. The exit code and everything else of the file stay as they were
-  ([`docs/cli.md`](docs/cli.md#the-mark-of-a-hybrid-invoice)).
 
 ### Fixed
 

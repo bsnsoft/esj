@@ -27,7 +27,7 @@ Käuferreferenz                     RAHMEN-2026
 Vertragsnummer                     RV-2024-007
 Projektnummer                      PRJ-2026-03
 USt-IdNr. des Kunden               DE987654321
-USt-IdNr.                          DE123456789
+USt-IdNr. des Verkäufers           DE123456789
 Lieferanschrift                    Muster AG, Werk Nord · Nordstrasse 88 · 20097 Musterstadt ·
                                    Deutschland · 4399901234567 (0088)
 
@@ -46,12 +46,12 @@ Nr.  Bezeichnung                                Menge  Einzelpreis, netto (EUR) 
      Code der Artikelklassifizierung: 43201404 (Kennung zur Bildung des Schemas: SRV) (Version zur
        Bildung des Schemas: 26.0301)
      Code der Artikelklassifizierung: EX-SENS-01 (Kennung zur Bildung des Schemas: ZZZ)
-     Code des Herkunftslandes: DE
+     Herkunftsland: Deutschland
 
 2    Actuator AC-200                         12 Stück                     42,50  19 %         510,00
      Merkmal Stroke: 50 mm
      Leistungszeitraum: 01.03.2026 – 31.03.2026
-     Code des Herkunftslandes: DE
+     Herkunftsland: Deutschland
 
 3    Control unit CU-300                      5 Stück                    118,00  19 %         590,00
      Leistungszeitraum: 01.03.2026 – 31.03.2026

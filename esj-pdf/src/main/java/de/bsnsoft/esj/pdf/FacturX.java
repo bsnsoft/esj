@@ -205,7 +205,8 @@ public final class FacturX {
         Objects.requireNonNull(options, "options");
         requireProfile(document, options);
         WriteResult invoice = CiiWriter.writeWithReport(document,
-                WriterOptions.defaults().withExtensions(options.extensions()));
+                WriterOptions.defaults().withExtensions(options.extensions())
+                        .withOriginComment(options.originComment()));
         try (PdfContainer container = PdfContainer.open(pdf, options.limits())) {
             requirePdfa3(container, pdf, options);
             requireNoInvoiceYet(container);

@@ -109,6 +109,12 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
                     + " has no meaning with --to esj.")
     private boolean failOnLoss;
 
+    @Option(order = 38, names = "--no-origin-comment",
+            description = "Leave out the XML comment that names this project at the top of the"
+                    + " written document. A reader and a validator of the invoice do not see"
+                    + " it. It has no meaning with --to esj.")
+    private boolean noOriginComment;
+
     @Option(order = 40, names = "--out", paramLabel = "<file>",
             description = "Write the converted document to this file instead of to the"
                     + " standard output. An existing file is replaced.")
@@ -152,6 +158,10 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
             throw CliException.input("--fail-on-loss refuses a conversion into a syntax that"
                     + " cannot carry the whole document, and the ESJ form carries all of it;"
                     + " leave it out with --to esj");
+        }
+        if (target == Target.ESJ && noOriginComment) {
+            throw CliException.input("--no-origin-comment leaves out a comment of the written"
+                    + " XML, and the ESJ form has none; leave the option out with --to esj");
         }
 
         Input input = Input.read(file, console);
@@ -233,7 +243,8 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
         WriterOptions options = WriterOptions.defaults()
                 .withMaxOutputBytes(console.options().bounds().maxOutputBytes())
                 .withDocument(type)
-                .withExtensions(extensions.registries());
+                .withExtensions(extensions.registries())
+                .withOriginComment(!noOriginComment);
         try {
             return LimitRefusal.during(limit -> console.options().bounds()
                             .refusal(target.description(form), limit.getMessage()),

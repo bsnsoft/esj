@@ -9,11 +9,11 @@ import java.util.Optional;
 /**
  * What {@link FacturX#embed} writes and what it is willing to spend.
  *
- * <p>Two of the four are written into the file and a consumer reads them there: the
+ * <p>The first two are written into the file and a consumer reads them there: the
  * profile becomes the XMP property {@code ConformanceLevel}, and the flavour decides the
  * name of the embedded file, the {@code DocumentFileName} property, the namespace of the
  * XMP extension schema and its {@code Version} — the three that {@link HybridFlavour}
- * keeps together because no specification lets a producer mix them. The other two are
+ * keeps together because no specification lets a producer mix them. The next two are
  * this run's own business: the bounds the input is opened under, and a PDF/A validator
  * the caller may lend for the run.
  *
@@ -27,24 +27,30 @@ import java.util.Optional;
  * term whose registry declares {@code "transport": "none"} is reported as left behind by
  * design rather than as a loss, as {@code WriterOptions.extensions()} says.
  *
+ * <p>The last is the comment at the top of the attachment that names this project. It says
+ * nothing about the invoice and may be left out.
+ *
  * <p>Instances are immutable; every {@code with} method returns new options.
  */
 public final class EmbedOptions {
 
     private static final EmbedOptions DEFAULTS = new EmbedOptions(FacturXProfile.EN_16931,
-            HybridFlavour.FACTUR_X_1_0, PdfLimits.defaults(), Optional.empty(), List.of());
+            HybridFlavour.FACTUR_X_1_0, PdfLimits.defaults(), Optional.empty(), List.of(),
+            true);
 
     private final FacturXProfile profile;
     private final HybridFlavour flavour;
     private final PdfLimits limits;
     private final Optional<PdfaCheck> check;
     private final List<Registry> extensions;
+    private final boolean originComment;
 
     private EmbedOptions(FacturXProfile profile,
                          HybridFlavour flavour,
                          PdfLimits limits,
                          Optional<PdfaCheck> check,
-                         List<Registry> extensions) {
+                         List<Registry> extensions,
+                         boolean originComment) {
         Objects.requireNonNull(profile, "profile");
         Objects.requireNonNull(flavour, "flavour");
         Objects.requireNonNull(limits, "limits");
@@ -60,12 +66,13 @@ public final class EmbedOptions {
         this.limits = limits;
         this.check = check;
         this.extensions = extensions;
+        this.originComment = originComment;
     }
 
     /**
      * Returns the defaults: the profile EN 16931, the flavour Factur-X 1.0, the default
-     * limits, the declaration of the input taken as it is written, and no extension
-     * registry.
+     * limits, the declaration of the input taken as it is written, no extension registry, and
+     * the comment that names the writer.
      *
      * @return the defaults
      */
@@ -92,7 +99,7 @@ public final class EmbedOptions {
      * @throws NullPointerException     if {@code value} is {@code null}
      */
     public EmbedOptions withProfile(FacturXProfile value) {
-        return new EmbedOptions(value, flavour, limits, check, extensions);
+        return new EmbedOptions(value, flavour, limits, check, extensions, originComment);
     }
 
     /**
@@ -104,7 +111,7 @@ public final class EmbedOptions {
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public EmbedOptions withFlavour(HybridFlavour value) {
-        return new EmbedOptions(profile, value, limits, check, extensions);
+        return new EmbedOptions(profile, value, limits, check, extensions, originComment);
     }
 
     /**
@@ -115,7 +122,7 @@ public final class EmbedOptions {
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public EmbedOptions withLimits(PdfLimits value) {
-        return new EmbedOptions(profile, flavour, value, check, extensions);
+        return new EmbedOptions(profile, flavour, value, check, extensions, originComment);
     }
 
     /**
@@ -128,7 +135,7 @@ public final class EmbedOptions {
      */
     public EmbedOptions withCheck(PdfaCheck value) {
         return new EmbedOptions(profile, flavour, limits,
-                Optional.of(Objects.requireNonNull(value, "value")), extensions);
+                Optional.of(Objects.requireNonNull(value, "value")), extensions, originComment);
     }
 
     /**
@@ -145,7 +152,18 @@ public final class EmbedOptions {
      */
     public EmbedOptions withExtensions(Collection<Registry> value) {
         return new EmbedOptions(profile, flavour, limits, check,
-                List.copyOf(Objects.requireNonNull(value, "value")));
+                List.copyOf(Objects.requireNonNull(value, "value")), originComment);
+    }
+
+    /**
+     * Returns these options with or without the comment that names the writer at the top of
+     * the embedded invoice, {@code WriterOptions.withOriginComment}.
+     *
+     * @param value {@code true} to write the comment
+     * @return the options
+     */
+    public EmbedOptions withOriginComment(boolean value) {
+        return new EmbedOptions(profile, flavour, limits, check, extensions, value);
     }
 
     /**
@@ -197,6 +215,16 @@ public final class EmbedOptions {
     }
 
     /**
+     * Tells whether the embedded invoice starts with an XML comment that names this project.
+     * It is no part of the invoice: a schema, a Schematron and a reader do not see it.
+     *
+     * @return {@code true} if the comment is written, as it is by default
+     */
+    public boolean originComment() {
+        return originComment;
+    }
+
+    /**
      * Tells whether another object is of this class and has equal components.
      *
      * @param other the object to compare with
@@ -209,7 +237,8 @@ public final class EmbedOptions {
                 && Objects.equals(flavour, that.flavour)
                 && Objects.equals(limits, that.limits)
                 && Objects.equals(check, that.check)
-                && Objects.equals(extensions, that.extensions);
+                && Objects.equals(extensions, that.extensions)
+                && originComment == that.originComment;
     }
 
     /**
@@ -226,6 +255,7 @@ public final class EmbedOptions {
         hash = 31 * hash + Objects.hashCode(limits);
         hash = 31 * hash + Objects.hashCode(check);
         hash = 31 * hash + Objects.hashCode(extensions);
+        hash = 31 * hash + Boolean.hashCode(originComment);
         return hash;
     }
 
@@ -241,6 +271,7 @@ public final class EmbedOptions {
                 + ", limits=" + limits
                 + ", check=" + check
                 + ", extensions=" + extensions
+                + ", originComment=" + originComment
                 + "]";
     }
 }

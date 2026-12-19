@@ -23,17 +23,17 @@ Deutschland
 Rechnung RE-2026-0042
 =====================
 
-Rechnungsnummer         RE-2026-0042
-Rechnungsdatum          03.02.2026
-Lieferdatum             30.01.2026
-Fälligkeitsdatum        05.03.2026
-Käuferreferenz          KOST-4711
-Bestellnummer           BE-2026-0091
-Vertragsnummer          RV-2025-118
-Kontierungsinformation  Cost centre 4711
-Kundennummer            4399902000024 (0088)
-USt-IdNr. des Kunden    DE987654321
-USt-IdNr.               DE123456789
+Rechnungsnummer           RE-2026-0042
+Rechnungsdatum            03.02.2026
+Lieferdatum               30.01.2026
+Fälligkeitsdatum          05.03.2026
+Käuferreferenz            KOST-4711
+Bestellnummer             BE-2026-0091
+Vertragsnummer            RV-2025-118
+Kontierungsinformation    Cost centre 4711
+Kundennummer              4399902000024 (0088)
+USt-IdNr. des Kunden      DE987654321
+USt-IdNr. des Verkäufers  DE123456789
 
 Rechnungspositionen
 -------------------

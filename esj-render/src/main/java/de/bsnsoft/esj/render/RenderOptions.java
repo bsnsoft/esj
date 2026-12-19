@@ -383,11 +383,21 @@ public final class RenderOptions {
      *
      * <p>A PDF rendering then shows the mark {@link InvoiceMark} describes. The renderer
      * cannot check what the mark says, because the invoice is embedded after it is done, so
-     * <strong>the caller answers for it</strong>: set this only where the same document is
-     * embedded into these pages, and only for a document that has no fatal finding — the
-     * structural layers and the EN 16931 rule pack. {@code esj render --embed} weighs the
-     * document itself before it sets this; a caller of the library does it with
-     * {@code de.bsnsoft.esj.rules}.
+     * <strong>the caller answers for it</strong>. Set this only where the same document is
+     * embedded into these pages and all of the following holds, which is what
+     * {@code esj render --embed} asks before it sets this:
+     *
+     * <ul>
+     *   <li>the writer left nothing behind: {@code WriteReport.isFaithful()} of
+     *       {@code CiiWriter.writeWithReport}, the report {@code EmbedResult} carries as
+     *       well;</li>
+     *   <li>the native rules found nothing fatal: {@code En16931Pack.engine(…)} of
+     *       {@code esj-rules};</li>
+     *   <li>the official artefacts call the written XML valid: {@code SyntaxValidator} of
+     *       {@code esj-syntax}.</li>
+     * </ul>
+     *
+     * <p>The example {@code HybridInvoice.java} of the project decides it that way.
      *
      * <p>The HTML rendering and the generic layout of a validation report carry no mark
      * whatever this says.

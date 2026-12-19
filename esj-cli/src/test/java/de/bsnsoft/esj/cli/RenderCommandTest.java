@@ -336,6 +336,20 @@ class RenderCommandTest {
         assertEquals(line, over.err());
     }
 
+    /** A sum of zero has no row in the totals, and the line names it with the others. */
+    @Test
+    void namesASumOfZero() throws IOException {
+        Path input = directory.resolve("zero.esj.json");
+        String document = Files.readString(Path.of(example("standard-invoice")));
+        Files.writeString(input, document.replace("    \"/BG-22/BT-115\"",
+                "    \"/BG-22/BT-113\": \"0\",\n    \"/BG-22/BT-115\""));
+
+        Cli.Run run = Cli.run("render", input.toString(), "--out", "-");
+
+        assertEquals("info: 6 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58,"
+                + " BT-113 (--details all prints them)\n", run.err());
+    }
+
     /** The generic layout prints every value whatever the option says, and names none. */
     @Test
     void theGenericLayoutLeavesNothingOut() {

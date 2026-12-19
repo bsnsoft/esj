@@ -729,6 +729,18 @@ abstract class InvoiceLayout {
     }
 
     /**
+     * Returns a text of the sender as this layout writes it where the document states a code
+     * for it beside it. The generic layout writes the code under its own label.
+     *
+     * @param text the text, or the empty string where the document states none
+     * @param code the path of the code
+     * @return the text to show
+     */
+    String inWords(String text, SemanticPath code) {
+        return text;
+    }
+
+    /**
      * Tells whether a hairline closes every row of the table of invoice lines.
      *
      * <p>The generic layout parts a row from the next one where the first carries lines
@@ -1005,11 +1017,12 @@ abstract class InvoiceLayout {
         String category = allowance ? "BT-95" : "BT-102";
         String rate = allowance ? "BT-96" : "BT-103";
         String reason = allowance ? "BT-97" : "BT-104";
+        String reasonCode = allowance ? "BT-98" : "BT-105";
         List<String[]> rows = new ArrayList<>();
         List<List<String>> hanging = new ArrayList<>();
         for (SemanticPath group : groups) {
             rows.add(new String[] {
-                    cell(group, reason),
+                    inWords(cell(group, reason), path(group, reasonCode)),
                     cell(group, base),
                     cell(group, percentage),
                     vatShown(group, category, rate),

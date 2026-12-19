@@ -30,7 +30,7 @@ Nr.  Bezeichnung           Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag (E
      Invoice line actual delivery date: 28.08.2026
      Leistungszeitraum: 24.08.2026 – 28.08.2026
      Invoice line deliver to city: Trier
-     Invoice line deliver to country code: DE
+     Land: Deutschland
      Line-level preceding invoice reference: RE-2026-0488
      Line-level preceding invoice issue date: 03.08.2026
 ---  ------------------  -------  ------------------------  ----  -----------------

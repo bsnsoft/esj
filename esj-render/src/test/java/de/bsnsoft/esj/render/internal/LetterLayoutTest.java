@@ -387,12 +387,14 @@ class LetterLayoutTest {
         assertEquals(first(eleven, "Rechnungsnummer").baseline(),
                 first(eleven, "Bestellnummer").baseline(), 0.05f, "six fields in the first row");
         assertEquals(first(eleven, "Vertragsnummer").baseline(),
-                first(eleven, "USt-IdNr.").baseline(), 0.05f, "and five in the second");
+                first(eleven, "USt-IdNr. des Verkäufers").baseline(), 0.05f,
+                "and five in the second");
         first(eleven, "2.450,00 EUR");
         assertEquals(first(ten, "Rechnungsnummer").baseline(),
                 first(ten, "Käuferreferenz").baseline(), 0.05f, "five fields in the first row");
         assertEquals(first(ten, "Bestellnummer").baseline(),
-                first(ten, "USt-IdNr.").baseline(), 0.05f, "and five in the second");
+                first(ten, "USt-IdNr. des Verkäufers").baseline(), 0.05f,
+                "and five in the second");
     }
 
     /**

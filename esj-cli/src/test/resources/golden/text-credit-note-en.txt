@@ -22,7 +22,7 @@ Payment due date          2026-03-20
 Buyer reference           KOST-4711
 Purchase order reference  BE-2026-0091
 Customer VAT ID           DE987654321
-VAT ID                    DE123456789
+Seller VAT ID             DE123456789
 
 Invoice lines
 -------------

@@ -176,6 +176,9 @@ enum Word {
     /** Names a country code where the page shows the name of the country instead. */
     CODE_COUNTRY("Country", "Land"),
 
+    /** What the letter calls the country an item comes from, BT-159, which it names. */
+    COUNTRY_OF_ORIGIN("Country of origin", "Herkunftsland"),
+
     /** What the block beside the address field calls the buyer identifier BT-46. */
     CUSTOMER_NUMBER("Customer number", "Kundennummer"),
 
@@ -198,8 +201,14 @@ enum Word {
     /** Introduces a period that states its last day alone. */
     PERIOD_UNTIL("until", "bis"),
 
-    /** What that block calls the seller's VAT identifier BT-31. */
+    /** What that block calls the seller's VAT identifier BT-31 where it is the only one. */
     VAT_IDENTIFIER("VAT ID", "USt-IdNr."),
+
+    /**
+     * What it calls the seller's VAT identifier where the buyer's stands there too: of two
+     * numbers of one kind each says whose it is.
+     */
+    SELLER_VAT_IDENTIFIER("Seller VAT ID", "USt-IdNr. des Verkäufers"),
 
     /** What it calls the seller's tax registration identifier BT-32. */
     TAX_NUMBER("Tax number", "Steuernummer"),

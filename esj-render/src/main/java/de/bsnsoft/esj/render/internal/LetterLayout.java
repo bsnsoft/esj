@@ -251,9 +251,16 @@ final class LetterLayout extends InvoiceLayout {
     /** White space of any kind and length between two words. */
     private static final Pattern WHITE_SPACE = Pattern.compile("[\\s\\p{Z}]+");
 
+    /** The full stop a sentence ends with. */
+    private static final Pattern FULL_STOP = Pattern.compile("\\.[\\s\\p{Z}]*$");
+
     /** The terms of a period: its first day, and the last day that belongs to it. */
     private static final Map<String, String> PERIODS =
             Map.of("BT-73", "BT-74", "BT-134", "BT-135");
+
+    /** The quantity a unit belongs to, which decides between the names of one and of more. */
+    private static final Map<String, String> QUANTITIES =
+            Map.of("BT-130", "BT-129", "BT-150", "BT-149");
 
     /**
      * The most preceding invoices the line under the title names. A document that refers
@@ -271,6 +278,12 @@ final class LetterLayout extends InvoiceLayout {
 
     /** The values the letter leaves out and a caller is told about, in canonical order. */
     private final List<NotPrinted> notPrinted = new ArrayList<>();
+
+    /**
+     * The values among {@link #notPrinted} a block left out while it drew the rest of its
+     * group. They count as placed from then on, so that nothing under the block picks them up.
+     */
+    private final Set<SemanticPath> withheld = new HashSet<>();
 
     /** The lines of the recipient the address field had no room for. */
     private final List<String> unaddressed = new ArrayList<>();
@@ -512,6 +525,27 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
+     * Leaves out the code of a text the page writes ({@link Omission#TECHNICAL}): the reader
+     * has the sender's own words. A letter that shows codes writes it behind them, and one of
+     * everything under its own label. So does every letter with a code whose text is missing.
+     */
+    @Override
+    String inWords(String text, SemanticPath code) {
+        String stated = read(code);
+        if (text.isBlank() || stated.isEmpty()) {
+            return text;
+        }
+        if (letter.codes()) {
+            place(code, stated);
+            return text + " " + Aside.of("(" + stated + ")");
+        }
+        if (!letter.furtherDetails()) {
+            withhold(code);
+        }
+        return text;
+    }
+
+    /**
      * Returns the name of a code, and remembers that the page wrote it. A code no table of
      * names knows is written as the code it is.
      */
@@ -620,11 +654,11 @@ final class LetterLayout extends InvoiceLayout {
         }
         for (SemanticPath allowance : instances(line, "BG-27")) {
             details.add(adjustment(allowance, Word.LINE_ALLOWANCE, "BT-136", "BT-137",
-                    "BT-138", "BT-139"));
+                    "BT-138", "BT-139", "BT-140"));
         }
         for (SemanticPath charge : instances(line, "BG-28")) {
             details.add(adjustment(charge, Word.LINE_CHARGE, "BT-141", "BT-142", "BT-143",
-                    "BT-144"));
+                    "BT-144", "BT-145"));
         }
         details.addAll(detailsOf(collect(line)));
         return details;
@@ -651,16 +685,18 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
-     * Returns a collected value as the generic layout has it, but the two dates of a period
-     * as one field: <i>Leistungszeitraum: 05.01.2026 – 07.01.2026</i>. It is how the period
-     * of a line, and of a sub line of the XRechnung extension, hangs under its row.
+     * Returns a collected value as the generic layout has it, with two exceptions. A code is
+     * written by its name, as the letter writes it everywhere: the country an item comes from,
+     * and the unit and the VAT category of a sub line of the XRechnung extension. And the two
+     * dates of a period are one field: <i>Leistungszeitraum: 05.01.2026 – 07.01.2026</i>. It is
+     * how the period of a line, and of a sub line, hangs under its row.
      */
     @Override
     Field collected(SemanticPath prefix, SemanticPath path, SemanticValue value) {
         String term = path.term();
         boolean begins = PERIODS.containsKey(term);
         if (!begins && !PERIODS.containsValue(term)) {
-            return super.collected(prefix, path, value);
+            return byName(prefix, path).orElseGet(() -> super.collected(prefix, path, value));
         }
         String from = "";
         String until = "";
@@ -680,6 +716,29 @@ final class LetterLayout extends InvoiceLayout {
         return new Field(term,
                 groupQualifier(prefix, path) + Word.SERVICE_PERIOD.in(language),
                 period(from, until), false);
+    }
+
+    /**
+     * Returns a collected code by the name a table of this repository gives it, under the word
+     * that goes with a name — the register calls some of these terms a code — or empty for a
+     * value that is no such code.
+     */
+    private Optional<Field> byName(SemanticPath prefix, SemanticPath path) {
+        String term = path.term();
+        String code = content(path);
+        Optional<DisplayNames.CodeList> list = DisplayNames.CodeList.of(codeList(term));
+        if (list.isEmpty() || nameOf(term, code).isEmpty()) {
+            return Optional.empty();
+        }
+        SemanticPath group = path.prefix(path.segments().size() - 1);
+        String quantity = QUANTITIES.get(term);
+        String name = list.get() == DisplayNames.CodeList.UNIT
+                ? unitShown(group, term,
+                        quantity == null ? "" : content(child(group, quantity)))
+                : codeName(term, code);
+        Word word = "BT-159".equals(term) ? Word.COUNTRY_OF_ORIGIN : list.get().word();
+        return Optional.of(new Field(term, groupQualifier(prefix, path) + word.in(language),
+                codeBehind(name, term, code), false));
     }
 
     /**
@@ -716,10 +775,12 @@ final class LetterLayout extends InvoiceLayout {
      * @param baseTerm   the term of the amount it was worked out on
      * @param rateTerm   the term of the percentage
      * @param reasonTerm the term of the reason in words
+     * @param codeTerm   the term of the code of the reason
      * @return the line
      */
     private String adjustment(SemanticPath group, Word word, String amountTerm,
-                              String baseTerm, String rateTerm, String reasonTerm) {
+                              String baseTerm, String rateTerm, String reasonTerm,
+                              String codeTerm) {
         List<String> parts = new ArrayList<>();
         parts.add(join(word.in(language), amount(cell(group, amountTerm))));
         String percentage = cell(group, rateTerm);
@@ -730,7 +791,7 @@ final class LetterLayout extends InvoiceLayout {
         if (!base.isEmpty()) {
             parts.add(join(Word.COLUMN_BASE.in(language), amount(base)));
         }
-        String reason = cell(group, reasonTerm);
+        String reason = inWords(cell(group, reasonTerm), path(group, codeTerm));
         if (!reason.isEmpty()) {
             parts.add(reason);
         }
@@ -1064,7 +1125,9 @@ final class LetterLayout extends InvoiceLayout {
         }
         reference(fields, path(buyer, "BT-46"), Word.CUSTOMER_NUMBER);
         reference(fields, path(buyer, "BT-48"), Word.CUSTOMER_VAT_IDENTIFIER);
-        reference(fields, path(seller, "BT-31"), Word.VAT_IDENTIFIER);
+        reference(fields, path(seller, "BT-31"),
+                content(path(buyer, "BT-48")).isEmpty() ? Word.VAT_IDENTIFIER
+                        : Word.SELLER_VAT_IDENTIFIER);
         reference(fields, path(seller, "BT-32"), Word.TAX_NUMBER);
         return disambiguate(fields);
     }
@@ -1566,8 +1629,8 @@ final class LetterLayout extends InvoiceLayout {
         List<Note> notes = new ArrayList<>();
         for (SemanticPath note : instances(SemanticPath.root(), "BG-1")) {
             SemanticPath subject = path(note, "BT-21");
-            String code = cell(note, "BT-21");
-            String text = cell(note, "BT-22");
+            String text = inWords(cell(note, "BT-22"), subject);
+            String code = placed.contains(subject) ? "" : cell(note, "BT-21");
             notes.add(new Note(code.isEmpty() ? "" : label(subject) + ": " + code, text,
                     List.copyOf(collect(note))));
         }
@@ -1713,10 +1776,13 @@ final class LetterLayout extends InvoiceLayout {
      */
     private void row(List<Row> rows, SemanticPath totals, String term, boolean due) {
         SemanticPath path = path(totals, term);
+        if (!letter.furtherDetails() && sameNumber(content(path), "0")
+                && Omission.of(path).filter(Omission.ZERO_SUM::equals).isPresent()) {
+            withhold(path);
+            return;
+        }
         String value = cell(totals, term);
-        if (value.isEmpty() || !letter.furtherDetails()
-                && Omission.of(path).filter(Omission.ZERO_SUM::equals).isPresent()
-                && sameNumber(content(path), "0")) {
+        if (value.isEmpty()) {
             return;
         }
         String name = "BT-115".equals(term) && creditNote()
@@ -1805,7 +1871,8 @@ final class LetterLayout extends InvoiceLayout {
      * exemption that is a particular the invoice has to state. No label stands in front of it:
      * the word the register has for BT-120 is wrong over half of what stands there. A reverse
      * charge is not an exemption, and neither is a supply outside the scope of VAT. Where the
-     * block has more than one row of VAT, the sentence says which of them it is about.
+     * block has more than one row of VAT, the sentence says which of them it is about. Where
+     * the reason contains the name, or the name the reason, the longer of the two stands alone.
      *
      * @return the sentences, in the order of the document
      */
@@ -1827,6 +1894,8 @@ final class LetterLayout extends InvoiceLayout {
             String said;
             if (name.isEmpty() || known && says(reason, name)) {
                 said = reason.isBlank() ? reasonCode : reason;
+            } else if (known && says(name, FULL_STOP.matcher(reason).replaceFirst(""))) {
+                said = alone ? capitalized(name) : name;
             } else {
                 said = (alone && known ? capitalized(name) : name)
                         + (reason.isBlank() ? "" : (alone ? ": " : ", ") + reason)
@@ -1848,12 +1917,14 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
-     * Tells whether a text carries a name word for word, whatever its case is and wherever its
-     * lines break. A longer word that begins with it is another word.
+     * Tells whether a text carries some words one for one, whatever their case is and wherever
+     * the lines of either break. A longer word that begins with the last of them is another
+     * word. A text carries no words that are none.
      */
-    private static boolean says(String text, String name) {
-        return Pattern.compile("(?<![\\p{L}\\p{N}])" + Pattern.quote(name)
-                        + "(?![\\p{L}\\p{N}])",
+    private static boolean says(String text, String words) {
+        String sought = WHITE_SPACE.matcher(words).replaceAll(" ").strip();
+        return !sought.isEmpty() && Pattern.compile("(?<![\\p{L}\\p{N}])"
+                        + Pattern.quote(sought) + "(?![\\p{L}\\p{N}])",
                 Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE)
                 .matcher(WHITE_SPACE.matcher(text).replaceAll(" ")).find();
     }
@@ -2861,7 +2932,7 @@ final class LetterLayout extends InvoiceLayout {
             return;
         }
         for (SemanticPath path : document.values().keySet()) {
-            if (placed.contains(path)) {
+            if (placed.contains(path) && !withheld.contains(path)) {
                 continue;
             }
             Omission.of(path).filter(group -> group.reason().isPresent() || repeated(path))
@@ -2870,6 +2941,16 @@ final class LetterLayout extends InvoiceLayout {
                         group.reason().ifPresent(
                                 reason -> notPrinted.add(new NotPrinted(path, reason)));
                     });
+        }
+    }
+
+    /**
+     * Takes a value on the list of {@link Omission} out of its block, where the block is drawn
+     * and everything else of its group is collected there. {@link #leaveOut()} reports it.
+     */
+    private void withhold(SemanticPath path) {
+        if (document.value(path).isPresent() && placed.add(path)) {
+            withheld.add(path);
         }
     }
 

@@ -44,6 +44,15 @@ final class LeftOut {
     private static final List<String> SUMS =
             List.of("/BG-22/BT-107", "/BG-22/BT-108", "/BG-22/BT-113", "/BG-22/BT-114");
 
+    /** The codes a letter leaves out beside the sender's own words for them, and the words. */
+    private static final Map<String, String> IN_WORDS = Map.of(
+            "/BG-23/BT-121", "BT-120",
+            "/BG-20/BT-98", "BT-97",
+            "/BG-21/BT-105", "BT-104",
+            "/BG-25/BG-27/BT-140", "BT-139",
+            "/BG-25/BG-28/BT-145", "BT-144",
+            "/BG-1/BT-21", "BT-22");
+
     private LeftOut() {
         throw new AssertionError("no instances");
     }
@@ -54,8 +63,7 @@ final class LeftOut {
      * reason, in canonical order, and nothing else.
      *
      * <p>A code counts as shown where its name is, in the words of the table the letter takes
-     * it from, and the VAT category {@code S} where the rate beside it is. A sum of
-     * {@link #SUMS} that is zero is neither shown nor reported.
+     * it from, and the VAT category {@code S} where the rate beside it is.
      *
      * @param registry the registry of the edition of the document
      * @param document the document
@@ -84,8 +92,10 @@ final class LeftOut {
         for (SemanticPath path : document.values().keySet()) {
             if (TERMS.containsKey(path.term())) {
                 expected.put(path.toString(), TERMS.get(path.term()).name());
-            } else if (path.term().equals("BT-121") && !reason(document, path).isBlank()) {
+            } else if (inWords(document, path)) {
                 expected.put(path.toString(), NotPrinted.Reason.TECHNICAL.name());
+            } else if (zeroSum(path, document.value(path).orElseThrow())) {
+                expected.put(path.toString(), NotPrinted.Reason.ZERO.name());
             } else if (letterhead.contains(place(path))) {
                 expected.put(path.toString(), NotPrinted.Reason.LETTERHEAD.name());
             }
@@ -97,7 +107,7 @@ final class LeftOut {
         List<String> unsaid = new ArrayList<>();
         for (Map.Entry<SemanticPath, SemanticValue> entry : document.values().entrySet()) {
             SemanticPath path = entry.getKey();
-            if (said.containsKey(path.toString()) || zeroSum(path, entry.getValue())
+            if (said.containsKey(path.toString())
                     || stands(registry, entry.getValue(), path, language, shown)
                     || named(registry, document, path, language, shown)) {
                 continue;
@@ -108,7 +118,7 @@ final class LeftOut {
     }
 
     /** Tells whether a value is one of the sums a letter writes only where they are not zero. */
-    static boolean zeroSum(SemanticPath path, SemanticValue value) {
+    private static boolean zeroSum(SemanticPath path, SemanticValue value) {
         return SUMS.contains(place(path)) && new BigDecimal(value.content()).signum() == 0;
     }
 
@@ -117,10 +127,12 @@ final class LeftOut {
         return path.toString().replaceAll("/\\d+(?=/|$)", "");
     }
 
-    /** Returns the exemption reason in words beside its code, or the empty string. */
-    private static String reason(SemanticDocument document, SemanticPath code) {
-        return document.value(SemanticPath.of(code.toString().replace("BT-121", "BT-120")))
-                .map(SemanticValue::content).orElse("");
+    /** Tells whether a value is a code whose meaning stands beside it in words. */
+    private static boolean inWords(SemanticDocument document, SemanticPath code) {
+        String text = IN_WORDS.get(place(code));
+        return text != null && document.value(SemanticPath.of(
+                        code.toString().replace(code.term(), text)))
+                .filter(words -> !words.content().isBlank()).isPresent();
     }
 
     /** Tells whether a value stands in a rendering, with every component it carries. */

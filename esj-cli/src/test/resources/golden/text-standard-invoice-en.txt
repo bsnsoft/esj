@@ -33,7 +33,7 @@ Contract reference          RV-2025-118
 Buyer accounting reference  Cost centre 4711
 Customer number             4399902000024 (0088)
 Customer VAT ID             DE987654321
-VAT ID                      DE123456789
+Seller VAT ID               DE123456789
 
 Invoice lines
 -------------
