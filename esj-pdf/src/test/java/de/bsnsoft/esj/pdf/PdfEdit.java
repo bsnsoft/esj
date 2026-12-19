@@ -3,6 +3,7 @@ package de.bsnsoft.esj.pdf;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,9 +12,11 @@ import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
@@ -31,6 +34,9 @@ import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
  * differs from an ordinary file is visible in the source of the edit.
  */
 final class PdfEdit {
+
+    /** The name {@link #withImage} gives its image in the resources of the page. */
+    private static final COSName IMAGE = COSName.getPDFName("Im0");
 
     private PdfEdit() {
         throw new AssertionError("no instances");
@@ -274,6 +280,52 @@ final class PdfEdit {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    /**
+     * Returns the file with an image in the resources of its first page, whose stream is
+     * written as it is given. Nothing draws the image and nothing decodes it, so the bytes
+     * need not be a picture.
+     *
+     * @param pdf    the file
+     * @param raw    the encoded bytes of the stream
+     * @param filter what the stream declares under {@code /Filter}: a name, or an array of
+     *               names
+     * @return the edited file
+     */
+    static byte[] withImage(byte[] pdf, byte[] raw, COSBase filter) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            COSStream image = document.getDocument().createCOSStream();
+            try (OutputStream out = image.createRawOutputStream()) {
+                out.write(raw);
+            }
+            image.setItem(COSName.TYPE, COSName.XOBJECT);
+            image.setItem(COSName.SUBTYPE, COSName.IMAGE);
+            image.setInt(COSName.WIDTH, 20000);
+            image.setInt(COSName.HEIGHT, 20000);
+            image.setInt(COSName.BITS_PER_COMPONENT, 8);
+            image.setItem(COSName.COLORSPACE, COSName.DEVICERGB);
+            image.setItem(COSName.FILTER, filter);
+            COSDictionary images = new COSDictionary();
+            images.setItem(IMAGE, image);
+            PDResources resources = new PDResources();
+            resources.getCOSObject().setItem(COSName.XOBJECT, images);
+            document.getPage(0).setResources(resources);
+            return saved(document);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Returns the stream {@link #withImage} put on the first page of a file.
+     *
+     * @param document the open file
+     * @return the image
+     */
+    static COSStream image(PDDocument document) {
+        return document.getPage(0).getResources().getCOSObject()
+                .getCOSDictionary(COSName.XOBJECT).getCOSStream(IMAGE);
     }
 
     private static void annotate(PDPage page, PDAnnotation annotation) throws IOException {

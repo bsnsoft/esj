@@ -205,7 +205,8 @@ public final class FacturX {
         Objects.requireNonNull(options, "options");
         requireProfile(document, options);
         WriteResult invoice = CiiWriter.writeWithReport(document,
-                WriterOptions.defaults().withExtensions(options.extensions()));
+                WriterOptions.defaults().withExtensions(options.extensions())
+                        .withOriginComment(options.originComment()));
         try (PdfContainer container = PdfContainer.open(pdf, options.limits())) {
             requirePdfa3(container, pdf, options);
             requireNoInvoiceYet(container);
@@ -219,7 +220,8 @@ public final class FacturX {
             attach(open, invoice.xml(), options.flavour().attachmentName(),
                     modificationDate(document));
             metadata(open, merged);
-            return new EmbedResult(saved(open), invoice.report());
+            return new EmbedResult(saved(open, container.budget(), pdf.length),
+                    invoice.report());
         }
     }
 
@@ -474,16 +476,16 @@ public final class FacturX {
      * answer. Both halves are a function of the inputs, so the result is still the same
      * bytes twice.
      */
-    private static byte[] saved(PDDocument pdf) {
+    private static byte[] saved(PDDocument pdf, DecodeBudget budget, long fileBytes) {
         if (pdf.getDocumentId() == null) {
             pdf.setDocumentId(FIXED_DOCUMENT_ID);
         }
-        byte[] draft = write(pdf);
+        byte[] draft = write(pdf, budget, fileBytes);
         COSArray identifier = new COSArray();
         identifier.add(first(pdf).orElseGet(() -> new COSString(digest(draft))));
         identifier.add(new COSString(digest(draft)));
         pdf.getDocument().getTrailer().setItem(COSName.ID, identifier);
-        return write(pdf);
+        return write(pdf, budget, fileBytes);
     }
 
     /** Returns the first half of the identifier the input carried, where it carried one. */
@@ -506,10 +508,10 @@ public final class FacturX {
         }
     }
 
-    private static byte[] write(PDDocument pdf) {
+    private static byte[] write(PDDocument pdf, DecodeBudget budget, long fileBytes) {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try {
-            pdf.save(bytes);
+            ContainerWriter.save(pdf, budget, fileBytes, bytes);
         } catch (IOException e) {
             throw new PdfFormatException("the hybrid invoice could not be written", e);
         }

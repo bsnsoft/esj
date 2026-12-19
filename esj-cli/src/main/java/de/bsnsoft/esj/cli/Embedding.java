@@ -6,6 +6,8 @@ import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.bindings.BindingEditionException;
 import de.bsnsoft.esj.bindings.CiiWriter;
+import de.bsnsoft.esj.bindings.WriteResult;
+import de.bsnsoft.esj.bindings.WriterOptions;
 import de.bsnsoft.esj.pdf.EmbedOptions;
 import de.bsnsoft.esj.pdf.EmbedRefusedException;
 import de.bsnsoft.esj.pdf.EmbedResult;
@@ -84,19 +86,41 @@ final class Embedding {
     }
 
     /**
+     * Writes the invoice that {@link #into} attaches, without a container around it.
+     *
+     * @param document the invoice
+     * @param options  the options it is embedded with
+     * @return the same bytes the container gets, and the report of the writer
+     * @throws CliException if the invoice cannot be written, as {@link #into} says it
+     */
+    static WriteResult attachment(SemanticDocument document, EmbedOptions options) {
+        try {
+            return LimitRefusal.during(EsjLimitException::getMessage,
+                    () -> CiiWriter.writeWithReport(document, WriterOptions.defaults()
+                            .withExtensions(options.extensions())
+                            .withOriginComment(options.originComment())));
+        } catch (BindingEditionException refused) {
+            throw editionRefusal(document);
+        }
+    }
+
+    /**
      * Returns what the container will declare, out of the options and the document.
      *
-     * @param profile    what {@code --profile} named, or {@code null} to take the
-     *                   document's own
-     * @param name       what {@code --name} named, or {@code null} for {@code factur-x.xml}
-     * @param verapdf    what {@code --verapdf} named, or {@code null} to go by what the
-     *                   input PDF declares about itself
-     * @param extensions the extension registries {@code --extension} loaded, which the
-     *                   writer of the attachment is handed
-     * @param document   the invoice, whose BT-24 names the profile it is written to
-     * @param console    the streams and the bounds of this run
-     * @param deadline   what is left of the time this run was given, which the validator
-     *                   runs inside
+     * @param profile       what {@code --profile} named, or {@code null} to take the
+     *                      document's own
+     * @param name          what {@code --name} named, or {@code null} for
+     *                      {@code factur-x.xml}
+     * @param verapdf       what {@code --verapdf} named, or {@code null} to go by what the
+     *                      input PDF declares about itself
+     * @param originComment whether the attachment starts with the comment that names its
+     *                      writer, which {@code --no-origin-comment} leaves out
+     * @param extensions    the extension registries {@code --extension} loaded, which the
+     *                      writer of the attachment is handed
+     * @param document      the invoice, whose BT-24 names the profile it is written to
+     * @param console       the streams and the bounds of this run
+     * @param deadline      what is left of the time this run was given, which the validator
+     *                      runs inside
      * @return the options
      * @throws CliException if a token names something this version does not write, or if
      *                      the profile has to be taken from a document that names none
@@ -104,6 +128,7 @@ final class Embedding {
     static EmbedOptions options(String profile,
                                 String name,
                                 String verapdf,
+                                boolean originComment,
                                 Extensions extensions,
                                 SemanticDocument document,
                                 Console console,
@@ -115,7 +140,8 @@ final class Embedding {
         requireBindableEdition(document);
         EmbedOptions options = EmbedOptions.defaults().withProfile(profile(profile, document))
                 .withLimits(console.options().bounds().pdfLimits())
-                .withExtensions(extensions.registries());
+                .withExtensions(extensions.registries())
+                .withOriginComment(originComment);
         if (name != null) {
             options = options.withFlavour(flavour(name));
         }

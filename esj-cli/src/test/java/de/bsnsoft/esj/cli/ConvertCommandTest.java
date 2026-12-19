@@ -572,6 +572,23 @@ class ConvertCommandTest {
         assertTrue(run.err().contains("leave it out with --to esj"), run.err());
     }
 
+    /** The comment is one of the written XML, and both syntaxes leave it out on request. */
+    @Test
+    void leavesTheOriginCommentOutOnRequest() {
+        String minimal = Fixtures.file(directory, MINIMAL);
+        for (String syntax : List.of("cii", "ubl")) {
+            String with = Cli.run("convert", "--to", syntax, minimal).text();
+            String without = Cli.run("convert", "--to", syntax, "--no-origin-comment", minimal)
+                    .text();
+
+            assertTrue(with.contains("<!-- created with ESJ, "), with);
+            assertEquals(with.replaceFirst("<!--.*-->\n", ""), without, syntax);
+        }
+        Cli.Run esj = Cli.run("convert", "--no-origin-comment", minimal);
+        assertEquals(ExitCode.INPUT, esj.exitCode());
+        assertTrue(esj.err().contains("leave the option out with --to esj"), esj.err());
+    }
+
     /**
      * Returns the standard invoice example with a seller tax registration identifier
      * beside its value added tax identifier, which is the document UBL asks a tax scheme

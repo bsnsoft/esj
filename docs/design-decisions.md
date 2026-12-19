@@ -335,6 +335,14 @@ stay two lines, as they do for every other container finding.
 
 ## Two layouts, one content rule
 
+*Revised on 18 December 2026. Until version 1.1.0 the letter printed every term occurrence: what it
+had no place for, and every code it wrote by name, stood under a closing heading in each letter. A
+median invoice of the conformance corpus carried 14 such rows, down to the specification identifier
+and the line `H87 = piece`. That is a data sheet stapled to a letter, sent to a person who has to
+pay. The references, the delivery address, the tax representative, the payee and the attachments
+now have places of their own, and no instance of the corpus needs the section. The earlier behaviour
+is one option away (`"furtherDetails": "all"`), and the generic layout never changed.*
+
 The PDF renderer draws a document in one of two layouts ([`letter-layout.md`](letter-layout.md)).
 The generic one has the shape of the semantic model: every term under its own label, every code
 as the code it is. A proof wants that, and the report of a validation is built on it. The
@@ -343,23 +351,25 @@ right and unusable as an invoice: a recipient looks for the amount due, not for 
 BT-115. So the letter is the default of `esj render` and of `PdfRenderer`, and the report names
 the generic layout instead of taking whatever the default is.
 
-Two layouts could have meant two truths, so they share one rule: **every term occurrence of the
-document reaches a page in either.** What the letter has no place of its own for stands under a
-closing heading with its label and its semantic path, as in the generic layout. A value that
-did not fit the place it was meant for goes there, not nowhere. Neither layout derives: no
+Two layouts could have meant two truths. So the generic one is the complete view, **every term
+occurrence of the document reaches a page**, and the letter is held to the same rule with one
+exception: a closed list of terms it leaves out
+([the list](letter-layout.md#what-the-letter-leaves-out)). Anything else it has no place for is
+printed under a closing heading with its label and its semantic path, and what it leaves out it
+reports. A value that did not fit the place it was meant for goes to another place, not nowhere.
+Neither layout derives: no
 carried-forward sums, no computed gross figure, no sentence that combines two values into a
 statement. A carried-forward sum in particular is a figure on no page of the document. It would
 be the renderer's arithmetic printed as if the invoice had said it, and a reader cannot tell the
 two apart.
 
-**Display names are checked-in data.** A letter that printed `H87` where a reader expects
-`piece` would be a data sheet again. So the letter writes the name of a code, and lists the
-code itself once under the closing heading, so the page hides nothing the document says. The
-names are 5 tables in this repository, not a lookup in the locale data of the machine. A
-rendering has to be the same bytes on every JDK and under every default locale, and the locale
-data of a runtime is neither. The country names were generated once out of a runtime's CLDR
-and checked in, with the runtime recorded in the file and a test that regenerates them there
-([`sources.md`](sources.md#display-names-of-codes)).
+**Display names are checked-in data.** A letter that printed `H87` where a reader expects `piece`
+would be a data sheet again. So the letter writes the name of a code, and shows the code itself
+where a template asks for it. The names are 6 tables in this repository, not a lookup in the locale
+data of the machine. A rendering has to be the same bytes on every JDK and under every default
+locale, and the locale data of a runtime is neither. The country names were generated once out of a
+runtime's CLDR and checked in, with the runtime recorded in the file and a test that regenerates
+them there ([`sources.md`](sources.md#display-names-of-codes)).
 
 **The head data stands in a reference line, not in a block at the top right.** DIN 5008 puts
 the information block into the corner of the sheet that a printed letterhead most often uses for

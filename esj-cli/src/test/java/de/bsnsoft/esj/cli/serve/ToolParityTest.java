@@ -65,6 +65,8 @@ class ToolParityTest {
                         "{\"format\":\"html\"}"),
                 Arguments.of("render", "examples/standard-invoice.esj.json",
                         "{\"layout\":\"generic\"}"),
+                Arguments.of("render", "examples/standard-invoice.esj.json",
+                        "{\"details\":\"all\"}"),
                 Arguments.of("extract", "conformance/pdf/factur-x.pdf", "{\"list\":true}"),
                 Arguments.of("extract", "conformance/pdf/factur-x.pdf", "{}"),
                 Arguments.of("inspect", "conformance/pdf/factur-x.pdf", "{}"));

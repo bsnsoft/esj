@@ -44,6 +44,13 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * never decoded costs nothing — it measures what the stream decodes to and charges it to
  * the budget of the container.
  *
+ * <p>The library reads the raw bytes of a stream through that view whether it is about to
+ * decode them or not, and from the view the two look the same: {@code createInputStream}
+ * and {@code createView} of a stream begin with the {@code createRawInputStream} a copy
+ * consists of. So every read is taken for the beginning of a decode, except where the
+ * caller has said that it is none. The one caller that says so is {@link ContainerWriter},
+ * for one stream at a time and for the length of its copy.
+ *
  * <p>A stream whose filter chain this reader does not run is refused rather than handed
  * over unmeasured. Nothing here ever decrypts: no password is taken and no security
  * handler is built, so a file that declares encryption is refused wherever the parse
@@ -283,13 +290,17 @@ final class BoundedPdfParser extends PDFParser {
         @Override
         public int read() throws IOException {
             measure();
-            return super.read();
+            int read = super.read();
+            copied(read < 0 ? 0 : 1);
+            return read;
         }
 
         @Override
         public int read(byte[] bytes, int offset, int count) throws IOException {
             measure();
-            return super.read(bytes, offset, count);
+            int read = super.read(bytes, offset, count);
+            copied(read);
+            return read;
         }
 
         @Override
@@ -307,9 +318,14 @@ final class BoundedPdfParser extends PDFParser {
          * Every other stream is measured even while that decode is running, because the
          * entries of a stream dictionary may be indirect references and resolving one
          * sends the library off to read whatever object they name.
+         *
+         * <p>Nor is a stream measured while it is being copied, because a copy decodes
+         * nothing. It stays unmeasured then, so a decode of the same stream afterwards is
+         * measured like any other.
          */
         private void measure() throws IOException {
-            if (budget == null || measured || measuring || budget.suspendedFor(owner)) {
+            if (budget == null || measured || measuring || budget.suspendedFor(owner)
+                    || budget.copying(owner)) {
                 return;
             }
             measuring = true;
@@ -319,7 +335,6 @@ final class BoundedPdfParser extends PDFParser {
                 long produced = filters == null
                         ? BoundedStream.NOT_MEASURABLE
                         : decodedLength(filters);
-                measured = true;
                 if (produced == BoundedStream.PAST_THE_BOUND) {
                     throw budget.past(name());
                 }
@@ -328,9 +343,18 @@ final class BoundedPdfParser extends PDFParser {
                 }
                 budget.spend(produced, name());
                 objects();
+                // Last, so that a stream which was refused once is refused again.
+                measured = true;
             } finally {
                 super.seek(position);
                 measuring = false;
+            }
+        }
+
+        /** Charges raw bytes that were read to be copied, and no other read. */
+        private void copied(int read) {
+            if (read > 0 && budget != null && budget.copying(owner)) {
+                budget.spendCopied(read);
             }
         }
 

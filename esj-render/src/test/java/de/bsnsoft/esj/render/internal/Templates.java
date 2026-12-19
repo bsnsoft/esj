@@ -35,8 +35,17 @@ final class Templates {
 
     /** Returns the directory the example templates were copied into for the tests. */
     static Path directory() {
-        URL url = Templates.class.getResource(DIRECTORY);
-        assertNotNull(url, "the example templates are on the test classpath");
+        return directory(DIRECTORY);
+    }
+
+    /** Returns the directory the artwork of the smoke cases was copied into for the tests. */
+    static Path artwork() {
+        return directory("/dist/artwork/");
+    }
+
+    private static Path directory(String resource) {
+        URL url = Templates.class.getResource(resource);
+        assertNotNull(url, resource + " is on the test classpath");
         try {
             return Path.of(url.toURI());
         } catch (URISyntaxException e) {

@@ -78,8 +78,9 @@ class UblWriterTest {
     @Test
     void writesTheDocumentElementAndTheNamespacesOfTheSyntax() {
         String xml = write(SemanticDocument.builder().put("/BT-1", "RE-1").build());
-        assertTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Invoice "),
-                xml.substring(0, 80));
+        assertTrue(xml.startsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
+                + "<!-- created with ESJ, https://github.com/bsnsoft/esj -->\n<Invoice "),
+                xml.substring(0, 140));
         assertContains(xml, "xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\"");
         assertContains(xml, "xmlns:cac=\"urn:oasis:names:specification:ubl:schema:xsd:"
                 + "CommonAggregateComponents-2\"");

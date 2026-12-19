@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.render.PdfRenderer;
@@ -43,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class PdfDeterminismTest {
 
-    /** Where the two checked-in renderings sit on the test classpath. */
+    /** Where the checked-in renderings sit on the test classpath. */
     private static final String GOLDEN = "/golden/";
 
     static java.util.List<String> instances() {
@@ -151,6 +152,29 @@ class PdfDeterminismTest {
                 RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH)
                         .withPageSize(PageSize.LETTER)
                         .withLayout(Layout.LETTER));
+    }
+
+    /**
+     * And the pages of a hybrid invoice, which carry the mark: in a frame and without one,
+     * in both layouts. The renderings above, whose caller says nothing of a hybrid invoice,
+     * carry none.
+     */
+    @Test
+    void theMarkedPagesAreTheOnesCheckedIn() {
+        RenderOptions hybrid = RenderOptions.defaults().withHybrid(true);
+        assertGolden("standard-invoice-letter-framed-de-a4.pdf",
+                Corpus.example("standard-invoice"),
+                hybrid.withTemplate(Templates.example("letter.json")));
+        assertGolden("standard-invoice-letter-plain-en-letter.pdf",
+                Corpus.example("standard-invoice"),
+                hybrid.withMark(InvoiceMark.PLAIN).withLanguage(RenderLanguage.ENGLISH)
+                        .withPageSize(PageSize.LETTER));
+        assertGolden("standard-invoice-framed-en-letter.pdf",
+                Corpus.example("standard-invoice"),
+                hybrid.withLayout(Layout.GENERIC).withLanguage(RenderLanguage.ENGLISH)
+                        .withPageSize(PageSize.LETTER));
+        assertGolden("minimal-plain-de-a4.pdf", Corpus.example("minimal"),
+                hybrid.withLayout(Layout.GENERIC).withMark(InvoiceMark.PLAIN));
     }
 
     @ParameterizedTest

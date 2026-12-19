@@ -67,9 +67,10 @@ enum Word {
     PAYMENT_INSTRUCTION("Payment instruction", "Zahlungsanweisung"),
 
     /**
-     * The caption under the QR code of a credit transfer, which is the name a reader of
-     * the letter knows the code by: the guideline calls it the EPC QR code, and in Germany
-     * it is printed under the name a payer looks for.
+     * The name a reader of the letter knows the QR code of a credit transfer by: the
+     * guideline calls it the EPC QR code, and in Germany a payer looks for another name. It
+     * stands in the caption that says which of several accounts the code pays into, and as
+     * the label of what the payment block has to say about the code.
      */
     PAYMENT_CODE("EPC QR code", "GiroCode"),
 
@@ -136,14 +137,32 @@ enum Word {
     /** The heading over the supporting documents. */
     SUPPORTING_DOCUMENTS("Supporting documents", "Anlagen und Belege"),
 
+    /** The heading over the list of supporting documents that closes the letter. */
+    ATTACHMENTS("Attachments", "Anlagen"),
+
+    /** The caption over the place the goods were delivered to, where the letter states one. */
+    DELIVERY_ADDRESS("Delivery address", "Lieferanschrift"),
+
+    /** The caption over what of the recipient the address field had no room for. */
+    BUYER_CONTINUED("Buyer, continued", "Käufer, Fortsetzung"),
+
+    /** The caption over preceding invoices the line under the title does not hold. */
+    PRECEDING_LIST("Preceding invoices", "Vorausgegangene Rechnungen"),
+
     /** The heading over everything the layout above has no place of its own for. */
     OTHER_TERMS("Other terms", "Weitere Angaben"),
 
-    /** The closing heading of the letter layout, which does the same work. */
+    /**
+     * The closing heading of the letter layout, which a letter carries where it was asked
+     * for everything, or where the document states a value the letter has no place for.
+     */
     FURTHER_DETAILS("Further details", "Weitere Angaben"),
 
     /** Names the code of the document type where the page shows its name instead. */
     CODE_DOCUMENT_TYPE("Document type", "Dokumentenart"),
+
+    /** Names the event the VAT falls due with, BT-8, beside its name and beside its code. */
+    CODE_VAT_POINT("VAT point", "Entstehung der Umsatzsteuer"),
 
     /** Names a unit code where the page shows the name of the unit instead. */
     CODE_UNIT("Unit", "Einheit"),
@@ -157,11 +176,39 @@ enum Word {
     /** Names a country code where the page shows the name of the country instead. */
     CODE_COUNTRY("Country", "Land"),
 
+    /** What the letter calls the country an item comes from, BT-159, which it names. */
+    COUNTRY_OF_ORIGIN("Country of origin", "Herkunftsland"),
+
     /** What the block beside the address field calls the buyer identifier BT-46. */
     CUSTOMER_NUMBER("Customer number", "Kundennummer"),
 
-    /** What that block calls the seller's VAT identifier BT-31. */
+    /**
+     * What that block calls the buyer's VAT identifier BT-48, which stands beside the
+     * seller's and must not be taken for it.
+     */
+    CUSTOMER_VAT_IDENTIFIER("Customer VAT ID", "USt-IdNr. des Kunden"),
+
+    /**
+     * What the letter calls an invoicing period, BT-73 and BT-74 as one field and BT-134
+     * with BT-135 under a line. The localization calls the two dates <i>Von</i> and
+     * <i>Bis</i>, which says nothing without the heading they stand under there.
+     */
+    SERVICE_PERIOD("Service period", "Leistungszeitraum"),
+
+    /** Introduces a period that states its first day alone. */
+    PERIOD_FROM("from", "ab"),
+
+    /** Introduces a period that states its last day alone. */
+    PERIOD_UNTIL("until", "bis"),
+
+    /** What that block calls the seller's VAT identifier BT-31 where it is the only one. */
     VAT_IDENTIFIER("VAT ID", "USt-IdNr."),
+
+    /**
+     * What it calls the seller's VAT identifier where the buyer's stands there too: of two
+     * numbers of one kind each says whose it is.
+     */
+    SELLER_VAT_IDENTIFIER("Seller VAT ID", "USt-IdNr. des Verkäufers"),
 
     /** What it calls the seller's tax registration identifier BT-32. */
     TAX_NUMBER("Tax number", "Steuernummer"),
@@ -250,6 +297,12 @@ enum Word {
     /** The column of the VAT of a category. */
     COLUMN_VAT_AMOUNT("VAT amount", "Umsatzsteuerbetrag"),
 
+    /** The row of one VAT breakdown in the totals of the letter. */
+    VAT("VAT", "Umsatzsteuer"),
+
+    /** What stands between a rate of VAT and the amount it was charged on. */
+    VAT_ON("on", "auf"),
+
     /** What a sub invoice line of the XRechnung extension is called. */
     SUB_LINE("Sub line", "Unterposition"),
 
@@ -289,6 +342,9 @@ enum Word {
 
     /** Says that the detail lines under the repeated header belong to a row of the page before. */
     CONTINUED("continued", "Fortsetzung"),
+
+    /** What a reader of the page is told about the link over the mark of a hybrid invoice. */
+    MARK_LINK("Link to the ESJ project on GitHub", "Link zum Projekt ESJ auf GitHub"),
 
     /** The footer: the page number of the page count. */
     PAGE_OF("Page %1$d of %2$d", "Seite %1$d von %2$d");

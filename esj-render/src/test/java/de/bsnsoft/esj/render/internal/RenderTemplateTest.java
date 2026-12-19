@@ -488,7 +488,7 @@ class RenderTemplateTest {
                 "the layout of the example letter");
         assertEquals(new LetterOptions(LetterOptions.Window.DIN_5008_B, true, true,
                         LetterOptions.SellerDetails.FOOTER,
-                        LetterOptions.Information.LINE, 0f, true),
+                        LetterOptions.Information.LINE, 0f, true, false, false),
                 template.letter(),
                 "with its marks, its reference line, its foot and its payment code");
     }
@@ -545,13 +545,13 @@ class RenderTemplateTest {
     }
 
     @Test
-    void theSellerDetailsGoToOneOfTwoPlaces() {
+    void theSellerDetailsGoToOneOfTwoPlacesOrNowhere() {
         TemplateException refused = assertThrows(TemplateException.class,
                 () -> Templates.of("{\"template\": \"esj-render-template/0.1\","
                         + " \"letter\": {\"sellerDetails\": \"nowhere\"}}"));
 
-        assertTrue(refused.getMessage().contains("footer or details"),
-                "the refusal names the two: " + refused.getMessage());
+        assertTrue(refused.getMessage().contains("footer, details or none"),
+                "the refusal names the three: " + refused.getMessage());
     }
 
     @Test

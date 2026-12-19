@@ -259,12 +259,13 @@ stylesheets of `esj-xr` and the artefacts under `packs/`.
 ## Display names of codes
 
 `esj-render/src/main/resources/de/bsnsoft/esj/render/names/` holds what the letter layout
-writes where the document carries a code: 5 tables, checked in as data. Nothing is read from
+writes where the document carries a code: 6 tables, checked in as data. Nothing is read from
 the locale data of the machine.
 
 | Table | English names | German names |
 |---|---|---|
 | `invoice-type`, `unit`, `payment-means`, `vat-category` | the dated snapshots under `rules/en16931/1.3.17/codelists/`, above, except the document type 380, which reads *Invoice* as the title of a page, and the unit XPP, which reads *Packaging piece* because Rec 21 calls it what Rec 20 calls H87; `unit` adds a name for more than one | written for this project |
+| `vat-point` | written for this project; the codes are those of the snapshot `untdid-2005` | written for this project |
 | `country` | the Unicode CLDR, <https://cldr.unicode.org/>, read once out of the locale data of a Java runtime by the generator `CountryNames` of `esj-render` and checked in; the header records the runtime. Unicode License v3, <https://www.unicode.org/license.txt>, copyright 1991–present Unicode, Inc., quoted in `NOTICE` | the same |
 
 `DisplayNamesTest` compares the English half against the snapshots, code for code.

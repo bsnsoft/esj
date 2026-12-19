@@ -12,7 +12,9 @@ is the writing side; [`pdf-input.md`](pdf-input.md) reads, [`rendering.md`](rend
 
 Both write a PDF/A-3 file that carries one embedded file, the cross industry invoice of
 [`CiiWriter`](bindings.md), as an associated file, as Factur-X asks. Neither converts a page and
-neither draws one over another: the file stays what it is.
+neither draws one over another: the file stays what it is. Its streams are copied with the bytes
+they have, so an image may be in any format PDF knows: a JPEG letterhead comes out as the same
+JPEG.
 
 ## The file is PDF/A-3b
 
@@ -24,7 +26,8 @@ Every rendering of `esj-render` is an archival file: `ISO 19005-3`, conformance 
 | an output intent for the device-dependent greys | `icc/sRGB2014.icc`, the ICC's v2 sRGB profile, embedded whole |
 | XMP declaring `pdfaid:part` 3 and `pdfaid:conformance` `B` | written by `Pdfa`, uncompressed stream |
 | XMP and the information dictionary in agreement | the packet is written out of that dictionary; title = BT-1, creator and producer = the tool |
-| PDF 1.7, no encryption, no transparency, no action, no script | the layout writes none of them |
+| PDF 1.7, no encryption, no transparency, no script and none of the actions the profile forbids | the layout writes none of them; its one action is the link over the mark of a hybrid invoice |
+| every annotation printed and not hidden | that link is the only annotation, and its flags say so |
 
 Level B, not level A: no `MarkInfo` and no structure tree
 ([design-decisions.md](design-decisions.md)). A branded template brings its own letterhead, logo
@@ -33,14 +36,22 @@ and fonts into the file, so what it brought is part of the conformance ([`templa
 ## Embedding the invoice
 
 ```java
-byte[] rendering = new PdfRenderer().render(document);
+byte[] rendering = new PdfRenderer().render(document, RenderOptions.defaults());
 byte[] hybrid = FacturX.embed(rendering, document,
         EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 ```
 
+The first page can say that the file carries the invoice: *EN 16931:2017 via ESJ* beside the title
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). `esj render --embed` draws
+that mark where `esj validate` calls the attached invoice `VALID`. Your program decides it itself
+and says so with `withHybrid(true)`
+([`java-api.md`](java-api.md#rendering-an-invoice-for-a-reader)). `esj embed` draws nothing on a
+page.
+
 `EmbedOptions` carries the profile, the `HybridFlavour`, the `PdfLimits` the input is opened
-under, an optional `PdfaCheck` you lend, and the extension registries the writer of the
-attachment gets (`withExtensions(…)`). The call writes:
+under, an optional `PdfaCheck` you lend, the extension registries the writer of the attachment
+gets (`withExtensions(…)`), and whether the attachment starts with the XML comment that names ESJ
+(`withOriginComment(false)` leaves it out). The call writes:
 
 | What | Written as |
 |---|---|

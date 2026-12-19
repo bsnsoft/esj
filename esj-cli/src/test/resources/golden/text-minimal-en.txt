@@ -25,18 +25,9 @@ No.  Item                Quantity  Unit price, net (EUR)  VAT               Net 
 Document totals
 ---------------
                                                 Invoice total amount without VAT          100.00 EUR
-                                                Taxable amount Zero rated goods           100.00 EUR
-                                                VAT amount Zero rated goods                 0.00 EUR
+                                                VAT                                         0.00 EUR
                                                 Invoice total amount with VAT             100.00 EUR
                                                 ====================================================
                                                 Amount due for payment                    100.00 EUR
 
-Further details
----------------
-Document type  380 = Invoice
-Unit           C62 = one
-VAT category   Z = Zero rated goods
-Country        DE = Germany
-
-Invoice currency code (/BT-5)           EUR
-Specification identifier (/BG-2/BT-24)  urn:cen.eu:en16931:2017
+Zero rated goods

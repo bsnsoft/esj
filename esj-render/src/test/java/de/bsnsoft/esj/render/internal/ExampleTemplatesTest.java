@@ -38,7 +38,7 @@ class ExampleTemplatesTest {
     /** Every file the examples directory carries, and nothing else. */
     private static final List<String> FILES = List.of(
             "README.md", "band-first.png", "band-following.png", "gross.json", "image.json",
-            "letter.json", "letterhead.json", "letterhead.pdf", "mark.png");
+            "letter-codes.json", "letter.json", "letterhead.json", "letterhead.pdf", "mark.png");
 
     @Test
     void theLetterheadIsTheOneThisProjectDraws() {
@@ -108,7 +108,8 @@ class ExampleTemplatesTest {
         String block = compact(snippet(LETTER_PAGE, "\"layout\": \"letter\""));
 
         assertTrue(block.contains("\"layout\":\"letter\""), "the page shows the layout");
-        for (String member : List.of("\"addressWindow\":\"din5008-b\"",
+        for (String member : List.of("\"mark\":\"framed\"",
+                "\"addressWindow\":\"din5008-b\"",
                 "\"information\":\"line\"", "\"foldMarks\":true",
                 "\"holeMark\":true", "\"sellerDetails\":\"footer\"",
                 "\"paymentCode\":true")) {

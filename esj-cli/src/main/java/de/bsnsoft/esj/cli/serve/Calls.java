@@ -409,7 +409,8 @@ final class Calls {
                 }
                 case "render" -> Results.render(arguments.string("format"),
                         !"html".equals(arguments.string("format"))
-                                && "cii".equals(arguments.string("embed")));
+                                && "cii".equals(arguments.string("embed")),
+                        result.stderr());
                 case "extract" -> {
                     if (arguments.flag("list")) {
                         yield Results.attachments(Results.page(result.stdout()));

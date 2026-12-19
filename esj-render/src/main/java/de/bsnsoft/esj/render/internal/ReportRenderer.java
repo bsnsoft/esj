@@ -255,7 +255,8 @@ public final class ReportRenderer {
             return;
         }
         sheet.newPage();
-        new PdfLayout(document, registry, options.language(), sheet, null).drawContent();
+        new PdfLayout(document, registry, options.language(), sheet, null, null)
+                .drawContent();
         finish(report, sheet, options);
     }
 

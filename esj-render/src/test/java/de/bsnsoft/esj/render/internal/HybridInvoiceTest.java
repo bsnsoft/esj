@@ -17,9 +17,11 @@ import de.bsnsoft.esj.pdf.InvoiceAttachments;
 import de.bsnsoft.esj.pdf.PdfContainer;
 import de.bsnsoft.esj.pdf.PdfImportResult;
 import de.bsnsoft.esj.pdf.PdfInvoiceImporter;
+import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PdfRenderer;
 import de.bsnsoft.esj.render.RenderOptions;
+import de.bsnsoft.esj.render.RenderTemplate;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -76,11 +78,15 @@ class HybridInvoiceTest {
      * rendering, the invoice or the container changes, which is when somebody should look.
      */
     private static final String GENERIC_HYBRID =
+            "05484f627fa1d96d5fd54a999e90a3eba805899bffb6674e3ee9806efe0b3549";
+
+    /** The same file without the comment in the attachment, which version 1.1.0 wrote. */
+    private static final String GENERIC_HYBRID_UNNAMED =
             "b53cbb53128a0043a50997f08b4f1148f00672ec6bfa40191ed0a044c3bc1ef3";
 
     /** The body of the embedding snippet of {@code docs/pdf-output.md}, as the page prints it. */
     private static final String SNIPPET = """
-            byte[] rendering = new PdfRenderer().render(document);
+            byte[] rendering = new PdfRenderer().render(document, RenderOptions.defaults());
             byte[] hybrid = FacturX.embed(rendering, document,
                     EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));""";
 
@@ -169,6 +175,42 @@ class HybridInvoiceTest {
     }
 
     /**
+     * The mark of a hybrid invoice is set type and paths with a link over them, in both of
+     * its looks, on both layouts and on a letterhead: the file around it is still an archival
+     * one.
+     */
+    @Test
+    void aPageWithTheMarkIsStillAnArchivalHybrid() {
+        SemanticDocument document = Corpus.example("standard-invoice");
+        for (InvoiceMark look : List.of(InvoiceMark.FRAMED, InvoiceMark.PLAIN)) {
+            RenderOptions marked = RenderOptions.defaults().withHybrid(true).withMark(look);
+            for (RenderOptions options : List.of(marked, marked.withLayout(Layout.GENERIC),
+                    marked.withTemplate(Templates.example("letter.json")))) {
+                byte[] pages = new PdfRenderer().render(document, options);
+                assertTrue(Pdf.flat(pages).contains("EN 16931:2017 via ESJ"), "the mark");
+
+                assertPdfa(options.toString(), FacturX.embed(pages, document,
+                        EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931)));
+            }
+        }
+    }
+
+    /**
+     * A letterhead and a logo that are JPEG files stay an archival file too: the pages carry
+     * the JPEG data as it is, and the container copies it without decoding it.
+     */
+    @Test
+    void aPageOnAJpegLetterheadIsStillAnArchivalHybrid() {
+        SemanticDocument document = Corpus.example("standard-invoice");
+
+        byte[] hybrid = embedded(document, RenderOptions.defaults().withHybrid(true)
+                .withTemplate(RenderTemplate.read(Templates.artwork().resolve("jpeg.json"))));
+
+        assertPdfa("an invoice on a JPEG letterhead", hybrid);
+        assertReadsBack("an invoice on a JPEG letterhead", document, hybrid);
+    }
+
+    /**
      * The file this project writes over the generic rendering of the standard example,
      * byte for byte. The digest is the golden: the rendering and the embedding are each a
      * function of the document, so the file is.
@@ -179,10 +221,12 @@ class HybridInvoiceTest {
         byte[] rendering = new PdfRenderer().render(document,
                 RenderOptions.defaults().withLayout(Layout.GENERIC));
 
-        byte[] hybrid = FacturX.embed(rendering, document,
-                EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
+        EmbedOptions options = EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931);
+        byte[] hybrid = FacturX.embed(rendering, document, options);
 
         assertEquals(GENERIC_HYBRID, sha256(hybrid), "the hybrid invoice, by its digest");
+        assertEquals(GENERIC_HYBRID_UNNAMED, sha256(FacturX.embed(rendering, document,
+                options.withOriginComment(false))), "and without the comment");
         try (PdfContainer container = PdfContainer.open(hybrid)) {
             assertEquals(1, container.embeddedFiles().size(), "the invoice alone");
         }
@@ -241,7 +285,7 @@ class HybridInvoiceTest {
         SemanticDocument document = Corpus.example("standard-invoice");
 
         // docs/pdf-output.md: Embedding the invoice
-        byte[] rendering = new PdfRenderer().render(document);
+        byte[] rendering = new PdfRenderer().render(document, RenderOptions.defaults());
         byte[] hybrid = FacturX.embed(rendering, document,
                 EmbedOptions.defaults().withProfile(FacturXProfile.EN_16931));
 
@@ -270,7 +314,8 @@ class HybridInvoiceTest {
     }
 
     /**
-     * Renders a document and embeds its invoice into that rendering.
+     * Renders a document and embeds its invoice into that rendering, whose pages say so in
+     * the mark of a hybrid invoice.
      *
      * <p>The profile the container declares is the one the invoice writes in BT-24: the
      * two have to agree and {@code FacturX} refuses a pair that does not, so a caller
@@ -279,13 +324,18 @@ class HybridInvoiceTest {
      * EN 16931 invoice, and the same three lines cover both.
      */
     private static byte[] embedded(SemanticDocument document) {
+        return embedded(document, RenderOptions.defaults().withHybrid(true));
+    }
+
+    /** Does the same with a rendering of other options. */
+    private static byte[] embedded(SemanticDocument document, RenderOptions options) {
         FacturXProfile profile = FacturXProfile.ofSpecificationIdentifier(
                         document.value(SemanticPath.of("/BG-2/BT-24"))
                                 .map(SemanticValue::content).orElse(null))
                 .orElseThrow(() -> new IllegalStateException(
                         "the document names no profile in BT-24"));
-        return FacturX.embed(new PdfRenderer().render(document), document,
-                EmbedOptions.defaults().withProfile(profile));
+        byte[] pages = new PdfRenderer().render(document, options);
+        return FacturX.embed(pages, document, EmbedOptions.defaults().withProfile(profile));
     }
 
     /**

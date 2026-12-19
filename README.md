@@ -144,6 +144,7 @@ $ esj get examples/standard-invoice.esj.json /BG-22/BT-112
 2915.5
 $ esj render examples/standard-invoice.esj.json \
              --template examples/templates/letter.json --embed cii --out invoice.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
 $ esj validate invoice.pdf --report proof.pdf
 ...
 Container:        OK

@@ -39,11 +39,12 @@ text of the document and takes out the characters that steer the reading order.
 ## In the terminal
 
 `esj view --text` writes no page and opens nothing. It prints the invoice as `esj render --text`
-does: seller, buyer, number and dates, the lines as a table, totals, payment, notes and further
-details, as plain UTF-8 text `--width` characters wide (default: `COLUMNS` where it is at least 60,
-otherwise 100). With `--report`, the lines of `esj validate` follow under a rule. For a PDF it
-prints the embedded invoice, never the page image. For a file that leads nowhere it prints the
-line the page would show, with the exit code below. `--text` with `--output json` exits with 2.
+does: seller, buyer, number and dates, the lines as a table, totals, payment, notes and
+attachments, and with `--details all` every value besides. It is plain UTF-8 text, `--width`
+characters wide (default: `COLUMNS` where it is at least 60, otherwise 100). With `--report`, the
+lines of `esj validate` follow under a rule. For a PDF it prints the embedded invoice, never the
+page image. For a file that leads nowhere it prints the line the page would show, with the exit code
+below. `--text` with `--output json` exits with 2.
 
 ## Every outcome is a page
 
@@ -74,7 +75,7 @@ input, a command line or a template that does not parse, and exit codes 3 and 6.
 |---|---|
 | `index.html` | the page |
 | `received/<file name>` | the input, for every PDF except an encrypted one and one over `--max-pdf-bytes` |
-| `<stem>.letter.pdf` | `esj render <file> [--template …] [--no-payment-code] --lang <l>` |
+| `<stem>.letter.pdf` | `esj render <file> [--template …] [--no-payment-code] [--details …] --lang <l>` |
 | `<stem>.kosit.html` | `esj render <file> --html --lang <l>` |
 | `<stem>.report.html`, `<stem>.report.pdf` | `esj validate <file> --report-lang <l> --report …`, with `--report` |
 
@@ -97,7 +98,9 @@ turned out to be: `read`, `no-invoice`, `not-established`, `several`, `unsupport
 
 Set the language with `--lang`. Without it, the page is German where the first of `LC_ALL`,
 `LC_MESSAGES` and `LANG` that is set (on Windows the user's locale) says German, else English.
-`--no-payment-code` leaves the EPC QR code out of the letter. All options: [`cli.md`](cli.md#view).
+`--no-payment-code` leaves the EPC QR code out of the letter. `--details all` closes it with the
+values it leaves out otherwise ([the list](letter-layout.md#what-the-letter-leaves-out)). All
+options: [`cli.md`](cli.md#view).
 
 ## Open with
 

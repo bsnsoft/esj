@@ -7,10 +7,14 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 
 /**
  * A stack of pages with a cursor, and the few things that may be drawn on it.
@@ -400,11 +404,42 @@ final class Sheet implements AutoCloseable {
      * @return the lines, at least one
      */
     static List<String> wrap(String text, Fonts.Face face, float size, float width) {
+        return wrap(text, face, size, width, width);
+    }
+
+    /**
+     * Breaks a text into the lines it takes where the first of them is shorter than the
+     * rest, because something stands at its right end.
+     *
+     * @param text  the text, already passed through the face
+     * @param face  the face it will be written in
+     * @param size  the type size
+     * @param first the width available to the first line
+     * @param width the width available to every line after it
+     * @return the lines, at least one
+     */
+    static List<String> wrap(String text, Fonts.Face face, float size, float first,
+                             float width) {
         List<String> lines = new ArrayList<>();
         for (String paragraph : text.split("\n", -1)) {
-            wrapParagraph(paragraph, face, size, width, lines);
+            wrapParagraph(paragraph, face, size, first, width, lines);
         }
         return lines;
+    }
+
+    /**
+     * Tells whether a first line of a width holds the first word of a text, or the part of
+     * it that a hyphen or a slash ends. Where it does not, {@link #wrap} cuts that word.
+     *
+     * @param text  the text, already passed through the face
+     * @param face  the face it will be written in
+     * @param size  the type size
+     * @param width the width available to the first line
+     * @return {@code true} if the first word fits whole
+     */
+    static boolean holdsFirstWord(String text, Fonts.Face face, float size, float width) {
+        return face.width(pieces(text.split("\n", -1)[0]).stream().findFirst()
+                .orElse("").strip(), size) <= width;
     }
 
     /**
@@ -453,7 +488,8 @@ final class Sheet implements AutoCloseable {
 
     /**
      * Writes one line of text. The whole line is one text-showing operation, so a reader
-     * and a text extractor see it as one run.
+     * and a text extractor see it as one run. A line that carries an {@link Aside} is one
+     * operation per part, the aside small and in the muted colour of this sheet.
      *
      * @param text     the line, already passed through {@link Fonts.Face#showable(String)}
      *                 or {@link Fonts.Face#line(String)}
@@ -471,9 +507,25 @@ final class Sheet implements AutoCloseable {
         // that the face has no glyph for, so one that got this far is written as the
         // space it stands for on one line rather than handed to the font.
         String line = text.indexOf('\n') < 0 ? text : text.replace('\n', ' ');
+        if (face.aside(line)) {
+            float at = x;
+            for (Aside.Part part : Aside.parts(line)) {
+                float set = part.aside() ? size * Aside.SCALE : size;
+                write(part.text(), at, baseline, face, set,
+                        part.aside() ? palette.muted() : ink);
+                at += face.width(part.text(), set);
+            }
+            return;
+        }
+        write(line, x, baseline, face, size, ink);
+    }
+
+    /** Writes one run of text in one size and one colour. */
+    private void write(String line, float x, float baseline, Fonts.Face face, float size,
+                       Ink ink) {
         try {
             stream.beginText();
-            colour(ink);
+            ink.fills(stream);
             stream.setFont(face.font(), size);
             stream.newLineAtOffset(x, baseline);
             stream.showText(line);
@@ -535,7 +587,21 @@ final class Sheet implements AutoCloseable {
      * @return how tall the block turned out
      */
     float block(String text, float x, float width, Fonts.Face face, float size, Ink ink) {
-        List<String> lines = wrap(face.showable(text), face, size, width);
+        return lines(wrap(face.showable(text), face, size, width), x, face, size, ink);
+    }
+
+    /**
+     * Writes lines {@link #wrap} broke at the cursor, one under the other, and moves the
+     * cursor below them.
+     *
+     * @param lines the lines
+     * @param x     where they start
+     * @param face  the face
+     * @param size  the type size
+     * @param ink   the colour to write them in
+     * @return how tall they turned out
+     */
+    float lines(List<String> lines, float x, Fonts.Face face, float size, Ink ink) {
         float height = lineHeight(size);
         for (String line : lines) {
             require(height);
@@ -571,11 +637,7 @@ final class Sheet implements AutoCloseable {
      */
     void rule(float fromX, float toX, float atY, Ink ink) {
         try {
-            if (ink.isGrey()) {
-                stream.setStrokingColor(ink.red());
-            } else {
-                stream.setStrokingColor(ink.red(), ink.green(), ink.blue());
-            }
+            ink.strokes(stream);
             stream.setLineWidth(0.5f);
             stream.moveTo(fromX, atY);
             stream.lineTo(toX, atY);
@@ -596,12 +658,74 @@ final class Sheet implements AutoCloseable {
      */
     void fill(float x, float y, float width, float height, Ink ink) {
         try {
-            colour(ink);
+            ink.fills(stream);
             stream.addRect(x, y, width, height);
             stream.fill();
         } catch (IOException e) {
             throw new RenderEngineException("a box could not be filled", e);
         }
+    }
+
+    /**
+     * Draws a picture made of paths on the current page, where the caller has made room
+     * for it. Whatever the picture does to the state of the page — line width, caps, joins,
+     * colours — ends with it.
+     *
+     * @param picture what draws it
+     */
+    void draw(Picture picture) {
+        try {
+            stream.saveGraphicsState();
+            picture.paint(stream);
+            stream.restoreGraphicsState();
+        } catch (IOException e) {
+            throw new RenderEngineException("a drawing could not be written", e);
+        }
+    }
+
+    /**
+     * Makes a rectangle of the current page a link to an address, without changing how it
+     * looks: the annotation has no border.
+     *
+     * <p>PDF/A-3 asks an annotation for the flags that say it is printed and not hidden
+     * (ISO 19005-3, 6.3.2), and a reader that shows no pages reads the description out.
+     *
+     * @param x           the left edge
+     * @param y           the lower edge
+     * @param width       how wide it is
+     * @param height      how tall it is
+     * @param address     the address
+     * @param description what the link leads to, in the language of the page
+     */
+    void link(float x, float y, float width, float height, String address,
+              String description) {
+        PDActionURI action = new PDActionURI();
+        action.setURI(address);
+        PDAnnotationLink link = new PDAnnotationLink();
+        link.setRectangle(new PDRectangle(x, y, width, height));
+        link.setPrinted(true);
+        link.setBorder(new COSArray(List.of(COSInteger.ZERO, COSInteger.ZERO,
+                COSInteger.ZERO)));
+        link.setContents(description);
+        link.setAction(action);
+        try {
+            pages.get(pages.size() - 1).getAnnotations().add(link);
+        } catch (IOException e) {
+            throw new RenderEngineException("a link could not be written", e);
+        }
+    }
+
+    /** A picture made of paths, in the coordinates of the page. */
+    @FunctionalInterface
+    interface Picture {
+
+        /**
+         * Draws the picture.
+         *
+         * @param stream the content of the page
+         * @throws IOException if it cannot be written to
+         */
+        void paint(PDPageContentStream stream) throws IOException;
     }
 
     /**
@@ -620,7 +744,7 @@ final class Sheet implements AutoCloseable {
      */
     void fillGrid(float left, float top, float module, boolean[][] cells, Ink ink) {
         try {
-            colour(ink);
+            ink.fills(stream);
             int rectangles = 0;
             for (int row = 0; row < cells.length; row++) {
                 boolean[] line = cells[row];
@@ -672,6 +796,83 @@ final class Sheet implements AutoCloseable {
     }
 
     /**
+     * Returns a text of one line shortened in its middle to a width, with an ellipsis where
+     * the middle was. Where the text has the separators of a path, what stands behind the
+     * last of them is kept whole if the room holds that and at least one character of the
+     * beginning — it is the file name; otherwise as much of the end is kept as of the
+     * beginning. A text that fits is returned as it is.
+     *
+     * @param path the text, already in the characters the face can show
+     * @param room how wide it may be, in points
+     * @param face the face it is set in
+     * @param size the type size
+     * @return the text, or the text shortened
+     */
+    static String shortened(String path, float room, Fonts.Face face, float size) {
+        if (face.width(path, size) <= room) {
+            return path;
+        }
+        String ellipsis = face.showable("…");
+        float left = room - face.width(ellipsis, size);
+        int[] points = path.codePoints().toArray();
+        if (left <= 0 || points.length == 0) {
+            return ellipsis;
+        }
+        float[] widths = new float[points.length];
+        for (int i = 0; i < points.length; i++) {
+            widths[i] = face.width(new String(points, i, 1), size);
+        }
+        float tailRoom = left / 2f;
+        int separator = lastSeparator(points);
+        if (separator > 0) {
+            float name = 0;
+            for (int i = separator; i < points.length; i++) {
+                name += widths[i];
+            }
+            if (name + widths[0] <= left) {
+                // A little over the sum, so that adding the widths up again from the other
+                // end cannot lose the separator to the last digit of a float.
+                tailRoom = Math.max(tailRoom, name + 0.01f);
+            }
+        }
+        int tail = points.length;
+        float used = 0;
+        while (tail > 0 && used + widths[tail - 1] <= tailRoom) {
+            used += widths[--tail];
+        }
+        int head = 0;
+        float taken = 0;
+        while (head < tail && taken + widths[head] <= left - used) {
+            taken += widths[head++];
+        }
+        String written = new String(points, 0, head) + ellipsis
+                + new String(points, tail, points.length - tail);
+        // The widths were added up one character at a time and the text is measured whole,
+        // so the two may differ in the last digit of a float; a character more comes off
+        // where they do.
+        while (face.width(written, size) > room && (head > 0 || tail < points.length)) {
+            if (head > 0) {
+                head--;
+            } else {
+                tail++;
+            }
+            written = new String(points, 0, head) + ellipsis
+                    + new String(points, tail, points.length - tail);
+        }
+        return written;
+    }
+
+    /** Returns where the last directory separator of a path stands, or -1 for none. */
+    private static int lastSeparator(int[] points) {
+        for (int i = points.length - 1; i >= 0; i--) {
+            if (points[i] == '/' || points[i] == '\\') {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
      * Closes the content of the sheet and writes the footer of every page: what the
      * caller gives on the left, and the page number of the page count on the right. The
      * count is why this happens at the end.
@@ -695,11 +896,12 @@ final class Sheet implements AutoCloseable {
      * as the count does. It stands in the room {@link #headOnFollowingPages()} kept for it
      * under the top margin, which the text of those pages begins below.
      *
-     * @param identity what stands in the footer on the left, usually the invoice number
+     * @param identity what stands in the footer on the left, usually the invoice number;
+     *                 shortened in its middle where it would run into the page count
      * @param pageOf   how the page number reads, with {@code %1$d} for the page and
      *                 {@code %2$d} for the count
      * @param head     what the compact head of a following page says, or {@code null} for
-     *                 a rendering that has none
+     *                 a rendering that has none; shortened in its middle to the text width
      * @throws IllegalStateException if a head is given that no page kept room for
      */
     void finish(String identity, String pageOf, String head) {
@@ -711,7 +913,9 @@ final class Sheet implements AutoCloseable {
         close();
         float size = FOOTER_SIZE;
         Fonts.Face face = fonts.regular();
-        String left = face.line(identity);
+        // The page count is what the footer is there for, so what stands beside it gives way:
+        // an invoice number is as long as its sender makes it, and the title carries it whole.
+        String left = shortened(face.line(identity), footerRoom(pageOf), face, size);
         for (int i = 0; i < pages.size(); i++) {
             margins = i == 0 ? first : following;
             String right = face.line(
@@ -730,8 +934,8 @@ final class Sheet implements AutoCloseable {
                         palette.muted());
                 if (!written.isEmpty() && i > 0) {
                     float top = this.size.height() - margins.top();
-                    show(face.line(written), left(), top - HEAD_SIZE, face, HEAD_SIZE,
-                            palette.muted());
+                    show(shortened(face.line(written), right() - left(), face, HEAD_SIZE),
+                            left(), top - HEAD_SIZE, face, HEAD_SIZE, palette.muted());
                     rule(left(), right(),
                             top - lineHeight(HEAD_SIZE) - HEAD_RULE_GAP, palette.rule());
                 }
@@ -755,23 +959,16 @@ final class Sheet implements AutoCloseable {
         }
     }
 
-    /** Sets the fill colour, as a grey where the three components agree. */
-    private void colour(Ink ink) throws IOException {
-        if (ink.isGrey()) {
-            stream.setNonStrokingColor(ink.red());
-        } else {
-            stream.setNonStrokingColor(ink.red(), ink.green(), ink.blue());
-        }
-    }
-
+    /** Breaks one paragraph; the line of it that opens the whole text has a width of its own. */
     private static void wrapParagraph(String paragraph, Fonts.Face face, float size,
-                                      float width, List<String> lines) {
+                                      float first, float rest, List<String> lines) {
         if (paragraph.isEmpty()) {
             lines.add("");
             return;
         }
         StringBuilder line = new StringBuilder();
         for (String piece : pieces(paragraph)) {
+            float width = lines.isEmpty() ? first : rest;
             String candidate = line + piece;
             if (face.width(candidate.stripTrailing(), size) <= width || line.length() == 0
                     && piece.isBlank()) {
@@ -782,12 +979,13 @@ final class Sheet implements AutoCloseable {
             if (line.length() > 0) {
                 lines.add(line.toString().stripTrailing());
                 line.setLength(0);
+                width = rest;
             }
             String next = piece.stripLeading();
             if (face.width(next, size) <= width) {
                 line.append(next);
             } else {
-                line.append(breakLongWord(next, face, size, width, lines));
+                line.append(breakLongWord(next, face, size, width, rest, lines));
             }
         }
         lines.add(line.toString().stripTrailing());
@@ -838,9 +1036,10 @@ final class Sheet implements AutoCloseable {
      * Puts the head of a word that is wider than its column on lines of its own and
      * returns the tail that still fits.
      */
-    private static String breakLongWord(String word, Fonts.Face face, float size, float width,
-                                        List<String> lines) {
+    private static String breakLongWord(String word, Fonts.Face face, float size, float first,
+                                        float rest, List<String> lines) {
         StringBuilder piece = new StringBuilder();
+        float width = first;
         int i = 0;
         while (i < word.length()) {
             int codePoint = word.codePointAt(i);
@@ -849,6 +1048,7 @@ final class Sheet implements AutoCloseable {
             if (face.width(candidate, size) > width && piece.length() > 0) {
                 lines.add(piece.toString());
                 piece.setLength(0);
+                width = rest;
             }
             piece.append(word, i, i + step);
             i += step;

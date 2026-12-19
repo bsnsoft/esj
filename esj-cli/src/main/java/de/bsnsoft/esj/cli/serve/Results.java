@@ -844,15 +844,33 @@ final class Results {
      *
      * @param format the format that was written
      * @param embed  whether the invoice was written into the PDF
+     * @param stderr what the child wrote to its error stream
      * @return the outcome
      */
-    static Outcome render(String format, boolean embed) {
-        Jv.Obj result = Jv.object().put("format", format).put("embedded", embed).build();
+    static Outcome render(String format, boolean embed, String stderr) {
+        List<String> notes = notes(stderr);
+        Jv.Obj result = Jv.object().put("format", format).put("embedded", embed)
+                .put("notes", Jv.array(notes.stream().<Jv>map(Jv::of).toList())).build();
         String text = "html".equals(format) ? "Rendered the invoice as one HTML page."
                 : embed ? "Rendered the invoice as a PDF/A-3b file carrying it as Factur-X."
                 : "Rendered the invoice as a PDF/A-3b file.";
+        if (!notes.isEmpty()) {
+            text += "\n" + String.join("\n", notes);
+        }
         return new Outcome(Outcome.Status.OK, 0, text, result, Optional.empty(),
                 Optional.empty());
+    }
+
+    /**
+     * Returns what a child that succeeded had to say about its work: the lines of its error
+     * stream that begin with {@code info:} or {@code warning:}, at most {@link #NOTES} of
+     * them. A mark that was left off a page and the terms a letter does not print are said
+     * nowhere else.
+     */
+    private static List<String> notes(String stderr) {
+        return safe(stderr).lines()
+                .filter(line -> line.startsWith("info: ") || line.startsWith("warning: "))
+                .limit(NOTES).map(line -> cut(line, 500)).toList();
     }
 
     /**

@@ -45,9 +45,7 @@ Nr.  Bezeichnung             Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag 
 Gesamtbeträge
 -------------
                                                 Gesamtsumme netto                         128,97 EUR
-                                                Steuerbasisbetrag 19 %                    128,97 EUR
-                                                Umsatzsteuerbetrag 19 %                    24,50 EUR
-                                                Summe Umsatzsteuer                         24,50 EUR
+                                                Umsatzsteuer 19 %                          24,50 EUR
                                                 Gesamtsumme brutto                        153,47 EUR
                                                 ====================================================
                                                 Fälliger Betrag                           153,47 EUR
@@ -62,13 +60,5 @@ Verwendungszweck     RE-2026-0731
 
 Weitere Angaben
 ---------------
-Dokumentenart          380 = Rechnung
-Einheit                H87 = Stück
-Zahlungsart            58 = SEPA-Überweisung
-Umsatzsteuerkategorie  S = Regelsteuersatz
-Land                   DE = Deutschland
-
-Währung (/BT-5)                           EUR
 Displayed invoice gross total (B2C) (/BT-B2C-010)
                                           153,47
-Spezifikationskennung (/BG-2/BT-24)       urn:cen.eu:en16931:2017

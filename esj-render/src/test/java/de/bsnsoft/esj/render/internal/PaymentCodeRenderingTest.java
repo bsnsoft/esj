@@ -3,6 +3,7 @@ package de.bsnsoft.esj.render.internal;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PaymentCode;
 import de.bsnsoft.esj.render.PdfRenderer;
@@ -16,6 +17,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -136,53 +138,71 @@ class PaymentCodeRenderingTest {
         String text = Pdf.textOfPage(letter, page);
         assertTrue(text.contains(Word.PAYMENT.in(RenderLanguage.GERMAN)),
                 "the code is on the page the payment block opens on");
-        assertTrue(Pdf.flat(text).contains(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN)),
-                "and its name stands under it: " + Pdf.flat(text));
     }
 
     /** Returns the page the code stands on, counted from one. */
     private static int pageOfTheCode(byte[] letter) {
         for (int page = 1; page <= Pdf.pages(letter); page++) {
-            if (Pdf.textOfPage(letter, page).contains(
-                    Word.PAYMENT_CODE.in(RenderLanguage.GERMAN))) {
+            if (code(letter, page).isPresent()) {
                 return page;
             }
         }
-        throw new AssertionError("no page carries the name of the code");
+        throw new AssertionError("no page carries a code");
     }
 
-    /** The caption is the word each language knows the code by. */
-    @Test
-    void theCaptionIsTheNameTheLanguageKnowsItBy() {
-        assertEquals("GiroCode", Word.PAYMENT_CODE.in(RenderLanguage.GERMAN));
-        assertEquals("EPC QR code", Word.PAYMENT_CODE.in(RenderLanguage.ENGLISH));
-        assertTrue(Pdf.flat(new PdfRenderer().render(invoice(),
-                        RenderOptions.defaults().withLanguage(RenderLanguage.ENGLISH)
-                                .withLayout(Layout.LETTER)))
-                        .contains("EPC QR code"),
-                "the English letter names it as the guideline does");
+    /**
+     * Returns the place of the code on a page: its modules are filled as one path, so they
+     * are the one filled area of that size which is as wide as it is tall.
+     */
+    private static Optional<Pdf.Mark> code(byte[] letter, int page) {
+        return Pdf.marks(letter, page).stream()
+                .filter(mark -> !mark.stroked() && mark.right() - mark.left() > 60f
+                        && Math.abs(mark.right() - mark.left() - mark.top() + mark.bottom())
+                                < 1f)
+                .findFirst();
+    }
+
+    /**
+     * Beside the account data of the one account a letter states, the code explains itself
+     * and carries no caption, in no language. Nothing stands under it up to the edge of the
+     * text, which is where a caption stood.
+     *
+     * @param language the language of the rendering
+     */
+    @ParameterizedTest
+    @EnumSource(RenderLanguage.class)
+    void withOneAccountTheCodeHasNoCaption(RenderLanguage language) {
+        byte[] letter = new PdfRenderer().render(invoice(),
+                RenderOptions.defaults().withLanguage(language));
+        int page = pageOfTheCode(letter);
+        Pdf.Mark code = code(letter, page).orElseThrow();
+
+        assertFalse(Pdf.flat(letter).contains(Word.PAYMENT_CODE.in(language)),
+                "the letter does not name the code: " + Pdf.flat(letter));
+        for (Pdf.Run run : Pdf.runs(letter, page)) {
+            assertFalse(run.right() > code.left() && run.lineTop() < code.bottom()
+                            && run.baseline() > code.bottom() - 40f,
+                    "nothing stands under the code: " + run);
+        }
     }
 
     /** The section under the payment block begins below the code and not over it. */
     @Test
     void theSectionAfterThePaymentBlockClearsTheCode() {
         byte[] letter = new PdfRenderer().render(invoice(),
-                RenderOptions.defaults().withLayout(Layout.LETTER));
+                RenderOptions.defaults().withFurtherDetails(FurtherDetails.ALL));
         int page = pageOfTheCode(letter);
-        float caption = Float.MAX_VALUE;
+        float foot = code(letter, page).orElseThrow().bottom();
         float heading = 0;
         for (Pdf.Run run : Pdf.runs(letter, page)) {
-            if (run.text().equals(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN))) {
-                caption = run.baseline();
-            } else if (run.text().equals(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN))) {
+            if (run.text().equals(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN))) {
                 heading = run.top();
             }
         }
 
         assertTrue(heading > 0, "the closing heading is on the page of the code");
-        assertTrue(heading < caption,
-                "and it begins below the code, whose caption sits at " + caption
-                        + " and whose heading tops at " + heading);
+        assertTrue(heading < foot, "and it begins below the code, which ends at " + foot
+                + " while the heading tops at " + heading);
     }
 
     // ---------------------------------------------------------------- which account it pays
@@ -250,22 +270,6 @@ class PaymentCodeRenderingTest {
             assertTrue(payload(document).contains("DE89370400440532013000"),
                     "and the code carries the account of the instruction it names");
         }
-    }
-
-    /** With one account there is no number to give, and the caption is the name alone. */
-    @Test
-    void theCaptionIsTheNameAloneWhereThereIsOneAccount() {
-        byte[] letter = new PdfRenderer().render(invoice(),
-                RenderOptions.defaults().withLayout(Layout.LETTER));
-
-        List<String> captions = new ArrayList<>();
-        for (Pdf.Run run : Pdf.runs(letter, pageOfTheCode(letter))) {
-            if (run.text().contains(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN))) {
-                captions.add(run.text());
-            }
-        }
-        assertEquals(List.of("GiroCode"), captions,
-                "one caption, and it is the name of the code");
     }
 
     // ---------------------------------------------------------------- the width beside it

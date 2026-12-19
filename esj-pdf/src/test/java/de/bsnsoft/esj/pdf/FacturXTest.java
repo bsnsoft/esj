@@ -13,6 +13,7 @@ import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.bindings.CiiWriter;
 import de.bsnsoft.esj.bindings.WriteNote;
+import de.bsnsoft.esj.bindings.WriterOptions;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.EsjWriter;
 import de.bsnsoft.esj.model.Registry;
@@ -388,6 +389,36 @@ class FacturXTest {
         assertEquals(b2c, options.extensions());
         assertEquals(List.of(), EmbedOptions.defaults().extensions(),
                 "the defaults hand the writer no registry");
+    }
+
+    /**
+     * The attachment starts with the comment that names its writer unless the caller leaves
+     * it out, whatever else is set, and the invoice read back is the same.
+     */
+    @Test
+    void theAttachmentNamesItsWriterUnlessAskedNotTo() {
+        assertTrue(EmbedOptions.defaults().originComment());
+        EmbedOptions without = EmbedOptions.defaults().withOriginComment(false)
+                .withProfile(FacturXProfile.XRECHNUNG).withFlavour(HybridFlavour.FACTUR_X_1_0)
+                .withLimits(PdfLimits.defaults()).withExtensions(List.of());
+        assertNotEquals(XRECHNUNG, without);
+        assertEquals(XRECHNUNG, without.withOriginComment(true));
+        assertEquals(XRECHNUNG.hashCode(), without.withOriginComment(true).hashCode());
+
+        byte[] named = FacturX.embed(Pdfs.pdfa3(), document(), XRECHNUNG);
+        byte[] unnamed = FacturX.embed(Pdfs.pdfa3(), document(), without);
+
+        assertArrayEquals(CiiWriter.write(document()), attached(named));
+        assertArrayEquals(CiiWriter.writeWithReport(document(), WriterOptions.defaults()
+                .withOriginComment(false)).xml(), attached(unnamed));
+        assertEquals(PdfInvoiceImporter.importPdf(named).document().values(),
+                PdfInvoiceImporter.importPdf(unnamed).document().values());
+    }
+
+    private static byte[] attached(byte[] hybrid) {
+        try (PdfContainer container = PdfContainer.open(hybrid)) {
+            return container.embeddedFiles().get(0).content().bytes();
+        }
     }
 
     /** A document whose every value reached the syntax says exactly that. */

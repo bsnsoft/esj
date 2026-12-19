@@ -780,8 +780,9 @@ WriteReport report = ubl.report();
 
 `write(document)` returns the bytes alone and discards the report. If you have to know whether a
 value was left behind, use `writeWithReport`. `WriterOptions` decides whether the output is
-indented, and `maxOutputBytes`, which the command line sets with `--max-output-bytes`. The output
-is UTF-8 and deterministic.
+indented, whether it starts with the comment that names ESJ (`withOriginComment(false)` leaves it
+out), and `maxOutputBytes`, which the command line sets with `--max-output-bytes`. The output is
+UTF-8 and deterministic.
 
 UBL has two document types where the semantic model has one, and `WriterOptions.document()`
 chooses. `AUTO`, the default, writes a credit note where BT-3 is a code the artefacts admit on a
@@ -865,13 +866,43 @@ The HTML rendering is the document written as the XR representation and handed t
 `xrechnung-html.xsl` of the KoSIT visualization. Its report is `XrExporter`'s, and the `extensions`
 subtree never reaches it. The PDF is PDF/A-3b, drawn with PDFBox in one of two layouts.
 `Layout.LETTER` is a business letter and the default (`RenderOptions.DEFAULT_LAYOUT`);
-`Layout.GENERIC` has the shape of the semantic model. `withTemplate(…)` brings a letterhead, a
-logo, colours, fonts, margins, places for extension terms and a layout, which `withLayout(…)`
-overrules ([`templates.md`](templates.md)). `withPaymentCode(…)` decides the EPC QR code of the
-letter. `withMaxPages(int)` (2 000) and `withMaxHtmlBytes(long)` (1 GiB of UTF-8, counted while
-written) throw `EsjLimitException`. Two runs give the same bytes. An edition the registry does not
-describe is refused with `IllegalArgumentException`. [`rendering.md`](rendering.md) is what each
-shows.
+`Layout.GENERIC` has the shape of the semantic model. `withTemplate(…)` brings a letterhead, a logo,
+colours, fonts, margins, places for extension terms and a layout, which `withLayout(…)` overrules
+([`templates.md`](templates.md)). `withPaymentCode(…)` decides the EPC QR code of the letter,
+`withCodes(…)` whether a code stands beside its name. `withMaxPages(int)` (2 000) and
+`withMaxHtmlBytes(long)` (1 GiB of UTF-8, counted while written) throw `EsjLimitException`. Two runs
+give the same bytes. An edition the registry does not describe is refused with
+`IllegalArgumentException`. [`rendering.md`](rendering.md) is what each shows.
+
+**The letter leaves out a closed list of terms** that say nothing about the sale, such as the
+specification identifier BT-24 ([the list](letter-layout.md#what-the-letter-leaves-out)).
+`withFurtherDetails(FurtherDetails.ALL)` prints them. `renderWithReport` tells you which values of
+this document are not on the pages, with the path and the reason of each:
+
+```java
+Rendering letter = pdf.renderWithReport(document, RenderOptions.defaults());
+for (NotPrinted value : letter.notPrinted()) {
+    System.out.println(value.path() + " " + value.reason());
+}
+```
+
+`withHybrid(true)` says that the pages go into a hybrid invoice, and the first one then carries the
+mark *EN 16931:2017 via ESJ* beside its title. **You answer for that statement**, so decide it over
+the invoice as you attach it:
+
+```java
+WriteResult attached = CiiWriter.writeWithReport(invoice, WriterOptions.defaults());
+List<RuleFinding> findings = En16931Pack.engine(Registry.en16931()).evaluate(invoice);
+SyntaxReport official = SyntaxValidator.validate(attached.xml());
+boolean sound = attached.report().isFaithful()
+        && findings.stream().noneMatch(RuleFinding::fatal)
+        && official.verdict() == ValidationStatus.VALID;
+```
+
+Render with `withHybrid(sound)` and embed the invoice into those pages
+([`pdf-output.md`](pdf-output.md#embedding-the-invoice));
+[`HybridInvoice.java`](../examples/java/HybridInvoice.java) does both. `withMark(InvoiceMark)`
+chooses between `FRAMED`, `PLAIN`, `OMIT` and `TEMPLATE`, the default.
 
 ## Validating against the official artefacts
 

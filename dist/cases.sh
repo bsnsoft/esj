@@ -29,7 +29,9 @@
 # a PNG that is not plain 8-bit RGB through the PNG reader of ImageIO, whose
 # rasters and colour models differ by bit depth. The templates under
 # dist/artwork bring one of each, as letterhead and as logo; without them a
-# native executable ended on the first JPEG logo with an internal error.
+# native executable ended on the first JPEG logo with an internal error. Each of
+# them is drawn twice, the second time with the invoice written into the file,
+# which opens the rendering again and has to copy its images undecoded.
 #
 # Nor is a sound document all an input can be. The XML parser of the Java
 # runtime formats the message of every error it finds from a resource bundle,
@@ -72,6 +74,7 @@ convert-cii convert $CORPUS/01.01a-INVOICE_uncefact.xml
 convert-json convert --output json $CORPUS/02.01a-INVOICE_ubl.xml
 convert-to-cii convert --to cii $EXAMPLES/standard-invoice.esj.json
 convert-to-ubl convert --to ubl $EXAMPLES/standard-invoice.esj.json
+convert-unnamed convert --to cii --no-origin-comment $EXAMPLES/standard-invoice.esj.json
 convert-to-ubl-creditnote convert --to ubl --ubl-document creditnote $EXAMPLES/credit-note.esj.json
 convert-to-ubl-convention convert --to ubl $EXAMPLES/charges.esj.json
 convert-level-shift convert --to cii --extension xrechnung conformance/kosit/business-cases/extension/04.01a-INVOICE_ubl.xml
@@ -140,13 +143,22 @@ diff-summary diff --summary $EXAMPLES/minimal.esj.json $EXAMPLES/standard-invoic
 render-page render --page LETTER --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template render --template $EXAMPLES/templates/letterhead.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-embed render --template $EXAMPLES/templates/letterhead.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-embed-mark render --embed cii --mark plain --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-embed-unmarked render --embed cii --out @OUT $EXAMPLES/invalid/arithmetic-mismatch.esj.json
+render-embed-unnamed render --embed cii --mark none --no-origin-comment --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-b2c render --extension b2c --template $EXAMPLES/templates/gross.json --out @OUT $EXAMPLES/b2c-gross.esj.json
 render-layout-generic render --layout generic --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-letter render --template $EXAMPLES/templates/letter.json --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-template-codes render --template $EXAMPLES/templates/letter-codes.json --out @OUT $EXAMPLES/standard-invoice.esj.json
+render-details-all render --details all --out @OUT $EXAMPLES/allowances.esj.json
 render-artwork-jpeg render --template $ARTWORK/jpeg.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-icc render --template $ARTWORK/icc.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-png render --template $ARTWORK/png.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-artwork-grey render --template $ARTWORK/grey.json --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-jpeg render --template $ARTWORK/jpeg.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-icc render --template $ARTWORK/icc.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-png render --template $ARTWORK/png.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
+embed-artwork-grey render --template $ARTWORK/grey.json --embed cii --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-no-payment-code render --no-payment-code --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-letter-pages render --out @OUT $EXAMPLES/multiple-lines.esj.json
 validate-hybrid validate @FROM:render-embed

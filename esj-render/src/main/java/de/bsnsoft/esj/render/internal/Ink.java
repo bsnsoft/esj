@@ -1,6 +1,8 @@
 package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.render.TemplateException;
+import java.io.IOException;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
 
 /**
  * A colour the PDF rendering draws with, in the sRGB space the output intent of the file
@@ -19,6 +21,9 @@ record Ink(float red, float green, float blue) {
 
     /** Black, which the text of a rendering is written in. */
     static final Ink BLACK = grey(0f);
+
+    /** White, which a drawing that brings its own ground is written on. */
+    static final Ink WHITE = grey(1f);
 
     /**
      * Returns a grey.
@@ -60,5 +65,49 @@ record Ink(float red, float green, float blue) {
     /** Tells whether the three components are the same, which PDF writes in one number. */
     boolean isGrey() {
         return red == green && green == blue;
+    }
+
+    /**
+     * Makes this the colour a content stream fills shapes and writes text in.
+     *
+     * @param stream the content stream
+     * @throws IOException if it cannot be written to
+     */
+    void fills(PDPageContentStream stream) throws IOException {
+        if (isGrey()) {
+            stream.setNonStrokingColor(red);
+        } else {
+            stream.setNonStrokingColor(red, green, blue);
+        }
+    }
+
+    /**
+     * Makes this the colour a content stream strokes lines in.
+     *
+     * @param stream the content stream
+     * @throws IOException if it cannot be written to
+     */
+    void strokes(PDPageContentStream stream) throws IOException {
+        if (isGrey()) {
+            stream.setStrokingColor(red);
+        } else {
+            stream.setStrokingColor(red, green, blue);
+        }
+    }
+
+    /**
+     * Returns the contrast ratio of this colour on white paper, as WCAG 2 defines it: from
+     * 1 for white to 21 for black, over the relative luminance of the two colours.
+     */
+    double contrastOnWhite() {
+        double luminance = 0.2126 * linear(red) + 0.7152 * linear(green)
+                + 0.0722 * linear(blue);
+        return 1.05 / (luminance + 0.05);
+    }
+
+    /** Returns a component of sRGB without its transfer curve. */
+    private static double linear(float component) {
+        return component <= 0.04045 ? component / 12.92
+                : Math.pow((component + 0.055) / 1.055, 2.4);
     }
 }

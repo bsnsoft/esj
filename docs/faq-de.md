@@ -183,6 +183,23 @@ esj render invoice.esj.json --template letterhead.json --embed cii --out invoice
 esj embed pages.pdf invoice.esj.json --out invoice.pdf   # die Rechnungs-XML angehängt; PDF/A-3 bleibt, was es war
 ```
 
+**Kann ich das Zeichen `EN 16931:2017 via ESJ` weglassen?** Ja, mit `--mark none` oder
+`"mark": "none"` in der Vorlage. `--mark plain` setzt es ohne Rahmen. Das Zeichen sagt, dass das PDF
+die Rechnung als strukturierte Daten enthält. Es ist Ihre Aussage über die Datei, kein Zertifikat
+([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)).
+```sh
+esj render invoice.esj.json --template letterhead.json --embed cii --mark none --out invoice.pdf
+```
+
+**Steht auf dem Brief alles, was in der Rechnung steht?** Alles außer einer kurzen, festen Liste:
+technische Angaben wie die Spezifikationskennung BT-24 und der Ansprechpartner beim Käufer. Es ist
+keine Pflichtangabe dabei. `esj render` nennt auf der Fehlerausgabe, was davon diese Rechnung
+enthält, und `--details all` druckt es mit
+([die Liste](letter-layout.md#what-the-letter-leaves-out)).
+```sh
+esj render invoice.esj.json --details all --out invoice.pdf
+```
+
 **Wie kommt ein GiroCode auf die Rechnung?**
 ```sh
 esj render invoice.esj.json --out invoice.pdf   # das Brief-Layout setzt ihn in den Zahlungsblock, wo die Rechnung eine Überweisung nennt

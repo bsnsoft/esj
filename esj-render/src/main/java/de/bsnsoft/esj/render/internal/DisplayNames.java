@@ -18,17 +18,19 @@ import java.util.Optional;
  * <p>A reader does not read {@code 380}, {@code H87} or {@code AE}. The letter layout
  * therefore writes the name of a code where a name is the thing a reader needs — the
  * document type in the title, the unit beside a quantity, the means of payment, the VAT
- * category, the country of an address — and the code itself is then listed once under the
- * closing heading, so that the page never hides what the document says. The generic layout
- * prints every code as it stands and asks nothing of this class.
+ * category, the country of an address. The code itself is on the page where the letter was
+ * asked for it: once under the closing heading, or behind the name
+ * ({@link de.bsnsoft.esj.render.Codes}). The generic layout prints every code as it stands and
+ * asks nothing of this class.
  *
- * <p>The names are <b>data of this repository</b>, five small files beside this class, and
+ * <p>The names are <b>data of this repository</b>, six small files beside this class, and
  * that is the whole point: the same document has to render to the same bytes on every
  * machine, and a name looked up in the locale data of whatever runtime happens to be
- * running would not do that. The English names of the four code lists come from the dated
- * code list snapshots this repository already carries; the German names are this project's
- * wording. The country names were generated once out of the Unicode CLDR of a Java runtime
- * and checked in, and the file records which runtime that was.
+ * running would not do that. The English names of four of the code lists come from the dated
+ * code list snapshots this repository already carries; the German names, and both names of
+ * the VAT point, are this project's wording. The country names were generated once out of
+ * the Unicode CLDR of a Java runtime and checked in, and the file records which runtime that
+ * was.
  *
  * <p>A code no file names is shown as the code. That is not a gap to be filled quietly: the
  * lists here cover what invoices use, and a page that printed a guess would be worse than a
@@ -51,6 +53,9 @@ final class DisplayNames {
 
         /** The type of the document, BT-3, which is the title of the page. */
         INVOICE_TYPE("invoice-type", "UNTDID 1001", Word.CODE_DOCUMENT_TYPE),
+
+        /** The event the VAT of the invoice falls due with, BT-8. */
+        VAT_POINT("vat-point", "UNTDID 2005", Word.CODE_VAT_POINT),
 
         /** The unit a quantity is stated in, BT-130 and BT-150. */
         UNIT("unit", "UN/ECE Recommendation 20 with Rec 21 extension", Word.CODE_UNIT),

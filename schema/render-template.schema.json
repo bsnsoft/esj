@@ -3,7 +3,7 @@
   "$id": "tag:bsnsoft.de,2026:esj/schema/0.1/render-template.schema.json",
   "$comment": "Provisional identifier. It is a tag URI (RFC 4151) because no schema is published under an https URL yet; the identifier will move to an https URL when the project publishes one.",
   "title": "ESJ render template 0.1",
-  "description": "A branded PDF rendering: a letterhead, a logo, a colour scheme, fonts, page margins, and the places the layout gives to terms of a model extension. A template carries no layout of its own: the sections, the tables and the order of the invoice are the ones of the layout of esj-render it names, the letter unless it names the generic one, and every value of the document reaches a page either way. Files are named relative to the template and stay in its directory. docs/templates.md is what each member does.",
+  "description": "A branded PDF rendering: a letterhead, a logo, a colour scheme, fonts, page margins, and the places the layout gives to terms of a model extension. A template carries no layout of its own: the sections, the tables and the order of the invoice are the ones of the layout of esj-render it names, the letter unless it names the generic one. Files are named relative to the template and stay in its directory. docs/templates.md is what each member does.",
 
   "type": "object",
   "required": ["template"],
@@ -19,11 +19,15 @@
       "maxLength": 200
     },
     "layout": {
-      "description": "Which of the two page layouts the rendering is drawn in: the letter layout, which is the shape of a business letter, or the registry-driven generic layout, which is the shape of the semantic model. Every term occurrence of the document reaches a page in either. An explicit choice by the caller wins over this. Default: letter.",
+      "description": "Which of the two page layouts the rendering is drawn in: the letter layout, which is the shape of a business letter, or the registry-driven generic layout, which is the shape of the semantic model and prints every term occurrence of the document. What the letter leaves out is the matter of letter.furtherDetails. An explicit choice by the caller wins over this. Default: letter.",
       "enum": ["generic", "letter"]
     },
+    "mark": {
+      "description": "How the pages of a hybrid invoice say that the file carries the invoice as structured data: a page symbol and the words EN 16931 with the year of the edition via ESJ, at the right end of the title row, in a frame, without one, or not at all. It is drawn in both layouts, and only where the caller says the pages go into a hybrid invoice; a rendering on its own never carries it. An explicit choice by the caller wins over this. Default: framed.",
+      "enum": ["framed", "plain", "none"]
+    },
     "letter": {
-      "description": "What the letter layout leaves to the sender: the address field, where the number, the dates and the references stand, the marks printed in the left margin, and where the seller's own business details go. Ignored by the generic layout.",
+      "description": "What the letter layout leaves to the sender: the address field, where the number, the dates and the references stand, the marks printed in the left margin, where the seller's own business details go, and what it prints beyond its places. Ignored by the generic layout.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -54,8 +58,16 @@
           "type": "boolean"
         },
         "sellerDetails": {
-          "description": "Where the seller's own business details go: along the foot of the letter in columns, or under the closing heading with everything else, for a letterhead that prints them already. Nothing is dropped either way. Default: footer.",
-          "enum": ["footer", "details"]
+          "description": "Where the seller's own business details go: along the foot of the letter in columns, or behind the payment block under a heading of their own, or nowhere, for a letterhead that prints them already. With none the letter keeps the name and the address of the seller and reports every other detail it leaves out; furtherDetails all prints them as details does. Default: footer.",
+          "enum": ["footer", "details", "none"]
+        },
+        "furtherDetails": {
+          "description": "Whether the letter closes with the section Further details: none prints every value that has a place in the letter and leaves out a closed list of terms, which docs/letter-layout.md gives with a reason each; all prints every code whose name the letter shows and every remaining value under its label and its semantic path. A value that has no place and is not on that list is printed either way. Default: none.",
+          "enum": ["none", "all"]
+        },
+        "codes": {
+          "description": "Whether a code of the document is written beside the name the letter prints for it, small and muted: under the unit and the VAT rate in a table, in parentheses elsewhere. Default: hidden.",
+          "enum": ["hidden", "shown"]
         }
       }
     },

@@ -95,6 +95,13 @@ where BT-3 is a code the validation artefacts of the pack admit on a credit note
 invoice. Otherwise it writes an invoice, and a document with no BT-3 is an invoice. Pass
 `INVOICE` or `CREDIT_NOTE` to choose ([`java-api.md`](java-api.md#writing-xml)).
 
+**The comment at the top.** A written document starts with
+`<!-- created with ESJ, https://github.com/bsnsoft/esj -->`, between the XML declaration and the
+first element. It is the same for every document and every version, and it is no part of the
+invoice: no schema, no Schematron and no reader sees it. `WriterOptions.withOriginComment(false)`,
+`EmbedOptions.withOriginComment(false)` and `--no-origin-comment` of `esj convert`, `esj embed` and
+`esj render --embed` leave it out.
+
 **What a writer guarantees.** Four things, each of them measured:
 
 | | |

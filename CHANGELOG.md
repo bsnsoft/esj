@@ -6,6 +6,116 @@ named here under *Format*.
 
 ## [1.1.1] — unreleased
 
+### Added
+
+- A mark for the pages of a hybrid invoice: a small page symbol and `EN 16931:2017 via ESJ`, with
+  the year of the edition the document names, at the right end of the title row, in both PDF
+  layouts. It is a statement of the sender that the file carries the invoice as structured data,
+  not a certificate. `RenderOptions.withHybrid(true)` says that the pages go into a hybrid
+  invoice, `withMark(InvoiceMark)` and the template member `"mark"` (`framed`, `plain`, `none`)
+  choose how it is drawn, and `RenderTemplate.mark()` gives what a template asks for. A
+  rendering whose caller does not say `withHybrid(true)` never carries it;
+  `examples/java/HybridInvoice.java` shows how to decide that. The mark is a link to
+  `https://github.com/bsnsoft/esj`, the only link of a rendering; its address is fixed, and nothing
+  is fetched when the file is opened
+  ([`docs/letter-layout.md`](docs/letter-layout.md#the-mark-of-a-hybrid-invoice)).
+- `esj render --mark=<framed|plain|none>`, which wins over the template.
+- `PdfRenderer.renderWithReport(document, options)` returns the pages and, as
+  `Rendering.notPrinted()`, every value of the document that is not on them, with its semantic
+  path and a reason. `esj render` and `esj view --text` name these terms in one line on the error
+  stream.
+- `"furtherDetails": "all"` in the `letter` of a template, `RenderOptions.withFurtherDetails(…)`
+  and `--details=<none|all>` of `esj render` and `esj view`: the section *Further details* of the
+  letter, which is no longer there by default (see *Changed*).
+- `"codes": "shown"` in the `letter` of a template, and `RenderOptions.withCodes(…)`: the letter
+  writes each code small beside its name, `Invoice (380)`, under the unit and the VAT rate in a
+  table. `examples/templates/letter-codes.json` is the example.
+- `"sellerDetails": "none"` in the `letter` of a template, for a letterhead that prints the
+  seller's details. The name and the address of the seller stay on the page, and
+  `Rendering.notPrinted()` names everything left out with the new reason `LETTERHEAD`
+  ([`docs/letter-layout.md`](docs/letter-layout.md#the-sellers-details)).
+- The answer of the `render` tool of `esj serve` and `esj mcp` has a member `notes`: what the run
+  had to say about its work, such as the terms that are not on the pages or why a mark was left
+  out. The tool takes `details`.
+- `WriterOptions.withOriginComment(boolean)`, `EmbedOptions.withOriginComment(boolean)` and
+  `--no-origin-comment` of `esj convert`, `esj embed` and `esj render`, for the comment under
+  *Changed*.
+
+### Changed
+
+- **`esj render --embed cii` draws the mark by default**, and so does the `render` tool of
+  `esj serve` and `esj mcp` with `embed=cii`. The first page of a hybrid invoice then says
+  `EN 16931:2017 via ESJ`. For pages without it, pass `--mark none` or write `"mark": "none"`
+  into the template. The mark stands only where `esj validate` calls the attached
+  invoice `VALID` and the attachment carries all of the document. The run checks that before it
+  draws the pages, and otherwise leaves the mark out with one warning that names the reason. The
+  exit code and everything else of the file stay. The check takes time, which
+  [`docs/cli.md`](docs/cli.md#the-mark-of-a-hybrid-invoice) states; `none` checks nothing.
+- **The XML of `CiiWriter` and `UblWriter` starts with a comment by default**, and with it the
+  output of `esj convert`, `esj embed` and `esj render --embed`:
+  `<!-- created with ESJ, https://github.com/bsnsoft/esj -->`. Every written XML therefore has
+  other bytes, and another digest, than in 1.1.0. It says nothing about the invoice, and no
+  reader, schema or Schematron sees it. `--no-origin-comment`,
+  `WriterOptions.withOriginComment(false)` and `EmbedOptions.withOriginComment(false)` leave it
+  out and give the bytes of 1.1.0.
+- **The letter layout, and the text of `--text`, no longer close with *Further details* by
+  default.** Most of what stood there has a place of its own now: the references BT-8 and BT-15 to
+  BT-19 and the buyer's VAT identifier BT-48 at the head of the letter, the delivery address of
+  BG-15 above the lines, the tax representative of BG-11 under the totals, the claims of BG-DEX-09
+  among them, the payee of BG-10 in the payment block, the supporting documents of BG-24 as a
+  list of attachments, and four or more preceding invoices under the title. What is left out is a
+  closed list: the codes the letter writes by name, the repetition of a currency, of a price base
+  quantity of one and of the figures of a single VAT breakdown, a sum of zero (BT-107, BT-108,
+  BT-113, BT-114), the technical terms BT-23, BT-24 and BT-49, a code beside the document's own
+  words for it (BT-21, BT-98, BT-105, BT-121, BT-140, BT-145), and the buyer's own registration
+  and contact (BT-47, BT-56 to BT-58). A value on neither side is still printed. `--details all`
+  or the template bring everything back. The generic layout, the HTML page and the validation
+  report are unchanged
+  ([`docs/letter-layout.md`](docs/letter-layout.md#what-the-letter-leaves-out)).
+- **The totals of the letter and of `--text` carry one row of VAT per breakdown**, with the rate,
+  the taxable amount and the tax: `VAT 19 % on 1,000.00 EUR`. An invoice with one breakdown reads
+  net total, VAT, gross total; its taxable amount and the VAT total are printed where they differ
+  from the figures beside them. What the VAT is stands as a sentence under the block: the name of
+  the category and the reason BT-120, for every category but a standard rate above zero
+  ([`docs/letter-layout.md`](docs/letter-layout.md#the-vat)).
+- The sender line of the letter names the seller's country where it is not the buyer's.
+- The letter writes a text once that a supporting document states as its reference, its
+  description and its file name.
+- The letter writes the two dates of a period as one field, *Service period* or
+  *Leistungszeitraum*, for the invoice, its lines and their sub lines.
+- The letter writes more codes by their names: the event of the VAT point BT-8, the country of
+  origin BT-159 of an item, and the units and VAT categories of sub lines.
+- The reference line says whose a VAT identifier is where both are there: *Seller VAT ID* beside
+  *Customer VAT ID*.
+- The reference line takes one column more where that spares its last field a row of its own.
+- The payment code of the letter has no caption any more, unless the invoice states more than one
+  account and the caption says which of them the code pays into.
+- With `"sellerDetails": "details"`, or where the foot of the first page has no room for them, the
+  seller's details stand under the seller's heading behind the payment block.
+
+### Fixed
+
+- The cost of a PDF grew with the square of the number of invoice lines, because the layout looked
+  through the whole document for every line. It reads the values of the line now: 10,000 lines
+  take half a minute instead of a whole one
+  ([measured](docs/deployment-measurements.md#rendering)).
+- A VAT exemption reason longer than its column ran over its own label and out of the block of
+  totals in the letter. It now stands under the block, across the width of the text.
+- A sender line of more than two rows ran over the recipient in the address field of the letter.
+  It is now shortened in the middle.
+- The text of the letter began 16 mm under the address field instead of 8, and 8 mm under the top
+  margin a template states. It now begins 8 mm under the field or at the margin, whichever is
+  lower: the reference line stands at 98 mm from the top of the paper.
+- A long invoice number in the page footer ran into the count of the pages where the margins leave
+  the text little width. The footer shortens the number; the title carries it whole.
+- `esj embed` and `esj render --embed cii` ended with exit code 7 for every PDF that holds a
+  JPEG, a letterhead or a logo in that format included, and for every PDF whose pages and images
+  decode to more than `--max-pdf-bytes`. Writing the invoice into a file copies its streams and
+  decodes none of them, so they are no longer measured as if it did: an image goes into the hybrid
+  byte for byte, in any format. Whatever is decoded keeps its bounds. A file whose streams
+  overlap, so that copying each once would take more bytes than the file has, is refused with
+  exit code 2.
+
 ## [1.1.0] — 2026-12-18
 
 ### Added

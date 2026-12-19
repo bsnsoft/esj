@@ -30,6 +30,13 @@ import java.util.List;
  * long as this module was busy, and a dictionary entry written as an indirect reference
  * is enough to reach one from inside that window.
  *
+ * <p>A stream that is copied is not decoded, and the budget says so too. Writing a file
+ * back copies the bytes of every stream as they stand: the JPEG of a letterhead, which no
+ * decoder of this reader runs, or a photograph that inflates to more than the budget. The
+ * writer names the one stream it is copying (see {@code ContainerWriter}) and the budget
+ * neither measures it nor charges what it would decode to. What a copy costs is its raw
+ * bytes, and those have a bound of their own: see {@link #beginSave(long)}.
+ *
  * <p>The second number here is the objects an object stream declares. The bytes of such a
  * stream bound the bytes it decodes to and nothing else: three million empty strings are
  * a few dozen bytes each once the library has built them, and well inside a byte budget
@@ -44,6 +51,8 @@ final class DecodeBudget {
     private final long limit;
     private final long objectLimit;
     private final List<Object> suspended = new ArrayList<>(2);
+    private Object copied;
+    private long copiable;
     private long spent;
     private long objects;
 
@@ -101,6 +110,64 @@ final class DecodeBudget {
                 return;
             }
         }
+    }
+
+    /**
+     * Begins a save of the container, which copies every stream of the file at most once.
+     *
+     * <p>The streams of a file lie beside one another, so one save copies at most as many
+     * raw bytes as the file has, and the bound on the file is the bound on the copy. It is
+     * counted all the same, because a file can be written so that its streams overlap: the
+     * length of each reaches past the objects behind it to one {@code endstream} they all
+     * share. A few megabytes of such a file would copy into hundreds of gigabytes.
+     *
+     * @param fileBytes how many bytes the file has
+     */
+    void beginSave(long fileBytes) {
+        copiable = fileBytes;
+    }
+
+    /**
+     * Names the one stream whose raw bytes are being copied, from here to
+     * {@link #endCopy()}.
+     *
+     * <p>Between the two calls the stream is read and not decoded, and that is for the
+     * caller to see to: nothing may happen there but the copy.
+     *
+     * @param stream the stream, named by identity
+     */
+    void beginCopy(Object stream) {
+        copied = stream;
+    }
+
+    /** Ends what {@link #beginCopy(Object)} began. */
+    void endCopy() {
+        copied = null;
+    }
+
+    /**
+     * Tells whether the raw bytes of exactly this stream are being copied at the moment.
+     *
+     * @param stream the stream a read is about, or {@code null} where it is not known yet
+     * @return {@code true} where the copy names it
+     */
+    boolean copying(Object stream) {
+        return copied != null && copied == stream;
+    }
+
+    /**
+     * Charges raw bytes copied out of the file against what one save may copy.
+     *
+     * @param bytes how many bytes were read
+     * @throws PdfFormatException if the streams of the file overlap, which is the one way
+     *                            they can hold more bytes than the file does
+     */
+    void spendCopied(long bytes) {
+        if (bytes > copiable) {
+            throw new PdfFormatException("the streams of this file overlap: copying each of"
+                    + " them once takes more bytes than the file has");
+        }
+        copiable -= bytes;
     }
 
     /**

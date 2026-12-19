@@ -27,19 +27,9 @@ Nr.  Bezeichnung             Menge  Einzelpreis, netto (EUR)  USt.  Nettobetrag 
 Gesamtbeträge
 -------------
                                                 Gesamtsumme netto                         100,00 EUR
-                                                Steuerbasisbetrag 0 % Nullsatz            100,00 EUR
-                                                Umsatzsteuerbetrag 0 % Nullsatz             0,00 EUR
-                                                Summe Umsatzsteuer                          0,00 EUR
+                                                Umsatzsteuer 0 %                            0,00 EUR
                                                 Gesamtsumme brutto                        100,00 EUR
                                                 ====================================================
                                                 Fälliger Betrag                           100,00 EUR
 
-Weitere Angaben
----------------
-Dokumentenart          380 = Rechnung
-Einheit                C62 = Einheit
-Umsatzsteuerkategorie  Z = Nullsatz
-Land                   DE = Deutschland
-
-Währung (/BT-5)                      EUR
-Spezifikationskennung (/BG-2/BT-24)  urn:cen.eu:en16931:2017
+Nullsatz

@@ -306,6 +306,81 @@ class RenderCommandTest {
                 "and the generic layout draws none either way");
     }
 
+    /**
+     * The letter leaves out a short list of terms, and the run names the ones this document
+     * carries on the error stream. {@code --details all} prints them, and so does a template
+     * that asks for it, over which the command line wins.
+     */
+    @Test
+    void namesWhatIsNotOnThePagesAndPrintsItWhereItIsAskedTo() throws IOException {
+        String input = example("standard-invoice");
+        String line = "info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58"
+                + " (--details all prints them)\n";
+        Path template = directory.resolve("details.json");
+        Files.writeString(template, "{\"template\": \"esj-render-template/0.1\","
+                + " \"letter\": {\"furtherDetails\": \"all\"}}");
+
+        Cli.Run unnamed = Cli.run("render", input, "--out", "-");
+        Cli.Run none = Cli.run("render", input, "--details", "none", "--out", "-");
+        Cli.Run all = Cli.run("render", input, "--details", "all", "--out", "-");
+        Cli.Run asked = Cli.run("render", input, "--template", template.toString(), "--out", "-");
+        Cli.Run over = Cli.run("render", input, "--template", template.toString(), "--details",
+                "none", "--out", "-");
+
+        assertEquals(line, unnamed.err());
+        assertArrayEquals(unnamed.out(), none.out(), "none is the default");
+        assertEquals("", all.err(), "everything is on the pages");
+        assertFalse(Arrays.equals(unnamed.out(), all.out()), "and the pages are others");
+        assertArrayEquals(all.out(), asked.out(), "the template asks for the same");
+        assertArrayEquals(unnamed.out(), over.out(), "and the command line wins over it");
+        assertEquals(line, over.err());
+    }
+
+    /** A sum of zero has no row in the totals, and the line names it with the others. */
+    @Test
+    void namesASumOfZero() throws IOException {
+        Path input = directory.resolve("zero.esj.json");
+        String document = Files.readString(Path.of(example("standard-invoice")));
+        Files.writeString(input, document.replace("    \"/BG-22/BT-115\"",
+                "    \"/BG-22/BT-113\": \"0\",\n    \"/BG-22/BT-115\""));
+
+        Cli.Run run = Cli.run("render", input.toString(), "--out", "-");
+
+        assertEquals("info: 6 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58,"
+                + " BT-113 (--details all prints them)\n", run.err());
+    }
+
+    /** The generic layout prints every value whatever the option says, and names none. */
+    @Test
+    void theGenericLayoutLeavesNothingOut() {
+        Cli.Run unnamed = Cli.run("render", example("standard-invoice"), "--layout", "generic",
+                "--out", "-");
+        Cli.Run all = Cli.run("render", example("standard-invoice"), "--layout", "generic",
+                "--details", "all", "--out", "-");
+
+        assertEquals("", unnamed.err());
+        assertArrayEquals(unnamed.out(), all.out());
+    }
+
+    /** A word that is neither is a mistake of the command line, not of the invoice. */
+    @Test
+    void refusesDetailsThatAreNeitherNoneNorAll() {
+        Cli.Run run = Cli.run("render", example("minimal"), "--details", "some", "--out", "-");
+
+        assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
+        assertTrue(run.err().contains("--details takes none or all"), run.err());
+    }
+
+    /** The HTML page is not this tool's letter, and a run that names details is told so. */
+    @Test
+    void saysThatDetailsDoNotReachTheHtmlPage() {
+        Cli.Run run = Cli.run("render", example("minimal"), "--html", "--details", "all",
+                "--out", "-");
+
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.err().contains("--details is about the letter layout"), run.err());
+    }
+
     /** The HTML page draws no code, and a run that asks for none is told that it did not. */
     @Test
     void saysThatThePaymentCodeDoesNotReachTheHtmlPage() {

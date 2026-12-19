@@ -8,6 +8,7 @@ import de.bsnsoft.esj.pdf.EmbeddedFile;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.NoInvoiceAttachmentException;
 import de.bsnsoft.esj.pdf.PdfAccessException;
+import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.render.PaymentCode;
 import de.bsnsoft.esj.render.RenderLanguage;
@@ -144,6 +145,14 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                     + " docs/letter-layout.md.")
     private boolean noPaymentCode;
 
+    @Option(order = 36, names = "--details", paramLabel = "<none|all>",
+            description = "Whether the letter, and the text of --text, close with a section"
+                    + " of further details. none leaves out a short list of terms, all"
+                    + " prints every value of the document. Without this the template"
+                    + " decides, and where it says nothing it is none. See"
+                    + " docs/letter-layout.md.")
+    private String details;
+
     @Option(order = 40, names = "--out", paramLabel = "<directory>",
             description = "Write the page and its files into this directory, created where"
                     + " it is missing, and open nothing: the path of the page is printed."
@@ -181,6 +190,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     /** The files written beside the page, by their member in the JSON object. */
     private final Map<String, Path> written = new LinkedHashMap<>();
 
+    /** What the letter and the text do with what they have no place for. */
+    private FurtherDetails further = FurtherDetails.TEMPLATE;
+
     /** Whether a file of the directory was not written in full. */
     private boolean failedWrite;
 
@@ -203,6 +215,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         }
         RenderLanguage language = lang == null ? Desktop.language(console.options())
                 : RenderCommand.language(lang);
+        if (details != null) {
+            further = RenderCommand.details(details);
+        }
         Extensions extensions = Options.extension(extension);
         Options.from(from);
         if (text && out != null) {
@@ -392,7 +407,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                 byte[] rendered = deadline.within(loaded.name() + ": rendering the text",
                         () -> RenderCommand.text(document,
                                 Editions.require(document, extensions), language, columns,
-                                console));
+                                further, console));
                 console.bytes(rendered);
             } catch (CliException e) {
                 if (e.exitCode() == ExitCode.LIMIT && !report) {
@@ -590,12 +605,13 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         if (noPaymentCode) {
             letter = letter.withPaymentCode(PaymentCode.OMIT);
         }
+        letter = letter.withFurtherDetails(further);
         RenderOptions chosen = letter;
         byte[] pdf;
         try {
             pdf = deadline.within(loaded.name() + ": rendering the letter",
                     () -> RenderCommand.pdf(document, Editions.require(document, extensions),
-                            chosen, console));
+                            chosen, console)).pdf();
         } catch (CliException e) {
             if (e.exitCode() == ExitCode.LIMIT) {
                 if (report) {

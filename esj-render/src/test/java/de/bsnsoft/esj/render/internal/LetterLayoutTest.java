@@ -3,6 +3,7 @@ package de.bsnsoft.esj.render.internal;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.render.PdfRenderer;
@@ -97,8 +98,8 @@ class LetterLayoutTest {
         String overruledToALetter = Pdf.flat(new PdfRenderer().render(invoice(),
                 RenderOptions.defaults().withTemplate(generic).withLayout(Layout.LETTER)));
 
-        assertTrue(fromLetter.contains(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN)),
-                "the template asked for the letter layout and got it");
+        assertTrue(fromLetter.contains("Example GmbH · Musterweg 12"),
+                "the template asked for the letter layout and got its sender line");
         assertFalse(fromLetter.contains(Word.SELLER.in(RenderLanguage.GERMAN) + " "),
                 "which has no block of parties");
         assertTrue(overruled.contains(Word.SELLER.in(RenderLanguage.GERMAN)),
@@ -249,6 +250,76 @@ class LetterLayoutTest {
     }
 
     /**
+     * The text begins eight millimetres under the address field, at 98 mm from the top for
+     * form B and at 80 for form A, on either paper. A top margin the template states moves
+     * it down, and one over the lower edge of the field does not move it up into the field.
+     * Without a field the recipient stands at the margin.
+     *
+     * @param size the paper
+     */
+    @ParameterizedTest
+    @EnumSource(PageSize.class)
+    void theTextBeginsEightMillimetresUnderTheAddressField(PageSize size) {
+        assertEquals(98 * MM, textTop(size, "\"letter\": {}", "Rechnungsnummer"), 0.05f);
+        assertEquals(80 * MM, textTop(size, "\"letter\": {\"addressWindow\": \"din5008-a\"}",
+                "Rechnungsnummer"), 0.05f, "form A");
+        assertEquals(320f, textTop(size, "\"margins\": {\"first\": {\"top\": 320}}",
+                "Rechnungsnummer"), 0.05f, "the margin of a template");
+        assertEquals(98 * MM, textTop(size, "\"margins\": {\"first\": {\"top\": 60}}",
+                "Rechnungsnummer"), 0.05f, "a margin that ends in the address field");
+        assertEquals(45 * MM, textTop(size, "\"letter\": {\"addressWindow\": \"none\"}",
+                "Muster AG"), 0.05f, "no field");
+    }
+
+    /**
+     * The information block pushes the text down only where it reaches lower than the address
+     * field, and the text then keeps the same eight millimetres from the block.
+     */
+    @Test
+    void theTextBeginsEightMillimetresUnderALongInformationBlock() {
+        String block = "\"letter\": {\"information\": \"block\"}";
+        SemanticDocument brief = invoice().toBuilder().remove("/BT-13").remove("/BT-12")
+                .remove("/BT-10").remove("/BT-19").build();
+        SemanticDocument ample = invoice().toBuilder().put("/BT-11", "Project 7")
+                .put("/BT-14", "SO-1").put("/BT-15", "R-1").put("/BT-16", "D-1")
+                .put("/BT-17", "T-1").put("/BT-18", "O-1").build();
+
+        // The title keeps two points of air over itself, wherever it stands.
+        assertEquals(98 * MM + 2f, textTop(brief, PageSize.A4, block, "Rechnung RE-2026-0042"),
+                0.05f, "a short block ends beside the address field");
+        byte[] pdf = new PdfRenderer().render(ample, RenderOptions.defaults()
+                .withTemplate(Templates.of("{\"template\": \"esj-render-template/0.1\","
+                        + " \"layout\": \"letter\", " + block + "}")));
+        List<Pdf.Run> runs = Pdf.runs(pdf, 1);
+        Pdf.Run title = first(runs, "Rechnung RE-2026-0042");
+        Pdf.Run last = null;
+        for (Pdf.Run run : runs) {
+            if (run.left() > 120 * MM && run.baseline() > title.top()
+                    && (last == null || run.baseline() < last.baseline())) {
+                last = run;
+            }
+        }
+        // The block ends a point under the line its last field is set on.
+        float foot = last.lineTop() - Sheet.lineHeight(last.size()) - 1f;
+        assertTrue(PageSize.A4.height() - foot > 95 * MM, "the block reaches lower: " + foot);
+        assertEquals(8 * MM + 2f, foot - title.lineTop(), 0.05f);
+    }
+
+    /** Returns how far from the top a line of the first page of the example begins. */
+    private static float textTop(PageSize size, String members, String text) {
+        return textTop(invoice(), size, members, text);
+    }
+
+    private static float textTop(SemanticDocument document, PageSize size, String members,
+                                 String text) {
+        byte[] pdf = new PdfRenderer().render(document, RenderOptions.defaults()
+                .withPageSize(size).withTemplate(Templates.of(
+                        "{\"template\": \"esj-render-template/0.1\", \"layout\": \"letter\", "
+                                + members + "}")));
+        return size.height() - first(Pdf.runs(pdf, 1), text).lineTop();
+    }
+
+    /**
      * The seller's VAT identifier stands in the head data too, under the word a business
      * letter uses for it, and stands there once: the foot of a letter is on its last page,
      * and a recipient who checks a business invoice by that number reads it on the page in
@@ -301,10 +372,35 @@ class LetterLayoutTest {
     }
 
     /**
+     * The example has eleven fields at its head. Five columns would set the last of them in a
+     * row of its own, and that row would push the totals off the first page, so the line
+     * takes six. With ten fields it has the five columns of every other letter.
+     */
+    @Test
+    void theLastFieldOfTheReferenceLineDoesNotTakeARowOfItsOwn() {
+        List<Pdf.Run> eleven = Pdf.runs(new PdfRenderer().render(invoice(),
+                letter(RenderLanguage.GERMAN)), 1);
+        List<Pdf.Run> ten = Pdf.runs(new PdfRenderer().render(
+                invoice().toBuilder().remove("/BT-19").build(),
+                letter(RenderLanguage.GERMAN)), 1);
+
+        assertEquals(first(eleven, "Rechnungsnummer").baseline(),
+                first(eleven, "Bestellnummer").baseline(), 0.05f, "six fields in the first row");
+        assertEquals(first(eleven, "Vertragsnummer").baseline(),
+                first(eleven, "USt-IdNr. des Verkäufers").baseline(), 0.05f,
+                "and five in the second");
+        first(eleven, "2.450,00 EUR");
+        assertEquals(first(ten, "Rechnungsnummer").baseline(),
+                first(ten, "Käuferreferenz").baseline(), 0.05f, "five fields in the first row");
+        assertEquals(first(ten, "Bestellnummer").baseline(),
+                first(ten, "USt-IdNr. des Verkäufers").baseline(), 0.05f,
+                "and five in the second");
+    }
+
+    /**
      * With no address field the recipient is written at the head of the letter instead:
      * where the envelope is not what the letter is for, the addressee is still the first
-     * thing on it and stands above the title, not under the closing heading among the
-     * values the layout had no place for. What goes with the field goes with it — the
+     * thing on it and stands above the title. What goes with the field goes with it — the
      * sender line an envelope shows over the addressee is not written.
      */
     @Test
@@ -323,35 +419,38 @@ class LetterLayoutTest {
         int title = flat.indexOf("Rechnung RE-2026-0042");
         assertTrue(buyer >= 0, "the buyer is on the page: " + flat);
         assertTrue(title > buyer, "and stands above the title of the letter: " + flat);
-        String closing = flat.substring(
-                flat.indexOf(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN)));
-        for (String left : List.of("Muster AG", "Beispielallee 3", "20095 Musterstadt",
-                "/BG-7/BG-8/BT-55")) {
-            assertFalse(closing.contains(left),
-                    "'" + left + "' is not left to the closing heading: " + closing);
+        for (String line : List.of("Beispielallee 3", "20095 Musterstadt")) {
+            assertTrue(flat.indexOf(line) < title && flat.indexOf(line) > 0,
+                    "'" + line + "' stands there with it: " + flat);
+            assertEquals(flat.indexOf(line), flat.lastIndexOf(line), "and nowhere else");
         }
     }
 
     // ---------------------------------------------------------------- codes by name
 
     /**
-     * The title says what kind of document this is, by name and not by code, and the code
-     * stands once under the closing heading so that the page hides nothing.
+     * The title says what kind of document this is, by name and not by code. A letter asked
+     * for further details has the code once, under its closing heading.
      */
     @Test
-    void theTitleNamesTheKindOfDocumentAndTheCodeIsListedOnce() {
-        String text = Pdf.flat(new PdfRenderer().render(invoice(), letter(RenderLanguage.GERMAN)));
+    void theTitleNamesTheKindOfDocumentAndTheCodeIsListedWhereItIsAskedFor() {
+        RenderLanguage german = RenderLanguage.GERMAN;
+        String text = Pdf.flat(new PdfRenderer().render(invoice(), letter(german)));
+        String all = Pdf.flat(new PdfRenderer().render(invoice(),
+                letter(german).withFurtherDetails(FurtherDetails.ALL)));
+        String code = Word.CODE_DOCUMENT_TYPE.in(german) + " 380 = Rechnung";
 
         assertTrue(text.contains("Rechnung RE-2026-0042"), "the title: " + text);
-        assertTrue(text.contains(Word.CODE_DOCUMENT_TYPE.in(RenderLanguage.GERMAN)
-                + " 380 = Rechnung"), "and the code, once, under the closing heading");
+        assertFalse(text.contains("380"), "and no code: " + text);
+        assertTrue(all.contains(code), "the code, once, under the closing heading: " + all);
     }
 
     /** A unit, a means of payment and a VAT category are written under their names too. */
     @Test
     void aUnitAMeansOfPaymentAndAVatCategoryAreWrittenUnderTheirNames() {
         RenderLanguage german = RenderLanguage.GERMAN;
-        String text = Pdf.flat(new PdfRenderer().render(invoice(), letter(german)));
+        String text = Pdf.flat(new PdfRenderer().render(invoice(),
+                letter(german).withFurtherDetails(FurtherDetails.ALL)));
 
         assertTrue(text.contains("10 Stück"), "the quantity carries the name of its unit");
         assertTrue(text.contains("8 Stunde"), "and so does the next one");
@@ -472,13 +571,13 @@ class LetterLayoutTest {
     @EnumSource(RenderLanguage.class)
     void theRoundingAmountIsLabelledAsTheRoundingAmount(RenderLanguage language) {
         SemanticDocument document = Documents.oneLineAtNineteenPerCent().toBuilder()
-                .remove("/BG-22/BT-114").put("/BG-22/BT-114", "0.00").build();
+                .remove("/BG-22/BT-114").put("/BG-22/BT-114", "0.02").build();
         String label = Labels.of(de.bsnsoft.esj.model.Registry.en16931(), language)
                 .of("BT-114");
 
         String text = Pdf.flat(new PdfRenderer().render(document, letter(language)));
 
-        assertTrue(text.contains(label + " " + Formats.decimal("0.00", 2, language)),
+        assertTrue(text.contains(label + " " + Formats.decimal("0.02", 2, language)),
                 "the rounding amount stands under its own label: " + text);
     }
 
@@ -632,7 +731,8 @@ class LetterLayoutTest {
                     .put("/BG-16/0/BG-17/0/BT-86", "COBADEFFXXX")
                     .build();
 
-            List<String> pages = pagesOf(new PdfRenderer().render(document, letter(german)));
+            List<String> pages = pagesOf(new PdfRenderer().render(document,
+                    letter(german).withFurtherDetails(FurtherDetails.ALL)));
 
             assertOnOnePage(pages, closing, lines + " lines: the closing section");
             assertOnOnePage(pages, payment, lines + " lines: the payment block");
@@ -753,7 +853,8 @@ class LetterLayoutTest {
      * An address field that cannot hold everything loses its tail. It stops at the first
      * line it has no room for rather than skipping that one and writing the shorter ones
      * behind it, so a letter never shows a street and a town under a missing addressee.
-     * What is left out stands under the closing heading, whole.
+     * What the field leaves out stands under the title, under a caption that says what it
+     * continues, and before the table of lines.
      */
     @Test
     void aFullAddressFieldLosesItsTailAndNeverItsHead() {
@@ -764,17 +865,20 @@ class LetterLayoutTest {
         byte[] pdf = new PdfRenderer().render(document, letter(RenderLanguage.GERMAN));
         String field = Pdf.textInArea(pdf, 1, 20 * MM, 45 * MM, 85 * MM, 45 * MM);
         String flat = Pdf.flat(pdf);
-        String closing = flat.substring(
-                flat.indexOf(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN)));
+        String continued = flat.substring(
+                flat.indexOf(Word.BUYER_CONTINUED.in(RenderLanguage.GERMAN)),
+                flat.indexOf(Word.LINES.in(RenderLanguage.GERMAN)));
 
         assertFalse(field.contains("Beispielallee 3"),
                 "a name the field cannot hold takes the lines behind it with it: " + field);
         assertFalse(field.contains("Musterstadt"), "including the town: " + field);
         for (String left : List.of("Verwaltungsgemeinschaft", "Beispielallee 3",
-                "Musterstadt")) {
-            assertTrue(closing.contains(left),
-                    "'" + left + "' stands under the closing heading: " + closing);
+                "20095 Musterstadt", "Deutschland")) {
+            assertTrue(continued.contains(left),
+                    "'" + left + "' stands under the caption: " + continued);
         }
+        assertFalse(flat.contains(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN)),
+                "and nothing is left for a closing section: " + flat);
     }
 
     /**
@@ -905,25 +1009,27 @@ class LetterLayoutTest {
     }
 
     /**
-     * A foot the first page cannot hold is not written as a foot. The sender's details
-     * are measured before the page is filled, and where they need more room than the page
-     * has to give they stand under the closing heading — as they do for a letterhead that
-     * prints them — instead of being drawn over the letter that was about to be written.
+     * A foot the first page cannot hold is not written as a foot. The sender's details are
+     * measured before the page is filled, and where they need more room than the page has to
+     * give they stand behind the payment block under the seller's name for them — as they do
+     * for a letterhead that prints them — instead of being drawn over the letter that was
+     * about to be written.
      *
      * <p>The second claim is the one that matters on the paper: nothing of page one is
      * written over anything else of it. It is asked of the boxes the runs of text come
      * back in, so it holds whatever the reason a block might have had to stand there.
      */
     @Test
-    void aFootTheFirstPageCannotHoldGoesUnderTheClosingHeadingInstead() {
+    void aFootTheFirstPageCannotHoldStandsUnderAHeadingOfItsOwnInstead() {
         SemanticDocument document = Documents.withMoreSellerDetailsThanAFootHolds();
 
         byte[] pdf = new PdfRenderer().render(document, letter(RenderLanguage.GERMAN));
 
         String text = Pdf.flat(pdf);
-        assertTrue(text.contains("/BG-4/BT-33"),
-                "the legal information stands under the closing heading, with its path");
-        assertTrue(text.contains("HRB 12345"), "and so does the register of the sender");
+        int heading = text.indexOf(" " + Word.SELLER.in(RenderLanguage.GERMAN) + " ");
+        assertTrue(heading > 0, "the sender's details have a heading: " + text);
+        assertTrue(text.indexOf("HRB 12345") > heading, "and the register stands under it");
+        assertFalse(text.contains("/BG-4/"), "without a semantic path: " + text);
         assertEquals(List.of(), overprinted(pdf, 1),
                 "and nothing of the first page is written over anything else of it");
     }
@@ -961,9 +1067,8 @@ class LetterLayoutTest {
     }
 
     /**
-     * A template whose letterhead prints those details already sends them under the
-     * closing heading instead. Nothing is dropped: the values are on the page either way,
-     * which is the whole rule of this module.
+     * A template whose letterhead prints those details already has them behind the payment
+     * block instead. Nothing is dropped: the values are on the page either way.
      */
     @Test
     void aLetterheadThatPrintsThemAlreadyTakesThemOutOfTheFoot() {
@@ -974,9 +1079,12 @@ class LetterLayoutTest {
         String text = Pdf.flat(new PdfRenderer().render(invoice(),
                 RenderOptions.defaults().withTemplate(template)));
 
-        assertTrue(text.contains("/BG-4/BT-30"),
-                "the register number stands under the closing heading, with its path: " + text);
-        assertTrue(text.contains("HRB 12345"), "and its value is on the page");
+        assertTrue(text.indexOf("HRB 12345")
+                        > text.indexOf(" " + Word.SELLER.in(RenderLanguage.GERMAN) + " "),
+                "the register number stands under the heading of the seller: " + text);
+        assertTrue(text.indexOf(Word.SELLER.in(RenderLanguage.GERMAN) + " ")
+                        > text.indexOf(Word.PAYMENT.in(RenderLanguage.GERMAN)),
+                "behind the payment block: " + text);
     }
 
     /**
@@ -1078,9 +1186,7 @@ class LetterLayoutTest {
         String text = Pdf.flat(pdf);
         assertEquals(text.indexOf("RE-2026-0042"), text.lastIndexOf("RE-2026-0042"),
                 "the number of the invoice is on the letter once: " + text);
-        String closing = text.substring(text.indexOf(Word.FURTHER_DETAILS.in(language)));
-        assertFalse(closing.contains("/BG-3/"),
-                "and the closing heading no longer lists it: " + closing);
+        assertFalse(text.contains("/BG-3/"), "and no closing heading lists it: " + text);
     }
 
     /**
@@ -1113,9 +1219,8 @@ class LetterLayoutTest {
                 .set(SemanticPath.of("/BT-3"), SemanticValue.of("380")).build();
         byte[] control = new PdfRenderer().render(invoice, RenderOptions.defaults()
                 .withTemplate(asking));
-        assertTrue(Pdf.flat(control).contains(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN)),
-                "the same document as an invoice carries the code");
-        assertEquals(1, symbolsDrawn(control), "drawn as one symbol");
+        assertEquals(1, symbolsDrawn(control),
+                "the same document as an invoice carries the code, drawn as one symbol");
     }
 
     /**
@@ -1164,9 +1269,8 @@ class LetterLayoutTest {
                 .set(SemanticPath.of("/BT-3"), SemanticValue.of("380")).build();
         byte[] control = new PdfRenderer().render(invoice, RenderOptions.defaults()
                 .withTemplate(asking));
-        assertTrue(Pdf.flat(control).contains(Word.PAYMENT_CODE.in(RenderLanguage.GERMAN)),
-                "the same document as an invoice carries the code");
-        assertEquals(1, symbolsDrawn(control), "drawn as one symbol");
+        assertEquals(1, symbolsDrawn(control),
+                "the same document as an invoice carries the code, drawn as one symbol");
     }
 
     /**
@@ -1255,8 +1359,7 @@ class LetterLayoutTest {
         String line = Pdf.textInArea(pdf, 1, 20 * MM, 95 * MM, 180 * MM, 45 * MM);
         assertTrue(line.contains(german ? "Rechnungsnummer" : "Invoice number"),
                 "a corrected invoice is an invoice: " + line);
-        assertTrue(Pdf.flat(pdf).contains(Word.PAYMENT_CODE.in(language)),
-                "and its credit transfer carries a code");
+        assertEquals(1, symbolsDrawn(pdf), "and its credit transfer carries a code");
     }
 
     /**
@@ -1311,23 +1414,25 @@ class LetterLayoutTest {
     }
 
     /**
-     * Four or more are not a line under a title: they stay under the closing heading, each
-     * with its label and its path, and the title stands alone.
+     * Four or more are not a line under a title: they stand as a paragraph of their own
+     * between the title and the table, each with its date where the document states one, and
+     * the title stands alone.
      */
     @Test
-    void fourPrecedingInvoicesStayUnderTheClosingHeading() {
+    void fourPrecedingInvoicesAreAParagraphOfTheirOwn() {
         byte[] pdf = new PdfRenderer().render(Documents.withPrecedingInvoices(4),
                 letter(RenderLanguage.GERMAN));
 
         String text = Pdf.flat(pdf);
         assertFalse(text.contains(Word.PRECEDING_INVOICES.in(RenderLanguage.GERMAN)),
                 "no line under the title names them: " + text);
-        String closing = text.substring(
-                text.indexOf(Word.FURTHER_DETAILS.in(RenderLanguage.GERMAN)));
-        for (int invoice = 0; invoice < 4; invoice++) {
-            assertTrue(closing.contains("/BG-3/" + invoice + "/BT-25"),
-                    "the closing heading lists preceding invoice " + invoice + ": " + closing);
-        }
+        assertTrue(text.contains(Word.PRECEDING_LIST.in(RenderLanguage.GERMAN)
+                        + " RE-2026-0001 vom 01.01.2026, RE-2026-0002 vom 01.02.2026,"
+                        + " RE-2026-0003, RE-2026-0004 vom 01.04.2026 "),
+                "the paragraph names all four: " + text);
+        assertTrue(text.indexOf(Word.PRECEDING_LIST.in(RenderLanguage.GERMAN))
+                        < text.indexOf(Word.LINES.in(RenderLanguage.GERMAN)),
+                "above the table: " + text);
     }
 
     /** Returns the baseline of the run of a page that says exactly a text. */
@@ -1496,9 +1601,10 @@ class LetterLayoutTest {
      */
     @Test
     void theLastRowOfTheTotalsNeverOpensAPageOnItsOwn() {
-        SemanticDocument document = Documents.withManyVatCategories(32);
+        SemanticDocument document = Documents.withManyVatCategories(60);
         List<String> wrong = new ArrayList<>();
-        for (int bottom = 104; bottom <= 120; bottom++) {
+        int flowing = 0;
+        for (int bottom = 116; bottom <= 132; bottom++) {
             RenderTemplate template = Templates.of("""
                     {"template": "esj-render-template/0.1", "layout": "letter",
                      "margins": {"first": {"bottom": %d}}}""".formatted(bottom));
@@ -1508,13 +1614,17 @@ class LetterLayoutTest {
 
             for (int page = 1; page <= Pdf.pages(pdf); page++) {
                 String text = Pdf.flat(Pdf.textOfPage(pdf, page));
-                if (text.contains("Fälliger Betrag") && !text.contains("Gesamtsumme brutto")
-                        && !text.contains("Umsatzsteuerbetrag")) {
+                boolean due = text.contains("Fälliger Betrag");
+                if (text.contains("Umsatzsteuer 1 %") && !due) {
+                    flowing++;
+                }
+                if (due && !text.contains("Gesamtsumme brutto")) {
                     wrong.add("a bottom margin of " + bottom + " points leaves the amount"
                             + " due alone on page " + page);
                 }
             }
         }
+        assertEquals(17, flowing, "the block is taller than a page under every margin");
         assertEquals(List.of(), wrong, "the amount due keeps a row of its block with it");
     }
 
@@ -1540,6 +1650,7 @@ class LetterLayoutTest {
     void theFootOfTheFirstPageWritesItsValuesCompactly(RenderLanguage language) {
         byte[] pdf = new PdfRenderer().render(invoice(),
                 RenderOptions.defaults().withLanguage(language)
+                        .withFurtherDetails(FurtherDetails.ALL)
                         .withTemplate(Templates.example("letter.json")));
 
         List<String> foot = new ArrayList<>();
@@ -1574,8 +1685,9 @@ class LetterLayoutTest {
         }
         if (language == RenderLanguage.GERMAN) {
             assertTrue(Pdf.flat(Pdf.textOfPage(pdf, 2))
-                            .contains("Kennung (/BG-7/BT-46) 4399902000024 "
-                                    + "(Schema der Kennung: 0088)"),
+                            .contains("Elektronische Adresse (/BG-7/BT-49)"
+                                    + " rechnung@muster.invalid"
+                                    + " (Schema der elektronischen Adresse: EM)"),
                     "the closing heading keeps the full labels");
         }
     }

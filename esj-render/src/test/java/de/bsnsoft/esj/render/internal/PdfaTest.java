@@ -178,7 +178,7 @@ class PdfaTest {
     void everyExampleIsPdfA3bOnEveryTemplate(String example) {
         SemanticDocument document = Corpus.example(example);
         for (String file : List.of("letterhead.json", "image.json", "gross.json",
-                "letter.json")) {
+                "letter.json", "letter-codes.json")) {
             RenderTemplate template = Templates.example(file);
             for (RenderLanguage language : RenderLanguage.values()) {
                 assertPdfa(example + " on " + file + " in " + language,

@@ -8,9 +8,10 @@ byte[] pdf = new PdfRenderer().render(document, RenderOptions.defaults().withTem
 ```
 
 A template is a JSON file and the files it names beside it. It decides what the page looks
-like and which of the two layouts draws it. It never decides the order of the blocks or the
-content: every business term of the document reaches a page either way, and the figures of
-EN 16931-1 stay the net ones ([`rendering.md`](rendering.md)). On the command line, use
+like and which of the two layouts draws it. It never decides the order of the blocks, and the only
+thing it decides about the content is whether a letter closes with
+[everything it leaves out](letter-layout.md#what-the-letter-leaves-out). The figures of EN 16931-1
+stay the net ones ([`rendering.md`](rendering.md)). On the command line, use
 `esj render --template` ([`cli.md`](cli.md#render)).
 
 ## The file
@@ -23,6 +24,7 @@ EN 16931-1 stay the net ones ([`rendering.md`](rendering.md)). On the command li
 | `template` | `"esj-render-template/0.1"`, the marker this version reads |
 | `name` | what the template calls itself; it appears nowhere on the page |
 | `layout` | `"generic"` or `"letter"`, the page layout ([`letter-layout.md`](letter-layout.md)). Default `letter`; a layout the caller names wins |
+| `mark` | `"framed"` (default), `"plain"` or `"none"`: how the first page of a hybrid invoice says that the file carries the invoice, in both layouts ([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). A rendering without an embedded invoice never carries it |
 | `letter` | what the letter layout leaves to the sender, [below](#the-letter); the generic layout ignores it |
 | `letterhead.first`, `letterhead.following` | `{"file": …, "page": n}`: one page of a PDF, or a PNG or JPEG stretched over the page. Only `first` given: the same sheet on every page |
 | `logo` | `{"file": …, "x": …, "y": …, "width": …, "height": …, "pages": "first"⎮"all"}`, in points, `x` from the left edge and `y` below the top edge |
@@ -57,7 +59,7 @@ and a little more. A printed foot of 20 mm (57 points) with 12 points of air ask
 the letter layout writes the seller's details in the foot of the first page, they stand above
 the page footer, and the whole band is above the `bottom` the template wrote. From the edge of
 the paper upwards, the order is: the printed foot, the page footer, the details, the text.
-Where a page cannot give that band, the details stand under the closing heading instead
+Where a page cannot give that band, the details stand behind the payment block instead
 ([`letter-layout.md`](letter-layout.md#geometry)).
 
 ## The letter
@@ -69,7 +71,9 @@ what that layout leaves to the sender:
 - whether the head data stands in the reference line (the default) or in the block beside the
   address field, and how far down the printed head of the letterhead reaches;
 - whether the seller's details stand along the foot, and whether the payment block carries the
-  EPC QR code of a credit transfer.
+  EPC QR code of a credit transfer;
+- whether the codes stand beside their names (`codes`), and whether the letter closes with every
+  value it has no place for (`furtherDetails`).
 
 [`letter-layout.md`](letter-layout.md#what-the-template-decides) is the reference;
 `examples/templates/letter.json` is the example.

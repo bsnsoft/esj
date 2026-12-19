@@ -25,8 +25,9 @@ import org.junit.jupiter.params.provider.MethodSource;
  * characters.
  *
  * <p>The claim is the one {@code LetterCoverageTest} makes for the letter, made for the text
- * it is written from: every value of the document is in the text, in the form the letter
- * writes it — over the conformance corpus, the examples and a document of every term, in
+ * it is written from: asked for further details, every value of the document is in the text,
+ * in the form the letter writes it, and by default every value that is not is in its report
+ * ({@link LeftOut}) — over the conformance corpus, the examples and a document of every term, in
  * both languages, and at three widths, none of whose lines is longer than its width. A value
  * may be wrapped over lines, and in a table the lines of a wrapped cell stand beside the
  * other cells of its row, so a value is looked for in the text and in the text with every
@@ -75,7 +76,7 @@ class InvoiceTextTest {
         SemanticDocument document = Corpus.example("edition-2026");
         assertWhole(registry, document, "the 2026 example");
         String text = InvoiceText.render(document, registry, RenderLanguage.ENGLISH, 100);
-        assertTrue(text.contains("Invoice issue time (/BT-166)"), text);
+        assertTrue(text.contains("Invoice issue time"), text);
     }
 
     static boolean carries2026() {
@@ -89,7 +90,7 @@ class InvoiceTextTest {
         assertTrue(text.startsWith("Verkäufer\n---------\n"), text);
         assertTrue(text.contains("\nGutschrift GU-2026-0004\n=======================\n"
                 + "zur Rechnung RE-2026-0042 vom 03.02.2026\n"), text);
-        assertTrue(text.contains("Gutschriftsnummer  GU-2026-0004"), text);
+        assertTrue(text.matches("(?s).*\nGutschriftsnummer +GU-2026-0004\n.*"), text);
         assertTrue(text.matches("(?s).*=+\n +Gutschriftsbetrag +355,81 EUR\n.*"), text);
     }
 
@@ -170,15 +171,29 @@ class InvoiceTextTest {
                                     String what) {
         for (RenderLanguage language : RenderLanguage.values()) {
             for (int width : WIDTHS) {
-                String text = InvoiceText.render(document, registry, language, width);
-                for (String line : text.split("\n", -1)) {
-                    assertTrue(InvoiceText.length(line) <= width, what + " in " + language
-                            + " at " + width + ": a line of " + InvoiceText.length(line)
-                            + " characters: " + line);
-                }
-                assertEquals(List.of(), missing(registry, document, text, language),
-                        what + " in " + language + " at " + width + ": every value is in it");
+                String where = what + " in " + language + " at " + width;
+                InvoiceText.Written whole =
+                        InvoiceText.render(document, registry, language, width, true);
+                assertNoLineIsLongerThan(width, whole.text(), where);
+                assertEquals(List.of(), missing(registry, document, whole.text(), language),
+                        where + ": every value is in it");
+                assertEquals(List.of(), whole.notPrinted(), where + ": nothing is reported");
+
+                InvoiceText.Written brief =
+                        InvoiceText.render(document, registry, language, width, false);
+                assertNoLineIsLongerThan(width, brief.text(), where);
+                String rows = unwrapped(brief.text());
+                assertEquals(List.of(), LeftOut.unsaid(registry, document, language,
+                        value -> shows(brief.text(), rows, value), brief.notPrinted(), where),
+                        where + ": every value is in it or in its report");
             }
+        }
+    }
+
+    private static void assertNoLineIsLongerThan(int width, String text, String where) {
+        for (String line : text.split("\n", -1)) {
+            assertTrue(InvoiceText.length(line) <= width, where + ": a line of "
+                    + InvoiceText.length(line) + " characters: " + line);
         }
     }
 

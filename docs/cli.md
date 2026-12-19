@@ -185,7 +185,7 @@ $ esj convert --to cii --out invoice.cii.xml --output json \
   "to": "cii",
   "wrote": "a cross industry invoice",
   "out": "invoice.cii.xml",
-  "bytes": 8209,
+  "bytes": 8267,
   "values": 64,
   "complete": true,
   "dropped": 0,
@@ -205,6 +205,7 @@ the list of what it would have lost, and leaves with 8.
 | `--out <file>` | write the result to this file; without it, the invoice goes to the standard output |
 | `--to cii\|ubl` | write a cross industry invoice, or an OASIS UBL 2.1 Invoice or Credit Note |
 | `--fail-on-loss` | write nothing and leave with exit code 8 where the target syntax has no place for part of the document |
+| `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the written document ([`bindings.md`](bindings.md)) |
 | `--ubl-document invoice\|creditnote\|auto` | which UBL document to write; `auto` is the default and takes it from the invoice type code BT-3, and the run says which it wrote |
 
 ```console
@@ -984,12 +985,16 @@ one.
 | `--layout generic\|letter` | the page layout of the PDF ([`rendering.md`](rendering.md#two-layouts)); without it the template decides, and where it says nothing, or there is none, the PDF is the letter. PDF only |
 | `--template <file>` | a branded template: letterhead, logo, colours, fonts, margins, and the places it gives to terms of a model extension ([`templates.md`](templates.md)). PDF only |
 | `--no-payment-code` | leave out the EPC QR code the letter layout draws where the invoice states a credit transfer ([`letter-layout.md`](letter-layout.md#the-payment-code)). Letter layout only |
+| `--details none\|all` | whether the letter, or the text of `--text`, closes with *Further details*. `none` leaves out a closed list of terms ([the list](letter-layout.md#what-the-letter-leaves-out)) and names the ones this document carries on the error stream; `all` prints every value and every code the letter writes by name. Without it the template decides, and where it says nothing it is `none` |
+| `--mark framed\|plain\|none` | with `--embed cii`, how the first page says that the PDF carries the invoice: *EN 16931:2017 via ESJ* beside the title, in a frame, without one, or not at all ([below](#the-mark-of-a-hybrid-invoice)). Without it the template decides, and where it says nothing the mark is framed |
 | `--embed cii` | attach the invoice to the PDF as a cross industry invoice, so that one command writes the hybrid file ([`embed`](#embed)). PDF only |
+| `--no-origin-comment` | with `--embed cii`, leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
 | `--verapdf <path>` | with `--embed cii`, validate the rendering with a veraPDF of your own before writing into it ([below](#validating-the-pdfa-claim)) |
 | `--from`, `--extension` | as for every other command |
 
 ```console
 $ esj render examples/standard-invoice.esj.json --out invoice.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
 $ echo $?
 0
 ```
@@ -1038,14 +1043,53 @@ Every rendering is net and derives nothing. The same document twice gives the sa
 PDF is PDF/A-3b ([`pdf-output.md`](pdf-output.md)). **An HTML rendering is a page built from a
 document somebody else wrote.** [`rendering.md`](rendering.md) says what each one shows.
 
+### The mark of a hybrid invoice
+
+With `--embed cii` the first page carries a small mark at the right end of the title row: a page
+symbol and *EN 16931:2017 via ESJ*. It tells the reader of the page that the file holds the invoice
+as structured data, and it is a statement of the sender, not a certificate and not the result of a
+check by any body. `--mark` wins over the `"mark"` of a template, and
+[`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice) describes both looks.
+
+```console
+$ esj render examples/standard-invoice.esj.json --embed cii --mark plain --out hybrid.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
+$ echo $?
+0
+```
+
+**The mark stands only on a file `esj validate` calls `VALID`.** Before it draws the pages, the run
+writes the cross industry invoice it is about to attach and checks it as [`validate`](#validate)
+does: the XML Schema, the Schematron of the profile BT-24 names, the structural layers and the
+native rules. The attachment also has to carry all of the document, apart from the terms their
+registry keeps out of every syntax; two preceding invoices BG-3, for example, are one more than it
+holds. Where one of the two fails, the mark is left out and nothing else: the invoice is drawn,
+embedded and written as before, the exit code stays, and one line names the reason.
+
+```console
+$ esj render examples/invalid/arithmetic-mismatch.esj.json --embed cii --out hybrid.pdf
+warning: the mark of a hybrid invoice was left out, because the attached invoice is not valid: BR-48, BR-CO-16, BR-CO-25, BR-CO-26, BR-Z-02 and 1 more; esj validate over the written file says more
+info: 1 value is not on the pages: BT-24 (--details all prints it)
+$ echo $?
+0
+```
+
+**The check costs what `esj validate` costs, less the start of the process.** On an Apple M5 with the
+jar, `examples/standard-invoice.esj.json` takes 0.7 seconds and 175 MiB without it, and 1.5 seconds
+and 295 MiB with it. For an invoice of 1000 lines, it adds one to three seconds to seven. Give the
+run the heap `validate` needs ([`deployment.md`](deployment.md)). The check may use half of the time
+the run has left; one that reaches a limit costs the mark and not the rendering. `--mark none`, or a
+template that says so, checks nothing. Without `--embed` there is no mark, and `--mark` is told it
+took no effect.
+
 ### The invoice as text
 
 `--text` writes the letter without its paper, top to bottom. First come the seller, the buyer, the
 title with the number, the dates and the references. Then come the lines as a table (number, item
 with its wrapped description, quantity and unit, unit price, VAT rate, net amount), the allowances
-and charges, the totals, the payment details and the notes. Last come the further details, with
-every value no block has a place for. The facts, names and number formats are the letter's, in the
-language of `--lang`.
+and charges, the totals, the payment details, the notes and the attachments. What the letter leaves
+out, the text leaves out too, and `--details all` adds it at the end. The facts, names and number
+formats are the letter's, in the language of `--lang`.
 
 ```console
 $ esj render examples/standard-invoice.esj.json --text --lang en --width 80 --out -
@@ -1090,11 +1134,13 @@ embeds.
 | `--out <file\|->` | where the hybrid invoice goes; required |
 | `--profile <profile>` | what the container declares: `EN16931`, `BASIC`, `EXTENDED` or `XRECHNUNG`. Default: the profile BT-24 of the document names |
 | `--name <name>` | the container specification the file declares itself under, named by its attachment: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 and later) or `zugferd-invoice.xml` (ZUGFeRD 2.0). It decides the XMP namespace and `Version` with the name. Default: `factur-x.xml` |
+| `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
 | `--verapdf <path>` | validate the input PDF with a veraPDF of your own instead of believing its own declaration; a file it rejects is refused |
 | `--from`, `--extension` | as for every other command |
 
 ```console
 $ esj render examples/standard-invoice.esj.json --out pages.pdf
+info: 5 values are not on the pages: BT-24, BT-49, BT-56, BT-57, BT-58 (--details all prints them)
 $ esj embed pages.pdf examples/standard-invoice.esj.json --out invoice.pdf
 $ esj validate invoice.pdf
 ...
@@ -1126,6 +1172,7 @@ the directory and the entries that offer it under *Open with*.
 | `--lang de\|en` | language of the page, the letter, the KoSIT rendering and the report. Default: German where `LC_ALL`, `LC_MESSAGES` or `LANG` (on Windows the user's locale) says so, English otherwise |
 | `--template <file>` | the letter on a branded template, as under `render` |
 | `--no-payment-code` | the letter without the EPC QR code, as under `render` |
+| `--details none\|all` | the letter, and the text of `--text`, without or with every value it has no place for, as under `render` |
 | `--out <dir>` | write into this directory and open nothing. Default: a new directory below `esj-view` in the downloads on Linux, in the temporary directory elsewhere |
 | `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the state, the files, the message and the validation |
 | `--pack`, `--packs` | with `--report`, as for `validate` |

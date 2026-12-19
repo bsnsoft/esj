@@ -10,10 +10,11 @@ import java.util.Objects;
  *
  * <p>A template is a JSON file and the files it names beside it. What it does <b>not</b>
  * contain is a layout of its own: it may choose between the two {@link Layout}s this
- * module has, and every business term of the document reaches a page in either. A template
- * decides what the page looks like, which of the two layouts it is, which extension terms
- * get a place of their own, and the few things a business letter leaves to its sender —
- * nothing else. {@code schema/render-template.schema.json} is the shape of the file and
+ * module has. A template decides what the page looks like, which of the two layouts it is,
+ * which extension terms get a place of their own, and the few things a business letter
+ * leaves to its sender — whether it closes with every value it has no place for
+ * ({@link FurtherDetails}) is one of them — and nothing else.
+ * {@code schema/render-template.schema.json} is the shape of the file and
  * {@code docs/templates.md} is what each member does.
  *
  * <pre>{@code
@@ -96,6 +97,19 @@ public final class RenderTemplate {
      */
     public String name() {
         return model.name();
+    }
+
+    /**
+     * Returns how the template has the mark of a hybrid invoice drawn.
+     *
+     * <p>A caller that weighs a document before it lets a rendering carry the mark asks this
+     * first: where the answer is {@link InvoiceMark#OMIT} there is nothing to weigh it for.
+     *
+     * @return {@link InvoiceMark#FRAMED}, {@link InvoiceMark#PLAIN} or
+     *         {@link InvoiceMark#OMIT}; framed where the template has no {@code mark} member
+     */
+    public InvoiceMark mark() {
+        return model.mark();
     }
 
     /**

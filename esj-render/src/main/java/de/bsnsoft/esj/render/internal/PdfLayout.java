@@ -43,10 +43,11 @@ final class PdfLayout extends InvoiceLayout {
      * @param language the language of the rendering
      * @param sheet    the sheet to draw on
      * @param template the branded template, or {@code null} for the plain rendering
+     * @param mark     the mark of a hybrid invoice, or {@code null} for none
      */
     PdfLayout(SemanticDocument document, Registry registry, RenderLanguage language,
-              Sheet sheet, Template template) {
-        super(document, registry, language, sheet, template);
+              Sheet sheet, Template template, TitleMark mark) {
+        super(document, registry, language, sheet, template, mark);
     }
 
     /** Draws the whole document and writes the footers. */
@@ -94,8 +95,7 @@ final class PdfLayout extends InvoiceLayout {
         placed.add(path);
         sheet.block(labels.of("BT-1"), sheet.left(), sheet.width(),
                 sheet.fonts().regular(), 7.6f, palette.muted());
-        sheet.block(shown(path, number.get()), sheet.left(), sheet.width(),
-                sheet.fonts().bold(), TITLE_SIZE, palette.heading());
+        titleRow(shown(path, number.get()), TITLE_SIZE);
         sheet.down(3f);
         sheet.rule();
     }
