@@ -246,8 +246,8 @@ ERP ──> ESJ ────────┼── Factur-X / PDF
 ```
 
 A stored document goes back out as a cross industry invoice or as a UBL document. Of the 86
-corpus instances, the official artefacts accept 85 and 40, and 80 and 86 read back as the
-document they were written from.
+corpus instances, the official artefacts accept 85 in either syntax. 80 read back from CII and 86
+from UBL as the document they were written from.
 [`../conformance/writers/cii-roundtrip.md`](../conformance/writers/cii-roundtrip.md) and
 [`ubl-roundtrip.md`](../conformance/writers/ubl-roundtrip.md) name each difference. Incoming
 invoices run the other way: UBL or CII, import, ESJ, storage. Keep the original. `source.sha256`

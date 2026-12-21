@@ -127,15 +127,18 @@ directory. A **recipe** takes their place: this project's own file, packaged int
 pack and named in `esj-syntax/src/main/resources/de/bsnsoft/esj/syntax/bundled-recipes.json`.
 `esj packs fetch <recipe> --into <directory>` follows it on the machine that runs it.
 
-[`recipes/peppol-bis-billing-3.0.21.json`](recipes/peppol-bis-billing-3.0.21.json) and
-[`recipes/peppol-bis-billing-3.0.20.json`](recipes/peppol-bis-billing-3.0.20.json) each name:
+[`recipes/`](recipes/) holds 4 of them, for the releases 3.1.0, 3.0.22, 3.0.21 and 3.0.20. Each
+names:
 
-- the identity of the pack it makes, `peppol-bis-billing/3.0/3.0.21` and `…/3.0.20`;
+- the identity of the pack it makes, as in `peppol-bis-billing/3.0/3.0.22`;
 - the release it takes the files from: the repository, the tag where the publisher tagged the
-  release (`v3.0.20`) and the commit the tag named when the recipe was written. For a release
-  without a tag (3.0.21) it names the commit alone and the branch it was found on;
-- the base URL the files are fetched below: below the tag or, without one, below the commit,
-  never below a branch, which moves. A recipe whose base is below neither is refused;
+  release and the commit the tag named when the recipe was written. For a release without a tag
+  (3.0.21, when its recipe was written) it names the commit alone and the branch it was found on;
+- `mandatoryFrom`, the day the publisher makes the release mandatory, where it states one. ESJ
+  prints that day and decides nothing by it: no part of ESJ reads today's date to choose a pack;
+- the base URL the files are fetched below: below the commit or the tag, never below a branch,
+  which moves. A recipe whose base is below neither is refused. A new recipe takes the commit, as
+  3.1.0 and 3.0.22 do, because a publisher can move a tag;
 - each Schematron file, with its size, its SHA-256, the syntaxes and profiles its rule set
   applies to, its licence and the directory of the pack it goes into;
 - the components it copies out of a bundled pack, so that the pack is complete: the UBL 2.1 and
@@ -149,18 +152,21 @@ XSLT 2 skeleton of `esj-syntax/src/main/resources/de/bsnsoft/esj/syntax/schematr
 MIT-licensed; its `README.md` records its origin and digests. A schema that includes a file the
 recipe does not name is refused.
 
-The identifier of the pack, as in `esj packs fetch peppol-bis-billing`, names the recipe of the
-newest release in the index; a recipe's own name names its release. A recipe for a newer release
-is a new file and a new line in the index, and the older recipe stays.
+The identifier of the pack, as in `esj packs fetch peppol-bis-billing`, names one recipe, and
+`defaults` in the index says which: the release in force when the build was made, today
+`peppol-bis-billing-3.0.22`. It is stated and not derived, so a recipe for a release that is
+published and not yet mandatory joins the index without moving anybody to it. Fetching by the
+identifier names the later releases the build carries. A recipe's own name names its release. A
+recipe for a newer release is a new file and a new line in the index, and the older recipe stays.
 
 A fetched pack is a pack like any other and is read by the same code:
 
 ```text
-<directory>/peppol-bis-billing/3.0/3.0.21/
+<directory>/peppol-bis-billing/3.0/3.0.22/
   pack.json                  the manifest this module reads, written by the fetch
   NOTICE                     what the files are, where each came from, under which terms
   cen/1.3.16/                the EN 16931 Schematron the release ships, and its compiled form
-  peppol/3.0.21/             the Peppol Schematron for UBL and for CII, and its compiled form
+  peppol/3.0.22/             the Peppol Schematron for UBL and for CII, and its compiled form
   xsd/ubl-2.1/, xsd/cii-d16b/  copied from the bundled pack, with their notices
 ```
 

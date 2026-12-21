@@ -32,7 +32,8 @@ final class PeppolEvidence {
 
     /** The recipes whose packs are measured, oldest release first. */
     static final List<String> RECIPES = List.of("peppol-bis-billing-3.0.20",
-            "peppol-bis-billing-3.0.21");
+            "peppol-bis-billing-3.0.21", "peppol-bis-billing-3.0.22",
+            "peppol-bis-billing-3.1.0");
 
     /** The heading of the README under which the files of one recipe are listed. */
     private static final Pattern HEADING = Pattern.compile("^### `([a-z0-9.-]+)`$");

@@ -72,7 +72,7 @@ esj validate --extension xrechnung invoice.xml   # with the extension terms of X
 redistributed. So esj carries a recipe and builds the pack on your machine
 ([`validation.md`](validation.md#packs-made-on-this-machine)).
 ```sh
-esj packs fetch peppol-bis-billing --into esj-packs   # once, over the network: release 3.0.21, SHA-256 checked, compiled here
+esj packs fetch peppol-bis-billing --into esj-packs   # once, over the network: release 3.0.22, SHA-256 checked, compiled here
 esj validate --packs esj-packs invoice.xml  # or ESJ_PACKS=esj-packs; the pack follows BT-24
 ```
 

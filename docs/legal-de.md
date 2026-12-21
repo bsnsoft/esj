@@ -17,6 +17,19 @@ extraction byte-comparable. The parties assess whether a concrete use of ESJ mee
 requirements, and they must agree on the format first. B2G invoicing and the Peppol network are outside
 the scope of this project.
 
+## Until when an issuer may use another invoice
+
+The duty to issue an e-invoice between domestic businesses has a transition. The BMF states it in
+its [questions and answers on the e-invoice](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html),
+question 11, read 2026-12-21. "Another invoice" (*sonstige Rechnung*) is paper, or an electronic
+format such as a PDF, which needs the recipient's consent.
+
+| Until | Who may still issue another invoice |
+|---|---|
+| 31 December 2026 | every issuer |
+| 30 June 2027 | every issuer, for a supply made before 1 January 2027; the invoice is issued and transmitted by that day |
+| 31 December 2027 | an issuer with a turnover of up to 800,000 euro in the previous year; and EDI procedures that do not meet the requirements of an e-invoice |
+
 ## Checked against the BMF letter of 15 October 2026
 
 The format, the registries, the bindings and the rule packs stay as they are after the

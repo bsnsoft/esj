@@ -6,6 +6,34 @@ named here under *Format*.
 
 ## [1.2.1] — unreleased
 
+### Added
+
+- Recipes for the Peppol BIS Billing 3.0 releases 3.0.22 (hotfix of October 2026) and 3.1.0
+  (November 2026, mandatory from 2027-02-22). `esj packs fetch peppol-bis-billing-3.1.0` makes the
+  pack to test with before that day
+  ([`docs/validation.md`](docs/validation.md#packs-made-on-this-machine)). OpenPeppol's own
+  examples and unit tests of both releases give the results it states
+  ([`conformance/peppol/README.md`](conformance/peppol/README.md)).
+- A recipe can state from when its publisher makes the release mandatory. `esj packs list` and
+  `esj --list-packs` print that day, and `PackRecipe.mandatoryFrom()` returns it. ESJ never
+  compares it with today's date.
+- `PackRecipes.isDefault(recipe)` and `PackRecipes.later(recipe)`.
+- `docs/editions.md` names the days from which public buyers in the European Union receive invoices
+  of the 2026 edition, and `docs/legal-de.md` the days until which an issuer in Germany may still
+  use another invoice.
+
+### Changed
+
+- **`esj packs fetch peppol-bis-billing` fetches 3.0.22**, which was 3.0.21. The identifier no longer
+  stands for the newest release of the build but for the one in force when the build was made, and
+  the run names a later release the build carries. A pack directory that already holds 3.0.21 keeps
+  it; once 3.0.22 lies beside it, ESJ judges by 3.0.22.
+
+### Fixed
+
+- `docs/storage.md` said that the official artefacts accept 40 of the 86 corpus invoices ESJ writes
+  as UBL. They accept 85, as the measurement in `conformance/writers/` has it.
+
 ## [1.2.0] — 2026-12-19
 
 ### Added

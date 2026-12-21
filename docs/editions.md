@@ -20,6 +20,26 @@ artefacts, XRechnung 3.0.2 and Peppol BIS 3 are written for it. **2026 is a prev
 registry, typed view, rule pack and `upgrade` may change in any minor release (`@Preview` in the
 Java API). `validate`, `inspect`, `upgrade` and the report say so for a 2026 document.
 
+## When the 2026 edition applies
+
+For public buyers in the European Union a Commission decision sets the days
+([Implementing Decision (EU) 2026/2692](http://data.europa.eu/eli/dec_impl/2026/2692/oj) of
+8 December 2026, OJ L, 9.12.2026, read 2026-12-21):
+
+| From | What applies |
+|---|---|
+| 29 December 2026 | the decision is in force: it publishes the reference of EN 16931-1:2026 |
+| 1 October 2027 until 30 September 2028 | public buyers receive and process invoices of either edition (Article 2) |
+| 1 October 2028 | the decision for the 2017 edition, (EU) 2017/1870, is repealed (Article 3) |
+
+Its list of syntaxes is still CEN/TS 16931-2:2017: CII from version 16B, and the UBL invoice and
+credit note of ISO/IEC 19845:2015, each with its subsequent versions. XRechnung 4.0, the German
+CIUS of the 2026 edition, is announced for spring 2027 in its final version. XRechnung 3.0 stays in
+force at least until 31 July 2027 (<https://xeinkauf.de/xrechnung/>, read 2026-12-21).
+
+For ESJ this changes nothing yet. 2017 stays the default, and 2026 stays a preview until official
+validation artefacts for it exist.
+
 ## What each command does with a document of a non-default edition
 
 | Command | A registry of that edition is there | No registry of that edition |

@@ -382,7 +382,7 @@ and the pack itself knows no profile
 A manifest writes its own identity, so a directory can call itself the release this build carries.
 The `Profile:` line then reads `supplied with --pack`, and `syntax.pack.source` says `supplied`. A
 pack of a pack directory is named with the directory it was read from, as in
-`(pack peppol-bis-billing/3.0/3.0.21, from /home/me/esj-packs/peppol-bis-billing/3.0/3.0.21)`. Its
+`(pack peppol-bis-billing/3.0/3.0.22, from /home/me/esj-packs/peppol-bis-billing/3.0/3.0.22)`. Its
 `syntax.pack.source` says `directory`, with the directory in `syntax.pack.location`.
 
 `ESJ_PACKS` names pack directories as a path list, `:` between entries (`;` on Windows), before
@@ -390,7 +390,7 @@ those of `--packs`. Nothing is fetched at run time. The run refuses three cases 
 names what collides ([`validation.md`](validation.md#packs-made-on-this-machine)): a directory that
 does not exist, a pack there with the identity of a bundled one, or a document whose profile a pack
 there and another pack both recognize. Releases of one pack, same id and version, do not collide:
-the newest release wins (3.0.21 before 3.0.20, 3.0.10 after 3.0.9), and
+the newest release wins (3.1.0 before 3.0.22, 3.0.10 after 3.0.9), and
 `--pack <id/version/release>` takes another.
 
 `--no-syntax` leaves a component of the complete check out, so the run reaches no verdict: exit code
@@ -430,7 +430,7 @@ Where a recipe of this build brings the rules of the profile, one more line says
 
 ```text
   the rules of this profile are published under terms that allow no redistribution; esj packs
-  fetch peppol-bis-billing-3.0.21 --into <directory> makes their pack on this machine, and
+  fetch peppol-bis-billing-3.0.22 --into <directory> makes their pack on this machine, and
   --packs <directory> or ESJ_PACKS adds it
 ```
 
@@ -1373,18 +1373,22 @@ xrechnung/3.0.2/2026-10-12
   origin bundled
 ...
 Recipes, for artefacts that may be used but not redistributed (esj packs fetch <recipe> --into <directory>):
-peppol-bis-billing-3.0.21 (newest release; esj packs fetch peppol-bis-billing follows it)
-  Peppol BIS Billing 3.0 validation artefacts, as published by OpenPeppol, release 3.0.21
-  makes peppol-bis-billing/3.0/3.0.21 from https://github.com/OpenPEPPOL/peppol-bis-invoice-3 at commit 806866bd2bd91d7e9623b68f08164e8fbe9e67a0 (branch 2026-Q2-QA2); not fetched into any pack directory of this run
-peppol-bis-billing-3.0.20
-  Peppol BIS Billing 3.0 validation artefacts, as published by OpenPeppol, release 3.0.20
-  makes peppol-bis-billing/3.0/3.0.20 from https://github.com/OpenPEPPOL/peppol-bis-invoice-3 at tag v3.0.20; not fetched into any pack directory of this run
+peppol-bis-billing-3.1.0
+  Peppol BIS Billing 3.0 validation artefacts, as published by OpenPeppol, release 3.1.0
+  mandatory from 2027-02-22, as its publisher states
+  makes peppol-bis-billing/3.0/3.1.0 from https://github.com/OpenPEPPOL/peppol-bis-invoice-3 at commit 35f81dfd97a01043af84e4c546686fd6ff824877 (tag 3.1.0); not fetched into any pack directory of this run
+peppol-bis-billing-3.0.22 (esj packs fetch peppol-bis-billing follows it)
+  Peppol BIS Billing 3.0 validation artefacts, as published by OpenPeppol, release 3.0.22
+  makes peppol-bis-billing/3.0/3.0.22 from https://github.com/OpenPEPPOL/peppol-bis-invoice-3 at commit 38d693d71d28d813781323a6ca97324edcc4d239 (tag 3.0.22); not fetched into any pack directory of this run
 ...
 ```
 
 `origin` is `bundled` or the directory a pack was read from. A pack of a pack directory adds the
 note of its manifest. For every rule set compiled on this machine it adds the file it was compiled
 from and the SHA-256 of the stylesheet. The engine weighs that digest before it runs the stylesheet.
+A recipe shows the day its release becomes mandatory where the publisher states one. ESJ prints that
+day and never compares it with today's.
+
 `esj packs fetch <recipe> --into <directory>` makes the pack of a recipe this build carries, for
 artefacts whose publisher permits their use and not their redistribution
 ([`validation.md`](validation.md#packs-made-on-this-machine)). It is the one command of the tool
@@ -1392,18 +1396,19 @@ that opens a network connection, and only to the base URL of that recipe.
 
 | Option | What it does |
 |---|---|
-| `<recipe>` | the name of the recipe, as `esj packs list` prints it — `peppol-bis-billing-3.0.20` —, or the identifier of its pack, `peppol-bis-billing`, which names the newest release this build carries (3.0.21) |
+| `<recipe>` | the name of the recipe, as `esj packs list` prints it — `peppol-bis-billing-3.1.0` —, or the identifier of its pack, `peppol-bis-billing`, which names the release that was in force when this build was made (3.0.22) |
 | `--into <directory>` | the pack directory the pack is written into, as `<id>/<version>/<release>`; made where it is not there |
 | `--replace` | replace a different pack of the same identity there; only files its own manifest lists are removed, and a pack with a file it does not list is refused |
 
 ```text
 $ esj packs fetch peppol-bis-billing --into ~/esj-packs
-peppol-bis-billing/3.0/3.0.21 written to /home/me/esj-packs/peppol-bis-billing/3.0/3.0.21
-  4 files fetched from https://raw.githubusercontent.com/OpenPEPPOL/peppol-bis-invoice-3/806866bd2bd91d7e9623b68f08164e8fbe9e67a0/, each with the SHA-256 the recipe pins
+peppol-bis-billing/3.0/3.0.22 written to /home/me/esj-packs/peppol-bis-billing/3.0/3.0.22
+  4 files fetched from https://raw.githubusercontent.com/OpenPEPPOL/peppol-bis-invoice-3/38d693d71d28d813781323a6ca97324edcc4d239/, each with the SHA-256 the recipe pins
   4 Schematron files compiled to XSLT on this machine
   copied from the bundled pack xrechnung/3.0.2/2026-08-31 ubl-2.1-xsd
   copied from the bundled pack xrechnung/3.0.2/2026-08-31 cii-d16b-xsd
   Fetched from the publisher and compiled on this machine by esj packs fetch; the Peppol files carry no open-source licence and OpenPeppol AISBL permits no redistribution without its consent.
+  this build also carries a later release, fetched by its own name: peppol-bis-billing-3.1.0, mandatory from 2027-02-22
 esj validate <file> --packs /home/me/esj-packs runs it, as does ESJ_PACKS=/home/me/esj-packs
 ```
 

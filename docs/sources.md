@@ -35,6 +35,11 @@ no liability, and the official authoritative content governs. `NOTICE` carries b
 **Germany.** DIN Media lists DIN EN 16931-1 at no charge behind its registration and basket
 flow (<https://www.dinmedia.de/>). Other national bodies price it in the low hundreds of euros.
 
+**When the 2026 edition applies.** Commission Implementing Decision (EU) 2026/2692 of 8 December
+2026, OJ L, 9.12.2026, <http://data.europa.eu/eli/dec_impl/2026/2692/oj>, read 2026-12-21, publishes
+its reference and repeals Implementing Decision (EU) 2017/1870 with effect from 1 October 2028.
+[`editions.md`](editions.md#when-the-2026-edition-applies) lists the days.
+
 **EN 16931-1:2026, bought (retrieved 2026-09-20).** The 2026 edition is not free of charge. The
 project bought a single copy from a national standards body, redistributes nothing of it and
 reproduces no prose of it. `model/en16931/2026.json` and the artefacts generated from it carry
@@ -75,7 +80,8 @@ cardinalities come from table 1.1 of the syntax-binding extension document.
 - Specification and syntax bindings, free download, no registration:
   <https://xeinkauf.de/dokumente/>, <https://xeinkauf.de/xrechnung/versionen-und-bundles/>.
   In force when this project started: XRechnung 3.0.2 of 2024-06-20. The 4.0.0 pre-release of
-  2026-09-15 is a look-ahead. Retrieved 2026-09-19.
+  2026-09-15 is a look-ahead. Retrieved 2026-09-19. How long 3.0 stays in force and when 4.0 is
+  due: <https://xeinkauf.de/xrechnung/>, read 2026-12-21.
 - Licence: the CEN/DIN licence regime of EN 16931, not open source. Link, do not redistribute.
 - Semantic model schema, the machine-readable **cross-check** of the extension structure:
   <https://github.com/itplr-kosit/xrechnung-visualization>, `src/xsd/xrechnung-semantic-model.xsd`,
@@ -148,29 +154,46 @@ binds to UBL.
 - Licence: none in the open-source sense. OpenPeppol AISBL holds the copyright and forbids
   modification, redistribution, sale and repackaging without prior consent. **No Peppol
   material is included in this repository**, and none of its text informs the wording here.
-  Checked again 2026-09-30: the repository carries no licence file (GitHub API:
+  Checked again 2026-12-21: the repository carries no licence file (GitHub API:
   `license: null`), and its `README.adoc` states none. The Peppol Schematron files name only
   CEN's permission. The statement of copyright in the BIS document at
   <https://docs.peppol.eu/poacc/billing/3.0/bis/> is unchanged.
-- Validation artefacts: you fetch them, ESJ never ships them. Two recipes each name the 4
+- Validation artefacts: you fetch them, ESJ never ships them. Four recipes each name the 4
   Schematron files of `rules/sch/` of one release, with their SHA-256, and `esj packs fetch`
   downloads and compiles them on your machine ([`validation.md`](validation.md#packs-made-on-this-machine)).
+  The days a release becomes mandatory are those of its release notes:
+  <https://docs.peppol.eu/poacc/billing/3.0/release-notes/> and, for 3.1.0,
+  <https://docs.peppol.eu/poacc/billing/3.0/upcoming/release-notes/>, both read 2026-12-21.
+  - [`../packs/recipes/peppol-bis-billing-3.1.0.json`](../packs/recipes/peppol-bis-billing-3.1.0.json):
+    tag `3.1.0`, fetched below its commit `35f81dfd97a01043af84e4c546686fd6ff824877` ("BIS version
+    3.1.0: 2026 November Release", published 2026-11-23, mandatory from 2027-02-22). On 2026-12-21
+    its two UBL files were byte-identical to the ones published under
+    <https://docs.peppol.eu/poacc/billing/3.0/upcoming/files/>.
+  - [`../packs/recipes/peppol-bis-billing-3.0.22.json`](../packs/recipes/peppol-bis-billing-3.0.22.json):
+    tag `3.0.22`, fetched below its commit `38d693d71d28d813781323a6ca97324edcc4d239` ("BIS Version
+    3.0.22: 2026 October Hotfix", published 2026-10-28; the notes state no mandatory day). On
+    2026-12-21 its two UBL files were byte-identical to the ones published under
+    <https://docs.peppol.eu/poacc/billing/3.0/files/>.
   - [`../packs/recipes/peppol-bis-billing-3.0.21.json`](../packs/recipes/peppol-bis-billing-3.0.21.json):
     release 3.0.21 ("2026 May release", published 2026-05-20, mandatory from 2026-08-17
-    according to the release notes at <https://docs.peppol.eu/poacc/billing/3.0/release-notes/>,
-    read 2026-10-06). OpenPeppol did not tag it. The recipe fetches the files below commit
-    `806866bd2bd91d7e9623b68f08164e8fbe9e67a0` of the branch `2026-Q2-QA2` (2026-06-10). On
-    2026-10-06 its two UBL files were byte-identical to the ones published under
-    <https://docs.peppol.eu/poacc/billing/3.0/files/>; the CII files are published only in the
-    repository.
+    according to its release notes). OpenPeppol had not tagged it when the recipe was written. The
+    recipe fetches the files below commit `806866bd2bd91d7e9623b68f08164e8fbe9e67a0` of the branch
+    `2026-Q2-QA2` (2026-06-10). On 2026-10-06 its two UBL files were byte-identical to the ones
+    published under <https://docs.peppol.eu/poacc/billing/3.0/files/>; the CII files of every
+    release are published only in the repository. The tag `3.0.21`, made on 2026-10-28, holds a
+    later state: its Peppol UBL rules already carry the changed `PEPPOL-EN16931-P0112` of 3.0.22.
   - [`../packs/recipes/peppol-bis-billing-3.0.20.json`](../packs/recipes/peppol-bis-billing-3.0.20.json):
     tag `v3.0.20` (commit `261c458474e27d58a25be629cccac28883171c92`, "BIS version 3.0.20: 2025
-    November Release", published 2026-03-16).
-  - The two CEN files of 3.0.21 state version 1.3.16 of 2026-04-10, those of 3.0.20 version
-    1.3.15 of 2025-10-16 (its `rules/sch/README.md` still names 1.3.14.1). They are under the
-    EUPL 1.2. The recipe fetches them with the rest, because a pack is one release of one
-    publisher. The evidence fetches the examples and unit tests it runs at test time, listed
-    with their digests in [`../conformance/peppol/README.md`](../conformance/peppol/README.md).
+    November Release", mandatory from 2026-02-23; the repository released it on 2026-03-16).
+  - The two CEN files of 3.1.0 state version 1.3.17 of 2026-10-09, those of 3.0.22 and 3.0.21
+    version 1.3.16 of 2026-04-10, those of 3.0.20 version 1.3.15 of 2025-10-16 (its
+    `rules/sch/README.md` still names 1.3.14.1). OpenPeppol corrected the files of 3.1.0:
+    compared with release 1.3.17 of CEN/TC 434 on 2026-12-21, the UBL file adds `UBL-SR-59`,
+    and the CII file numbers the VAT categories `L` and `M` as the standard does and moves
+    `CII-SR-035` and `CII-SR-221` to another element. They are under the EUPL 1.2. The recipe
+    fetches them with the rest, because a pack is one release of one publisher. The evidence
+    fetches the examples and unit tests it runs at test time, listed with their digests in
+    [`../conformance/peppol/README.md`](../conformance/peppol/README.md).
 - Two facts come from it and are named where they are used: the value `NA` that document
   states at `cac:OrderReference/cbc:ID` and at `cac:CardAccount/cbc:NetworkID` where the
   invoice has nothing to put there. They are conventions of the UBL binding tables, each with
@@ -236,6 +259,10 @@ stylesheets of `esj-xr` and the artefacts under `packs/`.
   `xrechnung-viewer.css`, `xrechnung-viewer.js`, `l10n/de.xml` and `l10n/en.xml` from
   <https://github.com/itplr-kosit/xrechnung-visualization>, directory `src/xsl/`, tag
   `v2026-08-31`, retrieved 2026-09-19. Licence: Apache License, Version 2.0, beside the files.
+  The releases `v2026-10-13` and `v2026-12-03`, read 2026-12-21, fix script injection through
+  BT-122, BT-124 and the file name of BT-125. ESJ's own template rule (`xsl/esj-html.xsl`) already
+  covered all three in the HTML, and KoSIT's PDF stylesheets are not vendored, so the files stay at
+  `v2026-08-31`.
 - **FileSaver.js** `FileSaver-v2.0.5.js`, in `kosit/`: third-party material inside that
   release, copyright Eli Grey, MIT licence, <https://github.com/eligrey/FileSaver.js>. Its
   notice ships beside the file as `FileSaver-LICENSE.txt` and in `NOTICE`.
@@ -271,13 +298,15 @@ the locale data of the machine.
 `DisplayNamesTest` compares the English half against the snapshots, code for code.
 `CountryNamesTest` regenerates the country table on the runtime its header names.
 
-## Legal texts cited in the README
+## Legal texts cited in the README and in legal-de.md
 
 - § 14 UStG, in the version in force since 1 January 2025:
   <https://www.gesetze-im-internet.de/ustg_1980/__14.html>
 - BMF letter of 15 October 2025, GZ III C 2 - S 7287-a/00019/007/243, which amends section
   14.1 of the Umsatzsteuer-Anwendungserlass (UStAE), in particular paragraph 15. Published on
   <https://www.bundesfinanzministerium.de/>. Retrieved 2026-09-19.
+- BMF, questions and answers on the e-invoice, question 11, the transition for issuers:
+  <https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html>. Read 2026-12-21.
 
 ## Other referenced specifications
 
