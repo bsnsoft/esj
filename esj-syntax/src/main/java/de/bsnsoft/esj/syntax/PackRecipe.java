@@ -4,6 +4,8 @@ import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -25,11 +27,11 @@ import java.util.regex.Pattern;
  * than compiled.
  *
  * <p>A recipe names four kinds of fact: the identity of the pack it makes; the release of
- * the publisher it takes the files from, by repository, tag or commit and base URL; the
- * Schematron
- * files, each with its size, its SHA-256, the syntaxes and profiles it applies to and its
- * licence; and the components it copies out of a bundled pack — the XML Schema modules of
- * the syntaxes, whose licences permit that — so that the pack it makes is complete.
+ * the publisher it takes the files from, by repository, tag or commit and base URL, with
+ * the day its use becomes mandatory where the publisher states one; the Schematron files,
+ * each with its size, its SHA-256, the syntaxes and profiles it applies to and its licence;
+ * and the components it copies out of a bundled pack — the XML Schema modules of the
+ * syntaxes, whose licences permit that — so that the pack it makes is complete.
  *
  * <p>Instances are immutable.
  *
@@ -49,6 +51,9 @@ public final class PackRecipe {
     /** A full Git commit identifier. */
     private static final Pattern COMMIT = Pattern.compile("[0-9a-f]{40}");
 
+    /** A day as a recipe writes it. */
+    private static final Pattern DAY = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
+
     /** A path of a pack or of a publisher's repository: relative, no {@code ..}, no {@code \}. */
     private static final Pattern RELATIVE_PATH = Pattern.compile(
             "[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*");
@@ -64,8 +69,10 @@ public final class PackRecipe {
     private final String tag;
     private final String branch;
     private final String commit;
+    private final String pinned;
     private final String releaseName;
     private final String published;
+    private final String mandatoryFrom;
     private final URI base;
     private final List<String> baseProfiles;
     private final List<Copy> copies;
@@ -91,15 +98,19 @@ public final class PackRecipe {
         }
         this.releaseName = string(source, "release", where);
         this.published = string(source, "published", where);
+        this.mandatoryFrom = day(source, "mandatoryFrom", where);
         this.base = base(string(source, "base", where), where);
         // The base is what the files are fetched below, so it is what pins them: below the
-        // tag where the release has one, and below the commit itself where it has none. A
-        // branch is never a base, because a branch moves.
-        String pinned = "/" + (tag != null ? tag : commit) + "/";
-        if (!base.toString().contains(pinned)) {
-            throw new PackException(where + " fetches below " + base + ", which is not below "
-                    + (tag != null ? "the tag " + tag : "the commit " + commit)
-                    + "; a recipe without a tag fetches below the commit it names");
+        // commit, or below the tag where the release has one. A branch is never a base,
+        // because a branch moves.
+        if (base.toString().contains("/" + commit + "/")) {
+            this.pinned = commit;
+        } else if (tag != null && base.toString().contains("/" + tag + "/")) {
+            this.pinned = tag;
+        } else {
+            throw new PackException(where + " fetches below " + base + ", which is not below"
+                    + " the commit " + commit + (tag != null ? " nor below the tag " + tag
+                            : "; a recipe without a tag fetches below the commit it names"));
         }
         this.baseProfiles = strings(root, "baseProfiles", where);
         List<Copy> copied = new ArrayList<>();
@@ -337,8 +348,8 @@ public final class PackRecipe {
      * Returns the tag of the release the files are taken from, where the publisher tagged
      * the release.
      *
-     * @return the tag, or an empty optional where the release has none and the files are
-     *         fetched below the {@link #commit() commit}
+     * @return the tag, or an empty optional where the publisher had tagged none when the
+     *         recipe was written
      */
     public Optional<String> tag() {
         return Optional.ofNullable(tag);
@@ -356,10 +367,9 @@ public final class PackRecipe {
 
     /**
      * Returns the commit of the release. Where the release has a tag, it is the commit the
-     * tag named when the recipe was written: the files are fetched by the tag and weighed
-     * against their digests, and the commit is recorded so that a reader can find the same
-     * tree if the tag is ever moved. Where it has none, the files are fetched below the
-     * commit itself.
+     * tag named when the recipe was written, so that a reader finds the same tree if the tag
+     * is ever moved. The files are fetched below the commit, or below the tag, as the
+     * {@link #base() base} says, and weighed against their digests either way.
      *
      * @return the commit, forty lower case hexadecimal digits
      */
@@ -369,25 +379,28 @@ public final class PackRecipe {
 
     /**
      * Returns what the files are fetched by, in words: {@code tag v3.0.20}, or
-     * {@code commit <forty digits> (branch <name>)} for a release without a tag.
+     * {@code commit <forty digits> (tag 3.1.0)}, with the branch in place of the tag for a
+     * release that had none.
      *
      * @return the revision
      */
     public String revision() {
-        if (tag != null) {
+        if (pinned.equals(tag)) {
             return "tag " + tag;
         }
-        return "commit " + commit + (branch == null ? "" : " (branch " + branch + ")");
+        String named = tag != null ? " (tag " + tag + ")"
+                : branch != null ? " (branch " + branch + ")" : "";
+        return "commit " + commit + named;
     }
 
     /**
-     * Returns the tag, or for a release without one the commit, as a path segment of the
+     * Returns the tag or the commit the files are fetched below, as a path segment of the
      * publisher's repository.
      *
      * @return the tag or the commit
      */
     public String treeish() {
-        return tag != null ? tag : commit;
+        return pinned;
     }
 
     /**
@@ -406,6 +419,17 @@ public final class PackRecipe {
      */
     public String published() {
         return published;
+    }
+
+    /**
+     * Returns the day from which the publisher makes the use of the release mandatory, as
+     * {@code YYYY-MM-DD}, where it states one. It is a fact a reader is told; no run of this
+     * tool compares it with the date of the day.
+     *
+     * @return the date, or an empty optional where the publisher states none
+     */
+    public Optional<String> mandatoryFrom() {
+        return Optional.ofNullable(mandatoryFrom);
     }
 
     /**
@@ -579,6 +603,24 @@ public final class PackRecipe {
         }
         throw new PackException(where + " has a member " + name + " that is not a non-empty"
                 + " JSON string");
+    }
+
+    /** Returns a member that is a day of the calendar, or {@code null} where it is absent. */
+    private static String day(Map<?, ?> object, String name, String where) {
+        String day = optionalString(object, name, where);
+        if (day == null) {
+            return null;
+        }
+        try {
+            if (DAY.matcher(day).matches()) {
+                return LocalDate.parse(day).toString();
+            }
+        } catch (DateTimeException e) {
+            throw new PackException(where + " has a member " + name + " that is " + day
+                    + ", which is no day of the calendar", e);
+        }
+        throw new PackException(where + " has a member " + name + " that is " + day
+                + ", which is not a date written YYYY-MM-DD");
     }
 
     private static List<?> array(Map<?, ?> object, String name, String where) {

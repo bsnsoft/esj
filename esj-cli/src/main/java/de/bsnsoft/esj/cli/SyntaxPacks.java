@@ -107,9 +107,11 @@ final class SyntaxPacks {
         console.line("Recipes, for artefacts that may be used but not redistributed"
                 + " (esj packs fetch <recipe> --into <directory>):");
         for (PackRecipe recipe : recipes) {
-            console.line(recipe.name() + (PackRecipes.isNewest(recipe)
-                    ? " (newest release; esj packs fetch " + recipe.id() + " follows it)" : ""));
+            console.line(recipe.name() + (PackRecipes.isDefault(recipe)
+                    ? " (esj packs fetch " + recipe.id() + " follows it)" : ""));
             console.line("  " + recipe.title());
+            recipe.mandatoryFrom().ifPresent(day -> console.line("  mandatory from " + day
+                    + ", as its publisher states"));
             boolean present = catalog.packs().stream()
                     .anyMatch(pack -> pack.directory().equals(recipe.identity()));
             console.line("  makes " + recipe.identity() + " from " + recipe.repository()

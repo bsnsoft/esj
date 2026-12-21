@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.stream.Stream;
@@ -32,7 +33,13 @@ class PackRecipesTest {
 
     private static final String PEPPOL = "peppol-bis-billing-3.0.20";
 
-    private static final String PEPPOL_NEWEST = "peppol-bis-billing-3.0.21";
+    /** The release OpenPeppol had not tagged when its recipe was written. */
+    private static final String PEPPOL_UNTAGGED = "peppol-bis-billing-3.0.21";
+
+    /** The release the identifier of the pack stands for. */
+    private static final String PEPPOL_DEFAULT = "peppol-bis-billing-3.0.22";
+
+    private static final String PEPPOL_NEWEST = "peppol-bis-billing-3.1.0";
 
     private static final String PEPPOL_PROFILE =
             "urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0";
@@ -76,10 +83,10 @@ class PackRecipesTest {
 
     @Test
     void carriesThePeppolRecipeOfAReleaseWithoutATagPinnedToItsCommit() {
-        PackRecipe recipe = PackRecipes.named(PEPPOL_NEWEST);
+        PackRecipe recipe = PackRecipes.named(PEPPOL_UNTAGGED);
 
         assertEquals("peppol-bis-billing/3.0/3.0.21", recipe.identity());
-        assertTrue(recipe.tag().isEmpty(), "OpenPeppol tagged no 3.0.21");
+        assertTrue(recipe.tag().isEmpty(), "OpenPeppol had tagged no 3.0.21 then");
         assertEquals("806866bd2bd91d7e9623b68f08164e8fbe9e67a0", recipe.commit());
         assertEquals("commit 806866bd2bd91d7e9623b68f08164e8fbe9e67a0 (branch 2026-Q2-QA2)",
                 recipe.revision());
@@ -91,12 +98,59 @@ class PackRecipesTest {
     }
 
     @Test
-    void theIdentifierOfThePackNamesTheNewestRelease() {
-        assertEquals(PEPPOL_NEWEST, PackRecipes.named("peppol-bis-billing").name());
-        assertTrue(PackRecipes.isNewest(PackRecipes.named(PEPPOL_NEWEST)));
-        assertFalse(PackRecipes.isNewest(PackRecipes.named(PEPPOL)),
-                "the older release stays fetchable by its own name");
-        assertEquals(PEPPOL, PackRecipes.named(PEPPOL).name());
+    void carriesThePeppolRecipesOfTaggedReleasesPinnedToTheirCommits() {
+        PackRecipe inForce = PackRecipes.named(PEPPOL_DEFAULT);
+        assertEquals("peppol-bis-billing/3.0/3.0.22", inForce.identity());
+        assertEquals("3.0.22", inForce.tag().orElseThrow());
+        assertEquals("commit 38d693d71d28d813781323a6ca97324edcc4d239 (tag 3.0.22)",
+                inForce.revision());
+        assertEquals("38d693d71d28d813781323a6ca97324edcc4d239", inForce.treeish());
+        assertEquals(URI.create("https://raw.githubusercontent.com/OpenPEPPOL/"
+                + "peppol-bis-invoice-3/38d693d71d28d813781323a6ca97324edcc4d239/rules/sch/"
+                + "PEPPOL-EN16931-UBL.sch"), inForce.url("rules/sch/PEPPOL-EN16931-UBL.sch"));
+
+        PackRecipe newest = PackRecipes.named(PEPPOL_NEWEST);
+        assertEquals("peppol-bis-billing/3.0/3.1.0", newest.identity());
+        assertEquals("commit 35f81dfd97a01043af84e4c546686fd6ff824877 (tag 3.1.0)",
+                newest.revision());
+        assertEquals(List.of("cen/1.3.17", "cen/1.3.17", "peppol/3.1.0", "peppol/3.1.0"),
+                newest.schematron().stream().map(PackRecipe.Schematron::directory).toList());
+    }
+
+    @Test
+    void theIdentifierOfThePackNamesTheReleaseInForceAndNotTheNewest() {
+        PackRecipe inForce = PackRecipes.named("peppol-bis-billing");
+        PackRecipe newest = PackRecipes.named(PEPPOL_NEWEST);
+
+        assertEquals(PEPPOL_DEFAULT, inForce.name());
+        assertTrue(PackRecipes.isDefault(inForce));
+        assertFalse(PackRecipes.isNewest(inForce));
+        assertEquals(List.of(newest), PackRecipes.later(inForce),
+                "what a reader of the default is told about");
+        assertTrue(PackRecipes.isNewest(newest));
+        assertFalse(PackRecipes.isDefault(newest));
+        assertEquals(List.of(), PackRecipes.later(newest));
+        assertEquals(List.of(PEPPOL_UNTAGGED, PEPPOL_DEFAULT, PEPPOL_NEWEST),
+                PackRecipes.later(PackRecipes.named(PEPPOL)).stream()
+                        .map(PackRecipe::name).toList(), "the earliest release first");
+    }
+
+    @Test
+    void statesTheDayAReleaseBecomesMandatoryWhereItsPublisherDoes() {
+        assertEquals(Optional.of("2026-02-23"), PackRecipes.named(PEPPOL).mandatoryFrom());
+        assertEquals(Optional.of("2026-08-17"),
+                PackRecipes.named(PEPPOL_UNTAGGED).mandatoryFrom());
+        assertEquals(Optional.empty(), PackRecipes.named(PEPPOL_DEFAULT).mandatoryFrom(),
+                "the release notes of the hotfix state none");
+        assertEquals(Optional.of("2027-02-22"),
+                PackRecipes.named(PEPPOL_NEWEST).mandatoryFrom());
+
+        String recipe = text(PEPPOL_NEWEST);
+        for (String day : List.of("2027-02-30", "22.02.2027", "2027-02", "")) {
+            assertThrows(PackException.class, () -> PackRecipe.read(recipe.replace(
+                    "\"mandatoryFrom\": \"2027-02-22\"", "\"mandatoryFrom\": \"" + day + "\"")
+                    .getBytes(StandardCharsets.UTF_8), "day " + day), day);
+        }
     }
 
     @Test
@@ -137,7 +191,7 @@ class PackRecipesTest {
                         recipe.base().toString()), rule.file() + " stays below the base");
             }
             assertTrue(recipe.base().toString().contains("/" + recipe.treeish() + "/"),
-                    recipe + " fetches by its tag, or without one by its commit");
+                    recipe + " fetches by its commit, or by its tag");
             assertFalse(recipe.branch().isPresent() && recipe.base().toString()
                             .contains("/" + recipe.branch().orElseThrow() + "/"),
                     recipe + " never fetches by a branch");
@@ -154,14 +208,13 @@ class PackRecipesTest {
         assertFalse(recipe.bringsRulesFor(InvoiceSyntax.UBL_INVOICE, "urn:cen.eu:en16931:2017"),
                 "the EN 16931 rules alone are what a bundled pack already brings");
         assertFalse(recipe.bringsRulesFor(InvoiceSyntax.UBL_INVOICE, ExamplePacks.XRECHNUNG));
-        assertEquals(PEPPOL_NEWEST, PackRecipes.bringingRulesFor(InvoiceSyntax.UBL_INVOICE,
-                PEPPOL_PROFILE).orElseThrow().name(), "the newest release is the one named");
+        assertEquals(PEPPOL_DEFAULT, PackRecipes.bringingRulesFor(InvoiceSyntax.UBL_INVOICE,
+                PEPPOL_PROFILE).orElseThrow().name(), "the release in force is the one named");
     }
 
     @Test
     void refusesARecipeThatFetchesOverPlainHttpOrOutOfItsBase() {
-        String recipe = new String(Corpus.bytes("/" + Packs.ROOT + "/recipes/" + PEPPOL
-                + ".json"), StandardCharsets.UTF_8);
+        String recipe = text(PEPPOL);
 
         assertThrows(PackException.class, () -> PackRecipe.read(recipe.replace(
                 "\"base\": \"https://", "\"base\": \"http://")
@@ -177,8 +230,7 @@ class PackRecipesTest {
 
     @Test
     void refusesARecipeWithoutATagThatFetchesByABranch() {
-        String recipe = new String(Corpus.bytes("/" + Packs.ROOT + "/recipes/" + PEPPOL_NEWEST
-                + ".json"), StandardCharsets.UTF_8);
+        String recipe = text(PEPPOL_UNTAGGED);
         PackRecipe.read(recipe.getBytes(StandardCharsets.UTF_8), "as carried");
 
         PackException refused = assertThrows(PackException.class, () -> PackRecipe.read(
@@ -190,6 +242,27 @@ class PackRecipesTest {
                 "\"commit\": \"806866bd2bd91d7e9623b68f08164e8fbe9e67a0\"",
                 "\"commit\": \"806866bd\"").getBytes(StandardCharsets.UTF_8),
                 "short commit"));
+    }
+
+    @Test
+    void refusesARecipeThatFetchesBelowNeitherItsCommitNorItsTag() {
+        String recipe = text(PEPPOL_NEWEST);
+        String commit = "peppol-bis-invoice-3/35f81dfd97a01043af84e4c546686fd6ff824877/";
+
+        assertEquals("tag 3.1.0", PackRecipe.read(recipe.replace(commit,
+                "peppol-bis-invoice-3/3.1.0/").getBytes(StandardCharsets.UTF_8), "by tag")
+                .revision());
+        PackException refused = assertThrows(PackException.class, () -> PackRecipe.read(
+                recipe.replace(commit, "peppol-bis-invoice-3/master/")
+                        .getBytes(StandardCharsets.UTF_8), "by branch"));
+        assertTrue(refused.getMessage().contains("nor below the tag 3.1.0"),
+                refused.getMessage());
+    }
+
+    /** Returns the text of a packaged recipe. */
+    private static String text(String recipe) {
+        return new String(Corpus.bytes("/" + Packs.ROOT + "/recipes/" + recipe + ".json"),
+                StandardCharsets.UTF_8);
     }
 
     private static List<String> names(Path directory) throws IOException {

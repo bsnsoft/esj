@@ -6,7 +6,12 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.render.HtmlRenderer;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -33,6 +38,13 @@ class UntrustedContentTest {
     private static final String HARMLESS_LOCATION = "https://example.org/document.pdf";
 
     private static final String HARMLESS_FILENAME = "document.pdf";
+
+    /** One literal of a script call: anything but a quote or a line end, or an escape. */
+    private static final String LITERAL = "'((?:[^'\\\\\\r\\n]|\\\\.)*)'";
+
+    /** The whole call that offers an attachment. */
+    private static final Pattern DOWNLOAD = Pattern.compile("downloadData\\(" + LITERAL + ", "
+            + LITERAL + ", " + LITERAL + "\\)");
 
     @Test
     void markupInTheTextOfAnInvoiceStaysText() {
@@ -66,6 +78,37 @@ class UntrustedContentTest {
                 "and the reader still sees what BT-124 says");
     }
 
+    /**
+     * The same scheme in the spellings a browser reads as that scheme, or that a filter
+     * looking for one word would let through, and other schemes that carry their own content.
+     * No attribute of the page that a click follows holds any of them.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "javascript:void(document.title='esj')",
+            "JavaScript:void(0)",
+            " \tjavascript:void(0)",
+            "java\tscript:void(0)",
+            "java\nscript:void(0)",
+            "javascript://example.org/%0Avoid(0)",
+            "vbscript:MsgBox(1)",
+            "data:text/html,<i>esj</i>",
+            "file:///etc/hosts",
+            "//example.org/document.pdf",
+            "x https://example.org/document.pdf"})
+    void aLocationThatIsNoWebOrMailAddressIsNeverALink(String location) {
+        String html = new HtmlRenderer().render(
+                fixture("plain text", location, HARMLESS_FILENAME));
+
+        List<String> targets = attributes(html, "href");
+        assertEquals(List.of("#reference"), targets.stream()
+                        .filter(target -> !target.startsWith("#") || target.contains("reference"))
+                        .toList(),
+                "the attachment is the one link of the document, and it stays on the page");
+        assertTrue(Html.text(html).replaceAll("\\s+", "").contains(
+                location.replaceAll("\\s+", "")), "the reader still sees the location");
+    }
+
     /** A location of an ordinary scheme is a link, which is what the field is for. */
     @Test
     void anOrdinaryExternalDocumentLocationIsStillALink() {
@@ -93,6 +136,40 @@ class UntrustedContentTest {
                 "the apostrophe of the file name does not reach that call unescaped");
         assertTrue(html.contains("'file\\'); alert(\\'pwned\\'); //.pdf'"),
                 "it reaches it escaped, so the file name is still the file name");
+    }
+
+    /**
+     * The reference (BT-122) and the file name (BT-125) reach the script call as two of its
+     * arguments. Read the way a browser reads them, as an attribute first and as script
+     * then, the call has three string literals and nothing beside them, and the file name is
+     * the one the document states.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "Annex 1');document.title=('esj",
+            "Annex \\');document.title=('esj",
+            "Annex \\\\');document.title='esj';//",
+            "Annex 1&#39;);document.title=(&#39;esj",
+            "Annex \"1\" onmouseover=\"document.title='esj'",
+            "Annex\n1');document.title='esj';//",
+            "Annex 1\\"})
+    void aQuoteInTheReferenceOrTheFileNameStaysInsideItsLiteral(String hostile) {
+        String html = new HtmlRenderer().render(Corpus.example("standard-invoice").toBuilder()
+                .set(SemanticPath.of("/BG-24/0/BT-122"), SemanticValue.of(hostile))
+                .set(SemanticPath.of("/BG-24/0/BT-125"), attachment(hostile))
+                .build());
+
+        List<String> calls = attributes(html, "onClick").stream()
+                .filter(call -> call.contains("downloadData")).toList();
+        assertEquals(1, calls.size(), "one attachment, one call");
+        Matcher call = DOWNLOAD.matcher(calls.get(0));
+        assertTrue(call.matches(), "three string literals and nothing else: " + calls.get(0));
+        assertEquals("application/pdf", literal(call.group(2)));
+        assertEquals(hostile.replace('\n', ' '), literal(call.group(3)));
+        assertEquals(1, attributes(html, "id").stream()
+                .filter(literal(call.group(1))::equals).count(),
+                "and the first names the element that holds the attachment");
+        assertEquals(List.of(), attributes(html, "onmouseover"));
     }
 
     /**
@@ -139,10 +216,37 @@ class UntrustedContentTest {
                 .set(SemanticPath.of("/BG-24/0/BT-122"), SemanticValue.of("reference"))
                 .set(SemanticPath.of("/BG-24/0/BT-123"), SemanticValue.of("description " + text))
                 .set(SemanticPath.of("/BG-24/0/BT-124"), SemanticValue.of(location))
-                .set(SemanticPath.of("/BG-24/0/BT-125"), new SemanticValue(
-                        Base64.getEncoder().encodeToString(
-                                "attachment".getBytes(StandardCharsets.UTF_8)),
-                        null, null, "application/pdf", filename))
+                .set(SemanticPath.of("/BG-24/0/BT-125"), attachment(filename))
                 .build();
+    }
+
+    private static SemanticValue attachment(String filename) {
+        return new SemanticValue(Base64.getEncoder().encodeToString(
+                "attachment".getBytes(StandardCharsets.UTF_8)),
+                null, null, "application/pdf", filename);
+    }
+
+    /** The values of every attribute of that name, as a browser holds them. */
+    private static List<String> attributes(String html, String name) {
+        String markup = html.replaceAll("(?s)<(style|script).*?</\\1>", "");
+        Pattern attribute = Pattern.compile("([^\\s\"=]+)=\"([^\"]*)\"");
+        return Pattern.compile("<[A-Za-z](?:[^>\"]|\"[^\"]*\")*>").matcher(markup).results()
+                .flatMap(tag -> attribute.matcher(tag.group()).results())
+                .filter(found -> found.group(1).equalsIgnoreCase(name))
+                .map(found -> unescape(found.group(2))).toList();
+    }
+
+    /** The character references an HTML serializer writes into an attribute, resolved. */
+    private static String unescape(String attribute) {
+        String text = Pattern.compile("&#(\\d+);").matcher(attribute).replaceAll(found ->
+                Matcher.quoteReplacement(Character.toString(
+                        Integer.parseInt(found.group(1)))));
+        return text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"")
+                .replace("&amp;", "&");
+    }
+
+    /** What a single-quoted script literal says: a backslash stands for what follows it. */
+    private static String literal(String written) {
+        return written.replaceAll("\\\\(.)", "$1");
     }
 }

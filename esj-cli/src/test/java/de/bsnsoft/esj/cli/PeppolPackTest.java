@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -53,7 +54,9 @@ class PeppolPackTest {
     /** The examples each release publishes in {@code rules/examples/}. */
     private static final Map<String, Integer> EXAMPLES = Map.of(
             "peppol-bis-billing-3.0.20", 9,
-            "peppol-bis-billing-3.0.21", 10);
+            "peppol-bis-billing-3.0.21", 10,
+            "peppol-bis-billing-3.0.22", 10,
+            "peppol-bis-billing-3.1.0", 10);
 
     /** The heading of the README under which the files of one recipe are listed. */
     private static final Pattern HEADING = Pattern.compile("^### `([a-z0-9.-]+)`$");
@@ -67,29 +70,36 @@ class PeppolPackTest {
     /** A rule identifier as the text report prints a finding. */
     private static final Pattern FINDING = Pattern.compile("^ {4}(\\S+) \\[fatal\\]");
 
+    /** What fetching the identifier of the pack says about the release after the default. */
+    private static final String LATER = "  this build also carries a later release, fetched by"
+            + " its own name: peppol-bis-billing-3.1.0, mandatory from 2027-02-22"
+            + System.lineSeparator();
+
     @TempDir
     Path directory;
 
     @ParameterizedTest
-    @ValueSource(strings = {"peppol-bis-billing-3.0.20", "peppol-bis-billing-3.0.21"})
+    @ValueSource(strings = {"peppol-bis-billing-3.0.20", "peppol-bis-billing-3.0.21",
+            "peppol-bis-billing-3.0.22", "peppol-bis-billing-3.1.0"})
     void fetchesThePackAndJudgesOpenPeppolsExamplesAndBrokenDocuments(String recipe)
             throws Exception {
-        assumeTrue(Boolean.getBoolean(PROPERTY), "skipped: this test fetches the Peppol BIS"
-                + " Billing 3.0 artefacts and OpenPeppol's examples at test time; run the"
-                + " build with -D" + PROPERTY + "=true to include it");
+        assumeNetwork();
         PackRecipe chosen = PackRecipes.named(recipe);
         String identity = chosen.identity();
         Path packs = directory.resolve("packs");
         StringBuilder ledger = new StringBuilder();
 
-        // The newest release is fetched by the identifier of its pack, which is how the
-        // documentation fetches it; an older one by the name of its recipe.
-        String asked = PackRecipes.isNewest(chosen) ? chosen.id() : recipe;
+        // The release in force is fetched by the identifier of its pack, which is how the
+        // documentation fetches it; every other one by the name of its recipe.
+        String asked = PackRecipes.isDefault(chosen) ? chosen.id() : recipe;
         long start = System.nanoTime();
         Cli.Run fetched = Cli.run("packs", "fetch", asked, "--into", packs.toString());
         Duration fetchTime = Duration.ofNanos(System.nanoTime() - start);
         assertEquals(ExitCode.SUCCESS, fetched.exitCode(), fetched.text() + fetched.err());
         assertTrue(fetched.text().startsWith(identity + " written to "), fetched.text());
+        assertEquals(PackRecipes.isDefault(chosen), fetched.text().contains(LATER),
+                "whoever asks by the identifier is told of the release after it: "
+                        + fetched.text());
         ledger.append("esj packs fetch ").append(fetchTime.toMillis()).append(" ms\n");
 
         Cli.Run again = Cli.run("packs", "fetch", recipe, "--into", packs.toString());
@@ -190,6 +200,46 @@ class PeppolPackTest {
         Files.writeString(out.resolve("cli-" + recipe + ".txt"), ledger.toString(),
                 StandardCharsets.UTF_8);
         System.out.println(ledger);
+    }
+
+    /**
+     * Two releases side by side, over the example 3.0.22 publishes. Its GLNs have more than
+     * the thirteen digits 3.1.0 asks for, so the two releases judge it differently and the
+     * verdict shows which one ran.
+     */
+    @Test
+    void theNewestReleaseJudgesWhereTwoAreFetchedAndPackNamesTheOther() throws Exception {
+        assumeNetwork();
+        Path packs = directory.resolve("packs");
+        String inForce = "peppol-bis-billing/3.0/3.0.22";
+        String newest = "peppol-bis-billing/3.0/3.1.0";
+        Path example = write("rules/examples/base-example.xml",
+                fetch("peppol-bis-billing-3.0.22", "rules/examples/base-example.xml"));
+
+        assertEquals(ExitCode.SUCCESS, Cli.run("packs", "fetch", "peppol-bis-billing",
+                "--into", packs.toString()).exitCode());
+        Cli.Run alone = Cli.run("validate", "--packs", packs.toString(), example.toString());
+        assertEquals(ExitCode.SUCCESS, alone.exitCode(), alone.text());
+        assertTrue(alone.text().contains("(pack " + inForce + ", from "), alone.text());
+
+        assertEquals(ExitCode.SUCCESS, Cli.run("packs", "fetch", "peppol-bis-billing-3.1.0",
+                "--into", packs.toString()).exitCode());
+        Cli.Run both = Cli.run("validate", "--packs", packs.toString(), example.toString());
+        assertEquals(ExitCode.VALIDATION, both.exitCode(), both.text());
+        assertTrue(both.text().contains("(pack " + newest + ", from "), both.text());
+        assertEquals(List.of("PEPPOL-COMMON-R040"),
+                fatal(both.text()).stream().distinct().toList(), both.text());
+
+        Cli.Run named = Cli.run("validate", "--packs", packs.toString(), "--pack", inForce,
+                example.toString());
+        assertEquals(ExitCode.SUCCESS, named.exitCode(), named.text());
+        assertTrue(named.text().contains("(pack " + inForce + ", from "), named.text());
+    }
+
+    private static void assumeNetwork() {
+        assumeTrue(Boolean.getBoolean(PROPERTY), "skipped: this test fetches the Peppol BIS"
+                + " Billing 3.0 artefacts and OpenPeppol's examples at test time; run the"
+                + " build with -D" + PROPERTY + "=true to include it");
     }
 
     /** Returns the rule identifiers of the fatal findings a text report lists. */

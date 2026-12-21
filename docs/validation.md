@@ -126,13 +126,21 @@ $ esj packs fetch peppol-bis-billing --into ~/esj-packs
 $ esj validate --packs ~/esj-packs invoice.xml
 ```
 
-This build carries two recipes: `peppol-bis-billing-3.0.21`, the May 2026 release that is mandatory
-from 2026-08-17, and `peppol-bis-billing-3.0.20`. The pack identifier `peppol-bis-billing` names the
-newest release this build carries; a recipe's own name names its release. OpenPeppol tagged 3.0.20
-(`v3.0.20`) but not 3.0.21. The 3.0.21 recipe therefore fetches below the commit
-`806866bd2bd91d7e9623b68f08164e8fbe9e67a0` of the branch `2026-Q2-QA2`, never below a branch name,
-which moves. When the recipe was written, its two UBL files were byte for byte the ones OpenPeppol
-publishes under `docs.peppol.eu/poacc/billing/3.0/files/`. The CII files are only in the repository.
+This build carries four recipes:
+
+| Recipe | Release of OpenPeppol | Mandatory from |
+|---|---|---|
+| `peppol-bis-billing-3.1.0` | November 2026 release | 2027-02-22 |
+| `peppol-bis-billing-3.0.22` | hotfix of October 2026 | the release notes state no day |
+| `peppol-bis-billing-3.0.21` | May 2026 release | 2026-08-17 |
+| `peppol-bis-billing-3.0.20` | November 2025 release | 2026-02-23 |
+
+The pack identifier `peppol-bis-billing` names 3.0.22, the release that was in force when this build
+was made. A recipe's own name names its release. ESJ reads no clock: the choice is a line in the data
+of the build, and a later release of ESJ changes it. Fetching by the identifier prints that 3.1.0
+exists and from when it is mandatory; `esj packs list` prints the day of every release that has one.
+Every recipe fetches below a tag or a commit, never below a branch, which moves
+([`sources.md`](sources.md#peppol-bis-billing-30)).
 
 `esj packs fetch` downloads the four Schematron files of the release from the OpenPeppol repository
 over https. It refuses any file whose SHA-256 is not the one the recipe pins, and then writes
@@ -150,19 +158,33 @@ choice unambiguous. ESJ refuses by name a pack there with the identity of a bund
 a document whose profile two packs recognize, one of them from a pack directory, and names both;
 choose with `--pack <id>`. The one exception is the order a publisher gives. Sometimes the packs
 that recognize the profile are all releases of one pack, with the same id and version, as
-`peppol-bis-billing/3.0/3.0.20` and `peppol-bis-billing/3.0/3.0.21` fetched side by side are. Then
+`peppol-bis-billing/3.0/3.0.22` and `peppol-bis-billing/3.0/3.1.0` fetched side by side are. Then
 ESJ takes the newest release, compared part by part (3.0.9 before 3.0.10), and the report names it.
-`--pack peppol-bis-billing/3.0/3.0.20` runs the older one. A document of another profile is judged
+`--pack peppol-bis-billing/3.0/3.0.22` runs the older one. A document of another profile is judged
 as without the directory. `esj --list-packs` and `esj packs list` print the origin of every pack,
 `bundled` or the directory. For a rule set compiled on this machine they also print the file it came
 from and the SHA-256 of what came out. They list the recipes this build carries after the packs. A
 container reads a pack directory from a mount ([`install.md`](install.md#container-image)).
 
+**To test 3.1.0 before it is mandatory**, fetch it into a directory of its own and name that directory
+in the test run only:
+
+```text
+$ esj packs fetch peppol-bis-billing-3.1.0 --into ~/esj-packs-next
+$ esj validate --packs ~/esj-packs-next invoice.xml
+```
+
+**To stay on 3.0.22 until 2027-02-22**, keep 3.1.0 out of the pack directory of your production runs,
+or name the release in them: `--pack peppol-bis-billing/3.0/3.0.22`. Where both lie in the pack
+directories of one run, `ESJ_PACKS` included, 3.1.0 judges every Peppol document from the day you
+fetched it.
+
 The pack carries the rule sets the release ships. First, the EN 16931 Schematron of CEN/TC 434 in
-the version OpenPeppol took into it, as the files state: 1.3.16 of 2026-04-10 for 3.0.21, and 1.3.15
-of 2025-10-16 for 3.0.20. Then the Peppol rules for UBL and for CII, each at the level its artefact
-flags. The build configuration of the release runs the schema, the CEN rules and the Peppol rules of
-a syntax together and levels no rule, so the pack has no level table. The Peppol rules run for
+the version OpenPeppol took into it, as the files state: 1.3.17 of 2026-10-09 for 3.1.0, 1.3.16 of
+2026-04-10 for 3.0.22 and 3.0.21, and 1.3.15 of 2025-10-16 for 3.0.20. Then the Peppol rules for UBL
+and for CII, each at the level its artefact flags. The build configuration of the release runs the
+schema, the CEN rules and the Peppol rules of a syntax together and levels no rule, so the pack has
+no level table. The Peppol rules run for
 `urn:cen.eu:en16931:2017#compliant#urn:fdc:peppol.eu:2017:poacc:billing:3.0` and every identifier
 that begins with it, for Invoice and CreditNote alike. No document of another profile gets this
 pack.
@@ -591,26 +613,36 @@ revision the recipe pins and weigh it against the SHA-256 that
 [`../conformance/peppol/README.md`](../conformance/peppol/README.md) records. CI runs them in the
 JDK 21 job. Without the property they are skipped by name, and the build stays offline.
 
-| | 3.0.21 | 3.0.20 |
-|---|---|---|
-| Under test | the pack `peppol-bis-billing/3.0/3.0.21` | the pack `peppol-bis-billing/3.0/3.0.20` |
-| OpenPeppol's examples, `rules/examples/` | 10 of 10 `VALID`, exit 0 | 9 of 9 `VALID`, exit 0 |
-| OpenPeppol's unit tests, `rules/unit-UBL-PEPPOL/` and `rules/unit-CII-PEPPOL/` | 110 test sets (2 hold no test), 493 tests, 493 expectations over 62 rules | 102 test sets (2 hold no test), 354 tests, 354 expectations over 58 rules |
-| Rules whose every expectation holds | 62 of 62 | 58 of 58 |
-| Rules with an expectation that does not hold | 0 | 0 |
+| Release | OpenPeppol's examples, `rules/examples/` | OpenPeppol's unit tests, `rules/unit-UBL-PEPPOL/` and `rules/unit-CII-PEPPOL/` | Rules whose every expectation holds |
+|---|---|---|---|
+| 3.1.0 | 10 of 10 `VALID`, exit 0 | 117 test sets (2 hold no test), 530 tests, 533 expectations | 68 of 68 |
+| 3.0.22 | 10 of 10 `VALID`, exit 0 | 110 test sets (2 hold no test), 498 tests, 498 expectations | 62 of 62 |
+| 3.0.21 | 10 of 10 `VALID`, exit 0 | 110 test sets (2 hold no test), 493 tests, 493 expectations | 62 of 62 |
+| 3.0.20 | 9 of 9 `VALID`, exit 0 | 102 test sets (2 hold no test), 354 tests, 354 expectations | 58 of 58 |
 
-3.0.21 adds the warnings `PEPPOL-COMMON-R054`, `-R055`, `-R056-1`, `-R056-2` and `-R057` (Dutch
-identifiers and VAT numbers), and in UBL `DE-R-T02`. It makes `PEPPOL-COMMON-R052` and `-R053`, and
-in UBL `DK-R-003` and `DK-R-017`, fatal. It takes the EN 16931 rules in version 1.3.16, which
-withdraws `BR-CO-25` and adds `UBL-SR-56` and `CII-SR-467` to `CII-SR-494`. The table by rule set is
-in [`../conformance/peppol/README.md`](../conformance/peppol/README.md#from-3020-to-3021).
+The unit tests ask about these rules and no others.
+[What they do not reach](../conformance/peppol/README.md#what-these-tests-do-not-reach) is named
+beside them, 118 of the 120 occurrence rules of 3.1.0 among it.
+
+3.0.22 changes one rule of 3.0.21, the test of `PEPPOL-EN16931-P0112` in UBL. 3.1.0 changes more:
+
+- `PEPPOL-COMMON-R054`, `-R055`, `-R056-1`, `-R056-2` and `-R057` (Dutch identifiers and VAT
+  numbers) turn from warnings into errors, as do `DE-R-T02` in UBL and `DK-R-003` in CII;
+- 120 new errors in UBL, `PEPPOL-EN16931-R141` to `-R276`, ask for exactly one of an element the
+  schema lets a document leave out or repeat;
+- the EN 16931 rules come in version 1.3.17. Its `BR-CO-09` refuses the prefix `EL`, which the
+  Peppol rule `GR-R-003` asks of a Greek supplier. Under 3.1.0 such an invoice is `INVALID` with
+  either prefix.
+
+The tables by rule set are in
+[`../conformance/peppol/README.md`](../conformance/peppol/README.md#from-3022-to-310).
 
 A unit test is a fragment and the rules it expects to fire, or not to fire. The test runs the rule
 sets its configuration names over the fragment: the Peppol rules of the syntax, with the EN 16931
 rules where the configuration adds them. It compares rule identifier by rule identifier, with the
 flag and, where the test states one, the count.
 
-Four changes to `base-example.xml`, one at a time, each `INVALID` with exit 1 under either release:
+Four changes to `base-example.xml`, one at a time, each `INVALID` with exit 1 under every release:
 
 | Change | Rules that fire |
 |---|---|
@@ -623,7 +655,7 @@ A specification identifier (BT-24) the pack does not name is not a change the pa
 identifier is how ESJ chooses the pack, so the bundled pack judges the document, and it ends
 `INDETERMINATE`, cause `no-rules-for-profile`. So it does with `--pack` naming the Peppol pack,
 whose Peppol rule sets do not apply to it. `PEPPOL-EN16931-R004`, the rule that asks for that
-identifier, is among the 58 of the unit tests.
+identifier, is among the rules of the unit tests.
 
 Fetching and compiling the pack takes about 5 seconds with the jar and about 2 with the native
 executable; about a second of it is the download. A document then takes what a bundled pack takes:

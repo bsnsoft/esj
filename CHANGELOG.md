@@ -4,7 +4,7 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A change to the format itself is
 named here under *Format*.
 
-## [1.2.1] — unreleased
+## [1.3.0] — unreleased
 
 ### Added
 
@@ -19,6 +19,19 @@ named here under *Format*.
 - The finding category `FX-BR` (`FindingCategory.FX_BR`), for a rule of a ZUGFeRD / Factur-X profile
   that EN 16931 does not number.
 - The import note `LINE_NOT_COUNTED` (`ImportNote.Kind`), one for each line that is no invoice line.
+- Recipes for the Peppol BIS Billing 3.0 releases 3.0.22 (hotfix of October 2026) and 3.1.0
+  (November 2026, mandatory from 2027-02-22). `esj packs fetch peppol-bis-billing-3.1.0` makes the
+  pack to test with before that day
+  ([`docs/validation.md`](docs/validation.md#packs-made-on-this-machine)). OpenPeppol's own
+  examples and unit tests of both releases give the results it states
+  ([`conformance/peppol/README.md`](conformance/peppol/README.md)).
+- A recipe can state from when its publisher makes the release mandatory. `esj packs list` and
+  `esj --list-packs` print that day, and `PackRecipe.mandatoryFrom()` returns it. ESJ never
+  compares it with today's date.
+- `PackRecipes.isDefault(recipe)` and `PackRecipes.later(recipe)`.
+- `docs/editions.md` names the days from which public buyers in the European Union receive invoices
+  of the 2026 edition, and `docs/legal-de.md` the days until which an issuer in Germany may still
+  use another invoice.
 
 ### Changed
 
@@ -31,6 +44,10 @@ named here under *Format*.
   The pack `en16931-2026/0.1` shares the rule.
 - A rule set that reads another file while it runs is given files of its component and no others. A
   reference to anything else ends in the finding `ARTEFACT-STOPPED`.
+- **`esj packs fetch peppol-bis-billing` fetches 3.0.22**, which was 3.0.21. The identifier no longer
+  stands for the newest release of the build but for the one in force when the build was made, and
+  the run names a later release the build carries. A pack directory that already holds 3.0.21 keeps
+  it; once 3.0.22 lies beside it, ESJ judges by 3.0.22.
 
 ### Fixed
 
@@ -40,6 +57,8 @@ named here under *Format*.
 - The headings (`GROUP`) and remarks (`INFORMATION`) of an EXTENDED invoice were read as invoice
   lines (BG-25). Both importers leave them out and name each in a warning. The lines of every other
   profile are read as before.
+- `docs/storage.md` said that the official artefacts accept 40 of the 86 corpus invoices ESJ writes
+  as UBL. They accept 85, as the measurement in `conformance/writers/` has it.
 
 ## [1.2.0] — 2026-12-19
 

@@ -59,7 +59,8 @@ class PeppolUnitTestsTest {
      * dash where the release has no test about the rule.
      */
     private static final Pattern LEDGER_ROW = Pattern.compile(
-            "^\\| `([A-Z0-9-]+)` \\| ([^|]+?) \\| ([^|]+?) \\|$", Pattern.MULTILINE);
+            "^\\| `([A-Z0-9-]+)`((?: \\| [^|]+?){" + PeppolEvidence.RECIPES.size()
+                    + "}) \\|$", Pattern.MULTILINE);
 
     /** One cell of that table. */
     private static final Pattern CELL = Pattern.compile("(\\d+) (identical|differing)");
@@ -67,7 +68,9 @@ class PeppolUnitTestsTest {
     /** What each release's run reads and runs: test sets, empty ones, tests, expectations, rules. */
     private static final Map<String, List<Integer>> COUNTS = Map.of(
             "peppol-bis-billing-3.0.20", List.of(102, 2, 354, 354, 58),
-            "peppol-bis-billing-3.0.21", List.of(110, 2, 493, 493, 62));
+            "peppol-bis-billing-3.0.21", List.of(110, 2, 493, 493, 62),
+            "peppol-bis-billing-3.0.22", List.of(110, 2, 498, 498, 62),
+            "peppol-bis-billing-3.1.0", List.of(117, 2, 530, 533, 68));
 
     /** The rule sets each configuration of the test sets runs, by component name. */
     private static final Map<String, List<String>> CONFIGURATIONS = Map.of(
@@ -86,7 +89,8 @@ class PeppolUnitTestsTest {
     Path packs;
 
     @ParameterizedTest
-    @ValueSource(strings = {"peppol-bis-billing-3.0.20", "peppol-bis-billing-3.0.21"})
+    @ValueSource(strings = {"peppol-bis-billing-3.0.20", "peppol-bis-billing-3.0.21",
+            "peppol-bis-billing-3.0.22", "peppol-bis-billing-3.1.0"})
     void theFetchedRuleSetsFireWhatOpenPeppolsOwnTestsExpect(String recipe) throws IOException {
         PeppolEvidence.assumeNetwork();
         assertTrue(PeppolEvidence.RECIPES.contains(recipe));
@@ -185,7 +189,7 @@ class PeppolUnitTestsTest {
         Map<String, String> recorded = new TreeMap<>();
         Matcher row = LEDGER_ROW.matcher(Corpus.text("/conformance/peppol/README.md"));
         while (row.find()) {
-            String cell = row.group(2 + column).trim();
+            String cell = row.group(2).split("\\|")[1 + column].trim();
             Matcher matcher = CELL.matcher(cell);
             if (matcher.matches()) {
                 recorded.put(row.group(1), matcher.group(1) + " " + matcher.group(2));

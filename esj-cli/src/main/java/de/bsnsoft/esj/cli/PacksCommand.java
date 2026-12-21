@@ -12,6 +12,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.Mixin;
@@ -125,9 +126,10 @@ final class PacksCommand implements Callable<Integer> {
         private final Console console;
 
         @Parameters(index = "0", paramLabel = "<recipe>",
-                description = "The name of the recipe, for example peppol-bis-billing-3.0.21, or"
+                description = "The name of the recipe, for example peppol-bis-billing-3.0.22, or"
                         + " the identifier of its pack, for example peppol-bis-billing, which"
-                        + " names the recipe of the newest release this build carries.")
+                        + " names the recipe of the release that was in force when this build"
+                        + " was made.")
         private String recipe;
 
         @Option(order = 10, names = "--into", paramLabel = "<directory>", required = true,
@@ -177,6 +179,14 @@ final class PacksCommand implements Callable<Integer> {
                 console.line("  copied from the bundled pack " + copied);
             }
             console.line("  " + result.pack().note().orElse(chosen.note()));
+            List<PackRecipe> later = PackRecipes.later(chosen);
+            if (recipe.equals(chosen.id()) && !later.isEmpty()) {
+                console.line("  this build also carries a later release, fetched by its own"
+                        + " name: " + later.stream()
+                                .map(next -> next.name() + next.mandatoryFrom()
+                                        .map(day -> ", mandatory from " + day).orElse(""))
+                                .collect(Collectors.joining("; ")));
+            }
             console.line("esj validate <file> --packs " + directory.toAbsolutePath().normalize()
                     + " runs it, as does " + PackChoice.ENVIRONMENT + "="
                     + directory.toAbsolutePath().normalize());

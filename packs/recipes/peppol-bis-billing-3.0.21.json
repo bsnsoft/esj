@@ -16,6 +16,7 @@
     "commit": "806866bd2bd91d7e9623b68f08164e8fbe9e67a0",
     "release": "BIS version 3.0.21: 2026 May Release, mandatory from 2026-08-17",
     "published": "2026-05-20",
+    "mandatoryFrom": "2026-08-17",
     "base": "https://raw.githubusercontent.com/OpenPEPPOL/peppol-bis-invoice-3/806866bd2bd91d7e9623b68f08164e8fbe9e67a0/"
   },
   "baseProfiles": [
