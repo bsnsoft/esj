@@ -41,8 +41,8 @@ unmodified, executable by a machine, under its own licence.
 [`../packs/SOURCES.md`](../packs/SOURCES.md) records for every file where it was published, its
 licence, its SHA-256 and the date.
 
-This build carries two releases of one pack, `xrechnung/3.0.2/2026-10-12` and
-`xrechnung/3.0.2/2026-08-31`, each of four components:
+This build carries two packs. The one for EN 16931 and XRechnung is here in two releases,
+`xrechnung/3.0.2/2026-10-12` and `xrechnung/3.0.2/2026-08-31`, each of four components:
 
 | Component | What it is | Licence |
 |---|---|---|
@@ -55,11 +55,24 @@ Each release also carries eight level tables with 56 rules in all. They say what
 artefacts means for a document of the XRechnung profiles (**Two publishers, two levels** below).
 `esj --list-packs` prints all of it for a build.
 
-ESJ judges a document by the newer release. CEN/TC 434 published release 1.3.17 of its validation
-artefacts on 2026-10-12, in effect from the end of 2026-11-15. No release of the XRechnung validator
-configuration carries it yet. The pack `xrechnung/3.0.2/2026-10-12` is therefore release 1.3.17
-together with the XRechnung Schematron, the schema modules and the level tables of the configuration
-of 2026-08-31. `--pack xrechnung/3.0.2/2026-08-31` judges by the previous release, CEN 1.3.16.
+The other one, `factur-x/1.10/2026-12-08`, is for two profiles of ZUGFeRD 2.6 / Factur-X 1.10 whose
+rules are not those of EN 16931 ([below](#zugferd-and-factur-x)):
+
+| Component | What it is | Licence |
+|---|---|---|
+| `basic-cii-xsd`, `extended-cii-xsd` | the schema modules of each profile, the publisher's selection of CII D25A | Apache-2.0 |
+| `basic-cii-schematron`, `extended-cii-schematron` | the Schematron of each profile, compiled to XSLT, with the code list file it reads | Apache-2.0 |
+
+BT-24 chooses the pack. Where several bundled packs match the identifier, one that names it in full
+comes before one that matches it with a pattern (`urn:cen.eu:en16931:2017*`). `--pack <id>` sets the
+choice aside.
+
+ESJ judges a document by the newer release of the XRechnung pack. CEN/TC 434 published release
+1.3.17 of its validation artefacts on 2026-10-12, in effect from the end of 2026-11-15. No release
+of the XRechnung validator configuration carries it yet. The pack `xrechnung/3.0.2/2026-10-12` is
+therefore release 1.3.17 together with the XRechnung Schematron, the schema modules and the level
+tables of the configuration of 2026-08-31. `--pack xrechnung/3.0.2/2026-08-31` judges by the
+previous release, CEN 1.3.16.
 
 **A release is identity.** Profile, profile version and the release date of the artefact bundle name
 a pack, and every report shows all three. A bugfix release adds, removes or re-levels rules, so a
@@ -75,6 +88,30 @@ A manifest writes its own identity, so ESJ prints the origin beside the name. `-
 carries `syntax.pack.source` (`bundled`, `supplied` or `directory`) and `syntax.pack.location`, the
 directory ESJ read the files from. A new release needs a directory, a manifest, the provenance rows
 and a line in the index, and no code: [`../packs/README.md`](../packs/README.md#adding-a-release).
+
+### ZUGFeRD and Factur-X
+
+| Profile | BT-24 | What judges it |
+|---|---|---|
+| EN 16931 (COMFORT) | `urn:cen.eu:en16931:2017` | the schema and the EN 16931 Schematron |
+| XRECHNUNG | the identifier of XRechnung | the same, and the XRechnung Schematron |
+| BASIC | `urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic`, or `…#urn:zugferd.de:2p0:basic` | the schema and Schematron of the profile, in place of those of EN 16931 |
+| EXTENDED | `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended`, or `…#urn:zugferd.de:2p0:extended` | the schema and Schematron of the profile, in place of those of EN 16931 |
+| MINIMUM, BASIC WL | their own | nothing: neither is an EN 16931 invoice ([`pdf-input.md`](pdf-input.md)) |
+
+The second identifier of BASIC and of EXTENDED is the one of ZUGFeRD 2.0. The code lists of the two
+profiles still admit it, so ESJ treats an invoice that names it like one that names the first.
+
+EXTENDED relaxes rules of EN 16931. It admits a negative net price, for example, and a difference of
+0.01 per line in a sum. An invoice may therefore be valid under EXTENDED and break rules of the
+standard. The native rule pack goes on listing those: a rule the Schematron of the profile does not
+carry is reported at the level information and decides nothing.
+
+**An ESJ document holds the core model, not all of EXTENDED.** The Schematron reads every element in
+the XML. Terms beyond EN 16931 (`BT-X-…`) are not in the ESJ document, and neither is the hierarchy
+of the lines. A line with the status `GROUP` (a heading) or `INFORMATION` (a remark) is no invoice
+line, so the import leaves it out and names it in a warning. Validate the XML or the PDF you
+received, not the ESJ document made from it, when you need the verdict on an EXTENDED invoice.
 
 ### Packs made on this machine
 
@@ -228,7 +265,7 @@ about invoices known to be good.
 ## What the import reports
 
 The layers and the native rule pack can only decide what the import carried, so the import reports
-what it did *not* carry. Three rules govern it.
+what it did *not* carry. Four rules govern it.
 
 **Nothing is dropped in silence.** Where the model has a place for what arrived, ESJ keeps the
 value. An identifier the binding does not select by its scheme reaches the document without one. The
@@ -245,6 +282,10 @@ element that states no such value. Both readers then write one `UNPLACEABLE` not
 naming it and the terms that are absent as a result.
 [`../conformance/rules/not-applicable.md`](../conformance/rules/not-applicable.md) records which
 rules that costs.
+
+**A line that is no invoice line is left out and named.** Only the profile EXTENDED of ZUGFeRD /
+Factur-X has such lines ([above](#zugferd-and-factur-x)). Each is one `LINE_NOT_COUNTED` note with
+its identifier (BT-126) and its status.
 
 **A notation the semantic document cannot carry is reported.** The canonical decimal form writes no
 trailing zeros, so `319.860` is `319.86` in the document, and the importer warns at that path.
@@ -271,6 +312,7 @@ category, derived from the identifier the artefact reported:
 | `UBL-BINDING`, `CII-BINDING` | how EN 16931 is bound to that syntax: which element carries a term, which one may not appear |
 | `XR-BR` | a rule of the XRechnung core invoice usage specification |
 | `XR-EXT` | a rule of the XRechnung extension |
+| `FX-BR` | a rule of a ZUGFeRD / Factur-X profile that EN 16931 does not number |
 | `OTHER` | an identifier of no family this table names; the identifier travels with the finding unchanged |
 
 A build enumerates the identifiers of the vendored artefacts and asks the table about every one. A
@@ -320,6 +362,13 @@ own. `--rules none` makes it `skipped-by-caller`, with the verdict `INDETERMINAT
 does for an XML input. A fatal native finding is `INVALID` for either input. For an ESJ input, a
 declared CIUS that the native rules do not cover stays a gap until a pack covers it.
 
+**The layers do not overrule the official check of an XML input.** Where every row of the official
+check ran and none found anything fatal, an L2 or L3 error stays listed and decides nothing. It says
+what the ESJ document of this invoice lacks. The report prints it as a note, `[info, error in an ESJ
+document]`. The case is rare. In CII an invoice may state a remittance information (BT-83) without a
+payment means; the core model has both in one group whose code (BT-81) is mandatory. For an ESJ
+input, and for XML whose official check did not run completely, the layers decide as before.
+
 **The official artefacts reach an ESJ input through a binding table.** No artefact reads a document
 that was never XML. `esj validate` therefore writes it out, as a cross industry invoice or, with
 `--via ubl`, as a UBL document, and runs the artefacts of its profile over the result. Nothing goes
@@ -344,7 +393,7 @@ The verdict is one word over both engines, and there are three of them:
 | Verdict | When | Exit |
 |---|---|---|
 | `VALID` | the complete check for this input ran and nothing fatal was found | 0 |
-| `INVALID` | a fatal finding in anything that ran, whatever the coverage | 1 |
+| `INVALID` | a fatal finding in anything that ran and decides, whatever the coverage | 1 |
 | `INDETERMINATE` | nothing fatal was found and a component of the complete check did not run or did not complete | 9 |
 
 **The verdict is technical conformance** with EN 16931 and the official artefacts. A fatal
@@ -475,6 +524,10 @@ counts. The text report writes `info, fatal by the standard, levelled by the pro
 and the JSON report carries both as `severity` and `flag`. A fatal one left after levelling is the
 `invoice.reason` `rule-finding` ([`cli.md`](cli.md#the-json-report)).
 
+The Factur-X pack has one table per profile, derived and not chosen: every rule of the native pack
+that the Schematron of the profile does not assert is `information`. That is 71 rules for EXTENDED
+and 24 for BASIC. A test of `esj-cli` computes both lists from the artefacts.
+
 The levels are a fact of the profile, not of the syntax. This holds for XML, for the XML inside a
 PDF and for an ESJ document that names a profile. Where no syntax chooses a table, only what every
 table of that profile agrees on applies. ESJ does not level a document that names no profile, or one
@@ -587,7 +640,7 @@ identifier against identifier, and
 |---|---|
 | Under test | the pack `en16931/1.3.17` of this repository, over the document after import |
 | Oracle | the EN 16931 Schematron of release 1.3.17, run in process by the syntax engine on the same bytes |
-| Input | the 86 instances of the conformance corpus and 455 mutations of them |
+| Input | the 86 instances of the conformance corpus and 457 mutations of them |
 | Compared | the identifiers of category `EN-BR`, `EN-DEC` and `EN-CL` that each engine reports |
 
 Both engines are on the class path, so the comparison runs in the ordinary build. Nothing is
@@ -595,16 +648,16 @@ downloaded or installed, and these mutations too live as data.
 
 | Of the 217 rules of the pack | |
 |---|---|
-| Both engines report the same identifiers on every shape measured | 137 |
-| They agree on one shape of the defect and not on another, each named | 53 |
+| Both engines report the same identifiers on every shape measured | 136 |
+| They agree on one shape of the defect and not on another, each named | 54 |
 | They differ, each difference explained | 25 |
 | The oracle cannot be asked at all | 2 |
 | **Open — a difference nobody has accounted for** | **0** |
 
-| Of the 455 mutations | |
+| Of the 457 mutations | |
 |---|---|
 | Aimed at a rule, both engines reporting the same set | 326 |
-| Aimed at a rule, the two sets differing | 112 |
+| Aimed at a rule, the two sets differing | 114 |
 | Near misses, both engines silent as they should be | 17 |
 
 | Of the 86 corpus instances | |
@@ -614,8 +667,8 @@ downloaded or installed, and these mutations too live as data.
 | Either engine reporting something the other does not | 0 |
 
 Agreement on one shape of a defect is not agreement on the rule. A rule with an agreeing mutation
-and a differing one therefore counts as neither, and the ledger names the differing shape. The 80
-differences come down to 12 causes. Every one is a property of the two engines, not of an invoice:
+and a differing one therefore counts as neither, and the ledger names the differing shape. The 81
+differences come down to 13 causes. Every one is a property of the two engines, not of an invoice:
 
 - an operand the rule needs was removed, and the artefacts decide an arithmetic rule against a node
   that is not there; a trailing zero the canonical decimal form does not carry, which the decimal
@@ -624,6 +677,9 @@ differences come down to 12 causes. Every one is a property of the two engines, 
   defect differently; a rule the release does not carry; an artefact expression that cannot fire;
 - nine rules where the two artefacts ask for a different closeness of the same two figures; the pack
   faults from the wider reading on and warns inside the zone only one artefact grants;
+- the remittance information (BT-83) and the mandate reference (BT-89), which UBL writes inside the
+  payment means and CII beside them: where nothing but one of them is stated, the pack warns with
+  `BR-49`, because only the UBL artefact then asks for a payment means type code;
 - and 3 that release 1.3.17 brought: the CII artefact numbers the categories `L` and `M` the other
   way round and asks for a rate above zero in `L`; both artefacts dropped the prefix `EL` from
   `BR-CO-09`; and the UBL artefact reports `BR-CO-09` on a tax scheme that states no identifier,
@@ -633,7 +689,7 @@ The pack follows the standard in all 3, and the ledger has each with its mutatio
 changes a verdict: a valid invoice with a Greek VAT identifier is invalid against release 1.3.17.
 The third adds a finding to a document that `UBL-SR-53` already reports in both releases.
 
-**What the ledger licenses this project to say** is exactly the figures above, each of the 80
+**What the ledger licenses this project to say** is exactly the figures above, each of the 81
 differences named with its reason. Do not quote the first figure alone: a rule counted as agreeing
 was measured on the shapes the mutation set carries and on no others.
 

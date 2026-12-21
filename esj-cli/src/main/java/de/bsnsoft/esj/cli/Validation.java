@@ -45,6 +45,12 @@ import java.util.Optional;
  * file. So L3 runs only where L2 found no error, and is reported as not checked
  * otherwise. A caller who wants the model layer alone asks for {@code --level l2}.
  *
+ * <p>For an invoice that arrived as XML the model layers do not have the last word. What
+ * decides whether such an invoice is valid is the official check of its profile, and a
+ * profile may allow what the core model requires: where that check ran completely and found
+ * nothing fatal, an error of a model layer says what the ESJ document lacks and is no
+ * defect of the invoice ({@link Report#acceptedByItsProfile()}).
+ *
  * <p>These three are one half of {@code esj validate}. The other half is the syntax
  * engine, which runs the official artefacts of the document's profile over the XML the
  * document arrived as; a {@link SyntaxCheck} carries what it found, or the reason it had
@@ -264,7 +270,9 @@ final class Validation {
             // second heading.
             boolean edition = l2.notEvaluatedCause()
                     .filter(cause -> cause == Coverage.Cause.EDITION_UNKNOWN).isPresent();
-            if (level == ValidationLayer.L3 && l2.ok() && !edition) {
+            boolean countable = l2.ok()
+                    || accepted(loaded.syntax(), syntax) && readableByARule(l2);
+            if (level == ValidationLayer.L3 && countable && !edition) {
                 l3 = Layer.checked(StructuralValidator.validate(document.get(), registries,
                         EnumSet.of(ValidationLayer.L3)));
             }
@@ -311,6 +319,16 @@ final class Validation {
                 loaded.report().notes(ImportNote.Level.WARNING),
                 loaded.report().notes(ImportNote.Level.INFORMATION),
                 loaded.syntaxFindings(), loaded.container(), profile, pdfa);
+    }
+
+    /**
+     * Tells whether the official check of an XML input ran completely and accepted it: the
+     * schema and every rule set its profile asks for ran, and none of them found anything
+     * fatal.
+     */
+    private static boolean accepted(InputSyntax input, SyntaxCheck syntax) {
+        return input.isXml() && syntax.checked() && !syntax.failed()
+                && !syntax.profileRulesMissing();
     }
 
     /**
@@ -849,8 +867,29 @@ final class Validation {
                     || pdfaValidation.map(result -> !result.compliant()).orElse(Boolean.FALSE);
         }
 
-        /** Returns every error finding of every layer, in layer order. */
+        /**
+         * Tells whether this input is XML that the complete official check of its profile
+         * accepted.
+         *
+         * <p>The errors of the model layers are then listed and do not decide. The
+         * artefacts of a profile are what makes an XML invoice of it acceptable, and they
+         * may allow what the registry of the core model declares mandatory: a payment
+         * reference without payment means, or a line without a price in the EXTENDED
+         * profile. The layers go on saying what the ESJ document of such an invoice lacks,
+         * and an ESJ input is judged by them as the specification has it.
+         */
+        boolean acceptedByItsProfile() {
+            return accepted(syntax, syntaxCheck);
+        }
+
+        /**
+         * Returns the errors of the layers that make this document invalid, in layer order.
+         * It is empty where {@link #acceptedByItsProfile()} holds, whatever the layers list.
+         */
         List<Finding> errors() {
+            if (acceptedByItsProfile()) {
+                return List.of();
+            }
             List<Finding> errors = new ArrayList<>(l1.errors());
             errors.addAll(l2.errors());
             errors.addAll(l3.errors());

@@ -124,8 +124,9 @@ public final class Packs {
      * Chooses the components of a bundled pack that apply to a document.
      *
      * <p>Where several packs are bundled, the one that recognizes the profile of the
-     * document is taken; where none does, the newest release is, and its selection then
-     * carries the note that says so.
+     * document is taken, one that names the profile in full before one that matches it with
+     * a pattern; where none does, the newest release that applies anything to the document
+     * is, and its selection then carries the note that says so.
      *
      * @param syntax          the syntax of the document
      * @param customizationId the customization identifier the document names in BT-24,

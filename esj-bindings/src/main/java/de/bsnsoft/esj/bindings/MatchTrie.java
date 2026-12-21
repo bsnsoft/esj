@@ -38,6 +38,15 @@ final class MatchTrie {
 
     private static final Map<InvoiceSyntax, MatchTrie> COMPILED = new HashMap<>();
 
+    /**
+     * Where a CII line writes the status that the profile EXTENDED of ZUGFeRD / Factur-X
+     * tells a line that is invoiced from a heading and a remark by. It is no business term,
+     * so no binding table names it; see {@link de.bsnsoft.esj.internal.ExtendedLines}.
+     */
+    private static final List<String> LINE_STATUS = List.of("rsm:CrossIndustryInvoice",
+            "rsm:SupplyChainTradeTransaction", "ram:IncludedSupplyChainTradeLineItem",
+            "ram:AssociatedDocumentLineDocument", "ram:LineStatusReasonCode");
+
     private final InvoiceSyntax syntax;
     private final Node root;
     private final List<String> bufferedPaths;
@@ -75,6 +84,9 @@ final class MatchTrie {
             for (BindingTable.Path path : entry.paths()) {
                 add(root, entry, path);
             }
+        }
+        if (table.syntax() == InvoiceSyntax.CII) {
+            lineStatus(root, table);
         }
         Map<String, String> prefixes = new LinkedHashMap<>();
         for (Map.Entry<String, String> namespace : table.namespaces().entrySet()) {
@@ -114,9 +126,9 @@ final class MatchTrie {
         String prefix = colon < 0 ? "" : prefixed.substring(0, colon);
         String namespace = table.namespaces().get(prefix);
         if (namespace == null) {
-            throw BindingFormatException.ofTable("a convention of the binding table of "
-                    + table.syntax() + " names the element " + prefixed + ", whose prefix"
-                    + " the table does not declare");
+            throw BindingFormatException.ofTable("the element " + prefixed + ", which this"
+                    + " reader looks for beside the terms of the binding table of "
+                    + table.syntax() + ", has a prefix the table does not declare");
         }
         return new Name(namespace, prefixed.substring(colon + 1));
     }
@@ -165,6 +177,17 @@ final class MatchTrie {
                 entry.paths().size() > 1));
     }
 
+    /** Adds the node of the line status, whose content the reader asks for by name. */
+    private static void lineStatus(Node root, BindingTable table) {
+        Node node = root;
+        for (String step : LINE_STATUS) {
+            Name name = expanded(step, table);
+            node = node.child(new BindingTable.Step(name.namespace(), name.localName(),
+                    List.of(), false));
+        }
+        node.lineStatus = true;
+    }
+
     /**
      * Works out, once the whole table is in the tree, which nodes have to be held in
      * memory and which terms are carried inside the value of another term.
@@ -181,7 +204,7 @@ final class MatchTrie {
         node.groups = List.copyOf(node.groups);
         node.needsAttributes = !node.attributeTargets.isEmpty()
                 || node.valueTargets.stream().anyMatch(ValueTarget::hasAttributeComponent);
-        node.needsText = !node.valueTargets.isEmpty();
+        node.needsText = !node.valueTargets.isEmpty() || node.lineStatus;
         for (Predicate predicate : node.predicates) {
             if (predicate.needsWholeElement()) {
                 node.buffered = true;
@@ -371,6 +394,7 @@ final class MatchTrie {
         private boolean buffered;
         private boolean needsAttributes;
         private boolean needsText;
+        private boolean lineStatus;
 
         private Node(Name name, List<Predicate> predicates) {
             this.name = name;
@@ -460,6 +484,11 @@ final class MatchTrie {
         /** Tells whether the reader needs the character content of this element. */
         boolean needsText() {
             return needsText;
+        }
+
+        /** Tells whether the content of this element is the status of a CII line. */
+        boolean isLineStatus() {
+            return lineStatus;
         }
 
         /** Returns the terms whose value is the content of this element. */

@@ -47,7 +47,9 @@ import java.util.Optional;
  * over the form the document arrived in; a second engine over the imported document adds
  * evidence rather than coverage, and a run whose artefacts all applied is complete without
  * it. A fatal finding of the native engine is {@code INVALID} for either kind of input —
- * coverage decides what {@code VALID} needs, never what a defect counts for.
+ * coverage decides what {@code VALID} needs, never what a defect counts for. What an error of
+ * a model layer counts for over an XML input is {@link Validation}'s to say: where the
+ * official artefacts all ran and accepted the document, it is listed and decides nothing.
  *
  * @param rows the required components of the complete check for this input, in report
  *             order, each either satisfied or carrying the reason it was not

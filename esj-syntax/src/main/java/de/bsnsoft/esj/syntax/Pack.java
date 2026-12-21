@@ -266,6 +266,11 @@ public final class Pack {
      * unused asked to be judged by rules this pack does not carry, and
      * {@link PackSelection#profileRulesMissing()} says so.
      *
+     * <p>A pack may hold the complete rule sets of several profiles beside one another, as
+     * the Factur-X pack does. Where a rule set that applies names the profile of the
+     * document in full, the rule sets of the pack for other profiles are none this document
+     * asked for: they are listed as skipped, and they are neither a note nor a gap.
+     *
      * <p>The level table of the selection is the first one of the manifest that names
      * the syntax and matches the profile, and there is none where no table does.
      *
@@ -299,6 +304,12 @@ public final class Pack {
                 continue;
             }
             applied.add(component);
+        }
+        if (applied.stream().anyMatch(component ->
+                component.role() == ComponentRole.SCHEMATRON_XSLT
+                        && component.namesProfile(customizationId))) {
+            profileSkipped = false;
+            profileRulesSkipped = false;
         }
         return new PackSelection(this, syntax, customizationId, applied, skipped,
                 levels.stream().filter(table -> table.appliesTo(token, customizationId))
@@ -405,6 +416,10 @@ public final class Pack {
                                                 List<PackComponent> applied) {
         if (!profileSkipped) {
             return Optional.empty();
+        }
+        if (applied.isEmpty()) {
+            return Optional.of("nothing in this pack is written for this profile: neither a"
+                    + " schema nor a rule set ran");
         }
         boolean schematronApplied = applied.stream()
                 .anyMatch(component -> component.role() == ComponentRole.SCHEMATRON_XSLT);

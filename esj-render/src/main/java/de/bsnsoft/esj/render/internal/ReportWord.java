@@ -139,6 +139,12 @@ enum ReportWord {
     LEVELLED("%1$s by the standard, levelled by the profile %2$s",
             "%1$s nach der Norm, vom Profil %2$s eingestuft"),
 
+    /**
+     * What the line of a structural finding says where the official check accepted the XML
+     * and the finding therefore decides nothing about the invoice.
+     */
+    IN_AN_ESJ_DOCUMENT("%1$s in an ESJ document", "%1$s in einem ESJ-Dokument"),
+
     /** The heading over the findings. */
     FINDINGS("Findings", "Befunde"),
 

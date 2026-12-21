@@ -87,6 +87,11 @@ final class Categories {
         table.put("BR-TMP-", FindingCategory.XR_BR);
         table.put("PEPPOL-EN16931-", FindingCategory.XR_BR);
         table.put("BR-DEX-", FindingCategory.XR_EXT);
+        // The Factur-X artefacts: the rules made from the schema and the code lists of a
+        // profile, and the business rules of EXTENDED. The rules of EN 16931 a profile
+        // keeps have their own identifiers and are in the families above.
+        table.put("FX-SCH-", FindingCategory.FX_BR);
+        table.put("BR-FXEXT-", FindingCategory.FX_BR);
         return table;
     }
 }

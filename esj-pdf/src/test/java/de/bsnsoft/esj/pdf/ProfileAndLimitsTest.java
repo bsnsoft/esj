@@ -43,6 +43,12 @@ class ProfileAndLimitsTest {
         assertEquals(Optional.of(FacturXProfile.EXTENDED),
                 FacturXProfile.ofSpecificationIdentifier(
                         "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended"));
+        assertEquals(Optional.of(FacturXProfile.BASIC),
+                FacturXProfile.ofSpecificationIdentifier(
+                        "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"));
+        assertEquals(Optional.of(FacturXProfile.EXTENDED),
+                FacturXProfile.ofSpecificationIdentifier(
+                        "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"));
         assertEquals(Optional.of(FacturXProfile.XRECHNUNG),
                 FacturXProfile.ofSpecificationIdentifier(
                         "urn:cen.eu:en16931:2017#compliant#urn:xoev-de:kosit:standard"

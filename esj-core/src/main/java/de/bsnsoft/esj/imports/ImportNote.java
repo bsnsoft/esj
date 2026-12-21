@@ -16,7 +16,8 @@ import java.util.Objects;
  *                 otherwise the chain of identifiers or element names from the root
  *                 of the source down to the place concerned, separated by {@code /}
  * @param message  a description in English, which does not reproduce the content of the
- *                 document beyond what a term identifier gives away
+ *                 document beyond what a term identifier gives away, and beyond the
+ *                 identifier of a line that was left out
  */
 public record ImportNote(ImportNote.Kind kind,
                          ImportNote.Level level,
@@ -167,7 +168,18 @@ public record ImportNote(ImportNote.Kind kind,
          * handed over, not over the recoded ones, so the note is also what tells a caller
          * that the two differ.
          */
-        ENCODING_REPAIRED
+        ENCODING_REPAIRED,
+
+        /**
+         * A line of a ZUGFeRD / Factur-X document of the profile EXTENDED carried a status
+         * that profile does not count among the invoice lines, so it was left out.
+         *
+         * <p>The profile writes headings ({@code GROUP}) and remarks ({@code INFORMATION})
+         * into the same list as the lines that are invoiced. EN 16931 knows invoice lines
+         * only, and the amount of a heading repeats the amounts below it. The note names the
+         * line identifier (BT-126) and the status, one note per line.
+         */
+        LINE_NOT_COUNTED
     }
 
     /**
@@ -179,7 +191,8 @@ public record ImportNote(ImportNote.Kind kind,
      *                 otherwise the chain of identifiers or element names from the root
      *                 of the source down to the place concerned, separated by {@code /}
      * @param message  a description in English, which does not reproduce the content of the
-     *                 document beyond what a term identifier gives away
+     *                 document beyond what a term identifier gives away, and beyond the
+     *                 identifier of a line that was left out
      * @throws NullPointerException if a member is {@code null}
      */
     public ImportNote {

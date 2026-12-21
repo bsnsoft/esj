@@ -38,6 +38,12 @@ import java.util.stream.Stream;
  * the newest release is taken, its release compared part by part (3.0.9 before 3.0.10), as among
  * bundled packs, and the report names it.
  *
+ * <p>Among the bundled packs a pack that names the profile in full is taken before one that
+ * matches it with a pattern: the Factur-X pack names the identifier of the EXTENDED profile
+ * and carries its complete rules, and the XRechnung pack matches the same identifier only
+ * because its EN 16931 rules apply to every identifier that begins with the one of the
+ * standard.
+ *
  * <p>Where no pack recognizes the profile, the bundled packs are asked first, so a pack
  * directory changes nothing for a document of a profile none of its packs is written for.
  *
@@ -155,14 +161,17 @@ public final class PackCatalog {
      * <p>A pack <em>recognizes</em> a profile where its selection for the document carries
      * no profile note and applies something: every rule set it holds for the syntax
      * applies, and it holds one. Exactly one pack
-     * that recognizes the profile is taken. Several bundled ones are a release of the same
-     * profile beside another, and the newest release is taken, as it always was; so are
+     * that recognizes the profile is taken. Several bundled ones are asked which of them
+     * name the profile in full, rather than match it with a pattern that ends in
+     * {@code *}: those are written for that profile, and they are taken before the others.
+     * What is left is a release of the same profile beside another, and the newest release
+     * is taken; so are
      * several that are all releases of one pack, {@code id} and {@code version} alike,
      * wherever they came from. Several of which one came from a pack directory and which
      * are not releases of one pack are refused, naming them, because which of two sets of
      * rules judges an invoice is the caller's decision and {@code --pack} is how it is made.
-     * Where none recognizes the profile, the first bundled pack is taken and its selection
-     * carries the note that says what did not run.
+     * Where none recognizes the profile, the first bundled pack that applies anything to the
+     * document is taken and its selection carries the note that says what did not run.
      *
      * @param syntax          the syntax of the document
      * @param customizationId the customization identifier the document names in BT-24,
@@ -186,7 +195,8 @@ public final class PackCatalog {
             if (selection.profileNote().isEmpty() && !selection.applied().isEmpty()) {
                 recognizing.add(selection);
             }
-            if (fallback == null) {
+            if (fallback == null
+                    || fallback.applied().isEmpty() && !selection.applied().isEmpty()) {
                 fallback = selection;
             }
         }
@@ -212,7 +222,24 @@ public final class PackCatalog {
                             .collect(Collectors.joining(", "))
                     + "; --pack <id> chooses one of them");
         }
-        return recognizing.get(0);
+        return namingFirst(recognizing, customizationId);
+    }
+
+    /**
+     * Returns the selection that decides among several bundled packs that recognize a
+     * profile: the first that applies a component naming the profile in full, and the first
+     * of all where none does.
+     *
+     * @param recognizing     the selections, newest release first
+     * @param customizationId the customization identifier of the document
+     * @return one of them
+     */
+    static PackSelection namingFirst(List<PackSelection> recognizing, String customizationId) {
+        return recognizing.stream()
+                .filter(selection -> selection.applied().stream()
+                        .anyMatch(component -> component.namesProfile(customizationId)))
+                .findFirst()
+                .orElse(recognizing.get(0));
     }
 
     /**

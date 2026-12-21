@@ -317,6 +317,13 @@ question does not apply instead of answering it wrongly. Where the profile is no
 the flag is `true`. Nothing said that the document is no EN 16931 invoice, and assuming so
 would refuse to check an ordinary one.
 
+ESJ reads files of ZUGFeRD 2.6 / Factur-X 1.10. That release changed the schemas and rules of the
+profiles, not the container: the attachment name, the extension schema and its `Version` `1.0` are
+those of the table below. ESJ judges BASIC and EXTENDED by the schema and rules of that release, and
+EN 16931 and XRECHNUNG by those of CEN and KoSIT
+([`validation.md`](validation.md#zugferd-and-factur-x)). What an EXTENDED invoice states beyond the
+core model is not in the ESJ document, and its headings and remarks are no invoice lines there.
+
 A hybrid file writes the profile twice: in the XMP packet as `ConformanceLevel`, and in the
 invoice as BT-24, the specification identifier. ESJ asks the invoice first, because the invoice
 is the document; the packet is a claim the container makes about it. Where the two disagree,
@@ -359,7 +366,7 @@ on either name would report a correct file.
 | the attachment name of the cross industry invoice | `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 and later); `zugferd-invoice.xml` (ZUGFeRD 2.0); `ZUGFeRD-invoice.xml` (ZUGFeRD 1.0) | Factur-X 1.0 and ZUGFeRD 2.x specifications, the attached file; ZUGFeRD 1.0 specification for the third |
 | a conventional attachment name that is **not** a cross industry invoice name | `xrechnung.xml`, used for an XRechnung inside a PDF, whose body may be UBL | KoSIT XRechnung 3.0.2; Mustangproject |
 | the profiles | MINIMUM, BASIC WL, BASIC, EN 16931, EXTENDED, XRECHNUNG | Factur-X 1.0 and ZUGFeRD 2.x specifications, the profiles they define |
-| the specification identifiers those profiles write in BT-24 | `urn:factur-x.eu:1p0:minimum`, `…:basicwl`, `urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic`, `urn:cen.eu:en16931:2017`, `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended`, and the XRechnung identifier | as above |
+| the specification identifiers those profiles write in BT-24 | `urn:factur-x.eu:1p0:minimum`, `…:basicwl`, `urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic`, `urn:cen.eu:en16931:2017`, `urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended`, and the XRechnung identifier; `urn:zugferd.de:2p0:basic` and `urn:zugferd.de:2p0:extended` as the last part in place of the Factur-X one, from ZUGFeRD 2.0 | as above |
 | the root element of a ZUGFeRD 1.0 invoice | `CrossIndustryDocument` | ZUGFeRD 1.0 specification, its message structure |
 | the PDF file header and the trailer keyword | `%PDF-`, `startxref`, `%%EOF` | ISO 32000-1, 7.5.2 and 7.5.5 |
 

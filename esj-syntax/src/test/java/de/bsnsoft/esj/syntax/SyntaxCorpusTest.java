@@ -109,8 +109,10 @@ class SyntaxCorpusTest {
                 "conformance/syntax/ledger.json");
         Map<String, Expected> recorded = new LinkedHashMap<>();
         Map<?, ?> document = (Map<?, ?>) root;
-        assertEquals(Packs.bundled().get(0).directory(), document.get("pack"),
-                "the ledger was taken down with the pack this module carries");
+        String newest = Packs.bundled().stream().filter(pack -> pack.id().equals("xrechnung"))
+                .findFirst().orElseThrow().directory();
+        assertEquals(newest, document.get("pack"),
+                "the ledger was taken down with the XRechnung pack this module chooses");
         for (Object element : (List<?>) document.get("instances")) {
             Map<?, ?> entry = (Map<?, ?>) element;
             List<String> findings = new ArrayList<>();

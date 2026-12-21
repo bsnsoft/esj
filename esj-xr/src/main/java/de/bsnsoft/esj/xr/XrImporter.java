@@ -42,6 +42,11 @@ import net.sf.saxon.s9api.XdmNode;
  * instance opened and closed around the values it holds, and collected from there into
  * the document.
  *
+ * <p>One profile writes lines that are no invoice lines. Where the specification
+ * identifier (BT-24) names EXTENDED of ZUGFeRD / Factur-X, a line of the status
+ * {@code GROUP} or {@code INFORMATION} is left out and reported as
+ * {@link ImportNote.Kind#LINE_NOT_COUNTED}.
+ *
  * <p>Every method returns the document together with the {@link ImportReport}, as every
  * {@link InvoiceReader} does. The report covers what the mapper could not turn into a value:
  * an element the registry could not place, a content that spelled no value of its type,
@@ -471,9 +476,13 @@ public final class XrImporter implements InvoiceReader {
             throw refuse(root, expectation);
         }
         InvoiceSyntax syntax = detected.get();
-        XdmNode xr = XrTransformer.rootElement(XrTransformer.transform(document, syntax));
-        List<ImportNote> ahead = leading(decoded, XrCoverage.notes(root, syntax));
-        return collect(xr, syntax.provenance(), xml, ahead);
+        XrLines.Counted counted = XrLines.counted(decoded.bytes(), document, syntax);
+        XdmNode xr = XrTransformer.rootElement(
+                XrTransformer.transform(counted.document(), syntax));
+        List<ImportNote> unbound = new ArrayList<>(counted.notes());
+        unbound.addAll(XrCoverage.notes(
+                XrTransformer.rootElement(counted.document()), syntax));
+        return collect(xr, syntax.provenance(), xml, leading(decoded, unbound));
     }
 
     /**

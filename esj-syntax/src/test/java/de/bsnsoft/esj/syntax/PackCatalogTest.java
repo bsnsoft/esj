@@ -20,6 +20,9 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class PackCatalogTest {
 
+    /** The bundled pack of the Factur-X profiles, which names both of them in full. */
+    private static final String FACTUR_X = "factur-x/1.10/2026-12-08";
+
     /** The newest bundled release, which a document of the profile gets. */
     private static final String BUNDLED = "xrechnung/3.0.2/2026-10-12";
 
@@ -56,7 +59,7 @@ class PackCatalogTest {
         ExamplePacks.fetch(directory);
         PackCatalog catalog = PackCatalog.withDirectories(List.of(directory, directory));
 
-        assertEquals(List.of(BUNDLED, PREVIOUS, "example/1.0/2026-09-30"),
+        assertEquals(List.of(FACTUR_X, BUNDLED, PREVIOUS, "example/1.0/2026-09-30"),
                 catalog.packs().stream().map(Pack::directory).toList(),
                 "the bundled packs come first, and a directory named twice is read once");
         assertEquals("example/1.0/2026-09-30",

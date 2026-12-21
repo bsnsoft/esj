@@ -298,7 +298,7 @@ final class XrCoverage {
     }
 
     /** Returns the elements reached from a set of elements along a chain of local names. */
-    private static List<XdmNode> along(List<XdmNode> from, List<String> names) {
+    static List<XdmNode> along(List<XdmNode> from, List<String> names) {
         List<XdmNode> reached = from;
         for (String name : names) {
             List<XdmNode> next = new ArrayList<>();

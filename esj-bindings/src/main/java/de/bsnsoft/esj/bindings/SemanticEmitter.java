@@ -14,6 +14,7 @@ import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.internal.Base64Text;
+import de.bsnsoft.esj.internal.ExtendedLines;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
@@ -21,6 +22,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +75,13 @@ final class SemanticEmitter {
     /** The eight-digit calendar date CII writes where the format qualifier is 102. */
     private static final Pattern DATE_102 = Pattern.compile("\\d{8}");
 
+    /** Where the specification identifier stands, which says what a line status means. */
+    private static final SemanticPath SPECIFICATION = SemanticPath.of("/BG-2/BT-24");
+
+    /** The group a line opens and the term that identifies the line. */
+    private static final String LINE = "BG-25";
+    private static final String LINE_IDENTIFIER = "BT-126";
+
     /** Whitespace inside base64 content, which carries no bits. */
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
@@ -82,7 +91,7 @@ final class SemanticEmitter {
     private final boolean strict;
     private final Set<String> boundGroups;
     private final List<ImportNote> notes = new ArrayList<>();
-    private final Map<SemanticPath, SemanticValue> values = new TreeMap<>();
+    private final TreeMap<SemanticPath, SemanticValue> values = new TreeMap<>();
     private final Map<SemanticPath, Map<String, Integer>> occurrences = new HashMap<>();
     private final List<Instance> open = new ArrayList<>();
 
@@ -177,6 +186,7 @@ final class SemanticEmitter {
                 new Instance(id, resolved(resolution.chain()), path, parent, index);
         instance.closed.clear();
         instance.pushed = ancestors.size() + 1;
+        instance.notesBefore = notes.size();
         open.add(instance);
     }
 
@@ -281,6 +291,61 @@ final class SemanticEmitter {
             }
         }
         return written;
+    }
+
+    /**
+     * Takes the status of the line that is open, and leaves the line out where the document
+     * is one of the profile EXTENDED and the status says that the line is no invoice line.
+     *
+     * <p>The status stands behind the line identifier, so the line has been opened and may
+     * hold values by the time it is read. They are withdrawn, together with the room they
+     * took and the notes about them, and the line becomes an instance without a path: what
+     * the source writes below it is skipped and the next line takes its index.
+     *
+     * @param status the content of the status element
+     */
+    void lineStatus(String status) {
+        int at = open.size() - 1;
+        if (at < 0 || !ExtendedLines.isLeftOut(status)) {
+            return;
+        }
+        Instance line = open.get(at);
+        SemanticValue specification = values.get(SPECIFICATION);
+        if (!line.id.equals(LINE) || line.path == null || specification == null
+                || !ExtendedLines.isExtended(specification.canonicalContent())) {
+            return;
+        }
+        SemanticValue stated = values.get(SemanticPath.of(line.path + "/" + LINE_IDENTIFIER));
+        withdraw(line);
+        notes.add(ExtendedLines.note(stated == null ? null : stated.canonicalContent(), status));
+        Instance skipped = Instance.skipped(LINE);
+        skipped.pushed = line.pushed;
+        open.set(at, skipped);
+    }
+
+    /** Takes back everything that was written and noted below one open instance. */
+    private void withdraw(Instance instance) {
+        // The paths below an instance follow it in the canonical order without a gap, so
+        // only they are looked at and not every line read so far.
+        Iterator<Map.Entry<SemanticPath, SemanticValue>> below =
+                values.tailMap(instance.path, true).entrySet().iterator();
+        while (below.hasNext()) {
+            Map.Entry<SemanticPath, SemanticValue> entry = below.next();
+            SemanticPath path = entry.getKey();
+            if (!path.startsWith(instance.path)) {
+                break;
+            }
+            SemanticValue value = entry.getValue();
+            below.remove();
+            documentBytes -= memberBytes(path, value) + (values.isEmpty() ? 0 : 1);
+            binaryBytes -= decodedBytes(value);
+            for (SemanticPath group : path.groupPaths()) {
+                if (group.startsWith(instance.path)) {
+                    occurrences.remove(group);
+                }
+            }
+        }
+        notes.subList(instance.notesBefore, notes.size()).clear();
     }
 
     /**
@@ -1020,6 +1085,9 @@ final class SemanticEmitter {
         private final Map<String, Instance> closed = new LinkedHashMap<>();
         private boolean produced;
         private int pushed = 1;
+
+        /** How many notes there were when this instance was opened. */
+        private int notesBefore;
 
         /** The note this instance stands for, written when it closes, or {@code null}. */
         private ImportNote.Kind skippedKind;

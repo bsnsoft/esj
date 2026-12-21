@@ -54,6 +54,11 @@ import javax.xml.stream.XMLStreamReader;
  * {@code conformance/readers.md} states, per instance of the conformance corpus, where the
  * two readers agree and where they do not.
  *
+ * <p>One profile writes lines that are no invoice lines. Where the specification
+ * identifier (BT-24) names EXTENDED of ZUGFeRD / Factur-X, a line of the status
+ * {@code GROUP} or {@code INFORMATION} is left out and reported as
+ * {@link ImportNote.Kind#LINE_NOT_COUNTED}.
+ *
  * <h2>What the reader refuses</h2>
  *
  * <ul>
@@ -621,6 +626,9 @@ public final class StreamingReader implements InvoiceReader {
                                     ? TaxPointDateCode.toStandard(content) : content,
                             components(target, frame), target.isDateFormat102(),
                             matched.subjectCodeTerm(), target.alternatives());
+                }
+                if (matched.isLineStatus()) {
+                    emitter.lineStatus(content);
                 }
             }
             for (int i = frame.groups.size() - 1; i >= 0; i--) {

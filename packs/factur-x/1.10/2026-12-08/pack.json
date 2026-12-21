@@ -1,0 +1,300 @@
+{
+  "format": "esj-validation-pack",
+  "formatVersion": "1",
+  "id": "factur-x",
+  "version": "1.10",
+  "release": "2026-12-08",
+  "title": "Factur-X 1.10 / ZUGFeRD 2.6 validation pack, release 2026-12-08: the profiles BASIC and EXTENDED",
+  "retrieved": "2026-12-21",
+  "components": [
+    {
+      "name": "basic-cii-xsd",
+      "role": "xsd",
+      "appliesTo": {
+        "syntax": [
+          "cii"
+        ],
+        "profile": [
+          "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
+          "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"
+        ]
+      },
+      "entry": {
+        "cii": "basic/xsd/Factur-X_1.10.0_BASIC.xsd"
+      },
+      "files": [
+        "basic/xsd/Factur-X_1.10.0_BASIC.xsd",
+        "basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd",
+        "basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd",
+        "basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd"
+      ],
+      "license": "Apache-2.0",
+      "licenseFile": "NOTICE",
+      "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch",
+      "obtainedFrom": "https://github.com/phax/phive-rules/raw/b98743fd5951d2dce3f25e9103608e37bf5b4c83/phive-rules-zugferd/docs/2.6/ZUGFeRD_2.6.0_EN.zip",
+      "unmodified": true
+    },
+    {
+      "name": "basic-cii-schematron",
+      "role": "schematron-xslt",
+      "appliesTo": {
+        "syntax": [
+          "cii"
+        ],
+        "profile": [
+          "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
+          "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"
+        ]
+      },
+      "entry": {
+        "cii": "basic/schematron/FACTUR-X_BASIC.xslt"
+      },
+      "files": [
+        "basic/schematron/FACTUR-X_BASIC.xslt",
+        "basic/schematron/FACTUR-X_BASIC_codedb.xml"
+      ],
+      "license": "Apache-2.0",
+      "licenseFile": "NOTICE",
+      "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch",
+      "obtainedFrom": "https://github.com/phax/phive-rules/raw/b98743fd5951d2dce3f25e9103608e37bf5b4c83/phive-rules-zugferd/docs/2.6/ZUGFeRD_2.6.0_EN.zip",
+      "unmodified": true
+    },
+    {
+      "name": "extended-cii-xsd",
+      "role": "xsd",
+      "appliesTo": {
+        "syntax": [
+          "cii"
+        ],
+        "profile": [
+          "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
+          "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"
+        ]
+      },
+      "entry": {
+        "cii": "extended/xsd/Factur-X_1.10.0_EXTENDED.xsd"
+      },
+      "files": [
+        "extended/xsd/Factur-X_1.10.0_EXTENDED.xsd",
+        "extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd",
+        "extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd",
+        "extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd"
+      ],
+      "license": "Apache-2.0",
+      "licenseFile": "NOTICE",
+      "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch",
+      "obtainedFrom": "https://github.com/phax/phive-rules/raw/b98743fd5951d2dce3f25e9103608e37bf5b4c83/phive-rules-zugferd/docs/2.6/ZUGFeRD_2.6.0_EN.zip",
+      "unmodified": true
+    },
+    {
+      "name": "extended-cii-schematron",
+      "role": "schematron-xslt",
+      "appliesTo": {
+        "syntax": [
+          "cii"
+        ],
+        "profile": [
+          "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
+          "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"
+        ]
+      },
+      "entry": {
+        "cii": "extended/schematron/FACTUR-X_EXTENDED.xslt"
+      },
+      "files": [
+        "extended/schematron/FACTUR-X_EXTENDED.xslt",
+        "extended/schematron/FACTUR-X_EXTENDED_codedb.xml"
+      ],
+      "license": "Apache-2.0",
+      "licenseFile": "NOTICE",
+      "source": "https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch",
+      "obtainedFrom": "https://github.com/phax/phive-rules/raw/b98743fd5951d2dce3f25e9103608e37bf5b4c83/phive-rules-zugferd/docs/2.6/ZUGFeRD_2.6.0_EN.zip",
+      "unmodified": true
+    }
+  ],
+  "levels": [
+    {
+      "name": "factur-x-basic",
+      "appliesTo": {
+        "syntax": [
+          "cii"
+        ],
+        "profile": [
+          "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic",
+          "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic"
+        ]
+      },
+      "level": {
+        "BR-51": "information",
+        "BR-52": "information",
+        "BR-CL-01": "information",
+        "BR-CL-04": "information",
+        "BR-CL-05": "information",
+        "BR-CL-06": "information",
+        "BR-CL-07": "information",
+        "BR-CL-08": "information",
+        "BR-CL-10": "information",
+        "BR-CL-11": "information",
+        "BR-CL-13": "information",
+        "BR-CL-14": "information",
+        "BR-CL-15": "information",
+        "BR-CL-16": "information",
+        "BR-CL-17": "information",
+        "BR-CL-18": "information",
+        "BR-CL-19": "information",
+        "BR-CL-20": "information",
+        "BR-CL-21": "information",
+        "BR-CL-22": "information",
+        "BR-CL-23": "information",
+        "BR-CL-24": "information",
+        "BR-CL-25": "information",
+        "BR-CL-26": "information"
+      },
+      "source": "the rules of EN 16931-1 that carry no assertion in basic/schematron/FACTUR-X_BASIC.xslt"
+    },
+    {
+      "name": "factur-x-extended",
+      "appliesTo": {
+        "syntax": [
+          "cii"
+        ],
+        "profile": [
+          "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended",
+          "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended"
+        ]
+      },
+      "level": {
+        "BR-22": "information",
+        "BR-23": "information",
+        "BR-24": "information",
+        "BR-26": "information",
+        "BR-27": "information",
+        "BR-28": "information",
+        "BR-38": "information",
+        "BR-44": "information",
+        "BR-54": "information",
+        "BR-AE-01": "information",
+        "BR-AE-08": "information",
+        "BR-CL-01": "information",
+        "BR-CL-04": "information",
+        "BR-CL-05": "information",
+        "BR-CL-06": "information",
+        "BR-CL-07": "information",
+        "BR-CL-08": "information",
+        "BR-CL-10": "information",
+        "BR-CL-11": "information",
+        "BR-CL-13": "information",
+        "BR-CL-14": "information",
+        "BR-CL-15": "information",
+        "BR-CL-16": "information",
+        "BR-CL-17": "information",
+        "BR-CL-18": "information",
+        "BR-CL-19": "information",
+        "BR-CL-20": "information",
+        "BR-CL-21": "information",
+        "BR-CL-22": "information",
+        "BR-CL-23": "information",
+        "BR-CL-24": "information",
+        "BR-CL-25": "information",
+        "BR-CL-26": "information",
+        "BR-CO-04": "information",
+        "BR-CO-10": "information",
+        "BR-CO-11": "information",
+        "BR-CO-12": "information",
+        "BR-CO-13": "information",
+        "BR-CO-15": "information",
+        "BR-CO-16": "information",
+        "BR-CO-17": "information",
+        "BR-CO-22": "information",
+        "BR-CO-24": "information",
+        "BR-E-01": "information",
+        "BR-E-08": "information",
+        "BR-G-01": "information",
+        "BR-G-08": "information",
+        "BR-IC-01": "information",
+        "BR-IC-08": "information",
+        "BR-IG-01": "information",
+        "BR-IG-08": "information",
+        "BR-IG-10": "information",
+        "BR-IP-01": "information",
+        "BR-IP-08": "information",
+        "BR-IP-10": "information",
+        "BR-O-01": "information",
+        "BR-O-02": "information",
+        "BR-O-03": "information",
+        "BR-O-04": "information",
+        "BR-O-08": "information",
+        "BR-O-11": "information",
+        "BR-O-12": "information",
+        "BR-O-13": "information",
+        "BR-O-14": "information",
+        "BR-S-01": "information",
+        "BR-S-08": "information",
+        "BR-S-09": "information",
+        "BR-S-10": "information",
+        "BR-Z-01": "information",
+        "BR-Z-08": "information",
+        "BR-Z-10": "information"
+      },
+      "source": "the rules of EN 16931-1 that carry no assertion in extended/schematron/FACTUR-X_EXTENDED.xslt"
+    }
+  ],
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "5087146f8ed7fcd0b7a4dc7d088866b756cd4462de895e43deb887b9686e2fd7"
+    },
+    {
+      "path": "basic/schematron/FACTUR-X_BASIC.xslt",
+      "sha256": "966c5c4adfd94586d49503f9675b0b835729ee26d9a182daa9ccb570024a7c8f"
+    },
+    {
+      "path": "basic/schematron/FACTUR-X_BASIC_codedb.xml",
+      "sha256": "3ccec3d440cd5ccb8727d62895ba3ce2c5e6ec9a7ae5aab7e98a927bb877091c"
+    },
+    {
+      "path": "basic/xsd/Factur-X_1.10.0_BASIC.xsd",
+      "sha256": "2736730e6cba148469fe97d49d17f4c9e8f8961ead7b23e951f210e0aa49dbe7"
+    },
+    {
+      "path": "basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd",
+      "sha256": "5d72dd3f0df511b2994ea41b199685f9cc538e9ce57d50c84d21988fe1455c6e"
+    },
+    {
+      "path": "basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd",
+      "sha256": "65924f902968e6ecff9446abb18c21fde808bbbb6aa64fb9f17f27c97967138e"
+    },
+    {
+      "path": "basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd",
+      "sha256": "0af0317f56fbc6bc4e110ea58627a86b15ddbf45d024501503b946948b8fd3a7"
+    },
+    {
+      "path": "extended/schematron/FACTUR-X_EXTENDED.xslt",
+      "sha256": "1a393a03e4623accd4ee10755830732ea5357d9786647f7136a3cf53f5697622"
+    },
+    {
+      "path": "extended/schematron/FACTUR-X_EXTENDED_codedb.xml",
+      "sha256": "72f7acfccbf484b0f3efc1f884384309250e975fec2312a921d07299a904288a"
+    },
+    {
+      "path": "extended/xsd/Factur-X_1.10.0_EXTENDED.xsd",
+      "sha256": "360dcbaebdf3f94b7c35fb250a1794515772fcb6941706e97d0beb76ecf887f1"
+    },
+    {
+      "path": "extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd",
+      "sha256": "3c8f1ef3fcc277e86733d6f2ad25be321b4ab00c7a152bc02a6bd1df1292ffde"
+    },
+    {
+      "path": "extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd",
+      "sha256": "8b9b6774b736c91fe499086a2b299a715c3b89cd841d297ac8a6815a7dc8f818"
+    },
+    {
+      "path": "extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd",
+      "sha256": "950ff09e68232b8b7fb2aa126ed5f249ac39bf4b62c8ec8ccb2240cb4e494e69"
+    }
+  ]
+}

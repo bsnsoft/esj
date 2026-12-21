@@ -62,7 +62,7 @@ measured it.
 
 | Member | What it is |
 |---|---|
-| `id`, `version` | the pack, which appears in every finding it produces; a released version is never edited, a newer list or a corrected rule is a new version |
+| `id`, `version` | the pack, which appears in every finding it produces. A released version is not edited: a newer list or a corrected rule is a new version. There is one exception, `BR-49` of `1.3.17`, which gained its warning after the release ([`CHANGELOG.md`](../CHANGELOG.md)) |
 | `edition` | the edition of the semantic model the rules are addresses in. It is the one member by which the engine decides whether a pack may be compiled against a registry and run over a document, and a pack of another edition is refused rather than run |
 | `verifiedAgainst` | optional: the release of the official artefacts this pack's behaviour is compared against — a statement of what was measured, not a claim of equivalence. A pack of an edition no artefact release covers leaves it out and says per rule what stands behind it |
 | `codeLists` | which day's snapshot of each code list this pack decides membership against ([`en16931/1.3.17/codelists/SOURCES.md`](en16931/1.3.17/codelists/SOURCES.md)). A value may be `{"day": …, "from": "en16931/1.3.17"}` instead, which reads the file of that pack: two editions naming one published list decide against the same bytes |
@@ -402,15 +402,15 @@ line, not of the invoice.
 Every rule of the first pack has a case in `esj-rules`: a document the rule is silent on, and the
 same document with one thing changed, which it speaks on. Over the 86 instances of the
 conformance corpus, the pack and the official EN 16931 Schematron of the same release report on
-the same 4 ([`corpus.md`](../conformance/rules/corpus.md)). Over 455 mutations broken on purpose,
+the same 4 ([`corpus.md`](../conformance/rules/corpus.md)). Over 457 mutations broken on purpose,
 the two compare like this for the 217 rules:
 
-- the same identifiers on every shape measured: 137;
-- agreeing on one shape and differing on another: 53;
+- the same identifiers on every shape measured: 136;
+- agreeing on one shape and differing on another: 54;
 - differing outright: 25;
 - not comparable: 2.
 
-[`ledger.md`](../conformance/rules/ledger.md) names each of the 80, none open.
+[`ledger.md`](../conformance/rules/ledger.md) names each of the 81, none open.
 [`not-applicable.md`](../conformance/rules/not-applicable.md) lists the rules the pack does not
 carry.
 

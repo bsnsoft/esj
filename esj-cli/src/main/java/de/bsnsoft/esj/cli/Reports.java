@@ -619,7 +619,8 @@ final class Reports {
         Optional<InvoiceSyntax> syntax = report.syntax();
         for (PackComponent component : pack.components()) {
             boolean relevant = all || syntax.isEmpty()
-                    || component.appliesToSyntax(syntax.orElseThrow());
+                    || component.appliesToSyntax(syntax.orElseThrow())
+                            && !SyntaxPacks.ofAnotherProfile(component, report);
             if (!relevant) {
                 continue;
             }
@@ -639,9 +640,9 @@ final class Reports {
      * say, and the sentence about the business rules.
      */
     private static void semantic(Console console, Validation.Report report) {
-        layer(console, "ESJ format (L1)", report.l1(), covered(report, Coverage.FORMAT_L1));
-        layer(console, "Model (L2)", report.l2(), covered(report, Coverage.MODEL_L2));
-        layer(console, "Cardinality (L3)", report.l3(), covered(report, Coverage.CARDINALITY_L3));
+        layer(console, "ESJ format (L1)", report, report.l1(), Coverage.FORMAT_L1);
+        layer(console, "Model (L2)", report, report.l2(), Coverage.MODEL_L2);
+        layer(console, "Cardinality (L3)", report, report.l3(), Coverage.CARDINALITY_L3);
         conversion(report, console.options().verbose())
                 .ifPresent(line -> row(console, "Conversion", line));
         rules(console, report);
@@ -1585,11 +1586,29 @@ final class Reports {
         generator.writeEndObject();
     }
 
+    /**
+     * Writes one structural layer.
+     *
+     * <p>Where the official check of the profile accepted the XML, an error of the layer
+     * decides nothing about the invoice, so it is counted as a note and its line says both
+     * things: that it costs this input nothing, and that it is an error in an ESJ document.
+     */
     private static void layer(Console console,
                               String label,
+                              Validation.Report report,
                               Validation.Layer layer,
-                              boolean covered) {
-        row(console, label, status(layer, covered));
+                              String component) {
+        if (report.acceptedByItsProfile() && !layer.errors().isEmpty()) {
+            int notes = layer.findings().size();
+            row(console, label, notes + (notes == 1 ? " note" : " notes"));
+            listed(console, layer.findings(), finding -> finding.isError()
+                    ? finding.code().code() + " [info, " + finding.severity().token()
+                            + " in an ESJ document] " + finding.path() + ": "
+                            + finding.message()
+                    : finding.toString());
+            return;
+        }
+        row(console, label, status(layer, covered(report, component)));
         listed(console, layer.findings(), Finding::toString);
     }
 

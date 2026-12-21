@@ -2265,6 +2265,54 @@
       "outcome": "agrees"
     },
     {
+      "id": "br-49-reference-only-cii",
+      "rule": "BR-49",
+      "syntax": "CII",
+      "source": "business-cases/standard/01.14a-INVOICE_uncefact.xml",
+      "note": "Removes the payment means and leaves the remittance information (BT-83), which CII writes outside of them.",
+      "changes": [
+        {
+          "op": "delete",
+          "xpath": "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[1]/ram:ApplicableHeaderTradeSettlement[1]/ram:SpecifiedTradeSettlementPaymentMeans"
+        }
+      ],
+      "expect": {
+        "native": [
+          "BR-49"
+        ],
+        "warns": [
+          "BR-49"
+        ],
+        "official": []
+      },
+      "outcome": "differs",
+      "cause": "syntaxes-place-a-term-differently"
+    },
+    {
+      "id": "br-49-mandate-only-cii",
+      "rule": "BR-49",
+      "syntax": "CII",
+      "source": "business-cases/standard/03.04a-INVOICE_uncefact.xml",
+      "note": "Removes the payment means and leaves the mandate reference (BT-89) and the bank assigned creditor identifier (BT-90), which CII writes outside of them.",
+      "changes": [
+        {
+          "op": "delete",
+          "xpath": "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction[1]/ram:ApplicableHeaderTradeSettlement[1]/ram:SpecifiedTradeSettlementPaymentMeans"
+        }
+      ],
+      "expect": {
+        "native": [
+          "BR-49"
+        ],
+        "warns": [
+          "BR-49"
+        ],
+        "official": []
+      },
+      "outcome": "differs",
+      "cause": "syntaxes-place-a-term-differently"
+    },
+    {
       "id": "br-50-cii",
       "rule": "BR-50",
       "syntax": "CII",

@@ -25,12 +25,12 @@ official artefacts decide the same document of the earlier one.
 
 | | |
 |---|---|
-| Input | the 455 mutations of the default pack, [`conformance/rules/mutations`](../rules/mutations/mutations.json) |
+| Input | the 457 mutations of the default pack, [`conformance/rules/mutations`](../rules/mutations/mutations.json) |
 | Route | each mutated instance read into ESJ, written up with `esj upgrade --to 2026`, and written back |
 | Under test | the 108 rules of this pack whose oracle is `downgrade`, over the upgraded document |
 | Oracle | the identifiers of category `EN-BR`, `EN-DEC` and `EN-CL` the official Schematron reports on the same bytes |
 
-The round trip is what lets the artefact's verdict carry over: 454 of the 455 mutations write
+The round trip is what lets the artefact's verdict carry over: 456 of the 457 mutations write
 up to this edition and back to canonical bytes identical to the ones they started from. The
 one that does not is `br-46-cii`, which removes the VAT category tax amount: this edition
 admits a VAT breakdown without it and the 2017 edition does not, so the document cannot be
@@ -38,19 +38,19 @@ written back and is left out of the comparison.
 
 | Rules whose oracle is the downgrade | |
 |---|---:|
-| Named on both sides wherever either side names them | **100** |
-| Named on one side and not on the other | **7** |
+| Named on both sides wherever either side names them | **99** |
+| Named on one side and not on the other | **8** |
 | Named on neither side by any mutation | **1** |
 | Open — a difference nobody has accounted for | **0** |
 
-443 of the 454 mutations are ones where every one of the 108 rules is named on both sides or
+443 of the 456 mutations are ones where every one of the 108 rules is named on both sides or
 on neither.
 
-**Nothing drifted.** Over all 454 mutations and all 108 rules, this pack over the upgraded
+**Nothing drifted.** Over all 456 mutations and all 108 rules, this pack over the upgraded
 document names exactly what the pack of the default edition names over the document it was made
-from — `findingsThatDifferFromTheDefaultPack` is 0. The seven differences against the official
-artefacts are therefore differences that pack already has: `BR-01`, `BR-27`, `BR-51`,
-`BR-CL-01`, `BR-CL-04`, `BR-CO-10` and `BR-CO-15` each differ only on mutations whose `cause`
+from — `findingsThatDifferFromTheDefaultPack` is 0. The eight differences against the official
+artefacts are therefore differences that pack already has: `BR-01`, `BR-27`, `BR-49`,
+`BR-51`, `BR-CL-01`, `BR-CL-04`, `BR-CO-10` and `BR-CO-15` each differ only on mutations whose `cause`
 in the default set says why, and [`../rules/ledger.md`](../rules/ledger.md) explains each
 cause. `BR-CO-19` is the rule no mutation exercises, there as here.
 

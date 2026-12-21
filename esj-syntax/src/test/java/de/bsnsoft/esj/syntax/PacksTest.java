@@ -119,7 +119,8 @@ class PacksTest {
     void keepsTheReleaseBeforeBesideTheNewestOne() {
         Pack previous = Packs.bundled("xrechnung/3.0.2/2026-08-31");
 
-        assertEquals(List.of("xrechnung/3.0.2/2026-10-12", "xrechnung/3.0.2/2026-08-31"),
+        assertEquals(List.of("factur-x/1.10/2026-12-08", "xrechnung/3.0.2/2026-10-12",
+                        "xrechnung/3.0.2/2026-08-31"),
                 Packs.bundled().stream().map(Pack::directory).toList(),
                 "the bundled packs, newest release first");
         assertEquals("cen/1.3.16/EN16931-UBL-validation.xslt",

@@ -116,6 +116,18 @@ public record PackComponent(String name,
     }
 
     /**
+     * Tells whether this component names a profile in full, rather than matching it with a
+     * pattern that ends in {@code *}.
+     *
+     * @param customizationId the customization identifier of the document, empty where
+     *                        the document names none
+     * @return whether one of the patterns of the component is that identifier
+     */
+    boolean namesProfile(String customizationId) {
+        return Patterns.nameProfile(profiles, customizationId);
+    }
+
+    /**
      * Returns the file to load for a document of a syntax.
      *
      * @param syntaxToken the syntax token of the document

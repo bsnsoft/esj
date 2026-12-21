@@ -55,6 +55,7 @@ set -eu
 
 CORPUS=conformance/kosit/business-cases/standard
 TECHNICAL=conformance/kosit/technical-cases
+FACTURX=conformance/factur-x
 EXAMPLES=examples
 PDF=conformance/pdf/factur-x.pdf
 ARTWORK=dist/artwork
@@ -82,6 +83,8 @@ convert-fail-on-loss convert --to cii --extension xrechnung --fail-on-loss confo
 convert-fail-on-loss-b2c convert --to cii --extension b2c --fail-on-loss $EXAMPLES/b2c-gross.esj.json
 convert-pdf convert $PDF
 convert-xslt convert --importer xslt $CORPUS/01.01a-INVOICE_ubl.xml
+convert-fx-extended convert $FACTURX/extended-sub-lines.xml
+convert-fx-extended-xslt convert --importer xslt $FACTURX/extended-sub-lines.xml
 convert-stdin-esj convert --from esj -
 validate-ubl validate $CORPUS/01.01a-INVOICE_ubl.xml
 validate-cii validate $CORPUS/01.01a-INVOICE_uncefact.xml
@@ -93,6 +96,9 @@ validate-via-ubl validate --via ubl $EXAMPLES/standard-invoice.esj.json
 validate-esj-invalid validate $EXAMPLES/invalid/arithmetic-mismatch.esj.json
 validate-pdf validate $PDF
 validate-cius validate --extension xrechnung $TECHNICAL/cius/01.01_comprehensive_test_ubl.xml
+validate-fx-extended validate $FACTURX/extended-sub-lines.xml
+validate-fx-extended-wrong-sum validate $FACTURX/extended-wrong-sum.xml
+validate-fx-basic validate $FACTURX/basic.xml
 validate-b2c validate --extension b2c $EXAMPLES/b2c-gross.esj.json
 validate-extensions validate --extension xrechnung,b2c $EXAMPLES/b2c-gross.esj.json
 validate-no-syntax validate --no-syntax $CORPUS/01.01a-INVOICE_ubl.xml

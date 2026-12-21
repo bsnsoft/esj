@@ -38,7 +38,7 @@ class CategoriesTest {
         Set<String> identifiers = identifiers();
 
         assertTrue(identifiers.size() > 1500, "the artefacts carry the rules of EN 16931,"
-                + " of both syntax bindings and of the XRechnung specification, and this"
+                + " of both syntax bindings and of the specifications above it, and this"
                 + " run found " + identifiers.size() + " identifiers");
         for (String identifier : identifiers) {
             byCategory.computeIfAbsent(Categories.of(identifier), key -> new TreeSet<>())
@@ -50,10 +50,10 @@ class CategoriesTest {
         assertEquals(Set.of(FindingCategory.EN_BR, FindingCategory.EN_DEC,
                         FindingCategory.EN_CL, FindingCategory.UBL_BINDING,
                         FindingCategory.CII_BINDING, FindingCategory.XR_BR,
-                        FindingCategory.XR_EXT),
+                        FindingCategory.XR_EXT, FindingCategory.FX_BR),
                 byCategory.keySet(),
-                "the artefacts of this pack produce findings of these categories and no"
-                        + " others");
+                "the artefacts of the bundled packs produce findings of these categories and"
+                        + " no others");
     }
 
     @Test
@@ -76,6 +76,8 @@ class CategoriesTest {
         expected.put("BR-TMP-2", FindingCategory.XR_BR);
         expected.put("PEPPOL-EN16931-R001", FindingCategory.XR_BR);
         expected.put("BR-DEX-01", FindingCategory.XR_EXT);
+        expected.put("FX-SCH-A-000019", FindingCategory.FX_BR);
+        expected.put("BR-FXEXT-CO-10", FindingCategory.FX_BR);
 
         expected.forEach((code, category) ->
                 assertEquals(category, Categories.of(code), code));

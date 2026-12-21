@@ -408,7 +408,8 @@ final class Outcome {
         Optional<InvoiceSyntax> syntax = report.syntax();
         List<Row> rows = new ArrayList<>();
         for (PackComponent component : pack.components()) {
-            if (syntax.isPresent() && !component.appliesToSyntax(syntax.orElseThrow())) {
+            if (syntax.isPresent() && !component.appliesToSyntax(syntax.orElseThrow())
+                    || SyntaxPacks.ofAnotherProfile(component, report)) {
                 continue;
             }
             Text label = Text.words(SyntaxPacks.label(component.name()));
@@ -497,9 +498,9 @@ final class Outcome {
                     Severity.WARNING, IMPORTER_ENGINE,
                     Optional.empty(), place(note), note.message()));
         }
-        structural(findings, report.l1());
-        structural(findings, report.l2());
-        structural(findings, report.l3());
+        structural(findings, report, report.l1());
+        structural(findings, report, report.l2());
+        structural(findings, report, report.l3());
         for (RuleCheck.Levelled levelled : report.ruleCheck().findings()) {
             RuleFinding finding = levelled.finding();
             findings.add(new ValidationOutcome.Finding(finding.category().token(),
@@ -544,12 +545,22 @@ final class Outcome {
         return List.copyOf(both);
     }
 
-    /** Adds the findings of one structural layer, in the order the layer met them. */
+    /**
+     * Adds the findings of one structural layer, in the order the layer met them.
+     *
+     * <p>Where the official check of the profile accepted the XML, an error of a layer
+     * decides nothing about the invoice: it is a note here, with the level it has in an ESJ
+     * document beside it.
+     */
     private static void structural(List<ValidationOutcome.Finding> findings,
+                                   Validation.Report report,
                                    Validation.Layer layer) {
         for (Finding finding : layer.findings()) {
+            boolean noted = finding.isError() && report.acceptedByItsProfile();
             findings.add(new ValidationOutcome.Finding("ESJ", finding.code().code(),
-                    finding.severity(), "structural", Optional.empty(),
+                    noted ? Severity.INFO : finding.severity(),
+                    noted ? Optional.of(finding.severity().token()) : Optional.<String>empty(),
+                    Optional.empty(), ValidationOutcome.STRUCTURAL, Optional.empty(),
                     place(finding), finding.message()));
         }
     }
@@ -582,6 +593,10 @@ final class Outcome {
                     : Row.Status.NOT_APPLICABLE, 0, 0, Optional.of(reason.text()));
         }
         List<Finding> errors = layer.errors();
+        if (!errors.isEmpty() && report.acceptedByItsProfile()) {
+            return new Row(Text.of(label), Row.Status.OK, 0, 0,
+                    Optional.of(notes(layer.findings().size())));
+        }
         if (!errors.isEmpty()) {
             int warnings = layer.findings().size() - errors.size();
             return Row.found(Text.of(label), errors.size(), warnings);

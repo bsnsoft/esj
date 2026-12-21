@@ -70,7 +70,8 @@ class OracleTest {
             "artefact-cannot-fire", "category-bound-differently", "term-lost-on-import",
             "notation-lost-on-import", "artefact-reads-the-norm-narrowly",
             "artefacts-disagree-on-a-tolerance", "artefact-swaps-two-families",
-            "artefact-drops-a-prefix", "artefact-reports-an-absent-identifier");
+            "artefact-drops-a-prefix", "artefact-reports-an-absent-identifier",
+            "syntaxes-place-a-term-differently");
 
     static List<Oracle.Mutation> mutations() {
         return Oracle.mutations();

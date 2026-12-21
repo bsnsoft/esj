@@ -11,7 +11,7 @@ import org.w3c.dom.ls.LSInput;
 import org.w3c.dom.ls.LSResourceResolver;
 
 /**
- * Answers a schema's references out of the pack, and answers nothing else.
+ * Answers the references of an artefact out of the pack, and answers nothing else.
  *
  * <p>An XML Schema module imports the modules beside it by a relative reference, so
  * something has to resolve those. This resolver does it from the files the component
@@ -19,6 +19,9 @@ import org.w3c.dom.ls.LSResourceResolver;
  * list is not answered, and the platform then refuses it because external access is off.
  * A schema reference in the document — an {@code xsi:schemaLocation} pointing at a host —
  * therefore reaches no host.
+ *
+ * <p>A rule set asks the same way for the code list file beside it, with the
+ * {@code document()} function, and {@link #locate(String, String)} is the answer to both.
  */
 final class PackResolver implements LSResourceResolver {
 
@@ -39,15 +42,27 @@ final class PackResolver implements LSResourceResolver {
     @Override
     public LSInput resolveResource(String type, String namespaceURI, String publicId,
                                    String systemId, String baseURI) {
-        String path = resolve(systemId, baseURI);
-        if (path == null || !files.contains(path)) {
-            return null;
-        }
-        return new PackInput(pack.read(path), pack.uri(path));
+        String path = locate(systemId, baseURI);
+        return path == null ? null : new PackInput(pack.read(path), pack.uri(path));
     }
 
     /**
-     * Resolves a reference of a schema against the schema it stands in, and returns the
+     * Finds the file of the component a reference names.
+     *
+     * @param reference the reference as the artefact writes it, relative or absolute, or
+     *                  {@code null}
+     * @param baseURI   the URI of the artefact it stands in, or {@code null} for a
+     *                  reference that is absolute already
+     * @return the path of the file inside the pack, or {@code null} where the reference
+     *         leaves the pack or names a file the component does not list
+     */
+    String locate(String reference, String baseURI) {
+        String path = resolve(reference, baseURI);
+        return path == null || !files.contains(path) ? null : path;
+    }
+
+    /**
+     * Resolves a reference against the artefact it stands in, and returns the
      * path it names inside the pack, or {@code null} for a reference that leaves the pack.
      */
     private String resolve(String systemId, String baseURI) {

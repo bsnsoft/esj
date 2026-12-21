@@ -139,7 +139,7 @@ every finding with its severity, under the bounds a request names in `limits` an
 registries it names in `registries`. It gives the rule identifiers of every case of the manifest.
 For `{"op": "registry", "files": [...]}` it says whether those registry files are accepted, every
 file after the first combined with the first. Where the part of the later edition is present, the
-runner makes 1485 checks. `npm test` runs the same manifest in process: a case that the reference
+runner makes 1487 checks. `npm test` runs the same manifest in process: a case that the reference
 implementation writes into the manifest fails here until this binding answers it too. The job
 `bindings` of the CI runs `npm ci`, `npm test` and the runner on every push.
 

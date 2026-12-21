@@ -193,6 +193,11 @@ property names, allowed values, conventional names) are in [`pdf-input.md`](pdf-
   republication. **No text of either document is in this repository**, and no sample file of
   either is vendored. The hybrid PDF of the corpus is generated from a KoSIT instance
   (`conformance/pdf/README.md`).
+- **Factur-X 1.10 / ZUGFeRD 2.6**, the release of 2026-12-08: the schemas and the compiled rules of
+  BASIC and EXTENDED are the pack `packs/factur-x/1.10/2026-12-08`. FeRD publishes these technical
+  artefacts under the Apache License 2.0, unlike the specification. Source, digests and licence
+  statement are in [`../packs/SOURCES.md`](../packs/SOURCES.md). Retrieved 2026-12-21. The example
+  invoices of the package were used to measure ESJ and are not in this repository.
 - **ZUGFeRD 1.0**: the predecessor. This project recognises its root element
   `CrossIndustryDocument` in order to refuse it. Same publisher and same terms.
 - **A further attachment beside the invoice XML.** Both specifications allow one, and PDF/A-3

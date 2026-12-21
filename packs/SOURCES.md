@@ -5,14 +5,86 @@ release of its owner. For every component you find here where it was published, 
 it is, under which licence it is distributed, the SHA-256 of the upstream archive and of each
 vendored file, and the day the bytes were fetched.
 
-This project writes 2 files in each pack instead of copying them: `pack.json`, the manifest,
-and the `NOTICE` beside each schema set, whose body is the notice comment at the head of the
-schema files themselves, quoted verbatim. Nothing else here is ours. The manifest carries one
-body of third-party material, the levels each profile gives rules, recorded below.
+This project writes the manifest `pack.json` and the `NOTICE` files of each pack instead of
+copying them. The body of a `NOTICE` beside a schema set of XRechnung is the notice comment at
+the head of the schema files themselves, quoted verbatim. Nothing else here is ours, except the
+level tables of the Factur-X pack. The manifests of the XRechnung packs carry one body of
+third-party material, the levels each profile gives rules, recorded below.
 
 Every build checks the digests below. `PackContentsTest` in `esj-syntax` recomputes each one
 over the packaged bytes and fails on any difference, on a missing file and on a file the
 inventory of `pack.json` does not list.
+
+---
+
+## Pack `factur-x/1.10/2026-12-08`
+
+Retrieved **2026-12-21**. 15 files, 3,006,471 bytes (2.87 MiB).
+
+Factur-X 1.10 and ZUGFeRD 2.6 are one release under two names. The pack holds the schema and
+the rules of its profiles BASIC and EXTENDED. For a document of one of them they are the whole
+check: the schema is a selection of CII D25A of the profile's own, and the rule set contains
+the rules of EN 16931 the profile keeps. The other profiles of the release are not here. EN
+16931 and XRechnung are checked with the artefacts of CEN and KoSIT, and MINIMUM and BASIC WL
+are no invoices of the standard.
+
+| Item | Value |
+|---|---|
+| Publishers | Forum elektronische Rechnung Deutschland (FeRD) and FNFE-MPE |
+| Published at | <https://www.ferd-net.de/publikationen-produkte/publikationen/detailseite/zugferd-26-deutsch> |
+| Release | Factur-X 1.10.0 / ZUGFeRD 2.6.0, dated 2026-12-08, effective 2027-01-04 |
+| Archive | `ZUGFeRD_2.6.0_EN.zip`, sha256 `035d540086ba7cfbbda582e9c53c9e68bf7fcb92fa964f3a3ab61dd12890e77a` |
+| Archive taken from | <https://github.com/phax/phive-rules/raw/b98743fd5951d2dce3f25e9103608e37bf5b4c83/phive-rules-zugferd/docs/2.6/ZUGFeRD_2.6.0_EN.zip> |
+| Compared with | the Schematron and code list files under tag `core-2.27.0` of <https://github.com/ZUGFeRD/mustangproject>: the same bytes |
+| Licence | Apache License, Version 2.0, stated by FeRD for the technical artefacts on <https://www.ferd-net.de/ueber-uns/ressourcen-1/veroeffentlichungen/haftungsausschluss-und-nutzungsrechte>, read on 2026-12-21 |
+| Licence file | `LICENSE`, with `NOTICE` beside it |
+| Modified | no |
+
+The files themselves carry no licence text, so the `NOTICE` of this pack names the source and
+the licence. Each rule set reads the code list file beside it while it runs; the engine
+answers that request from the pack and refuses every other one.
+
+| File | sha256 |
+|---|---|
+| `basic/xsd/Factur-X_1.10.0_BASIC.xsd` | `2736730e6cba148469fe97d49d17f4c9e8f8961ead7b23e951f210e0aa49dbe7` |
+| `basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd` | `5d72dd3f0df511b2994ea41b199685f9cc538e9ce57d50c84d21988fe1455c6e` |
+| `basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd` | `65924f902968e6ecff9446abb18c21fde808bbbb6aa64fb9f17f27c97967138e` |
+| `basic/xsd/Factur-X_1.10.0_BASIC_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd` | `0af0317f56fbc6bc4e110ea58627a86b15ddbf45d024501503b946948b8fd3a7` |
+| `basic/schematron/FACTUR-X_BASIC.xslt` | `966c5c4adfd94586d49503f9675b0b835729ee26d9a182daa9ccb570024a7c8f` |
+| `basic/schematron/FACTUR-X_BASIC_codedb.xml` | `3ccec3d440cd5ccb8727d62895ba3ce2c5e6ec9a7ae5aab7e98a927bb877091c` |
+| `extended/xsd/Factur-X_1.10.0_EXTENDED.xsd` | `360dcbaebdf3f94b7c35fb250a1794515772fcb6941706e97d0beb76ecf887f1` |
+| `extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_QualifiedDataType_100.xsd` | `3c8f1ef3fcc277e86733d6f2ad25be321b4ab00c7a152bc02a6bd1df1292ffde` |
+| `extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_ReusableAggregateBusinessInformationEntity_100.xsd` | `8b9b6774b736c91fe499086a2b299a715c3b89cd841d297ac8a6815a7dc8f818` |
+| `extended/xsd/Factur-X_1.10.0_EXTENDED_urn_un_unece_uncefact_data_standard_UnqualifiedDataType_100.xsd` | `950ff09e68232b8b7fb2aa126ed5f249ac39bf4b62c8ec8ccb2240cb4e494e69` |
+| `extended/schematron/FACTUR-X_EXTENDED.xslt` | `1a393a03e4623accd4ee10755830732ea5357d9786647f7136a3cf53f5697622` |
+| `extended/schematron/FACTUR-X_EXTENDED_codedb.xml` | `72f7acfccbf484b0f3efc1f884384309250e975fec2312a921d07299a904288a` |
+| `LICENSE` | `cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30` |
+| `NOTICE` | `5087146f8ed7fcd0b7a4dc7d088866b756cd4462de895e43deb887b9686e2fd7` |
+
+### The identifiers of the two profiles (`profile` of `pack.json`)
+
+Each component and each table names the two identifiers that the code list file of its profile
+admits for BT-24: the one of Factur-X, `…#urn:factur-x.eu:1p0:…`, and the one of ZUGFeRD 2.0,
+`…#urn:zugferd.de:2p0:…`.
+
+### Levels: rules of EN 16931 a profile does not carry (`levels` of `pack.json`)
+
+These two tables are ours, and they are derived, not judged: each lists the rules of the
+native pack `rules/en16931/1.3.17` for which the rule set of the profile has no assertion of
+that identifier, at the level `information`. EXTENDED replaces or drops them, for example the
+rules that add up every line, because it has lines that carry no amount of their own. Both
+profiles check code lists under identifiers of their own. `FacturXLevelsTest` in `esj-cli`
+computes the lists again from the two sources and fails on a difference.
+
+| Table | Syntax | Profile | Rules |
+|---|---|---|---|
+| `factur-x-basic` | CII | BASIC | 24: `BR-51`, `BR-52`, `BR-CL-01`, `BR-CL-04`, `BR-CL-05`, `BR-CL-06`, `BR-CL-07`, `BR-CL-08`, `BR-CL-10`, `BR-CL-11`, `BR-CL-13`, `BR-CL-14`, `BR-CL-15`, `BR-CL-16`, `BR-CL-17`, `BR-CL-18`, `BR-CL-19`, `BR-CL-20`, `BR-CL-21`, `BR-CL-22`, `BR-CL-23`, `BR-CL-24`, `BR-CL-25`, `BR-CL-26` |
+| `factur-x-extended` | CII | EXTENDED | 71: `BR-22`, `BR-23`, `BR-24`, `BR-26`, `BR-27`, `BR-28`, `BR-38`, `BR-44`, `BR-54`, `BR-AE-01`, `BR-AE-08`, `BR-CL-01`, `BR-CL-04`, `BR-CL-05`, `BR-CL-06`, `BR-CL-07`, `BR-CL-08`, `BR-CL-10`, `BR-CL-11`, `BR-CL-13`, `BR-CL-14`, `BR-CL-15`, `BR-CL-16`, `BR-CL-17`, `BR-CL-18`, `BR-CL-19`, `BR-CL-20`, `BR-CL-21`, `BR-CL-22`, `BR-CL-23`, `BR-CL-24`, `BR-CL-25`, `BR-CL-26`, `BR-CO-04`, `BR-CO-10`, `BR-CO-11`, `BR-CO-12`, `BR-CO-13`, `BR-CO-15`, `BR-CO-16`, `BR-CO-17`, `BR-CO-22`, `BR-CO-24`, `BR-E-01`, `BR-E-08`, `BR-G-01`, `BR-G-08`, `BR-IC-01`, `BR-IC-08`, `BR-IG-01`, `BR-IG-08`, `BR-IG-10`, `BR-IP-01`, `BR-IP-08`, `BR-IP-10`, `BR-O-01`, `BR-O-02`, `BR-O-03`, `BR-O-04`, `BR-O-08`, `BR-O-11`, `BR-O-12`, `BR-O-13`, `BR-O-14`, `BR-S-01`, `BR-S-08`, `BR-S-09`, `BR-S-10`, `BR-Z-01`, `BR-Z-08`, `BR-Z-10` |
+
+### What was left out
+
+The specification, the spreadsheets and the example invoices, which are published under other
+terms; the Schematron sources; and the schemas and rules of the other three profiles.
 
 ---
 

@@ -748,13 +748,60 @@
     "oracle": "artefact",
     "context": "/BG-16",
     "terms": [
-      "BT-81"
+      "BT-81",
+      "BT-82",
+      "BT-83",
+      "BG-17",
+      "BG-18",
+      "BT-89",
+      "BT-91"
     ],
     "assert": {
-      "exists": "/BT-81"
+      "or": [
+        {
+          "exists": "/BT-81"
+        },
+        {
+          "and": [
+            {
+              "absent": "/BT-82"
+            },
+            {
+              "absent": "/BG-17/*"
+            },
+            {
+              "absent": "/BG-18"
+            },
+            {
+              "absent": "/BG-19/BT-91"
+            }
+          ]
+        }
+      ]
     },
     "message": "The payment means type code (BT-81) is missing: nothing stands at {@/BT-81}.",
-    "source": "EN 16931-1, 6.4.1, Table 3, BR-49"
+    "warn": {
+      "assert": {
+        "or": [
+          {
+            "exists": "/BT-81"
+          },
+          {
+            "and": [
+              {
+                "absent": "/BT-83"
+              },
+              {
+                "absent": "/BG-19/BT-89"
+              }
+            ]
+          }
+        ]
+      },
+      "message": "The payment means type code (BT-81) is missing: nothing stands at {@/BT-81}. The document states a remittance information (BT-83) or a mandate reference (BT-89) without a payment means; the official UBL artefact of release 1.3.17 faults that and the CII artefact admits it."
+    },
+    "source": "EN 16931-1, 6.4.1, Table 3, BR-49",
+    "note": "The two syntaxes place the terms of this group differently. UBL writes the remittance information and the mandate reference inside the payment means, so its artefact asks for the type code wherever one of them stands. CII writes them outside of it, so its artefact asks for the code only where a payment means is stated. The rule faults what both artefacts fault and warns where only the UBL one does. A bank assigned creditor identifier (BT-90) stands outside the payment means in both."
   },
   {
     "id": "BR-50",

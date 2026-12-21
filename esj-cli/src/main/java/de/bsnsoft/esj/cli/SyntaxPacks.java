@@ -6,6 +6,8 @@ import de.bsnsoft.esj.syntax.PackComponent;
 import de.bsnsoft.esj.syntax.PackRecipe;
 import de.bsnsoft.esj.syntax.PackRecipes;
 import de.bsnsoft.esj.syntax.PackSource;
+import de.bsnsoft.esj.syntax.SkippedComponent;
+import de.bsnsoft.esj.syntax.SyntaxReport;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -34,16 +36,18 @@ final class SyntaxPacks {
      * token that is not here travels unchanged, so the table is a courtesy rather than a
      * list of the packs this tool knows.
      */
-    private static final Map<String, String> WORDS = Map.of(
-            "ubl", "UBL",
-            "cii", "CII",
-            "xsd", "XSD",
-            "d16b", "D16B",
-            "creditnote", "CreditNote",
-            "schematron", "Schematron",
-            "en16931", "EN 16931",
-            "xrechnung", "XRechnung",
-            "peppol", "Peppol");
+    private static final Map<String, String> WORDS = Map.ofEntries(
+            Map.entry("ubl", "UBL"),
+            Map.entry("cii", "CII"),
+            Map.entry("xsd", "XSD"),
+            Map.entry("d16b", "D16B"),
+            Map.entry("creditnote", "CreditNote"),
+            Map.entry("schematron", "Schematron"),
+            Map.entry("en16931", "EN 16931"),
+            Map.entry("xrechnung", "XRechnung"),
+            Map.entry("peppol", "Peppol"),
+            Map.entry("basic", "BASIC"),
+            Map.entry("extended", "EXTENDED"));
 
     private SyntaxPacks() {
         throw new AssertionError("no instances");
@@ -126,13 +130,12 @@ final class SyntaxPacks {
     }
 
     /**
-     * Writes one line about the levels the profiles of a pack give rules of its
-     * artefacts.
+     * Writes one line about the levels a pack gives rules for its profiles.
      *
      * <p>The tables themselves are not printed. They are dozens of rule identifiers, they
      * are in {@code packs/SOURCES.md} where a reader can look one up, and what matters on
-     * a terminal is that they exist and are somebody else's decision rather than this
-     * tool's.
+     * a terminal is that they exist and are data of the pack rather than a decision of
+     * this tool.
      */
     private static void levels(Console console, Pack pack) {
         if (pack.levels().isEmpty()) {
@@ -140,9 +143,8 @@ final class SyntaxPacks {
         }
         int rules = pack.levels().stream().mapToInt(table -> table.levels().size()).sum();
         console.line("  " + pack.levels().size() + " level tables, " + rules + " rules in"
-                + " all: what the profiles of this specification say a rule of the"
-                + " artefacts above means for a document of their own profile, listed in"
-                + " packs/SOURCES.md");
+                + " all: the level a finding of a rule has for a document of that profile,"
+                + " listed in packs/SOURCES.md");
     }
 
     /** Returns the profiles a component applies to, as a phrase. */
@@ -151,6 +153,25 @@ final class SyntaxPacks {
             return "any profile";
         }
         return "profile " + String.join(", ", component.profiles());
+    }
+
+    /**
+     * Tells whether a component was left out because it belongs to another profile of a pack
+     * that knows the profile of this document.
+     *
+     * <p>A pack that holds several profiles, as the Factur-X pack does, leaves the others
+     * out for every document. That is the definition of the pack and nothing about the
+     * document, so a report for a reader has no row for it; where the pack does not know
+     * the profile, the row is what says that rules are missing.
+     *
+     * @param component the component
+     * @param report    what the syntax engine did
+     * @return whether a report for a reader passes over it
+     */
+    static boolean ofAnotherProfile(PackComponent component, SyntaxReport report) {
+        return report.profileNote().isEmpty() && report.skipped().stream().anyMatch(skipped ->
+                skipped.component().equals(component.name())
+                        && skipped.reason() == SkippedComponent.Reason.OTHER_PROFILE);
     }
 
     /**

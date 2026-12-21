@@ -30,6 +30,9 @@ packs/
     xsd/cii-d16b/                 the schema modules CrossIndustryInvoice imports
 ```
 
+The pack `factur-x` holds two profiles instead, `basic/` and `extended/`, each with the schema
+modules under `xsd/` and the compiled rules with their code list file under `schematron/`.
+
 3 parts name a pack, and you need all 3 to say which rules ran: the profile (`xrechnung`), the
 version of that profile (`3.0.2`) and the release date of the artefact bundle (`2026-08-31`).
 Two releases of the same profile version differ, because a bugfix release adds, removes or
@@ -52,7 +55,9 @@ the body entitled to say it. There is one entry per profile: the syntax and prof
 to, and a level of `fatal`, `warning` or `information` per rule identifier. A finding then carries
 both: the flag the artefact set, and the level the profile gives it, on which ESJ makes the
 verdict. `SOURCES.md` records where each table was published. A pack whose profiles level nothing
-has no `levels` member, and every flag then stands as the artefact set it.
+has no `levels` member, and every flag then stands as the artefact set it. The tables of the pack
+`factur-x` are derived instead: they name the rules of the native rule pack that the rule set of
+the profile does not carry, at the level `information`.
 
 **`baseProfiles`** lists the specification identifiers that name no core invoice usage
 specification: `urn:cen.eu:en16931:2017` for the pack below. A rule set left out for the profile
@@ -78,11 +83,21 @@ that the inventory does not list. A pack cannot drift quietly, and nobody can sl
 A component applies when the document's syntax is in its `appliesTo.syntax` and the profile
 matches one of the patterns in `appliesTo.profile`. A pattern is an exact identifier, or an
 identifier followed by `*`, which matches any suffix. `*` alone matches every profile. The schema
-components carry it, because an XML Schema does not depend on the profile.
+components carry it, because an XML Schema does not depend on the profile. Those of the pack
+`factur-x` do depend on it, and name their profile.
+
+Several bundled packs may match one document. A pack that names the identifier in full then comes
+before one that matches it with a pattern. The identifiers of BASIC and EXTENDED begin with
+`urn:cen.eu:en16931:2017`, so the EN 16931 components match them too, and the pack `factur-x`
+judges them. A profile of a pack that is not the one of the document is left out without a note.
 
 So ESJ checks a UBL invoice that names the XRechnung 3.0 CIUS against the UBL 2.1 schema, the
 EN 16931 UBL Schematron and the XRechnung UBL Schematron. It checks a CII document that names no
 CIUS against the CII schema and the EN 16931 CII Schematron alone.
+
+A rule set may read another file while it runs. The two of the pack `factur-x` read their code
+lists that way. The engine hands out only files of the component; every other reference stops the
+rule set, and the report says so.
 
 ESJ chooses a level table the same way: the first one of the manifest that names the syntax and
 matches the profile applies. A document whose profile matches none of them is judged on the

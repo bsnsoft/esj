@@ -16,10 +16,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * unit of the invoice currency, or a difference of exactly one unit, and the other does not.
  * A pack over business terms cannot be two things at once, so it faults what both artefacts
  * fault and warns inside the zone only one of them grants, naming the syntax whose artefact
- * faults the figure there.
+ * faults the figure there. {@code BR-49} warns for a reason of its own: the two syntaxes
+ * write a term of the payment instructions in different places.
  *
- * <p>Four points are measured per rule: no difference at all, a difference inside the zone,
- * the edge, and beyond it. The same four points are measured on real instances of both
+ * <p>Four points are measured per rule about an amount: no difference at all, a difference
+ * inside the zone, the edge, and beyond it. The same four points are measured on real instances of both
  * syntaxes against the artefacts themselves in {@code OracleTest}; here the arithmetic is
  * measured on a document built in memory, where the figures are plain.
  */
@@ -87,5 +88,23 @@ class ToleranceZoneTest {
         silent(Invoices.standard().put("/BG-23/0/BT-117", "19.5"), "BR-CO-17");
         warns(Invoices.standard().put("/BG-23/0/BT-117", "20"), "BR-CO-17", "UBL");
         faults(Invoices.standard().put("/BG-23/0/BT-117", "25"), "BR-CO-17");
+    }
+
+    /**
+     * CII writes the remittance information and the mandate reference beside the payment
+     * means and UBL inside of them, so only the UBL artefact asks for the type code where
+     * nothing else of the group is stated.
+     */
+    @Test
+    void thePaymentMeansTypeCode() {
+        silent(Invoices.standard(), "BR-49");
+        silent(Invoices.standard().put("/BG-16/BG-19/BT-90", "DE98ZZZ09999999999"), "BR-49");
+        warns(Invoices.standard().put("/BG-16/BT-83", "RE-1"), "BR-49", "UBL");
+        warns(Invoices.standard().put("/BG-16/BG-19/BT-89", "MANDATE-1"), "BR-49", "UBL");
+        faults(Invoices.standard().put("/BG-16/BT-83", "RE-1").put("/BG-16/BT-82", "Transfer"),
+                "BR-49");
+        faults(Invoices.standard().put("/BG-16/BG-19/BT-91", "DE79000000001234567890"), "BR-49");
+        faults(Invoices.payment().drop("/BG-16/BT-81"), "BR-49");
+        faults(Invoices.card().drop("/BG-16/BT-81"), "BR-49");
     }
 }

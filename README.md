@@ -62,8 +62,9 @@ exist, how often and of which type ([`model/README.md`](model/README.md)).
   the embedded invoice and reads nothing off the page; a PDF without one is refused
   ([`docs/pdf-input.md`](docs/pdf-input.md)).
 - **Store and query** invoices in PostgreSQL, with an index on `/BT-1` ([Persistence](#persistence)).
-- **Check** an invoice with the official XSD and Schematron of its profile and the 217 business
-  rules of EN 16931; `VALID` comes only when all of them ran ([Validation](#validation)).
+- **Check** an invoice with the official XSD and Schematron of its profile, ZUGFeRD EXTENDED
+  included, and the 217 business rules of EN 16931; `VALID` comes only when all of them ran
+  ([Validation](#validation)).
 - **Compare** two files without a parser: canonical bytes and two digests say whether they carry
   the same invoice.
 - **Build** an invoice in Java with enums, profile defaults and derived totals, and write it as
@@ -101,9 +102,9 @@ from; 85 are accepted as a UBL invoice and all 86 read back
 ([`docs/conformance.md`](docs/conformance.md)).
 
 Both engines run against the official ones on the same bytes. On 149 documents the syntax engine
-reports the same rule identifiers as the KoSIT validator, and the same verdict on 146. Over 455
-mutations the rule pack answers like the EN 16931 Schematron 1.3.17 on every case for 137 of its
-217 rules. It agrees on some cases and not on others for 53, differs for 25 and cannot be
+reports the same rule identifiers as the KoSIT validator, and the same verdict on 146. Over 457
+mutations the rule pack answers like the EN 16931 Schematron 1.3.17 on every case for 136 of its
+217 rules. It agrees on some cases and not on others for 54, differs for 25 and cannot be
 compared for 2. That leaves 0 unaccounted for, and
 [`docs/validation.md`](docs/validation.md#the-oracle-measured-not-asserted) names each
 difference.

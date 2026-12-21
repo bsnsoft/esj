@@ -16,7 +16,7 @@ identifier against rule identifier, with every difference named.
 |---|---|
 | Under test | the EN 16931 rule pack `en16931/1.3.17` of this repository, over the document after import |
 | Oracle | the EN 16931 Schematron of release 1.3.17, run in process by the syntax engine on the same bytes |
-| Input | 455 mutations of the conformance corpus |
+| Input | 457 mutations of the conformance corpus |
 | Compared | the identifiers of category `EN-BR`, `EN-DEC` and `EN-CL` that each engine reports, and which of the pack's decide no verdict |
 
 Both engines are on the class path of `esj-cli`, so `OracleTest` makes the comparison in the
@@ -44,8 +44,8 @@ one both engines accept, or the mutation would measure the rewrite rather than t
 | Rules of the pack | |
 |---|---|
 | Implemented | 217 |
-| Where both engines report the same identifiers on every shape measured | **137** |
-| Where they agree on one shape of the defect and not on another, named below | **53** |
+| Where both engines report the same identifiers on every shape measured | **136** |
+| Where they agree on one shape of the defect and not on another, named below | **54** |
 | Where they differ, with the difference explained below | **25** |
 | Where the oracle cannot be asked at all | **2** |
 | Open — a difference nobody has accounted for | **0** |
@@ -53,7 +53,7 @@ one both engines accept, or the mutation would measure the rewrite rather than t
 | Mutations | |
 |---|---|
 | Aimed at a rule, both engines reporting the same set | 326 |
-| Aimed at a rule, the two sets differing | 112 |
+| Aimed at a rule, the two sets differing | 114 |
 | Near misses, both engines silent | 17 |
 
 The third row is the one to read slowly. Agreement measured on one shape of a defect is not
@@ -89,8 +89,8 @@ engines must say nothing. It is the half of the question a set of broken documen
 ## The differences, and why each one is there
 
 A difference is not automatically a defect, and it is never left as a shrug. Each of the 25
-rules that differ outright, and each of the 53 that differ on one shape of their defect, is one
-of twelve causes; every cause is a property of the two engines rather than of one invoice, and
+rules that differ outright, and each of the 54 that differ on one shape of their defect, is one
+of thirteen causes; every cause is a property of the two engines rather than of one invoice, and
 the mutation that shows it is kept in the set with the cause written on it so that the day it
 changes, the build says so.
 
@@ -257,9 +257,9 @@ them with the one value `1.234`.
 So each of those rules now has a second mutation with the value `1.230`, and each is recorded
 as a difference with the cause `notation-lost-on-import`. The nineteen are `BR-DEC-01`, `-02`,
 `-05`, `-06`, `-09`, `-10`, `-11`, `-12`, `-14`, `-16`, `-17`, `-18`, `-19`, `-20`, `-23`,
-`-24`, `-25`, `-27` and `-28`. Four more rules are partly agreeing for reasons of their own and
-are counted in the same row of the figures: `BR-51`, `BR-CL-24`, `BR-S-01` and `BR-CL-01`, each
-below.
+`-24`, `-25`, `-27` and `-28`. Five more rules are partly agreeing for reasons of their own and
+are counted in the same row of the figures: `BR-49`, `BR-51`, `BR-CL-24`, `BR-S-01` and
+`BR-CL-01`, each below.
 
 Two members of the family are not in that list and the reason is instructive: `BR-DEC-13`
 cannot fire at all, and `BR-DEC-15` is written arithmetically rather than lexically in the
@@ -299,6 +299,21 @@ and the category of an invoiced item is `BR-CL-18` in both, so the pack follows 
 category of a VAT breakdown is `BR-CL-17` to the UBL artefact and `BR-CL-18` to the CII one; the
 pack follows the CII reading, and a report compared line for line with the UBL artefact will
 differ on that identifier alone.
+
+### The two syntaxes place a term differently (`BR-49`)
+
+`BR-49` asks that payment instructions (BG-16) state a payment means type code (BT-81), and which
+documents have payment instructions depends on the syntax. The remittance information (BT-83) and
+the mandate reference (BT-89) are terms of that group in the standard. UBL writes both inside the
+payment means, whose code its schema makes mandatory. CII writes both beside the payment means, in
+the settlement of the header, and its artefact asks for the code only where a payment means
+stands. So a CII invoice may state a reference and no payment means, and the official check
+accepts it.
+
+The pack faults what both artefacts fault: a payment means (BT-82, BG-17, BG-18, BT-91) without
+its code. Where nothing but BT-83 or BT-89 is stated it warns and names the syntax that asks for
+the code. `br-49-reference-only-cii` and `br-49-mandate-only-cii` measure that, one term each;
+there is no UBL twin, because the UBL schema rejects such a document before a rule sees it.
 
 ### A business term the reader did not carry (two rules)
 
@@ -424,8 +439,9 @@ from and why.
 |---|---|
 | `BR-CO-19`, `BR-CO-20` | These ask that an invoicing period state a start date or an end date. A business group of an ESJ document exists exactly when it carries a value, so a period with neither date is not an empty period but no period at all; [`coverage.md`](coverage.md) records that the two rules keep their place in the pack for documents that came from XML and cannot fail here. |
 
-`BR-62` to `BR-65` and `BR-49` are measured in both syntaxes and the two engines agree on all
-five, which is what the reader of this measurement changed.
+`BR-62` to `BR-65` and `BR-49` are measured in both syntaxes, which is what the reader of this
+measurement changed. The two engines agree on the first four on every shape, and on `BR-49` where
+a payment means lacks its code.
 
 ## The corpus
 
@@ -474,10 +490,10 @@ that cannot run the released artefacts over it at all.
 
 The claim this ledger earns is this one, with the figures beside it: *the EN 16931 rule pack of
 this repository was measured against the official validation artefacts of release 1.3.17 over
-the conformance corpus and 455 mutations of it; of the 217 rules it implements, the two engines
-report the same identifiers on every shape measured for 137, agree on one shape of the defect
-and differ on another for 53, differ outright for 25, and cannot be compared at all for 2 —
-each of the 80 named above with the reason for it.*
+the conformance corpus and 457 mutations of it; of the 217 rules it implements, the two engines
+report the same identifiers on every shape measured for 136, agree on one shape of the defect
+and differ on another for 54, differ outright for 25, and cannot be compared at all for 2 —
+each of the 81 named above with the reason for it.*
 
 The figure that may not be quoted alone is the first one. A rule counted as agreeing has been
 measured on the shapes the mutation set carries and on no others; the day a new shape is

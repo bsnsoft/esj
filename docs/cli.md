@@ -533,7 +533,10 @@ that check ran, and `ok`, with three answers: `true`, `false`, and `null` where 
 run. `ok` is `null` again where a layer ran over less than the whole document; the text form writes
 that row as `no verdict`. In that second case `reasons` names the cause, not the layer's own
 findings. An extension path no loaded registry describes leaves the finding on `l2` and leaves `l3`
-nothing to count, so both are `null` while only one says why.
+nothing to count, so both are `null` while only one says why. For an XML input, `l2` or `l3` may be
+`false` beside a verdict of `VALID`: the layer says what the ESJ document lacks, and the official
+check of the profile accepted the invoice
+([`validation.md`](validation.md#the-complete-check)).
 
 Each finding of a layer carries `path`, `code`, `severity`, `message` and `subject`. `subject` is
 always a string, and `""` where the finding names nothing beyond its path. It names:
@@ -812,9 +815,9 @@ such a file, reports the container and says
 `Invoice: NOT CHECKED (profile MINIMUM)` instead of `INVALID` and **leaves with exit code 1**. In
 `--output json` that is `invoice.checked: false` and `invoice.ok: null` with
 `invoice.reason: "profile-not-en16931"`. BASIC, EN 16931, EXTENDED and XRECHNUNG go down the
-ordinary path. ZUGFeRD 1.0 is refused, not read: its root element is `CrossIndustryDocument` and it
-is no binding of EN 16931. Exit code 4 keeps that apart from the codes that say something about the
-document.
+ordinary path; the rules of each are in [`validation.md`](validation.md#zugferd-and-factur-x).
+ZUGFeRD 1.0 is refused, not read: its root element is `CrossIndustryDocument` and it is no binding
+of EN 16931. Exit code 4 keeps that apart from the codes that say something about the document.
 
 ### Validating the PDF/A claim
 
@@ -1368,6 +1371,10 @@ what `esj --list-packs` prints and takes `--packs <directory>`, which a top-leve
 
 ```console
 $ esj packs list
+factur-x/1.10/2026-12-08
+  Factur-X 1.10 / ZUGFeRD 2.6 validation pack, release 2026-12-08: the profiles BASIC and EXTENDED
+  origin bundled
+...
 xrechnung/3.0.2/2026-10-12
   XRechnung 3.0.2 validation pack, release 2026-10-12: CEN 1.3.17 with the KoSIT configuration of 2026-08-31
   origin bundled

@@ -223,15 +223,15 @@
   },
   "downgrade": {
     "oracle": "the EN 16931 Schematron of release 1.3.17, over the document this one is written down to",
-    "mutations": 455,
-    "roundTripHeld": 454,
+    "mutations": 457,
+    "roundTripHeld": 456,
     "roundTripRefused": 1,
     "mutationsWhereEveryRuleAgrees": 443,
     "findingsThatDifferFromTheDefaultPack": 0,
     "totals": {
       "rules": 108,
-      "identical": 100,
-      "differing": 7,
+      "identical": 99,
+      "differing": 8,
       "notExercised": 1,
       "open": 0
     },
@@ -273,7 +273,7 @@
       "BR-45": "identical",
       "BR-47": "identical",
       "BR-48": "identical",
-      "BR-49": "identical",
+      "BR-49": "differs",
       "BR-51": "differs",
       "BR-52": "identical",
       "BR-55": "identical",
@@ -348,6 +348,7 @@
     "differences": {
       "BR-01": ["br-01-cii"],
       "BR-27": ["br-26-cii"],
+      "BR-49": ["br-49-reference-only-cii", "br-49-mandate-only-cii"],
       "BR-51": ["br-51-masked-cii", "br-51-masked-ubl"],
       "BR-CL-01": ["br-cl-01-credit-note-type-ubl"],
       "BR-CL-04": ["br-05-cii"],

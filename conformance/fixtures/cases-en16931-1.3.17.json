@@ -1955,6 +1955,52 @@
       }
     },
     {
+      "id": "br-49-reference-only-cii",
+      "rule": "BR-49",
+      "base": "conformance/esj/business-cases/standard/01.14a-INVOICE_uncefact.xml.esj.json",
+      "changes": [
+        {
+          "path": "/BG-16/BT-81",
+          "remove": true
+        },
+        {
+          "path": "/BG-16/BG-17/0/BT-84",
+          "remove": true
+        }
+      ],
+      "expect": {
+        "rules": [
+          "BR-49"
+        ],
+        "warnings": [
+          "BR-49"
+        ]
+      }
+    },
+    {
+      "id": "br-49-mandate-only-cii",
+      "rule": "BR-49",
+      "base": "conformance/esj/business-cases/standard/03.04a-INVOICE_uncefact.xml.esj.json",
+      "changes": [
+        {
+          "path": "/BG-16/BT-81",
+          "remove": true
+        },
+        {
+          "path": "/BG-16/BG-19/BT-91",
+          "remove": true
+        }
+      ],
+      "expect": {
+        "rules": [
+          "BR-49"
+        ],
+        "warnings": [
+          "BR-49"
+        ]
+      }
+    },
+    {
       "id": "br-50-cii",
       "rule": "BR-50",
       "base": "conformance/esj/technical-cases/cius/01.01_comprehensive_test_uncefact.xml.esj.json",

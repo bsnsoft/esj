@@ -47,7 +47,7 @@
     "BR-46": "differs",
     "BR-47": "agrees",
     "BR-48": "differs",
-    "BR-49": "agrees",
+    "BR-49": "partly",
     "BR-50": "agrees",
     "BR-51": "partly",
     "BR-52": "agrees",
@@ -223,16 +223,16 @@
   },
   "totals": {
     "implemented": 217,
-    "agreeing": 137,
-    "partly": 53,
+    "agreeing": 136,
+    "partly": 54,
     "explained": 25,
     "notExercised": 2,
     "open": 0
   },
   "mutations": {
-    "total": 455,
+    "total": 457,
     "agreeing": 326,
-    "differing": 112,
+    "differing": 114,
     "nearMisses": 17
   },
   "corpus": {
@@ -259,6 +259,7 @@
     "not-in-the-release": "The rule is one this pack carries and release 1.3.17 does not, so the official side has nothing to say about it.",
     "notation-lost-on-import": "The source wrote an amount with more fraction digits than the type admits and the digits beyond it were zeros. The canonical decimal form does not carry them, so after the import the number is the same number written shorter and the decimal rule has no over-scale left to see. The artefacts read the lexical form of the XML and report.",
     "operand-removed": "The mutation removes a business term that other rules compute with. The artefacts' expression compares against what is not there and reports those rules as well; this engine reports the missing term and leaves a rule whose operand is absent undecided.",
+    "syntaxes-place-a-term-differently": "The two syntaxes write a term of one business group in different elements. UBL writes the remittance information (BT-83) and the mandate reference (BT-89) inside the payment means, CII beside them, so only the UBL artefact asks for a payment means type code (BT-81) where nothing but one of the two is stated. The pack faults what both artefacts fault and reports a warning, which decides no verdict, where only the UBL artefact asks.",
     "term-lost-on-import": "The syntax binding did not carry the business term the rule is about into the semantic document. Either this engine has nothing to decide where the artefacts do, or it decides a rule against an operand that is absent only because of the import. The cause is named in conformance/rules/not-applicable.md with the element that was lost."
   },
   "tolerances": {

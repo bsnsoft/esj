@@ -23,7 +23,7 @@ import org.junit.jupiter.api.Test;
  * families came to name two terms their statements never mention.
  *
  * <p>The check is mechanical and runs over every rule written in the rule language: collect the
- * business term identifiers that appear in the paths of the rule's assertion, of its message
+ * business term identifiers that appear in the paths of the rule's two assertions, of its message
  * bindings and of its message placeholders, and require the declared list to be exactly the
  * business terms among them. Business groups are left to the rule file, because a path names the
  * groups on the way to a term whether or not the rule is a statement about them; only the terms
@@ -68,6 +68,7 @@ class DeclaredTermsTest {
     private static Set<String> addressed(RuleDefinition rule) {
         Set<String> identifiers = new TreeSet<>();
         collect(rule.assertion(), identifiers);
+        rule.warning().ifPresent(warning -> collect(warning.assertion(), identifiers));
         for (Json binding : rule.bindings().values()) {
             collect(binding, identifiers);
         }

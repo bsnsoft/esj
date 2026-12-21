@@ -34,6 +34,21 @@ final class Patterns {
         return false;
     }
 
+    /**
+     * Tells whether one of the patterns is the customization identifier itself.
+     *
+     * <p>It is the narrower question: a pattern with a {@code *} matches a profile its
+     * author may never have heard of, and an exact one was written for that profile.
+     *
+     * @param patterns        the patterns, in manifest order
+     * @param customizationId the identifier the document names in BT-24, empty where it
+     *                        names none
+     * @return whether one of them names it in full
+     */
+    static boolean nameProfile(List<String> patterns, String customizationId) {
+        return !customizationId.endsWith("*") && patterns.contains(customizationId);
+    }
+
     private static boolean matches(String pattern, String customizationId) {
         if (pattern.equals("*")) {
             return true;

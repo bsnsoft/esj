@@ -6,6 +6,41 @@ named here under *Format*.
 
 ## [1.2.1] — unreleased
 
+### Added
+
+- ZUGFeRD 2.6 / Factur-X 1.10: the validation pack `factur-x/1.10/2026-12-08` with the schemas and
+  rules of the profiles BASIC and EXTENDED. A document of one of them is judged by them, in place of
+  the CII D16B schema and the EN 16931 Schematron. The identifiers ZUGFeRD 2.0 gave the two profiles
+  (`…#urn:zugferd.de:2p0:basic`, `…:extended`) count as well. Among bundled packs one that names the
+  identifier of BT-24 in full comes before one that matches it with a pattern.
+  `--pack xrechnung/3.0.2/2026-10-12` judges such a document as before. A finding of the native rule
+  pack for a rule the profile does not carry is `information`
+  ([`docs/validation.md`](docs/validation.md#zugferd-and-factur-x)).
+- The finding category `FX-BR` (`FindingCategory.FX_BR`), for a rule of a ZUGFeRD / Factur-X profile
+  that EN 16931 does not number.
+- The import note `LINE_NOT_COUNTED` (`ImportNote.Kind`), one for each line that is no invoice line.
+
+### Changed
+
+- An XML or PDF invoice that the complete official check of its profile accepts no longer ends
+  `INVALID` because of the layers L2 and L3. Their errors stay listed, as what the ESJ document
+  lacks, and print as `[info, error in an ESJ document]`. An ESJ input is judged as before.
+- `BR-49` of the native rule pack `en16931/1.3.17` warns where a document states a remittance
+  information (BT-83) or a mandate reference (BT-89) without payment means, and is fatal where a
+  payment means lacks its code. Only the UBL artefact faults the former; the CII artefact admits it.
+  The pack `en16931-2026/0.1` shares the rule.
+- A rule set that reads another file while it runs is given files of its component and no others. A
+  reference to anything else ends in the finding `ARTEFACT-STOPPED`.
+
+### Fixed
+
+- An invoice of the profile EXTENDED was judged by the core rules of EN 16931, which the profile
+  relaxes, and ended `INVALID` although the rules of its publisher accept it. One of the profile
+  BASIC ended `INDETERMINATE`.
+- The headings (`GROUP`) and remarks (`INFORMATION`) of an EXTENDED invoice were read as invoice
+  lines (BG-25). Both importers leave them out and name each in a warning. The lines of every other
+  profile are read as before.
+
 ## [1.2.0] — 2026-12-19
 
 ### Added

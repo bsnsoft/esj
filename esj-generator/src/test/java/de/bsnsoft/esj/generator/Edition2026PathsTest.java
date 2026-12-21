@@ -115,6 +115,9 @@ class Edition2026PathsTest {
      *   <li>The letter layout, which says by identifier where on the page a term stands. The
      *       terms the edition adds are in the same lists as the others; without the registry
      *       no document carries one, and the layout finds nothing to place.</li>
+     *   <li>The rule set of the Factur-X profile EXTENDED, an unchanged file of its
+     *       publisher. The profile took up some of the terms before the edition did, and
+     *       the texts of its rules name them.</li>
      *   <li>Prose. Writing down an identifier, a count or a grammar is not publishing a
      *       register built from the edition, which is what the open question is about. The
      *       attribution file belongs here for the same reason: it states this project's
@@ -130,6 +133,7 @@ class Edition2026PathsTest {
             "esj-cli/src/main/java/de/bsnsoft/esj/cli/Editions.java",
             "esj-render/src/main/java/de/bsnsoft/esj/render/internal/LetterLayout.java",
             "esj-typed/src/main/java/de/bsnsoft/esj/typed/package-info.java",
+            "packs/factur-x/1.10/2026-12-08/extended/schematron/FACTUR-X_EXTENDED.xslt",
             "NOTICE",
             "README.md",
             "SPEC.md",

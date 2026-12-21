@@ -76,6 +76,14 @@ conformance/
                              2.1 Credit Note, with sub credit note lines
     04.01a-CREDITNOTE_ubl.esj.json
                              what the streaming reader builds from it, pretty form
+  factur-x/
+    README.md                what the 3 documents of the profiles BASIC and EXTENDED show
+    basic.xml                an invoice under BASIC
+    extended-sub-lines.xml   an invoice under EXTENDED with a heading, a remark and a
+                             negative price
+    extended-sub-lines.esj.json
+                             what both readers build from it, pretty form
+    extended-wrong-sum.xml   the same with the heading counted into the sum of the lines
   bindings/
     crosscheck.md            what the binding tables of model/bindings/ look like beside
                              the KoSIT visualization stylesheets, the CEN validation
@@ -98,8 +106,8 @@ conformance/
     matrix.json              those four verdicts per business case, and the totals
 ```
 
-`creditnote/` is the one place here that holds documents nobody else wrote, or wrote as an
-invoice. A table no test reaches is a table nobody has measured.
+`creditnote/` and `factur-x/` are the places here that hold documents nobody else wrote, or wrote
+as an invoice. A table no test reaches is a table nobody has measured.
 
 `readers.md` and `readers.json` are about the corpus. Every instance is read both ways, and every
 differing semantic path is traced to a cause. `ReaderCorpusTest` in `esj-bindings` recomputes
@@ -134,6 +142,9 @@ which the two readers differ are exactly the 5 that `creditnote/README.md` expla
 reader reads the sub credit note lines at both depths, with the values of the invoice instance
 04.01a apart from BT-3. The writer writes them back as `cac:SubCreditNoteLine` elements that the
 pack accepts. The XSLT path differs inside the sub lines only.
+
+`ExtendedLinesTest` in `esj-bindings`, over `factur-x/extended-sub-lines.xml`: both readers build
+the checked-in file from it and name the 2 lines they left out.
 
 `ConformanceCorpusTest` in `esj-xr`, for every instance:
 

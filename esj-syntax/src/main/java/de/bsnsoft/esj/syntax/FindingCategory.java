@@ -19,7 +19,7 @@ public enum FindingCategory {
     /** The UBL 2.1 schema modules. */
     UBL_XSD("UBL-XSD"),
 
-    /** The UN/CEFACT CII D16B schema modules. */
+    /** The CII schema: the UN/CEFACT D16B modules, or the schema a profile brings with it. */
     CII_XSD("CII-XSD"),
 
     /** A business rule of EN 16931. */
@@ -42,6 +42,9 @@ public enum FindingCategory {
 
     /** A rule of the XRechnung extension. */
     XR_EXT("XR-EXT"),
+
+    /** A rule of a Factur-X or ZUGFeRD profile that is not a rule of EN 16931. */
+    FX_BR("FX-BR"),
 
     /**
      * A finding whose rule identifier belongs to no family this table names. The

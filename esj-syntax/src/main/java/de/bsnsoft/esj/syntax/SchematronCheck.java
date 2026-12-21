@@ -11,7 +11,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.xml.transform.Source;
+import javax.xml.transform.sax.SAXSource;
 import javax.xml.transform.stream.StreamSource;
+import net.sf.saxon.lib.ResourceRequest;
 import net.sf.saxon.s9api.SaxonApiException;
 import net.sf.saxon.s9api.XdmDestination;
 import net.sf.saxon.s9api.XdmNode;
@@ -20,6 +22,7 @@ import net.sf.saxon.s9api.Xslt30Transformer;
 import net.sf.saxon.s9api.XsltCompiler;
 import net.sf.saxon.s9api.XsltExecutable;
 import net.sf.saxon.trans.XPathException;
+import org.xml.sax.InputSource;
 
 /**
  * The third block: the document against the compiled Schematron rule sets of the pack.
@@ -34,9 +37,10 @@ import net.sf.saxon.trans.XPathException;
  * the file came from and what is in it — {@link Pack#cacheKey(String)} — and never the
  * identity a pack declares about itself, so no supplied pack can answer for a packaged
  * one. The processor is the one of
- * {@code XmlFrontDoor}: no extension function, no {@code xsl:evaluate}, no protocol that
- * may be dereferenced, and a resolver that answers nothing, because these artefacts
- * include no file and must not begin to.
+ * {@code XmlFrontDoor}: no extension function, no {@code xsl:evaluate} and no protocol that
+ * may be dereferenced. No stylesheet may include another one. A stylesheet that reads a
+ * document while it runs, as the ones of Factur-X read the code lists beside them, is
+ * answered with a file its own component lists and with nothing else.
  *
  * <p>What a run produces is a Schematron validation report in the SVRL vocabulary. Every
  * failed assertion and every successful report in it becomes a finding with the rule
@@ -116,7 +120,7 @@ final class SchematronCheck {
         XdmNode svrl;
         try {
             svrl = budget.call("the rule set " + entry,
-                    () -> transform(document, executable));
+                    () -> transform(document, executable, pack, component));
         } catch (ArtefactStopped stopped) {
             return new Result(List.of(stopped(pack, component, entry, stopped)),
                     Duration.ofNanos(System.nanoTime() - start), compilation, true);
@@ -157,7 +161,7 @@ final class SchematronCheck {
 
     private static XsltExecutable compile(Pack pack, String entry) {
         XsltCompiler compiler = XmlFrontDoor.processor().newXsltCompiler();
-        compiler.setResourceResolver(SchematronCheck::resolveNothing);
+        compiler.setResourceResolver(SchematronCheck::includeNothing);
         Source source = new StreamSource(new ByteArrayInputStream(pack.read(entry)),
                 pack.uri(entry));
         try {
@@ -169,19 +173,38 @@ final class SchematronCheck {
     }
 
     /**
-     * Answers no reference at all. The vendored artefacts are single files by
-     * construction — the pack carries what the engine executes and nothing beside it — so
-     * a reference out of one is a pack that is not the pack that was reviewed.
+     * Answers no reference of a stylesheet that is being compiled. The compiled rule sets
+     * are single stylesheets by construction, so one that includes another is a pack that
+     * is not the pack that was reviewed.
      */
-    private static Source resolveNothing(net.sf.saxon.lib.ResourceRequest request)
-            throws XPathException {
-        throw new XPathException("a validation artefact of a pack reads no other file, and"
+    private static Source includeNothing(ResourceRequest request) throws XPathException {
+        throw new XPathException("a rule set of a pack includes no other stylesheet, and"
                 + " this one asked for " + request.uri);
     }
 
-    private static XdmNode transform(XdmNode document, XsltExecutable executable) {
+    /**
+     * Answers a document a running rule set asks for out of the files its component lists.
+     *
+     * <p>The bytes are weighed against the manifest like every other file of a pack, and
+     * they are read by the parser everything else is read by.
+     */
+    private static Source beside(Pack pack, PackComponent component, ResourceRequest request)
+            throws XPathException {
+        String path = new PackResolver(pack, component.files()).locate(request.uri, null);
+        if (path == null) {
+            throw new XPathException("a rule set of a pack reads the files of its own"
+                    + " component and no others, and this one asked for " + request.uri);
+        }
+        InputSource content = new InputSource(new ByteArrayInputStream(pack.read(path)));
+        content.setSystemId(pack.uri(path));
+        return new SAXSource(XmlFrontDoor.newXmlReader(), content);
+    }
+
+    private static XdmNode transform(XdmNode document, XsltExecutable executable,
+                                     Pack pack, PackComponent component) {
         try {
             Xslt30Transformer transformer = executable.load30();
+            transformer.setResourceResolver(request -> beside(pack, component, request));
             // A compiled rule set declares global variables that read the document — the
             // currency of the invoice, the tolerance of the arithmetic rules — so the
             // document is the global context item as well as the node templates are

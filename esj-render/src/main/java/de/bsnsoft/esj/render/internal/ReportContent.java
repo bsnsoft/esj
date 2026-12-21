@@ -398,7 +398,8 @@ final class ReportContent {
      * native pack, the one the standard gives it — and a reader who sees only one of them
      * cannot see that the two publishers of the rule disagree. The line names the profile
      * that levelled it wherever the other level is the standard's, exactly as the printed
-     * lines of the run do.
+     * lines of the run do. A finding of a structural layer has another level where the XML
+     * it came from was accepted by its profile: the one it has in an ESJ document.
      *
      * @param finding  the finding
      * @param language the language of the report
@@ -410,7 +411,9 @@ final class ReportContent {
         finding.flag().ifPresent(flag -> head.append(", ").append(finding.levelledBy()
                 .map(profile -> ReportWord.LEVELLED.in(language,
                         List.of(plain(flag), plain(profile))))
-                .orElseGet(() -> ReportWord.FLAGGED.in(language, List.of(plain(flag))))));
+                .orElseGet(() -> (ValidationOutcome.STRUCTURAL.equals(finding.engine())
+                        ? ReportWord.IN_AN_ESJ_DOCUMENT : ReportWord.FLAGGED)
+                        .in(language, List.of(plain(flag))))));
         head.append("] — ").append(plain(finding.category())).append(", ")
                 .append(plain(finding.engine()));
         finding.pack().ifPresent(pack -> head.append(", pack ").append(plain(pack)));

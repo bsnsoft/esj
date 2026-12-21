@@ -71,6 +71,9 @@ public record ValidationOutcome(Identity identity,
      */
     public static final String NO_VERDICT = "NO VERDICT";
 
+    /** The engine a finding of the structural layers L1 to L3 is reported under. */
+    public static final String STRUCTURAL = "structural";
+
     /** What a report writes where a subject was not checked at all. */
     public static final String NOT_CHECKED = "NOT CHECKED";
 
@@ -494,6 +497,10 @@ public record ValidationOutcome(Identity identity,
      * unable to see that the two publishers disagree, which is precisely what such a
      * finding is about, and one that did not say which body gave which level would leave
      * them unable to see who disagrees with whom.
+     *
+     * <p>A finding of a structural layer carries a flag where the official check of the
+     * profile accepted the XML: the level it has in an ESJ document, beside the one it has
+     * for this invoice.
      *
      * @param category   the family of rules the code belongs to
      * @param code       the identifier the rule set gives this rule

@@ -13,7 +13,9 @@
 # paragraph it gives that edition says of itself that it describes a distribution which
 # carries the registry. Nor is the machinery listed. The reader, the registry loader, the
 # generator, the upgrade engine and the command line work with whatever registries are
-# present, and the edition is data they load rather than code they contain.
+# present, and the edition is data they load rather than code they contain. The validation
+# packs are not listed either: their files are those of other publishers, unchanged, and the
+# rules of the Factur-X profile EXTENDED name terms the edition has as well.
 #
 # Remove the paths below and the build still passes. The Maven profile
 # without-edition-2026 leaves them out of the artefacts, and

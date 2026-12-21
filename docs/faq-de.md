@@ -76,7 +76,9 @@ esj packs fetch peppol-bis-billing --into esj-packs   # einmal, über das Netz: 
 esj validate --packs esj-packs invoice.xml  # oder ESJ_PACKS=esj-packs; das Paket folgt aus BT-24
 ```
 
-**Wie prüfe ich ein Factur-X- oder ZUGFeRD-PDF, Container und Rechnung?**
+**Wie prüfe ich ein Factur-X- oder ZUGFeRD-PDF, Container und Rechnung?** Für Dateien
+der Profile BASIC und EXTENDED gelten die Regeln des Profils, die von ZUGFeRD 2.6
+([`validation.md`](validation.md#zugferd-and-factur-x)).
 ```sh
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
