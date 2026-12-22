@@ -91,7 +91,7 @@
     -->
     <surefire.failIfNoSpecifiedTests>true</surefire.failIfNoSpecifiedTests>
 
-    <jackson.version>2.23.0</jackson.version>
+    <jackson.version>2.23.1</jackson.version>
     <picocli.version>4.7.7</picocli.version>
     <saxon.version>13.1</saxon.version>
     <pdfbox.version>3.0.8</pdfbox.version>
@@ -101,7 +101,7 @@
     <embedded-postgres.version>2.2.3</embedded-postgres.version>
     <embedded-postgres-binaries.version>19.0.0</embedded-postgres-binaries.version>
     <verapdf.version>1.30.4</verapdf.version>
-    <test-jackson3.version>3.3.0</test-jackson3.version>
+    <test-jackson3.version>3.3.1</test-jackson3.version>
     <postgresql-driver.version>42.7.15</postgresql-driver.version>
 
     <maven-compiler-plugin.version>3.16.0</maven-compiler-plugin.version>
@@ -135,7 +135,7 @@
     <maven-dependency-plugin.version>3.11.0</maven-dependency-plugin.version>
     <maven-failsafe-plugin.version>3.7.0</maven-failsafe-plugin.version>
     <flatten-maven-plugin.version>1.10.1</flatten-maven-plugin.version>
-    <japicmp-maven-plugin.version>0.28.0</japicmp-maven-plugin.version>
+    <japicmp-maven-plugin.version>1.0.0</japicmp-maven-plugin.version>
 
     <!--
       The API check of the profile api-check: the release on Maven Central every library
