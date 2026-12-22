@@ -24,13 +24,13 @@
 # The ahead-of-time cache is recorded on the runtime it will be used on, by a
 # run that does what the tool is for. A cache from another build of the virtual
 # machine is ignored, so it is made here rather than shipped in.
-FROM eclipse-temurin:25-jre@sha256:9d77fb5aea608a432ba5d27f56955e785b8f7f2f646672f702d1c662d4de556c AS training
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a AS training
 COPY esj-cli/target/esj.jar /opt/esj/esj.jar
 COPY conformance/pdf/factur-x.pdf /opt/esj/training.pdf
 RUN java -XX:+UseCompactObjectHeaders -XX:AOTCacheOutput=/opt/esj/esj.aot \
       -jar /opt/esj/esj.jar validate /opt/esj/training.pdf > /dev/null
 
-FROM eclipse-temurin:25-jre@sha256:9d77fb5aea608a432ba5d27f56955e785b8f7f2f646672f702d1c662d4de556c
+FROM eclipse-temurin:25-jre@sha256:daac5882d913911e9e6a8636545b89fa774963a97a2f18f57825d288246ff15a
 # The base image trails the security updates of its distribution by days to
 # weeks. What Ubuntu has fixed by the time this image is built is taken in, so
 # that the image carries no vulnerability with a fix a scanner at the
