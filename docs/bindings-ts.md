@@ -141,6 +141,7 @@ For `{"op": "registry", "files": [...]}` it says whether those registry files ar
 file after the first combined with the first. Where the part of the later edition is present, the
 runner makes 1487 checks. `npm test` runs the same manifest in process: a case that the reference
 implementation writes into the manifest fails here until this binding answers it too. The job
-`bindings` of the CI runs `npm ci`, `npm test` and the runner on every push.
+`bindings` of the CI runs `npm ci`, `npm test` and the runner on every pull request and
+every push to `main`.
 
 Author: Christian Bürckert.

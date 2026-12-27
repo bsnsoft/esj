@@ -1,8 +1,13 @@
 name: CI
 
+# A pull request is checked once, as a pull request; a push is checked on main
+# only. Both events on every branch ran each pull request twice. A branch
+# without a pull request is checked by hand: gh workflow run ci.yml --ref <branch>.
 on:
   push:
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 
 # Every action is pinned to a commit, with its release beside it for Dependabot;
 # no checkout keeps the token of the run, and only the job that submits the
@@ -10,6 +15,14 @@ on:
 permissions:
   contents: read
 
+# Maven Central answers HTTP 429 to an address that asks too much, and the hosted
+# runners share theirs. So every job that runs Maven restores ~/.m2/repository
+# first. The key is the content of the POMs; where a POM has changed, a new
+# version of the project included, the latest earlier cache is restored and only
+# the difference is fetched. One job writes, the JDK 21 build, after it has also
+# fetched the plugins that only the profiles generate and api-check use. A cache
+# grows with every version it has seen: raise maven-v1 in all four places to
+# start an empty one.
 jobs:
   # The library is compiled for Java 17 and is therefore tested on 17, on the
   # release in between and on the release the packaged command line ships on.
@@ -40,12 +53,35 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
-          cache: maven
+
+      - name: Restore the Maven repository
+        id: maven
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-v1-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-v1-${{ runner.os }}-
 
       - name: Build and test
         env:
           NETWORK: ${{ matrix.network }}
         run: mvn -B verify ${NETWORK:+"$NETWORK"}
+
+      # What the jobs generated and api need beyond this build. Neither judges
+      # anything here, and a refused download fails no test: it only leaves the
+      # cache unwritten, so an incomplete one never takes the key.
+      - name: Fetch the plugins of the other jobs
+        id: plugins
+        if: matrix.java == '21' && steps.maven.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: mvn -B -q -Pgenerate,api-check -DskipTests -Desj.api-check.break=false verify
+
+      - name: Save the Maven repository
+        if: steps.plugins.outcome == 'success'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ steps.maven.outputs.cache-primary-key }}
 
   # The format has three implementations, and one fixture manifest holds them
   # together (conformance/fixtures). The TypeScript and the C# binding run their
@@ -140,18 +176,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # The Maven cache is keyed by the POMs alone and written once, by the first
-      # job that finishes. This job is done in seconds with a fraction of the
-      # dependencies, and the cache it wrote held 5 MB: every other job fetched
-      # the rest from Maven Central, which answered HTTP 429 on busy days. It reads
-      # the cache and leaves the writing to a build job.
       - name: Set up JDK 25
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
-          cache-read-only: true
+
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-v1-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-v1-${{ runner.os }}-
 
       - name: Regenerate the typed view, the code list enums and the model schema
         run: mvn -B -q -Pgenerate -pl esj-generator -am process-classes
@@ -176,14 +212,18 @@ jobs:
         with:
           persist-credentials: false
 
-      # Reads the Maven cache only, for the reason given in the job above.
       - name: Set up JDK 21
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
-          cache-read-only: true
+
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-v1-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-v1-${{ runner.os }}-
 
       - name: Compare the API of every library module with the last release
         run: mvn -B -Papi-check verify -DskipTests
@@ -240,7 +280,13 @@ jobs:
         with:
           distribution: corretto
           java-version: '25'
-          cache: maven
+
+      - name: Restore the Maven repository
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: maven-v1-${{ runner.os }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-v1-${{ runner.os }}-
 
       - name: Package the command line
         run: dist/package.sh jar runtime-image native

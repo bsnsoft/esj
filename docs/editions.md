@@ -136,7 +136,8 @@ bin/without-edition-2026.sh
 
 The script copies the tree without the listed files and runs `mvn -B -P without-edition-2026 clean
 verify` over the copy. Then it runs the tests and the fixture runner of both bindings where npm
-and dotnet are on the PATH. `--bindings` runs the bindings alone, as the CI does on every push.
+and dotnet are on the PATH. `--bindings` runs the bindings alone, as the CI does on every
+pull request and every push to `main`.
 `--keep` keeps the copy, which is otherwise removed. The machinery is not in the list and is not
 separable. The reader, the registry loader, the generator, the upgrade engine and the command
 line work with whatever registries are present; an edition is data they load, not code.

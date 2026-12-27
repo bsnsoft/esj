@@ -277,10 +277,10 @@ exist, `bindings/typescript` and `bindings/csharp` ([`docs/bindings-ts.md`](docs
 [`docs/bindings-csharp.md`](docs/bindings-csharp.md)), each with its own test command and its
 snippets held to a test like every other page's.
 
-The CI holds the three implementations together on every push and pull request. The job `bindings`
-of `.github/workflows/ci.yml` runs `npm ci` and `npm test` in `bindings/typescript`, `dotnet test`
-on `bindings/csharp`, and the runner over each binding, beside the Java build. A case the reference
-implementation writes into the manifest fails there until both bindings answer it.
+The CI holds the three implementations together on every pull request and every push to `main`. The
+job `bindings` of `.github/workflows/ci.yml` runs `npm ci` and `npm test` in `bindings/typescript`,
+`dotnet test` on `bindings/csharp`, and the runner over each binding, beside the Java build. A case
+the reference implementation writes into the manifest fails there until both bindings answer it.
 
 ## Changing the README and the pages under docs/
 

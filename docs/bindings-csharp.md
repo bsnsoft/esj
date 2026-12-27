@@ -128,6 +128,6 @@ under the names of `Limits` (`maxStringBytes`, `maxExtensionDepth`, …) and the
 validate with in `registries`. The same cases run as xunit tests, one test per case, and
 `dotnet test` reports them. A case that the reference implementation writes into the manifest
 therefore fails here until this binding answers it too. The job `bindings` of the CI runs
-`dotnet test` and the runner on every push.
+`dotnet test` and the runner on every pull request and every push to `main`.
 
 Author: Christian Bürckert.
