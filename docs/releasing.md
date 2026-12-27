@@ -68,6 +68,11 @@ removed or modified incompatibly is a break, except where an element of the base
 internal or `@Preview`. From 1.0.0 `esj.api-check.break` is `true`: an incompatible change fails
 the build, and the baseline is the last release.
 
+Before the packaging, one job of `release.yml` fetches the libraries and the Maven plugins from Maven
+Central. It hands them to every other job of the same run as the artifact `maven-repository`, so a
+release asks Maven Central once and not once per job. No job of a release reads a Maven cache of
+another run.
+
 Each of the three packaging jobs of `release.yml` delivers the archives of its platform. The
 `linux-x64` job also delivers the platform-independent `esj-<version>.zip`; the other two build one
 as well and leave it out of their upload. Before anything is attached, the release job checks every

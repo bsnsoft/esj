@@ -86,8 +86,8 @@ jobs:
         env:
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
-          version=$(mvn -B -q -N -DforceStdout -Dexpression=project.version \
-              org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate)
+          version=$(python3 -c 'import xml.etree.ElementTree as xml
+          print(xml.parse("pom.xml").findtext("{http://maven.apache.org/POM/4.0.0}version"))')
           tag=$TAG
           echo "version $version, tag $tag"
           case "$version" in

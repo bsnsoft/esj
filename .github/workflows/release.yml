@@ -55,17 +55,13 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: corretto
-          java-version: '21'
-
+      # Read without Maven, which would fetch a plugin for it and leave its error
+      # in the variable when that is refused.
       - name: Compare the tag with the version of the POM
         shell: bash
         run: |
-          version=$(mvn -B -q -N -DforceStdout -Dexpression=project.version \
-              org.apache.maven.plugins:maven-help-plugin:3.5.2:evaluate)
+          version=$(python3 -c 'import xml.etree.ElementTree as xml
+          print(xml.parse("pom.xml").findtext("{http://maven.apache.org/POM/4.0.0}version"))')
           if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
             echo "::error::the POM carries no version of the form 1.2.3: $version"
             exit 1
@@ -90,9 +86,50 @@ jobs:
               echo "::notice::$GITHUB_REF is not a tag: version $version is built and compared, and nothing is attached or pushed" ;;
           esac
 
+  # Maven Central answers HTTP 429 to an address that asks too much, and the
+  # hosted runners share theirs. So one job fetches what the build takes and hands
+  # it to every other job of this run as an artifact. No cache: what a release
+  # attests is built from what Maven Central served to this very run, not from a
+  # local repository a run on another ref left behind. A job that misses
+  # something, a library for its own platform, fetches it itself.
+  #
+  # The one test makes Surefire resolve the provider it runs tests with, which it
+  # does only when there is a test to run.
+  libraries:
+    name: Libraries from Maven Central
+    needs: version
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: corretto
+          java-version: '25'
+
+      - name: Fetch what the build and the tests take
+        run: |
+          mvn -B -q -DskipTests verify
+          mvn -B -q -pl esj-core -Dtest=Base64TextTest test
+          tar -C ~/.m2 -cf "$RUNNER_TEMP/maven-repository.tar" repository
+
+      # Kept for a week, so that a failed job can be repeated on its own.
+      - name: Hand them to the other jobs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-repository
+          path: ${{ runner.temp }}/maven-repository.tar
+          compression-level: 0
+          retention-days: 7
+          if-no-files-found: error
+
   artefacts:
     name: ${{ matrix.label }}
-    needs: version
+    needs: libraries
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -122,14 +159,23 @@ jobs:
           test -x "$home/bin/native-image"
           echo "ESJ_GRAALVM_HOME=$home" >> "$GITHUB_ENV"
 
-      # No Maven cache in a release: the archives a release attests are built
-      # from what Maven Central serves, not from a local repository a run on
-      # another ref left behind.
       - name: Set up JDK 25 (reference runtime, runtime image)
         uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: corretto
           java-version: '25'
+
+      - name: Take the libraries this run has fetched
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-repository
+          path: ${{ runner.temp }}
+
+      - name: Unpack them as the Maven repository
+        run: |
+          mkdir -p ~/.m2
+          tar -C ~/.m2 -xf "$RUNNER_TEMP/maven-repository.tar"
+          rm "$RUNNER_TEMP/maven-repository.tar"
 
       - name: Test on the reference runtime
         run: mvn -B verify
@@ -255,9 +301,11 @@ jobs:
           persist-credentials: false
           sparse-checkout: dist
 
+      # esj-*: every artifact of this run but the libraries it was built from.
       - name: Collect the archives and the packages
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: esj-*
           path: archives
 
       # Nothing is attached before every checksum has been checked against the
@@ -581,6 +629,18 @@ jobs:
         with:
           distribution: corretto
           java-version: '25'
+
+      - name: Take the libraries this run has fetched
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-repository
+          path: ${{ runner.temp }}
+
+      - name: Unpack them as the Maven repository
+        run: |
+          mkdir -p ~/.m2
+          tar -C ~/.m2 -xf "$RUNNER_TEMP/maven-repository.tar"
+          rm "$RUNNER_TEMP/maven-repository.tar"
 
       # Without the tests: they ran on this commit in the artefacts job.
       - name: Build the jar
