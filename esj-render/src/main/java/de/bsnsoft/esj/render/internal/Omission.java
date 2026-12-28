@@ -87,7 +87,17 @@ enum Omission {
      */
     LETTERHEAD(NotPrinted.Reason.LETTERHEAD, "/BG-4/BT-28", "/BG-4/BT-29", "/BG-4/BT-30",
             "/BG-4/BT-33", "/BG-4/BT-34", "/BG-4/BG-5/BT-39", "/BG-4/BG-5/BT-40",
-            "/BG-4/BG-6/BT-41", "/BG-4/BG-6/BT-42", "/BG-4/BG-6/BT-43");
+            "/BG-4/BG-6/BT-41", "/BG-4/BG-6/BT-42", "/BG-4/BG-6/BT-43"),
+
+    /**
+     * The net unit price BT-146 of a line, with its base quantity BT-149 and the unit of that
+     * BT-150, where a template gives its column to a figure that was displayed
+     * ({@link Placement#replaces()}).
+     *
+     * <p>It names no terms: without such a template the three are on the page, and the layout
+     * knows which lines have one.
+     */
+    REPLACED(NotPrinted.Reason.REPLACED);
 
     private final NotPrinted.Reason reason;
     private final Set<String> paths;

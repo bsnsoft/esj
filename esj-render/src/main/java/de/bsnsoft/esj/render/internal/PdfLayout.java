@@ -233,7 +233,7 @@ final class PdfLayout extends InvoiceLayout {
             table.row(rows.get(i), bold.get(i));
         }
         table.end();
-        if (!displayed.isEmpty()) {
+        if (marked(displayed)) {
             displayedNote();
         }
     }
@@ -256,7 +256,7 @@ final class PdfLayout extends InvoiceLayout {
                 || accountingCurrency.equals(currency)) {
             return field;
         }
-        return field.renamed(field.label() + " (" + accountingCurrency + ")");
+        return field.renamed(field.label() + " (" + currencyShownAs(accountingCurrency) + ")");
     }
 
     private void supportingDocuments() {

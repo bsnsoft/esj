@@ -285,6 +285,9 @@ final class LetterLayout extends InvoiceLayout {
      */
     private final Set<SemanticPath> withheld = new HashSet<>();
 
+    /** The values among {@link #withheld} a displayed figure stands in the place of. */
+    private final Set<SemanticPath> replaced = new HashSet<>();
+
     /** The lines of the recipient the address field had no room for. */
     private final List<String> unaddressed = new ArrayList<>();
 
@@ -662,6 +665,23 @@ final class LetterLayout extends InvoiceLayout {
         }
         details.addAll(detailsOf(collect(line)));
         return details;
+    }
+
+    /**
+     * Leaves out the net unit price a displayed figure took the column of, with the quantity
+     * it is a price for ({@link Omission#REPLACED}). A letter asked for further details hangs
+     * both under the row, where {@link #lineDetails(SemanticPath)} finds them.
+     */
+    @Override
+    void unitPriceReplaced(SemanticPath line) {
+        if (letter.furtherDetails()) {
+            return;
+        }
+        for (String term : new String[] {"BT-146", "BT-149", "BT-150"}) {
+            SemanticPath path = path(line, "BG-29", term);
+            withhold(path);
+            replaced.add(path);
+        }
     }
 
     /**
@@ -1653,7 +1673,7 @@ final class LetterLayout extends InvoiceLayout {
             return;
         }
         List<String> sentences = vatSentences();
-        float under = displayed.isEmpty() ? 0f : displayedNoteHeight();
+        float under = marked(displayed) ? displayedNoteHeight() : 0f;
         Fonts.Face face = sheet.fonts().regular();
         if (!sentences.isEmpty()) {
             under += SECTION_GAP;
@@ -1663,7 +1683,7 @@ final class LetterLayout extends InvoiceLayout {
             }
         }
         drawTotals(rows, under);
-        if (!displayed.isEmpty()) {
+        if (marked(displayed)) {
             displayedNote();
         }
         if (!sentences.isEmpty()) {
@@ -1955,8 +1975,9 @@ final class LetterLayout extends InvoiceLayout {
      * @param code  the currency code, empty where there is none to write
      * @return the text of the cell
      */
-    private static String amount(String value, String code) {
-        return value.isEmpty() || code.isEmpty() ? value : value + " " + code;
+    private String amount(String value, String code) {
+        return value.isEmpty() || code.isEmpty() ? value
+                : value + " " + currencyShownAs(code);
     }
 
     /**
@@ -2935,7 +2956,8 @@ final class LetterLayout extends InvoiceLayout {
             if (placed.contains(path) && !withheld.contains(path)) {
                 continue;
             }
-            Omission.of(path).filter(group -> group.reason().isPresent() || repeated(path))
+            (replaced.contains(path) ? Optional.of(Omission.REPLACED) : Omission.of(path))
+                    .filter(group -> group.reason().isPresent() || repeated(path))
                     .ifPresent(group -> {
                         placed.add(path);
                         group.reason().ifPresent(

@@ -6,6 +6,20 @@ named here under *Format*.
 
 ## [1.3.1] — unreleased
 
+### Added
+
+- A render template says what the columns of the invoice lines are called and how wide they are:
+  `lineColumns` with a `label` and a `width` per column. A label is written as it stands, without the
+  currency ([`docs/templates.md`](docs/templates.md#the-columns-of-the-invoice-lines)).
+- `"currency": "symbol"` in a render template writes € and £ in place of EUR and GBP. Any other
+  currency keeps its code ([`docs/templates.md`](docs/templates.md#the-file)).
+- Three members of a placement in `extensionTerms`: `"marked": false` leaves out the word and the
+  sentence that mark a displayed figure, `"replaces": true` gives it the column of the net unit
+  price where every line carries it, and `width` sets the width of its column. The letter names a
+  replaced net unit price with the new reason `REPLACED` (`NotPrinted.Reason`).
+  `examples/templates/gross-letter.json` is the example
+  ([`docs/templates.md`](docs/templates.md#a-letter-to-a-consumer)).
+
 ## [1.3.0] — 2026-12-21
 
 ### Added

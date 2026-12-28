@@ -47,7 +47,14 @@ public record NotPrinted(SemanticPath path, Reason reason) {
          * BT-42, BT-43). The layout has not seen the letterhead and cannot say whether it
          * does. The seller's name and address are on the page either way.
          */
-        LETTERHEAD
+        LETTERHEAD,
+
+        /**
+         * The value is the net unit price of a line (BT-146) or the quantity it is a price for
+         * (BT-149, BT-150), and the template gives its column to a figure the buyer was shown
+         * ({@code "replaces": true}). The net amount of the line is on the page either way.
+         */
+        REPLACED
     }
 
     /**

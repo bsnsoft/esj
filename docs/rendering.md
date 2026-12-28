@@ -394,6 +394,6 @@ of EN 16931-1 still the net ones, the file still PDF/A-3b and still the same byt
 **The gross layout is one of those places, and only the document opens it.** A column beside a
 net figure or a row among the totals appears where the document carries the extension term the
 template placed there, and nowhere else. Every figure placed so is marked as one that was
-displayed. No gross figure is derived from a core term, and BT-114 stays the invoice rounding
+displayed, unless the template says `"marked": false`. No gross figure is derived from a core term, and BT-114 stays the invoice rounding
 amount. [`templates.md`](templates.md) is the file format, the 4 positions a template may place
 a term at, and what a template cannot do.

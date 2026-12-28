@@ -1,0 +1,27 @@
+{
+  "template": "esj-render-template/0.1",
+  "name": "Business letter to a consumer, with short gross columns",
+  "layout": "letter",
+  "currency": "symbol",
+  "lineColumns": {
+    "netAmount": { "label": { "en": "net (€)", "de": "netto (€)" } }
+  },
+  "extensionTerms": [
+    {
+      "term": "BT-B2C-001",
+      "position": "line.unitPrice",
+      "type": "UnitPriceAmount",
+      "label": { "en": "Gross price (€)", "de": "Preis brutto (€)" },
+      "marked": false,
+      "replaces": true,
+      "width": 1.3
+    },
+    {
+      "term": "BT-B2C-002",
+      "position": "line.amount",
+      "type": "Amount",
+      "label": { "en": "gross (€)", "de": "brutto (€)" },
+      "marked": false
+    }
+  ]
+}
