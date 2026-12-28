@@ -90,11 +90,10 @@ enum Omission {
             "/BG-4/BG-6/BT-41", "/BG-4/BG-6/BT-42", "/BG-4/BG-6/BT-43"),
 
     /**
-     * The net unit price BT-146 of a line, with its base quantity BT-149 and the unit of that
-     * BT-150, where a template gives its column to a figure that was displayed
-     * ({@link Placement#replaces()}).
+     * The net unit price BT-146 of a line, where a template gives its column to a figure that
+     * was displayed ({@link Placement#replaces()}).
      *
-     * <p>It names no terms: without such a template the three are on the page, and the layout
+     * <p>It names no terms: without such a template the price is on the page, and the layout
      * knows which lines have one.
      */
     REPLACED(NotPrinted.Reason.REPLACED);

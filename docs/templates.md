@@ -152,8 +152,9 @@ shown, not a core business term. A template says which of those terms it has a p
 - **A place is filled only where the document fills it.** A column appears when an invoice line
   carries the term, the row when the document does, so one template renders both kinds.
 - **Every placed figure is marked**, unless you say otherwise ([below](#a-letter-to-a-consumer)),
-  as a figure that was displayed, in the column header or the row label. One line under the block says what that means: figures out of a model extension,
-  beside the net amounts, the VAT breakdown and the totals of the standard.
+  as a figure that was displayed, in the column header or the row label. One line under the block
+  says what that means: figures out of a model extension, beside the net amounts, the VAT breakdown
+  and the totals of the standard.
 - **`label` and `type` travel with the template**, so a build whose registry has never heard of
   the extension still shows the figure under a name and writes it down as an amount. Where the
   registry knows the term, the registry decides the type. The terms
@@ -165,22 +166,25 @@ shown, not a core business term. A template says which of those terms it has a p
 
 ### A letter to a consumer
 
-A consumer agreed on 645.00 a month and does not look for a net price of 602.80. Three members of a
-placement make the table read that way:
+A consumer agreed on 99.99 and does not look for a net price of 84.03. Three members of a placement
+make the table read that way:
 
 | Member | What it does |
 |---|---|
-| `"marked": false` | the label is the whole header, without *(displayed, EUR)*, and the line under the block is left out where no figure in it is marked. The label then has to say that the figure is a gross one |
+| `"marked": false` | the label is the whole header, without *(displayed, EUR)*, and the line under the block is left out where no figure in it is marked. The label then has to say that the figure is a gross one, so a template without one is refused, and in a language the label leaves out the mark stays |
 | `"replaces": true` | the figure takes the column of the net unit price BT-146. Only at `line.unitPrice` |
 | `"width"` | how wide the column is, as in `lineColumns`. Without it, as wide as the layout makes the column beside it |
 
 [`examples/templates/gross-letter.json`](../examples/templates/gross-letter.json) uses all three.
-Its German header reads *Nr., Bezeichnung, Menge, Preis brutto (€), USt., netto (€), brutto (€)*,
-on one line, and with `"currency": "symbol"` the totals say € as well.
+Its German header reads *Nr., Bezeichnung, Menge, Preis brutto (€), USt., USt. (€), netto (€),
+brutto (€)*, on one line, and with `"currency": "symbol"` the totals say € as well.
 
-`replaces` takes effect only where every invoice line carries the term. In any other document the
-net unit price keeps its column, so one template serves consumers and businesses and no line loses
-its price. The net amount of a line, the VAT breakdown and the totals of the standard stay on the
+`replaces` takes effect only where every invoice line carries the term and is priced per unit. In
+any other document the net unit price keeps its column, so one template serves consumers and
+businesses and no line loses its price. A price per 100 pieces is such a case: the base quantity
+BT-149 belongs to the net price, and no term says that the displayed one is for the same quantity.
+
+The net amount of a line, the VAT breakdown and the totals of the standard stay on the
 page. What is not there is reported: `esj render` names BT-146 among the values that are not on the
 pages, `notPrinted()` gives the reason `REPLACED`, and `"furtherDetails": "all"` hangs the price
 under its line. The generic layout always does. The embedded invoice carries BT-146 either way.

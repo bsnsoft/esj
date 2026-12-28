@@ -931,8 +931,15 @@ abstract class InvoiceLayout {
      * Tells whether a displayed figure takes the column of the net unit price: a template
      * says so for a term, and every line of the document carries it. Where one line does
      * not, the net unit price keeps its column in all of them.
+     *
+     * <p>It keeps it as well where one line states what its price is a price for. The column
+     * is where <i>per 100 pieces</i> stands, and it cannot move to the displayed figure: no
+     * term says that the price a buyer was shown is one for the same quantity.
      */
     private boolean replacesUnitPrice(List<Placement> shown, List<SemanticPath> lines) {
+        if (!lines.stream().allMatch(this::pricedPerUnit)) {
+            return false;
+        }
         for (Placement placement : shown) {
             if (placement.replaces() && lines.stream().allMatch(line ->
                     document.value(placedPath(line, placement)).isPresent())) {
@@ -952,9 +959,32 @@ abstract class InvoiceLayout {
     void unitPriceReplaced(SemanticPath line) {
     }
 
+    /**
+     * Tells whether the unit price of a line is the price of one of the unit the line is
+     * invoiced in: the line states no price base quantity (BT-149) but one, and no unit for
+     * it (BT-150) but its own (BT-130).
+     *
+     * @param line the invoice line
+     */
+    boolean pricedPerUnit(SemanticPath line) {
+        String quantity = content(path(line, "BG-29", "BT-149"));
+        String unit = content(path(line, "BG-29", "BT-150"));
+        return (quantity.isEmpty() || isOne(quantity))
+                && (unit.isEmpty() || unit.equals(content(path(line, "BT-130"))));
+    }
+
+    /**
+     * Tells whether a place is marked as a figure that was displayed. A template leaves the
+     * mark out by saying in its label what the figure is, so in a language it has no label
+     * for the mark stays.
+     */
+    private boolean marked(Placement placement) {
+        return placement.marked() || placement.label(language) == null;
+    }
+
     /** Tells whether one of these places is marked as a figure that was displayed. */
-    static boolean marked(List<Placement> shown) {
-        return shown.stream().anyMatch(Placement::marked);
+    boolean marked(List<Placement> shown) {
+        return shown.stream().anyMatch(this::marked);
     }
 
     private String quantity(SemanticPath line) {
@@ -1304,16 +1334,20 @@ abstract class InvoiceLayout {
             return "";
         }
         placed.add(path);
-        SemanticType type = datatype(placement.term(),
+        return formatted(typeOf(placement), value.get().content());
+    }
+
+    /** Returns the semantic data type a placed value is written down with. */
+    SemanticType typeOf(Placement placement) {
+        return datatype(placement.term(),
                 placement.type() == null ? SemanticType.TEXT : placement.type());
-        return formatted(type, value.get().content());
     }
 
     /**
      * Returns what a placed column or a placed row is called: the name the template gives
      * the term, or the one the registry gives it, and behind it the word that says the
      * figure is one that was displayed rather than a business term of the standard. A place
-     * the template does not want marked is called by its name and nothing else.
+     * the template does not want marked is called by the template's name and nothing else.
      *
      * @param placement the placement
      * @param money     whether the currency of the document belongs in the header too,
@@ -1325,7 +1359,7 @@ abstract class InvoiceLayout {
         if (name == null) {
             name = labels.of(placement.term());
         }
-        if (!placement.marked()) {
+        if (!marked(placement)) {
             return name;
         }
         String marked = Word.DISPLAYED.in(language);

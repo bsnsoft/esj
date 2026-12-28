@@ -14,11 +14,16 @@ named here under *Format*.
 - `"currency": "symbol"` in a render template writes € and £ in place of EUR and GBP. Any other
   currency keeps its code ([`docs/templates.md`](docs/templates.md#the-file)).
 - Three members of a placement in `extensionTerms`: `"marked": false` leaves out the word and the
-  sentence that mark a displayed figure, `"replaces": true` gives it the column of the net unit
-  price where every line carries it, and `width` sets the width of its column. The letter names a
-  replaced net unit price with the new reason `REPLACED` (`NotPrinted.Reason`).
-  `examples/templates/gross-letter.json` is the example
+  sentence that mark a displayed figure and needs a `label`, `"replaces": true` gives it the column
+  of the net unit price where every line carries it and none is priced per more than one, and
+  `width` sets the width of its column. The letter names a replaced net unit price with the new
+  reason `REPLACED` (`NotPrinted.Reason`). `examples/templates/gross-letter.json` is the example
   ([`docs/templates.md`](docs/templates.md#a-letter-to-a-consumer)).
+
+### Fixed
+
+- In the letter layout, a total that a render template placed (`"position": "totals"`) has its
+  currency behind it, as every other total has.
 
 ## [1.3.0] — 2026-12-21
 

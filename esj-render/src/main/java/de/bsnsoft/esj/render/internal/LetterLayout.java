@@ -668,20 +668,18 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
-     * Leaves out the net unit price a displayed figure took the column of, with the quantity
-     * it is a price for ({@link Omission#REPLACED}). A letter asked for further details hangs
-     * both under the row, where {@link #lineDetails(SemanticPath)} finds them.
+     * Leaves out the net unit price a displayed figure took the column of
+     * ({@link Omission#REPLACED}). A letter asked for further details hangs it under the row,
+     * where {@link #lineDetails(SemanticPath)} finds it.
      */
     @Override
     void unitPriceReplaced(SemanticPath line) {
         if (letter.furtherDetails()) {
             return;
         }
-        for (String term : new String[] {"BT-146", "BT-149", "BT-150"}) {
-            SemanticPath path = path(line, "BG-29", term);
-            withhold(path);
-            replaced.add(path);
-        }
+        SemanticPath price = path(line, "BG-29", "BT-146");
+        withhold(price);
+        replaced.add(price);
     }
 
     /**
@@ -693,15 +691,12 @@ final class LetterLayout extends InvoiceLayout {
         SemanticPath price = child(line, "BG-29");
         SemanticPath quantity = path(price, "BT-149");
         SemanticPath unit = path(price, "BT-150");
-        String stated = content(quantity);
-        String code = content(unit);
         if (content(path(price, "BT-146")).isEmpty() || placed.contains(quantity)
-                || !(stated.isEmpty() || isOne(stated))
-                || !(code.isEmpty() || code.equals(content(path(line, "BT-130"))))) {
+                || !pricedPerUnit(line)) {
             return;
         }
-        place(quantity, stated);
-        place(unit, code);
+        place(quantity, content(quantity));
+        place(unit, content(unit));
     }
 
     /**
@@ -1753,8 +1748,10 @@ final class LetterLayout extends InvoiceLayout {
             }
         }
         for (Placement placement : displayed) {
+            String value = placedCell(SemanticPath.root(), placement);
             rows.add(new Row(header(placement, false),
-                    placedCell(SemanticPath.root(), placement), false, false));
+                    typeOf(placement) == SemanticType.AMOUNT ? amount(value) : value, false,
+                    false));
         }
         return rows;
     }

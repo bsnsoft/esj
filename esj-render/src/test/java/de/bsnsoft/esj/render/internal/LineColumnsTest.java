@@ -15,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,8 +84,32 @@ class LineColumnsTest {
                 Layout.LETTER);
 
         assertEquals(List.of("Nr.", "Bezeichnung", "Menge", "Preis brutto (€)", "USt.",
-                "netto (€)", "brutto (€)"), header(pdf),
-                "seven short headers, none of them wrapped");
+                "USt. (€)", "netto (€)", "brutto (€)"), header(pdf),
+                "eight short headers, none of them wrapped");
+    }
+
+    /** Every figure of the extension has a place on the letter and a name in its language. */
+    @ParameterizedTest
+    @EnumSource(RenderLanguage.class)
+    void theLetterToAConsumerCallsNoFigureByItsRegistryName(RenderLanguage language) {
+        Rendering rendering = new PdfRenderer(Templates.withB2c()).renderWithReport(
+                Corpus.example("b2c-gross"), RenderOptions.defaults()
+                        .withTemplate(Templates.example(LETTER)).withLanguage(language));
+        String text = Pdf.flat(rendering.pdf());
+
+        for (String word : List.of("Displayed", "B2C", Word.FURTHER_DETAILS.in(language))) {
+            assertFalse(text.contains(word), word + " is not on the page: " + text);
+        }
+    }
+
+    /** A total a template placed is an amount among amounts, marked or not. */
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false"})
+    void aPlacedTotalOfALetterHasItsCurrency(String marked) {
+        String text = Pdf.flat(render(Documents.grossB2cInvoice(), placed("true", marked),
+                Layout.LETTER));
+
+        assertTrue(text.contains("319,96 EUR"), "the currency stands behind it: " + text);
     }
 
     @Test
@@ -101,17 +126,40 @@ class LineColumnsTest {
                 replaced(rendering), "and the report names it for every line");
     }
 
-    /** What a price is a price for goes with the price. */
-    @Test
-    void theBaseQuantityGoesWithThePriceItBelongsTo() {
+    /** What a price is a price for stands in the net column, so the column stays. */
+    @ParameterizedTest
+    @CsvSource({"100, H87, je 100 Stück", "100, , je 100", "1, KGM, "})
+    void aPriceOfMoreThanOneKeepsTheNetColumn(String quantity, String unit, String shown) {
+        Rendering rendering = report(priced(quantity, unit), FurtherDetails.NONE);
+        String text = Pdf.flat(rendering.pdf());
+
+        assertTrue(Pdf.shows(text, "84,03"), "the net unit price is on the page: " + text);
+        assertTrue(Pdf.shows(text, "16,80"), "in every line: " + text);
+        assertTrue(shown == null || text.contains(shown), "with its quantity: " + text);
+        assertEquals(List.of(), replaced(rendering), "and nothing took its place");
+    }
+
+    /** A price of one of the unit of the line is what a unit price is. */
+    @ParameterizedTest
+    @CsvSource({"1, H87", "1.0, H87", "1, "})
+    void aPriceOfOneIsReplacedAndItsQuantityIsNothingToReport(String quantity, String unit) {
+        Rendering rendering = report(priced(quantity, unit), FurtherDetails.NONE);
+
+        assertEquals(List.of("/BG-25/0/BG-29/BT-146", "/BG-25/1/BG-29/BT-146"),
+                replaced(rendering), "the price is reported, line by line");
+        assertTrue(rendering.notPrinted().stream().noneMatch(one ->
+                one.path().toString().matches(".*/BT-1(49|50)")),
+                "and the quantity of one is not: " + rendering.notPrinted());
+    }
+
+    private static SemanticDocument priced(String quantity, String unit) {
         SemanticDocument.Builder builder = SemanticDocument.builder();
         Documents.grossB2cInvoice().values().forEach(builder::put);
-        builder.put("/BG-25/0/BG-29/BT-149", "3").put("/BG-25/0/BG-29/BT-150", "H87");
-
-        assertEquals(List.of("/BG-25/0/BG-29/BT-146", "/BG-25/0/BG-29/BT-149",
-                        "/BG-25/0/BG-29/BT-150", "/BG-25/1/BG-29/BT-146"),
-                replaced(report(builder.build(), FurtherDetails.NONE)),
-                "the base quantity and its unit are reported with the price");
+        builder.put("/BG-25/0/BG-29/BT-149", quantity);
+        if (unit != null) {
+            builder.put("/BG-25/0/BG-29/BT-150", unit);
+        }
+        return builder.build();
     }
 
     @Test
@@ -163,6 +211,34 @@ class LineColumnsTest {
 
         assertFalse(text.contains("(" + Word.DISPLAYED.in(RenderLanguage.GERMAN)),
                 "no column is marked: " + text);
+    }
+
+    /** Without a mark the label is what says that a figure was displayed. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", ", \"label\": {}", ", \"label\": {\"de\": \" \"}"})
+    void aFigureWithoutAMarkNeedsALabel(String label) {
+        TemplateException refused = assertThrows(TemplateException.class, () -> Templates.of("""
+                {"template": "esj-render-template/0.1", "extensionTerms": [
+                  {"term": "BT-B2C-002", "position": "line.amount", "marked": false%s}]}"""
+                .formatted(label)));
+
+        assertTrue(refused.getMessage().contains("BT-B2C-002")
+                && refused.getMessage().contains("label"),
+                "the refusal names the term and the member: " + refused.getMessage());
+    }
+
+    /** In a language the label leaves out, the word of the registry carries the mark. */
+    @Test
+    void theMarkStaysInALanguageWithoutALabel() {
+        String english = Pdf.text(new PdfRenderer(Templates.withB2c()).render(
+                Documents.grossB2cInvoice(), RenderOptions.defaults()
+                        .withTemplate(placed("false", "false"))
+                        .withLanguage(RenderLanguage.ENGLISH)));
+
+        assertTrue(Pdf.shows(english, "(" + Word.DISPLAYED.in(RenderLanguage.ENGLISH)),
+                "the figure is marked: " + english);
+        assertTrue(Pdf.shows(english, Word.DISPLAYED_NOTE.in(RenderLanguage.ENGLISH)),
+                "and the sentence stands under the block");
     }
 
     /** The sentence under a block stays as long as one figure of the block is marked. */

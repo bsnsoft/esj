@@ -186,11 +186,11 @@
             "enum": ["Text", "Identifier", "Code", "Date", "Amount", "UnitPriceAmount", "Quantity", "Percentage", "DocumentReference", "BinaryObject"]
           },
           "marked": {
-            "description": "Whether the renderer marks the figure as one that was displayed: a word and the currency behind the label, and one sentence under the block. With false the label is the whole header, so it has to say itself that the figure is a gross one. Default: true.",
+            "description": "Whether the renderer marks the figure as one that was displayed: a word and the currency behind the label, and one sentence under the block. With false the label is the whole header, so there has to be one, and it has to say itself that the figure is a gross one. In a language the label leaves out the mark stays. Default: true.",
             "type": "boolean"
           },
           "replaces": {
-            "description": "Whether the figure takes the column of the net unit price BT-146 rather than one beside it. Only at line.unitPrice, and only in a document whose every line carries the term; in any other the net unit price keeps its column. The letter reports the net unit price as not printed, the generic layout hangs it under the row. Default: false.",
+            "description": "Whether the figure takes the column of the net unit price BT-146 rather than one beside it. Only at line.unitPrice, and only in a document whose every line carries the term and states no price base quantity BT-149 other than one; in any other the net unit price keeps its column. The letter reports the net unit price as not printed, the generic layout hangs it under the row. Default: false.",
             "type": "boolean"
           },
           "width": {
@@ -198,8 +198,26 @@
             "description": "How wide the column is against the others. Without it, as wide as the layout makes the column it stands beside. No effect on a row among the totals."
           }
         },
-        "if": { "properties": { "replaces": { "const": true } }, "required": ["replaces"] },
-        "then": { "properties": { "position": { "const": "line.unitPrice" } } }
+        "allOf": [
+          {
+            "if": { "properties": { "replaces": { "const": true } }, "required": ["replaces"] },
+            "then": { "properties": { "position": { "const": "line.unitPrice" } } }
+          },
+          {
+            "if": { "properties": { "marked": { "const": false } }, "required": ["marked"] },
+            "then": {
+              "required": ["label"],
+              "properties": {
+                "label": {
+                  "anyOf": [
+                    { "properties": { "de": { "pattern": "\\S" } }, "required": ["de"] },
+                    { "properties": { "en": { "pattern": "\\S" } }, "required": ["en"] }
+                  ]
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },

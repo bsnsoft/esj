@@ -21,10 +21,11 @@ import java.util.Objects;
  * a place in this layout, and a template that moved one would be a template deciding what
  * the standard means.
  *
- * <p>A figure in a place is marked as one that was displayed, and a template may leave the
- * mark out: the label is then the whole header, and says itself what the figure is. A figure
- * beside the net unit price may also take its column. The renderer lets it only where every
- * line of the document carries it, so no line is left without a unit price.
+ * <p>A figure in a place is marked as one that was displayed, and a template that labels it
+ * may leave the mark out: the label is then the whole header, and says itself what the figure
+ * is. A figure beside the net unit price may also take its column. The renderer lets it only
+ * where every line of the document carries it and none states a price base quantity, so no
+ * line is left without a unit price and none without what the price is for.
  *
  * @param term     the identifier of the extension term, for example {@code BT-B2C-001}
  * @param position where in the layout the value goes
@@ -95,7 +96,8 @@ record Placement(String term, Position position, Map<RenderLanguage, String> lab
      *
      * @throws NullPointerException if the term, the position or the labels are
      *                              {@code null}
-     * @throws TemplateException    if a place without a net unit price is to replace it
+     * @throws TemplateException    if a place without a net unit price is to replace it, or a
+     *                              place without a label is not to be marked
      */
     Placement {
         Objects.requireNonNull(term, "term");
@@ -105,6 +107,11 @@ record Placement(String term, Position position, Map<RenderLanguage, String> lab
             throw new TemplateException("extensionTerms: " + term + " replaces the net unit"
                     + " price, which only a term at " + Position.LINE_UNIT_PRICE.token
                     + " can");
+        }
+        if (!marked && labels.isEmpty()) {
+            throw new TemplateException("extensionTerms: " + term + " is marked: false and has"
+                    + " no label, and without the mark the label is what says that the figure"
+                    + " was displayed");
         }
     }
 

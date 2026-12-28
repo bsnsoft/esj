@@ -50,9 +50,9 @@ public record NotPrinted(SemanticPath path, Reason reason) {
         LETTERHEAD,
 
         /**
-         * The value is the net unit price of a line (BT-146) or the quantity it is a price for
-         * (BT-149, BT-150), and the template gives its column to a figure the buyer was shown
-         * ({@code "replaces": true}). The net amount of the line is on the page either way.
+         * The value is the net unit price of a line (BT-146), and the template gives its
+         * column to a figure the buyer was shown ({@code "replaces": true}). The net amount
+         * of the line is on the page either way.
          */
         REPLACED
     }

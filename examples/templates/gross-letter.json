@@ -17,10 +17,24 @@
       "width": 1.3
     },
     {
+      "term": "BT-B2C-003",
+      "position": "line.vat",
+      "type": "Amount",
+      "label": { "en": "VAT (€)", "de": "USt. (€)" },
+      "marked": false
+    },
+    {
       "term": "BT-B2C-002",
       "position": "line.amount",
       "type": "Amount",
       "label": { "en": "gross (€)", "de": "brutto (€)" },
+      "marked": false
+    },
+    {
+      "term": "BT-B2C-010",
+      "position": "totals",
+      "type": "Amount",
+      "label": { "en": "Agreed total, VAT included", "de": "Vereinbarter Gesamtpreis (brutto)" },
       "marked": false
     }
   ]

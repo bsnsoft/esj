@@ -9,7 +9,7 @@ Six templates for `esj render --template`, and the artwork they stand on. The fo
 | `letterhead.json` | a letterhead as a PDF: page 1 under the first page, page 2 under the rest |
 | `image.json` | a letterhead as two PNGs, with `mark.png` placed as a logo on the first page |
 | `gross.json` | the PDF letterhead, and a place for the four displayed gross figures of the B2C extension |
-| `gross-letter.json` | a **letter to a consumer** on plain paper: the gross unit price in place of the net one, short headers of its own over the net and the gross amount, and € for EUR |
+| `gross-letter.json` | a **letter to a consumer** on plain paper: the gross unit price in place of the net one, short headers of its own over the net and the gross amount, a place for each of the four displayed figures, and € for EUR |
 | `letter.json` | the same letterhead in the **letter layout**: address field, reference line, fold and punch marks; the seller's business details stand in the foot of the first page, in the band that page reserves for them |
 | `letter-codes.json` | a letter on plain paper that writes each code of the document small beside its name: `"codes": "shown"` |
 | `letterhead.pdf` | the letterhead, two A4 pages |

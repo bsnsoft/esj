@@ -176,6 +176,26 @@ class RenderTemplateSchemaTest {
         }
     }
 
+    /** A figure without a mark has a label, in the schema as in the reader. */
+    @Test
+    void whatIsNotMarkedHasALabelInBoth() {
+        for (String label : List.of("{\"de\": \"brutto\"}", "{\"en\": \"gross\"}",
+                "{\"de\": \"brutto\", \"en\": \"gross\"}")) {
+            assertEquals(List.of(), validate(unmarked(", \"label\": " + label)));
+            assertNotNull(readTemplate(unmarked(", \"label\": " + label)));
+        }
+        for (String without : List.of("", ", \"label\": {}", ", \"label\": {\"de\": \" \"}")) {
+            assertFalse(validate(unmarked(without)).isEmpty(), "the schema refuses" + without);
+            assertThrows(TemplateException.class, () -> readTemplate(unmarked(without)));
+        }
+    }
+
+    private static String unmarked(String label) {
+        return "{\"template\": \"esj-render-template/0.1\", \"extensionTerms\":"
+                + " [{\"term\": \"BT-B2C-002\", \"position\": \"line.amount\","
+                + " \"marked\": false" + label + "}]}";
+    }
+
     /** The columns a template may name are the ones the reader knows. */
     @Test
     void theColumnsOfTheLinesAreTheSameInBoth() {
