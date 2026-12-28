@@ -228,6 +228,7 @@ is closed, and each entry has its reason:
 | the business process BT-23, the specification identifier BT-24, the buyer's electronic address BT-49 | they are for the programs that send and check the file, and say nothing about the sale |
 | a code where the document has the words: the reason codes BT-98, BT-105, BT-121, BT-140 and BT-145 beside BT-97, BT-104, BT-120, BT-139 and BT-144, the subject code BT-21 beside the note BT-22 | the words say it. A code that stands alone is printed |
 | the buyer's registration identifier BT-47 and the contact at the buyer BT-56, BT-57, BT-58 | the letter is addressed to the party they are about |
+| with `"replaces": true` in a placement of the template, the net unit price BT-146 ([`templates.md`](templates.md#a-letter-to-a-consumer)) | the price the buyer was shown stands in its column, in every line. A document with a price per 100 pieces keeps the net column |
 | with `"sellerDetails": "none"`, the seller's details except the name and the address ([above](#the-sellers-details)) | the letterhead prints them |
 
 The `extensions` object of a document ([`SPEC.md`](../SPEC.md)) holds data of applications and no
@@ -269,8 +270,8 @@ is searched for every value, and what is missing is exactly what the report name
   states one of the two says so (*from …*, *until …*), and a period of one day is that day. The
   same holds for the period of an invoice line;
 - hide: what it leaves out is the list above, and a value nobody expected is printed;
-- reorder: a template decides the look and whether the list above is left out, never the order of
-  the blocks;
+- reorder: a template decides the look, the words over the columns of the lines and whether the
+  list above is left out, never the order of the blocks;
 - invent a core term for a gross figure. The letter is net, BT-114 is the rounding amount of
   the standard, and the displayed figures of a model extension reach the page through the
   places the template gives them ([`templates.md`](templates.md)).

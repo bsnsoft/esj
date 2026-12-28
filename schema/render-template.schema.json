@@ -137,8 +137,25 @@
         "following": { "$ref": "#/$defs/margins" }
       }
     },
+    "currency": {
+      "description": "Whether an amount and the header of a column of figures name the currency by its code, 3,965.00 EUR, or by its symbol, 3,965.00 €. Only a currency whose symbol names no other one has it written, the euro and the pound sterling, and only where both faces have the glyph; any other keeps its code. The embedded invoice always carries the code. Default: code.",
+      "enum": ["code", "symbol"]
+    },
+    "lineColumns": {
+      "description": "What the columns of the table of invoice lines are called and how wide they are against each other. The columns, their order and their figures stay the ones of the layout. A column the template leaves out keeps the word and the proportion of the layout.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "line": { "$ref": "#/$defs/column", "description": "The identifier of the line, BT-126." },
+        "item": { "$ref": "#/$defs/column", "description": "The name of the item, BT-153, with everything that hangs under the row." },
+        "quantity": { "$ref": "#/$defs/column", "description": "The invoiced quantity BT-129 with its unit." },
+        "unitPrice": { "$ref": "#/$defs/column", "description": "The net unit price, BT-146." },
+        "vat": { "$ref": "#/$defs/column", "description": "The VAT category and rate, BT-151 and BT-152." },
+        "netAmount": { "$ref": "#/$defs/column", "description": "The net amount of the line, BT-131." }
+      }
+    },
     "extensionTerms": {
-      "description": "The terms of a model extension this template has a place for. The renderer fills a place only where the document carries the term, and marks what it fills as a figure that was displayed rather than as a business term of EN 16931-1. Only an extension term may be placed: a core term has a place in the layout already.",
+      "description": "The terms of a model extension this template has a place for. The renderer fills a place only where the document carries the term, and marks what it fills as a figure that was displayed rather than as a business term of EN 16931-1, unless the template says marked: false. Only an extension term may be placed: a core term has a place in the layout already.",
       "type": "array",
       "maxItems": 32,
       "items": {
@@ -167,8 +184,40 @@
           "type": {
             "description": "The semantic data type the figure is written down with where the registry of the rendering does not know the term. The registry wins where it does.",
             "enum": ["Text", "Identifier", "Code", "Date", "Amount", "UnitPriceAmount", "Quantity", "Percentage", "DocumentReference", "BinaryObject"]
+          },
+          "marked": {
+            "description": "Whether the renderer marks the figure as one that was displayed: a word and the currency behind the label, and one sentence under the block. With false the label is the whole header, so there has to be one, and it has to say itself that the figure is a gross one. In a language the label leaves out the mark stays. Default: true.",
+            "type": "boolean"
+          },
+          "replaces": {
+            "description": "Whether the figure takes the column of the net unit price BT-146 rather than one beside it. Only at line.unitPrice, and only in a document whose every line carries the term and states no price base quantity BT-149 other than one; in any other the net unit price keeps its column. The letter reports the net unit price as not printed, the generic layout hangs it under the row. Default: false.",
+            "type": "boolean"
+          },
+          "width": {
+            "$ref": "#/$defs/width",
+            "description": "How wide the column is against the others. Without it, as wide as the layout makes the column it stands beside. No effect on a row among the totals."
           }
-        }
+        },
+        "allOf": [
+          {
+            "if": { "properties": { "replaces": { "const": true } }, "required": ["replaces"] },
+            "then": { "properties": { "position": { "const": "line.unitPrice" } } }
+          },
+          {
+            "if": { "properties": { "marked": { "const": false } }, "required": ["marked"] },
+            "then": {
+              "required": ["label"],
+              "properties": {
+                "label": {
+                  "anyOf": [
+                    { "properties": { "de": { "pattern": "\\S" } }, "required": ["de"] },
+                    { "properties": { "en": { "pattern": "\\S" } }, "required": ["en"] }
+                  ]
+                }
+              }
+            }
+          }
+        ]
       }
     }
   },
@@ -207,6 +256,28 @@
         "left": { "type": "number", "minimum": 0 },
         "right": { "type": "number", "minimum": 0 }
       }
+    },
+    "column": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "label": {
+          "description": "What the column is called, per language, written as it stands: the currency the layout puts behind its own word for a column of figures is not added. A language left out keeps the word of the layout.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "de": { "type": "string", "maxLength": 200 },
+            "en": { "type": "string", "maxLength": 200 }
+          }
+        },
+        "width": { "$ref": "#/$defs/width" }
+      }
+    },
+    "width": {
+      "description": "How wide a column is against the others, as a proportion and not in points. The letter gives line 0.8, item 4.2, quantity 1.1, unitPrice 1.7, vat 1.0 and netAmount 1.4. A column still gets the width its header and its cells need where another one has it to spare.",
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 100
     },
     "color": {
       "type": "string",

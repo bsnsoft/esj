@@ -31,6 +31,8 @@ stay the net ones ([`rendering.md`](rendering.md)). On the command line, use
 | `colors` | `text`, `muted`, `rule`, `heading`, `tableHeaderFill`, `tableHeaderText`, each `#rrggbb` in sRGB; one left out keeps the grey of a rendering without a template |
 | `fonts` | `{"regular": …, "bold": …}`, TrueType; both weights or neither |
 | `margins.first`, `margins.following` | `top`, `bottom`, `left`, `right` in points, put over the margins of the layout; `bottom` is at least 25, which is what holds the page footer |
+| `currency` | `"code"` (default) or `"symbol"`: *3,965.00 EUR* or *3,965.00 €*, in the amounts and in the headers of the layout. Only the euro and the pound sterling have a symbol that names no other currency, and any other keeps its code, as does one whose symbol a font of the template lacks. The embedded invoice always carries the code |
+| `lineColumns` | what the columns of the invoice lines are called, and how wide they are ([below](#the-columns-of-the-invoice-lines)) |
 | `extensionTerms` | the places the layout gives to terms of a model extension |
 
 Measurements are PostScript points, 1/72 inch: A4 is 595 × 842.
@@ -98,6 +100,31 @@ this repository every time. Every file a template renders embeds the fonts it br
 licence has to permit that. The vendored faces are Liberation Sans under the SIL Open Font License;
 SIL OFL and Apache-2.0 faces are the safe ones.
 
+## The columns of the invoice lines
+
+The layout decides which columns the table of invoice lines has, in what order and with what
+figures. You decide what they are called and how wide they are:
+
+```json
+"lineColumns": {
+  "item":      { "width": 5 },
+  "netAmount": { "label": { "en": "net", "de": "netto" }, "width": 1.2 }
+}
+```
+
+The columns are `line`, `item`, `quantity`, `unitPrice`, `vat` and `netAmount`.
+
+- **A label is written as it stands.** The layout writes *Net amount (EUR)*, with the currency
+  behind its own word. Behind yours it writes nothing. The totals carry the currency in any case.
+- **A language you leave out keeps the word of the layout.**
+- **A width is a proportion, not a measurement**, above 0 and at most 100. The letter gives `line`
+  0.8, `item` 4.2, `quantity` 1.1, `unitPrice` 1.7, `vat` 1.0 and `netAmount` 1.4; the generic
+  layout has 1.2 and 3.5 for the first two. A column still gets the width its header and its cells
+  need, up to an equal share of the table, where another one has it to spare.
+
+A header that wraps is usually too long for its column. Shorten the label before you change a
+width.
+
 ## Terms of a model extension
 
 EN 16931 invoices are net invoices. A model extension records the gross figures a consumer was
@@ -124,9 +151,10 @@ shown, not a core business term. A template says which of those terms it has a p
   means.
 - **A place is filled only where the document fills it.** A column appears when an invoice line
   carries the term, the row when the document does, so one template renders both kinds.
-- **Every placed figure is marked** as a figure that was displayed, in the column header or the
-  row label. One line under the block says what that means: figures out of a model extension,
-  beside the net amounts, the VAT breakdown and the totals of the standard.
+- **Every placed figure is marked**, unless you say otherwise ([below](#a-letter-to-a-consumer)),
+  as a figure that was displayed, in the column header or the row label. One line under the block
+  says what that means: figures out of a model extension, beside the net amounts, the VAT breakdown
+  and the totals of the standard.
 - **`label` and `type` travel with the template**, so a build whose registry has never heard of
   the extension still shows the figure under a name and writes it down as an amount. Where the
   registry knows the term, the registry decides the type. The terms
@@ -136,6 +164,31 @@ shown, not a core business term. A template says which of those terms it has a p
   one. Nothing of the template writes into a core term, and nothing derives a gross figure the
   document does not carry.
 
+### A letter to a consumer
+
+A consumer agreed on 99.99 and does not look for a net price of 84.03. Three members of a placement
+make the table read that way:
+
+| Member | What it does |
+|---|---|
+| `"marked": false` | the label is the whole header, without *(displayed, EUR)*, and the line under the block is left out where no figure in it is marked. The label then has to say that the figure is a gross one, so a template without one is refused, and in a language the label leaves out the mark stays |
+| `"replaces": true` | the figure takes the column of the net unit price BT-146. Only at `line.unitPrice` |
+| `"width"` | how wide the column is, as in `lineColumns`. Without it, as wide as the layout makes the column beside it |
+
+[`examples/templates/gross-letter.json`](../examples/templates/gross-letter.json) uses all three.
+Its German header reads *Nr., Bezeichnung, Menge, Preis brutto (€), USt., USt. (€), netto (€),
+brutto (€)*, on one line, and with `"currency": "symbol"` the totals say € as well.
+
+`replaces` takes effect only where every invoice line carries the term and is priced per unit. In
+any other document the net unit price keeps its column, so one template serves consumers and
+businesses and no line loses its price. A price per 100 pieces is such a case: the base quantity
+BT-149 belongs to the net price, and no term says that the displayed one is for the same quantity.
+
+The net amount of a line, the VAT breakdown and the totals of the standard stay on the
+page. What is not there is reported: `esj render` names BT-146 among the values that are not on the
+pages, `notPrinted()` gives the reason `REPLACED`, and `"furtherDetails": "all"` hangs the price
+under its line. The generic layout always does. The embedded invoice carries BT-146 either way.
+
 ## Determinism
 
 The same document, options and template give the same bytes: no clock, no locale, no iteration
@@ -144,5 +197,7 @@ build checks `examples/templates/` against the code that draws it every time.
 
 ## What a template cannot do
 
-Move a section, rename a business term, hide a value, compute a figure, or change what the
-rendering says. Those belong to the layout, and the layout is one.
+Move a section or a column, compute a figure, or change what the rendering says. It hides a value
+in one case, the net unit price a displayed one replaces, and the rendering reports it. It gives a
+name of its own to a column of the invoice lines and to nothing else of the standard. The rest
+belongs to the layout, and the layout is one.

@@ -171,4 +171,6 @@ The four stay in the ESJ document and, in a hybrid PDF, on the page
 ([pdf-output.md](pdf-output.md)). The baseline PDF rendering prints the figures marked `(B2C)`
 and never inside a core totals row. The baseline HTML rendering, built from the XR
 representation, has no element for them and names every one in its report. A branded template
-gives them places of their own ([templates.md](templates.md), `examples/templates/gross.json`).
+gives them places of their own ([templates.md](templates.md), `examples/templates/gross.json`), and
+for a consumer it can write them in short columns, with the gross unit price in place of the net one
+([templates.md](templates.md#a-letter-to-a-consumer), `examples/templates/gross-letter.json`).

@@ -80,6 +80,13 @@ abstract class InvoiceLayout {
      */
     private static final Set<String> ABBREVIATIONS = Set.of("VAT");
 
+    /**
+     * The currencies a symbol names alone. A dollar sign stands for the money of more than
+     * twenty countries, a yen sign for that of two, and <i>kr</i> for that of four, so an
+     * amount in one of them keeps its code.
+     */
+    private static final Map<String, String> CURRENCY_SYMBOLS = Map.of("EUR", "€", "GBP", "£");
+
     final SemanticDocument document;
     final Registry registry;
     final RenderLanguage language;
@@ -87,6 +94,10 @@ abstract class InvoiceLayout {
     final Sheet sheet;
     final Palette palette;
     final List<Placement> placements;
+    final LineColumns lineColumns;
+
+    /** Whether a currency is written with its symbol where it has one of its own. */
+    private final boolean currencySymbols;
     final Set<SemanticPath> placed = new LinkedHashSet<>();
 
     /** The mark at the right end of the title row, or {@code null} for a title without one. */
@@ -125,6 +136,8 @@ abstract class InvoiceLayout {
         this.mark = mark;
         this.palette = sheet == null ? null : sheet.palette();
         this.placements = template == null ? List.of() : template.placements();
+        this.lineColumns = template == null ? LineColumns.defaults() : template.lineColumns();
+        this.currencySymbols = template != null && template.currencySymbols();
         this.currency = document.value(SemanticPath.of("/BT-5"))
                 .map(SemanticValue::content).orElse("");
         this.accountingCurrency = document.value(SemanticPath.of("/BT-6"))
@@ -146,6 +159,20 @@ abstract class InvoiceLayout {
      */
     String currencyOf(String term) {
         return "BT-111".equals(term) ? accountingCurrency : currency;
+    }
+
+    /**
+     * Returns a currency as this rendering writes it: the code, or the symbol where the
+     * template asks for it, the currency has one of its own and both faces can write it.
+     *
+     * @param code the currency code, empty where there is none to write
+     * @return the text to show
+     */
+    String currencyShownAs(String code) {
+        String symbol = currencySymbols ? CURRENCY_SYMBOLS.get(code) : null;
+        return symbol != null && sheet != null
+                && sheet.fonts().regular().showable(symbol).equals(symbol)
+                && sheet.fonts().bold().showable(symbol).equals(symbol) ? symbol : code;
     }
 
     /** Draws the whole document and writes the page furniture. */
@@ -680,7 +707,7 @@ abstract class InvoiceLayout {
     String money(Word column) {
         currencyShown |= !currency.isEmpty();
         return currency.isEmpty() ? column.in(language)
-                : column.in(language) + " (" + currency + ")";
+                : column.in(language) + " (" + currencyShownAs(currency) + ")";
     }
 
     /** Returns the lines a block of fields makes under a row of a table. */
@@ -853,16 +880,19 @@ abstract class InvoiceLayout {
         List<Placement> afterUnitPrice = carried(Placement.Position.LINE_UNIT_PRICE, lines);
         List<Placement> afterVat = carried(Placement.Position.LINE_VAT, lines);
         List<Placement> afterAmount = carried(Placement.Position.LINE_AMOUNT, lines);
+        boolean replaced = replacesUnitPrice(afterUnitPrice, lines);
         Columns columns = new Columns();
-        columns.add(Word.COLUMN_LINE.in(language), lineColumnWeight(), false);
-        columns.add(Word.COLUMN_ITEM.in(language), itemColumnWeight(), false);
-        columns.addWhole(Word.COLUMN_QUANTITY.in(language), 1.1f, true);
-        columns.add(money(Word.COLUMN_UNIT_PRICE), 1.7f, true);
+        columns.add(LineColumns.Column.LINE, Word.COLUMN_LINE, lineColumnWeight(), false);
+        columns.add(LineColumns.Column.ITEM, Word.COLUMN_ITEM, itemColumnWeight(), false);
+        columns.addWhole(LineColumns.Column.QUANTITY, Word.COLUMN_QUANTITY, 1.1f, true);
+        if (!replaced) {
+            columns.addMoney(LineColumns.Column.UNIT_PRICE, Word.COLUMN_UNIT_PRICE, 1.7f);
+        }
         columns.addPlaced(afterUnitPrice, 1.7f);
-        columns.add(Word.COLUMN_VAT.in(language), 1.0f, false);
+        columns.add(LineColumns.Column.VAT, Word.COLUMN_VAT, 1.0f, false);
         columns.addPlaced(afterVat, 1.2f);
         int netAmount = columns.next();
-        columns.add(money(Word.COLUMN_NET_AMOUNT), 1.4f, true);
+        columns.addMoney(LineColumns.Column.NET_AMOUNT, Word.COLUMN_NET_AMOUNT, 1.4f);
         columns.addPlaced(afterAmount, 1.4f);
         // The rows are read before the table is built: a column can only be told how much
         // of its width it has to keep by the cells it is going to be given.
@@ -873,7 +903,11 @@ abstract class InvoiceLayout {
             cells.add(cell(line, "BT-126"));
             cells.add(cell(line, "BG-31", "BT-153"));
             cells.add(quantity(line));
-            cells.add(unitPrice(line));
+            if (replaced) {
+                unitPriceReplaced(line);
+            } else {
+                cells.add(unitPrice(line));
+            }
             placedCells(cells, line, afterUnitPrice);
             cells.add(vatShown(child(line, "BG-30"), "BT-151", "BT-152"));
             placedCells(cells, line, afterVat);
@@ -889,9 +923,68 @@ abstract class InvoiceLayout {
             hanging.add(details);
         }
         Table.Closing closing = closingRow(netAmount);
-        boolean displayed = !afterUnitPrice.isEmpty() || !afterVat.isEmpty()
-                || !afterAmount.isEmpty();
+        boolean displayed = marked(afterUnitPrice) || marked(afterVat) || marked(afterAmount);
         return columns.lineTable(rows, hanging, closing, displayed);
+    }
+
+    /**
+     * Tells whether a displayed figure takes the column of the net unit price: a template
+     * says so for a term, and every line of the document carries it. Where one line does
+     * not, the net unit price keeps its column in all of them.
+     *
+     * <p>It keeps it as well where one line states what its price is a price for. The column
+     * is where <i>per 100 pieces</i> stands, and it cannot move to the displayed figure: no
+     * term says that the price a buyer was shown is one for the same quantity.
+     */
+    private boolean replacesUnitPrice(List<Placement> shown, List<SemanticPath> lines) {
+        if (!lines.stream().allMatch(this::pricedPerUnit)) {
+            return false;
+        }
+        for (Placement placement : shown) {
+            if (placement.replaces() && lines.stream().allMatch(line ->
+                    document.value(placedPath(line, placement)).isPresent())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Is told of every line whose net unit price has no column, because a displayed figure
+     * took it. This layout does nothing: what no column placed hangs under the row with its
+     * own label, which is what a proof of the document asks for.
+     *
+     * @param line the invoice line
+     */
+    void unitPriceReplaced(SemanticPath line) {
+    }
+
+    /**
+     * Tells whether the unit price of a line is the price of one of the unit the line is
+     * invoiced in: the line states no price base quantity (BT-149) but one, and no unit for
+     * it (BT-150) but its own (BT-130).
+     *
+     * @param line the invoice line
+     */
+    boolean pricedPerUnit(SemanticPath line) {
+        String quantity = content(path(line, "BG-29", "BT-149"));
+        String unit = content(path(line, "BG-29", "BT-150"));
+        return (quantity.isEmpty() || isOne(quantity))
+                && (unit.isEmpty() || unit.equals(content(path(line, "BT-130"))));
+    }
+
+    /**
+     * Tells whether a place is marked as a figure that was displayed. A template leaves the
+     * mark out by saying in its label what the figure is, so in a language it has no label
+     * for the mark stays.
+     */
+    private boolean marked(Placement placement) {
+        return placement.marked() || placement.label(language) == null;
+    }
+
+    /** Tells whether one of these places is marked as a figure that was displayed. */
+    boolean marked(List<Placement> shown) {
+        return shown.stream().anyMatch(this::marked);
     }
 
     private String quantity(SemanticPath line) {
@@ -1114,11 +1207,27 @@ abstract class InvoiceLayout {
             return headers.size();
         }
 
-        /** Adds one column of the layout itself. */
-        void add(String header, float weight, boolean rightAligned) {
+        /** Adds one column. */
+        private void add(String header, float weight, boolean rightAligned) {
             headers.add(header);
             weights.add(weight);
             right.add(rightAligned);
+        }
+
+        /** Adds one column of the layout itself, under the template's word where it has one. */
+        void add(LineColumns.Column column, Word word, float weight, boolean rightAligned) {
+            String label = lineColumns.label(column, language);
+            add(label == null ? word.in(language) : label, lineColumns.width(column, weight),
+                    rightAligned);
+        }
+
+        /**
+         * Adds one column of net figures. The currency stands behind the word of the layout
+         * and not behind a label of the template, which is written as it stands.
+         */
+        void addMoney(LineColumns.Column column, Word word, float weight) {
+            String label = lineColumns.label(column, language);
+            add(label == null ? money(word) : label, lineColumns.width(column, weight), true);
         }
 
         /**
@@ -1129,19 +1238,22 @@ abstract class InvoiceLayout {
          * one word — <i>3.875 Kilowattstunden</i> — and a column that parts them is a
          * column a reader has to put back together.
          *
-         * @param header       the header of the column
+         * @param column       the column
+         * @param word         what the layout calls it
          * @param weight       its relative width
          * @param rightAligned whether it is set flush right
          */
-        void addWhole(String header, float weight, boolean rightAligned) {
+        void addWhole(LineColumns.Column column, Word word, float weight,
+                      boolean rightAligned) {
             whole = headers.size();
-            add(header, weight, rightAligned);
+            add(column, word, weight, rightAligned);
         }
 
-        /** Adds one column per placement, as wide as the column it stands beside. */
+        /** Adds one column per placement, as wide as the column it stands beside or as told. */
         void addPlaced(List<Placement> shown, float weight) {
             for (Placement placement : shown) {
-                add(header(placement, true), weight, true);
+                add(header(placement, true),
+                        placement.width() == null ? weight : placement.width(), true);
             }
         }
 
@@ -1222,15 +1334,20 @@ abstract class InvoiceLayout {
             return "";
         }
         placed.add(path);
-        SemanticType type = datatype(placement.term(),
+        return formatted(typeOf(placement), value.get().content());
+    }
+
+    /** Returns the semantic data type a placed value is written down with. */
+    SemanticType typeOf(Placement placement) {
+        return datatype(placement.term(),
                 placement.type() == null ? SemanticType.TEXT : placement.type());
-        return formatted(type, value.get().content());
     }
 
     /**
      * Returns what a placed column or a placed row is called: the name the template gives
      * the term, or the one the registry gives it, and behind it the word that says the
-     * figure is one that was displayed rather than a business term of the standard.
+     * figure is one that was displayed rather than a business term of the standard. A place
+     * the template does not want marked is called by the template's name and nothing else.
      *
      * @param placement the placement
      * @param money     whether the currency of the document belongs in the header too,
@@ -1242,9 +1359,12 @@ abstract class InvoiceLayout {
         if (name == null) {
             name = labels.of(placement.term());
         }
+        if (!marked(placement)) {
+            return name;
+        }
         String marked = Word.DISPLAYED.in(language);
         return money && !currency.isEmpty()
-                ? name + " (" + marked + ", " + currency + ")"
+                ? name + " (" + marked + ", " + currencyShownAs(currency) + ")"
                 : name + " (" + marked + ")";
     }
 

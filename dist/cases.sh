@@ -153,6 +153,7 @@ render-embed-mark render --embed cii --mark plain --out @OUT $EXAMPLES/standard-
 render-embed-unmarked render --embed cii --out @OUT $EXAMPLES/invalid/arithmetic-mismatch.esj.json
 render-embed-unnamed render --embed cii --mark none --no-origin-comment --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-b2c render --extension b2c --template $EXAMPLES/templates/gross.json --out @OUT $EXAMPLES/b2c-gross.esj.json
+render-template-b2c-letter render --extension b2c --template $EXAMPLES/templates/gross-letter.json --out @OUT $EXAMPLES/b2c-gross.esj.json
 render-layout-generic render --layout generic --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-letter render --template $EXAMPLES/templates/letter.json --out @OUT $EXAMPLES/standard-invoice.esj.json
 render-template-codes render --template $EXAMPLES/templates/letter-codes.json --out @OUT $EXAMPLES/standard-invoice.esj.json

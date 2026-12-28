@@ -285,6 +285,9 @@ final class LetterLayout extends InvoiceLayout {
      */
     private final Set<SemanticPath> withheld = new HashSet<>();
 
+    /** The values among {@link #withheld} a displayed figure stands in the place of. */
+    private final Set<SemanticPath> replaced = new HashSet<>();
+
     /** The lines of the recipient the address field had no room for. */
     private final List<String> unaddressed = new ArrayList<>();
 
@@ -665,6 +668,21 @@ final class LetterLayout extends InvoiceLayout {
     }
 
     /**
+     * Leaves out the net unit price a displayed figure took the column of
+     * ({@link Omission#REPLACED}). A letter asked for further details hangs it under the row,
+     * where {@link #lineDetails(SemanticPath)} finds it.
+     */
+    @Override
+    void unitPriceReplaced(SemanticPath line) {
+        if (letter.furtherDetails()) {
+            return;
+        }
+        SemanticPath price = path(line, "BG-29", "BT-146");
+        withhold(price);
+        replaced.add(price);
+    }
+
+    /**
      * Leaves out a price base quantity of one in the unit the line is invoiced in
      * ({@link Omission#REPEATED}): a unit price without a quantity is the price of one, so
      * the line the two would hang under the row says what the column above it says.
@@ -673,15 +691,12 @@ final class LetterLayout extends InvoiceLayout {
         SemanticPath price = child(line, "BG-29");
         SemanticPath quantity = path(price, "BT-149");
         SemanticPath unit = path(price, "BT-150");
-        String stated = content(quantity);
-        String code = content(unit);
         if (content(path(price, "BT-146")).isEmpty() || placed.contains(quantity)
-                || !(stated.isEmpty() || isOne(stated))
-                || !(code.isEmpty() || code.equals(content(path(line, "BT-130"))))) {
+                || !pricedPerUnit(line)) {
             return;
         }
-        place(quantity, stated);
-        place(unit, code);
+        place(quantity, content(quantity));
+        place(unit, content(unit));
     }
 
     /**
@@ -1653,7 +1668,7 @@ final class LetterLayout extends InvoiceLayout {
             return;
         }
         List<String> sentences = vatSentences();
-        float under = displayed.isEmpty() ? 0f : displayedNoteHeight();
+        float under = marked(displayed) ? displayedNoteHeight() : 0f;
         Fonts.Face face = sheet.fonts().regular();
         if (!sentences.isEmpty()) {
             under += SECTION_GAP;
@@ -1663,7 +1678,7 @@ final class LetterLayout extends InvoiceLayout {
             }
         }
         drawTotals(rows, under);
-        if (!displayed.isEmpty()) {
+        if (marked(displayed)) {
             displayedNote();
         }
         if (!sentences.isEmpty()) {
@@ -1733,8 +1748,10 @@ final class LetterLayout extends InvoiceLayout {
             }
         }
         for (Placement placement : displayed) {
+            String value = placedCell(SemanticPath.root(), placement);
             rows.add(new Row(header(placement, false),
-                    placedCell(SemanticPath.root(), placement), false, false));
+                    typeOf(placement) == SemanticType.AMOUNT ? amount(value) : value, false,
+                    false));
         }
         return rows;
     }
@@ -1955,8 +1972,9 @@ final class LetterLayout extends InvoiceLayout {
      * @param code  the currency code, empty where there is none to write
      * @return the text of the cell
      */
-    private static String amount(String value, String code) {
-        return value.isEmpty() || code.isEmpty() ? value : value + " " + code;
+    private String amount(String value, String code) {
+        return value.isEmpty() || code.isEmpty() ? value
+                : value + " " + currencyShownAs(code);
     }
 
     /**
@@ -2935,7 +2953,8 @@ final class LetterLayout extends InvoiceLayout {
             if (placed.contains(path) && !withheld.contains(path)) {
                 continue;
             }
-            Omission.of(path).filter(group -> group.reason().isPresent() || repeated(path))
+            (replaced.contains(path) ? Optional.of(Omission.REPLACED) : Omission.of(path))
+                    .filter(group -> group.reason().isPresent() || repeated(path))
                     .ifPresent(group -> {
                         placed.add(path);
                         group.reason().ifPresent(

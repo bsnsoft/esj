@@ -78,6 +78,8 @@ public final class Template {
     private final byte[] regularFont;
     private final byte[] boldFont;
     private final List<Placement> placements;
+    private final LineColumns lineColumns;
+    private final boolean currencySymbols;
     private final Layout layout;
     private final LetterOptions letter;
     private final InvoiceMark mark;
@@ -87,7 +89,8 @@ public final class Template {
     private Template(String name, Artwork letterheadFirst, Artwork letterheadFollowing,
                            Logo logo, Palette palette, Margins marginsFirst,
                            Margins marginsFollowing, byte[] regularFont, byte[] boldFont,
-                           List<Placement> placements, Layout layout, LetterOptions letter,
+                           List<Placement> placements, LineColumns lineColumns,
+                           boolean currencySymbols, Layout layout, LetterOptions letter,
                            InvoiceMark mark, Overrides overridesFirst,
                            Overrides overridesFollowing) {
         this.name = name;
@@ -100,6 +103,8 @@ public final class Template {
         this.regularFont = regularFont;
         this.boldFont = boldFont;
         this.placements = placements;
+        this.lineColumns = lineColumns;
+        this.currencySymbols = currencySymbols;
         this.layout = layout;
         this.letter = letter;
         this.mark = mark;
@@ -182,6 +187,8 @@ public final class Template {
                 font(tree, "regular", files),
                 font(tree, "bold", files),
                 placements(tree),
+                lineColumns(TemplateJson.member(tree, "lineColumns")),
+                currencySymbols(tree),
                 layout(tree),
                 letter(TemplateJson.member(tree, "letter")),
                 mark(tree),
@@ -285,6 +292,16 @@ public final class Template {
     /** Returns the places this template gives to terms of a model extension. */
     List<Placement> placements() {
         return placements;
+    }
+
+    /** Returns what this template says about the columns of the table of invoice lines. */
+    LineColumns lineColumns() {
+        return lineColumns;
+    }
+
+    /** Tells whether a currency is written with its symbol where it has one of its own. */
+    boolean currencySymbols() {
+        return currencySymbols;
     }
 
     /**
@@ -437,14 +454,19 @@ public final class Template {
 
     /** Returns a boolean member of the letter, or a default where it says nothing. */
     private static boolean flag(Object options, String name, boolean absent) {
-        Object member = TemplateJson.member(options, name);
+        return flag(options, name, "letter", absent);
+    }
+
+    /** Returns a boolean member of an object, or a default where it says nothing. */
+    private static boolean flag(Object value, String name, String where, boolean absent) {
+        Object member = TemplateJson.member(value, name);
         if (member == null) {
             return absent;
         }
-        if (!(member instanceof Boolean value)) {
-            throw new TemplateException("letter: " + name + " is true or false");
+        if (!(member instanceof Boolean flag)) {
+            throw new TemplateException(where + ": " + name + " is true or false");
         }
-        return value;
+        return flag;
     }
 
     private static Artwork artwork(Object letterhead, String which, RenderTemplate.Files files) {
@@ -534,19 +556,61 @@ public final class Template {
             }
             Placement.Position position = Placement.Position.of(
                     required(TemplateJson.text(entry, "position", where), where + ": position"));
-            placements.add(new Placement(term, position, labels(entry), type(entry)));
+            placements.add(new Placement(term, position, labels(entry, where), type(entry),
+                    flag(entry, "marked", where, true), flag(entry, "replaces", where, false),
+                    width(entry, where)));
         }
         return List.copyOf(placements);
     }
 
-    private static Map<RenderLanguage, String> labels(Object entry) {
+    /** Tells whether a template wants currencies written with their symbol. */
+    private static boolean currencySymbols(Object tree) {
+        String written = TemplateJson.text(tree, "currency", "the render template");
+        if (written == null || "code".equals(written)) {
+            return false;
+        }
+        if (!"symbol".equals(written)) {
+            throw new TemplateException("currency is code or symbol, not '" + written + "'");
+        }
+        return true;
+    }
+
+    /** Returns what a template says about the columns of the layout, or the defaults. */
+    private static LineColumns lineColumns(Object columns) {
+        if (columns == null) {
+            return LineColumns.defaults();
+        }
+        Map<LineColumns.Column, LineColumns.Look> looks =
+                new EnumMap<>(LineColumns.Column.class);
+        for (LineColumns.Column column : LineColumns.Column.values()) {
+            Object entry = TemplateJson.member(columns, column.token());
+            if (entry != null) {
+                String where = "lineColumns: " + column.token();
+                looks.put(column, new LineColumns.Look(labels(entry, where),
+                        width(entry, where)));
+            }
+        }
+        return new LineColumns(looks);
+    }
+
+    /** Returns how wide a column is against the others, or {@code null} where it says nothing. */
+    private static Float width(Object entry, String where) {
+        Float written = TemplateJson.number(entry, "width", where);
+        if (written != null && (written <= 0 || written > LineColumns.MAX_WIDTH)) {
+            throw new TemplateException(where + ": width is a proportion above 0 and at most "
+                    + Math.round(LineColumns.MAX_WIDTH) + ", not " + written);
+        }
+        return written;
+    }
+
+    private static Map<RenderLanguage, String> labels(Object entry, String where) {
         Object label = TemplateJson.member(entry, "label");
         Map<RenderLanguage, String> labels = new EnumMap<>(RenderLanguage.class);
         if (label == null) {
             return labels;
         }
         for (RenderLanguage language : RenderLanguage.values()) {
-            String written = TemplateJson.text(label, language.code(), "extensionTerms: label");
+            String written = TemplateJson.text(label, language.code(), where + ": label");
             if (written != null && !written.isBlank()) {
                 labels.put(language, written);
             }

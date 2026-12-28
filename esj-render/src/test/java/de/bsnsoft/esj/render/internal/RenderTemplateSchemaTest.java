@@ -137,6 +137,91 @@ class RenderTemplateSchemaTest {
         assertFalse(validate(withSellerDetails("nowhere")).isEmpty(), "and no other word");
     }
 
+    /** The two ways to write a currency are the same in both. */
+    @Test
+    void theWordsOfTheCurrencyAreTheSameInBoth() {
+        for (String word : List.of("code", "symbol")) {
+            assertEquals(List.of(), validate(withCurrency(word)), "the schema allows " + word);
+            assertEquals("symbol".equals(word), readTemplate(withCurrency(word)).currencySymbols());
+        }
+        assertFalse(validate(withCurrency("sign")).isEmpty(), "and no other word");
+        assertThrows(TemplateException.class, () -> readTemplate(withCurrency("sign")));
+    }
+
+    private static String withCurrency(String word) {
+        return "{\"template\": \"esj-render-template/0.1\", \"currency\": \"" + word + "\"}";
+    }
+
+    /** The width of a column is bounded in both, and by the same numbers. */
+    @Test
+    void theWidthOfAColumnIsBoundedByTheSameNumbersInBoth() {
+        for (String outside : List.of("0", "-1", "100.5")) {
+            assertFalse(validate(withWidth(outside)).isEmpty(), "the schema refuses " + outside);
+            assertThrows(TemplateException.class, () -> readTemplate(withWidth(outside)));
+        }
+        String theLimit = withWidth(String.valueOf(Math.round(LineColumns.MAX_WIDTH)));
+        assertEquals(List.of(), validate(theLimit), "the schema allows the widest one");
+        assertEquals(LineColumns.MAX_WIDTH,
+                readTemplate(theLimit).lineColumns().width(LineColumns.Column.ITEM, 1f));
+    }
+
+    /** Only a figure at the unit price takes its column, in the schema as in the reader. */
+    @Test
+    void whatReplacesTheNetUnitPriceStandsAtItsPlaceInBoth() {
+        assertEquals(List.of(), validate(replacing("line.unitPrice")));
+        assertNotNull(readTemplate(replacing("line.unitPrice")));
+        for (String elsewhere : List.of("line.vat", "line.amount", "totals")) {
+            assertFalse(validate(replacing(elsewhere)).isEmpty(), "not at " + elsewhere);
+            assertThrows(TemplateException.class, () -> readTemplate(replacing(elsewhere)));
+        }
+    }
+
+    /** A figure without a mark has a label, in the schema as in the reader. */
+    @Test
+    void whatIsNotMarkedHasALabelInBoth() {
+        for (String label : List.of("{\"de\": \"brutto\"}", "{\"en\": \"gross\"}",
+                "{\"de\": \"brutto\", \"en\": \"gross\"}")) {
+            assertEquals(List.of(), validate(unmarked(", \"label\": " + label)));
+            assertNotNull(readTemplate(unmarked(", \"label\": " + label)));
+        }
+        for (String without : List.of("", ", \"label\": {}", ", \"label\": {\"de\": \" \"}")) {
+            assertFalse(validate(unmarked(without)).isEmpty(), "the schema refuses" + without);
+            assertThrows(TemplateException.class, () -> readTemplate(unmarked(without)));
+        }
+    }
+
+    private static String unmarked(String label) {
+        return "{\"template\": \"esj-render-template/0.1\", \"extensionTerms\":"
+                + " [{\"term\": \"BT-B2C-002\", \"position\": \"line.amount\","
+                + " \"marked\": false" + label + "}]}";
+    }
+
+    /** The columns a template may name are the ones the reader knows. */
+    @Test
+    void theColumnsOfTheLinesAreTheSameInBoth() {
+        for (LineColumns.Column column : LineColumns.Column.values()) {
+            String template = withColumn(column.token(), "2");
+            assertEquals(List.of(), validate(template), "the schema allows " + column.token());
+            assertEquals(2f, readTemplate(template).lineColumns().width(column, 1f));
+        }
+        assertFalse(validate(withColumn("grossAmount", "2")).isEmpty(), "and no other word");
+    }
+
+    private static String withWidth(String width) {
+        return withColumn("item", width);
+    }
+
+    private static String withColumn(String column, String width) {
+        return "{\"template\": \"esj-render-template/0.1\","
+                + " \"lineColumns\": {\"" + column + "\": {\"width\": " + width + "}}}";
+    }
+
+    private static String replacing(String position) {
+        return "{\"template\": \"esj-render-template/0.1\", \"extensionTerms\":"
+                + " [{\"term\": \"BT-B2C-001\", \"position\": \"" + position + "\","
+                + " \"replaces\": true}]}";
+    }
+
     private static String withSellerDetails(String word) {
         return "{\"template\": \"esj-render-template/0.1\","
                 + " \"letter\": {\"sellerDetails\": \"" + word + "\"}}";

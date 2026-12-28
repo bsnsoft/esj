@@ -21,15 +21,27 @@ import java.util.Objects;
  * a place in this layout, and a template that moved one would be a template deciding what
  * the standard means.
  *
+ * <p>A figure in a place is marked as one that was displayed, and a template that labels it
+ * may leave the mark out: the label is then the whole header, and says itself what the figure
+ * is. A figure beside the net unit price may also take its column. The renderer lets it only
+ * where every line of the document carries it and none states a price base quantity, so no
+ * line is left without a unit price and none without what the price is for.
+ *
  * @param term     the identifier of the extension term, for example {@code BT-B2C-001}
  * @param position where in the layout the value goes
  * @param labels   what the column or the row is called, per language, empty to fall back
  *                 on the registry and then on the identifier
  * @param type     how the value is written down where the registry of the rendering does
  *                 not know the term, or {@code null} to write it as it stands
+ * @param marked   whether the label is followed by the word that says the figure was
+ *                 displayed, and the block by the sentence that says what that means
+ * @param replaces whether the value takes the column of the net unit price rather than one
+ *                 beside it; only for {@link Position#LINE_UNIT_PRICE}
+ * @param width    how wide the column is against the others, or {@code null} to be as wide
+ *                 as the column it stands beside
  */
 record Placement(String term, Position position, Map<RenderLanguage, String> labels,
-                 SemanticType type) {
+                 SemanticType type, boolean marked, boolean replaces, Float width) {
 
     /** Where in the layout a placed value goes. */
     enum Position {
@@ -84,11 +96,23 @@ record Placement(String term, Position position, Map<RenderLanguage, String> lab
      *
      * @throws NullPointerException if the term, the position or the labels are
      *                              {@code null}
+     * @throws TemplateException    if a place without a net unit price is to replace it, or a
+     *                              place without a label is not to be marked
      */
     Placement {
         Objects.requireNonNull(term, "term");
         Objects.requireNonNull(position, "position");
         labels = Map.copyOf(labels);
+        if (replaces && position != Position.LINE_UNIT_PRICE) {
+            throw new TemplateException("extensionTerms: " + term + " replaces the net unit"
+                    + " price, which only a term at " + Position.LINE_UNIT_PRICE.token
+                    + " can");
+        }
+        if (!marked && labels.isEmpty()) {
+            throw new TemplateException("extensionTerms: " + term + " is marked: false and has"
+                    + " no label, and without the mark the label is what says that the figure"
+                    + " was displayed");
+        }
     }
 
     /**
