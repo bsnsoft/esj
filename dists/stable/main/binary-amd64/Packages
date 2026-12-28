@@ -173,3 +173,28 @@ Description: command line tool of EN16931 Semantic JSON (ESJ)
  HTML or as a PDF/A-3 with the invoice embedded, and serves the same tools
  over HTTP and MCP.
 
+Package: esj
+Architecture: amd64
+Version: 1.4.0
+Priority: optional
+Section: utils
+Maintainer: BSNSoft Solutions GmbH <info@bsnsoft.de>
+Installed-Size: 94781
+Depends: libc6 (>= 2.34), zlib1g
+Filename: pool/main/e/esj/esj_1.4.0_amd64.deb
+Size: 28102432
+MD5sum: f1e3c2183968529280bad7e31efb7fb4
+SHA1: 002d4dd899abfa7bd7f03d20356febfd281df4c8
+SHA256: 22a6a3fc4b7f48b2f5935ac5a5e40614b849646dd2125e89541ab2be57115303
+SHA512: 2e9527e8a9d62c86b0a925eef82b625dcd7e4e151e60222c01b3bd6e4ee15fc9805c552977b27cc7572b9270505af2dfc0cc565cdd2828fd0b5e6406fd432492
+Homepage: https://github.com/bsnsoft/esj
+Description: command line tool of EN16931 Semantic JSON (ESJ)
+ ESJ is an application format for EN 16931, the European standard for
+ electronic invoices: a flat JSON map keyed by the business terms of the
+ standard. UBL and CII stay transport bindings; the same invoice gives the
+ same map whichever of them it arrived in. esj reads UBL, CII and hybrid PDF
+ invoices, validates them against EN 16931 and the official artefacts of
+ their profile, converts between ESJ, UBL and CII, renders an invoice as
+ HTML or as a PDF/A-3 with the invoice embedded, and serves the same tools
+ over HTTP and MCP.
+
