@@ -495,6 +495,10 @@
               <publishingServerId>central</publishingServerId>
               <autoPublish>true</autoPublish>
               <waitUntil>validated</waitUntil>
+              <!-- MD5 and SHA-1, the two Maven Central requires. Central counts every file
+                   of a release against a monthly limit; SHA-256 and SHA-512 are optional and
+                   made half as many files again. Every file is signed as before. -->
+              <checksums>required</checksums>
               <!-- What the deployment is called on the Portal. Not the artifact id of a
                    module: the goal runs once for the whole reactor, in the module that
                    happens to be last. -->

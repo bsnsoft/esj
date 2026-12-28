@@ -61,6 +61,15 @@ cannot be deployed again. The deployment runs on Maven 3.9.16, which the workflo
 checks. With the Maven 3.10.0 of newer runner images, central-publishing-maven-plugin 0.11.0
 bundles the repository metadata, and the Portal refuses the bundle.
 
+Maven Central limits how much an organisation publishes in a calendar month and counts files,
+bytes and releases ([publishing limits](https://central.sonatype.org/publish/maven-central-publishing-limits/)).
+A release of ESJ is 168 files: four per module (POM, jar, sources, Javadoc) and one for each of the
+two POMs, each with its signature and the two checksums Central requires. Over the limit the Portal
+answers *Publishing blocked* and names the day the count starts again. A security fix counts like
+any other release, so ask for a higher limit before one is needed (central-support@sonatype.com).
+Everything else of a release, on GitHub, in the package repositories and as a container image, is
+not affected.
+
 `mvn -B -Papi-check verify -DskipTests` compares the API of every library module with the release
 `esj.api-baseline` names (`pom.xml`). It writes `target/japicmp/api-check.html` per module. The CI
 job *API compared with the last release* keeps it as the artifact `api-check`. A class listed as
