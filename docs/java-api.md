@@ -49,6 +49,27 @@ version of its own. The two tools are on no repository ([`releasing.md`](releasi
 </dependencyManagement>
 ```
 
+### A repository of this project
+
+Every version from 1.4.0 on is also in the Maven repository `https://apt.bsnsoft.de/maven`, as the
+same signed files. Maven Central limits what a publisher uploads in a month, so a version can reach
+it later ([`releasing.md`](releasing.md#the-libraries)). Name the repository and you have every
+version on the day it is out:
+
+```xml
+<repositories>
+  <repository>
+    <id>bsnsoft</id>
+    <url>https://apt.bsnsoft.de/maven</url>
+    <snapshots><enabled>false</enabled></snapshots>
+  </repository>
+</repositories>
+```
+
+In Gradle, `maven("https://apt.bsnsoft.de/maven") { content { includeGroup("de.bsnsoft.esj") } }`
+beside `mavenCentral()` asks it for these modules only. It holds no library of anyone else, so
+Maven Central stays in the build for those.
+
 ## Packages
 
 **API** keeps its signatures within a major version. **Preview** (`@Preview`) may change in any

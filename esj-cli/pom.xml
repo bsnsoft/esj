@@ -266,7 +266,8 @@
           against the one .github/workflows/release.yml pushes, and the package repositories
           docs/install.md installs from, with the key it and SECURITY.md name, against the site
           that workflow publishes; docs/releasing.md starts that workflow with the input it
-          declares to publish a released version again. docs/serve.md runs its curl
+          declares to publish a released version again. The Maven repository docs/java-api.md names
+          is held against .github/workflows/publish.yml, which writes it. docs/serve.md runs its curl
           lines against esj serve and names the tools, statuses and endpoints the server has,
           and docs/compatibility.md names it as a preview.
         -->
@@ -293,6 +294,7 @@
           <include>docs/homebrew/esj.rb</include>
           <include>CHANGELOG.md</include>
           <include>.github/workflows/release.yml</include>
+          <include>.github/workflows/publish.yml</include>
         </includes>
       </testResource>
     </testResources>

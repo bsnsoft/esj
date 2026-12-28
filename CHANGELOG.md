@@ -6,6 +6,18 @@ named here under *Format*.
 
 ## [1.4.1] — unreleased
 
+### Added
+
+- A Maven repository of this project, `https://apt.bsnsoft.de/maven`, carries every version of the
+  libraries from 1.4.0 on, as the same signed files Maven Central gets. Maven Central limits what a
+  publisher uploads in a month; a version it takes later can be used from here on the day it is out
+  ([`docs/java-api.md`](docs/java-api.md#a-repository-of-this-project)).
+
+### Changed
+
+- The libraries are published with the checksums Maven Central requires, MD5 and SHA-1, and no
+  longer with SHA-256 and SHA-512 as well. Every file is signed as before.
+
 ## [1.4.0] — 2026-12-28
 
 ### Added
