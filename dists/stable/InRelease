@@ -5,35 +5,35 @@ Acquire-By-Hash: yes
 Architectures: amd64 arm64
 Codename: stable
 Components: main
-Date: Mon, 28 Dec 2026 21:14:38 +0000
-Description: esj, the command line tool of EN16931 Semantic JSON: every release and release candidate
+Date: Tue, 29 Dec 2026 00:59:11 +0000
+Description: esj, the command line tool of EN16931 Semantic JSON: the newest releases and release candidates
 Label: esj
 Origin: BSNSoft Solutions GmbH
 Suite: stable
 MD5Sum:
- 3c0a4c3974fe27c05911ef44cca69d7f             9512 main/binary-amd64/Packages
- 58b5582aacee787a5d7bbf0b0b5c6d31             2176 main/binary-amd64/Packages.gz
- d8edca0f576287eed0c79ed31b54ce7d             9512 main/binary-arm64/Packages
- f4b6e08fc95ccdc113f9b73d713de48f             2168 main/binary-arm64/Packages.gz
+ ec49114ce01bd66aa4f38eaea64f74f1             3567 main/binary-amd64/Packages
+ 80fe798a69c0dd7eafdb368c4c3cdd6f             1205 main/binary-amd64/Packages.gz
+ 4d372c1a701d9f133dc27cbf32ba69b5             3567 main/binary-arm64/Packages
+ c1c83b6c9882acec2f1870ec9dfdcc71             1198 main/binary-arm64/Packages.gz
 SHA1:
- 572bbc356dbb75c6dee2578e48f8a7cae93c5183             9512 main/binary-amd64/Packages
- 9f3f6b84bf07e17c599b3f52e42952560f262f06             2176 main/binary-amd64/Packages.gz
- a1d8c1b9c671c9aa92a7b30175bc38050c84fdb3             9512 main/binary-arm64/Packages
- 08691377cb46f4201920b274fb4e27edb1b664dd             2168 main/binary-arm64/Packages.gz
+ 01ba4ea8c02a76a765a3706cec2a563bb2913f50             3567 main/binary-amd64/Packages
+ f4f92fe1a9b007b99f1f443d83c8503c5c658029             1205 main/binary-amd64/Packages.gz
+ 580aca1b5e188290021eba616d9ce9e8966e2a7e             3567 main/binary-arm64/Packages
+ 0f527849836ad50ed51ce445839ba7429f93232d             1198 main/binary-arm64/Packages.gz
 SHA256:
- 7fae0c358c920d16da11894d45c046a267e79b858740d0c8ac1c1196dc878fd8             9512 main/binary-amd64/Packages
- 0afdf8f166b5301e664ed29397f655fe675941361fe20dcf4b56084ad3b3a163             2176 main/binary-amd64/Packages.gz
- 1e211c7ccd8d77ab765d02bcddc924752dbfd29605e496eda0a46726718317e2             9512 main/binary-arm64/Packages
- fbb6824aae3978888c5c073db136ac7fdc471bda5f80f42d073f6075a8da17c0             2168 main/binary-arm64/Packages.gz
+ fcc590475a60aef85f499fb730db4ed9281ed1a9c923f65050a09a0cc23b4751             3567 main/binary-amd64/Packages
+ d835b1a6bcfe7678efadd63d3ad3b4a58a6e05cd3e083b13741b672d02c5ec2e             1205 main/binary-amd64/Packages.gz
+ 83bfeb1aa84cce773bf6190e1a7f72aeb5ef9e5c10625f5fcfa57955c0ba0704             3567 main/binary-arm64/Packages
+ f86c421132f2a5b416150c165c1c5e6246c3388a0820d5d727f70b64fa468c2b             1198 main/binary-arm64/Packages.gz
 SHA512:
- d315637219d5257ecd2bd6c85a4ce113abe487172af0aaf7371e7f73d2ff03cd4423e5542012f09d8bd2b2b9ff573ae1b1b685b10314cc5030e44a335f7f9bbe             9512 main/binary-amd64/Packages
- 2f4d0abaa0add00bdb1ee16685b243fa83c509835509b46c1df4e2bb80ad65784f3ed328a53413dc36ae2a2ac6063fa6048bffe88fa02c5c17c906743d2970ce             2176 main/binary-amd64/Packages.gz
- e69380a3e987bef4fba13151e1b0de6f6c0936dfddf06976ab3bd971e0f9254a4f943563e57b37d8facd7a69aff5193dda04705d0ba9b33847bef5c5dd2d17d9             9512 main/binary-arm64/Packages
- 9fa5d6e549befd5736b6845fd2c70a5e1aab482bfd917be0f779e96e0a8478a6e2fe8c8db65118410714ed2df56f374fc5ff77dcdf935073826c52cbf1cf7db9             2168 main/binary-arm64/Packages.gz
+ f14baafbadcd01f2126d0aecfc723b03856a67348cad8d5624bc60e8a1c7f74404508ad9ebd79d2cd7d3f9332a76ceaccc3fbf10b5d5180a1ac0bf15fcc1df80             3567 main/binary-amd64/Packages
+ 2df19f67d87922171a4b611c1cbf21462f0b7f42afc42c61afc82ea220de4cd35eacbfe43fa2172932af9b65a5c1b58fbf63b47e090c8e540839457e930520b3             1205 main/binary-amd64/Packages.gz
+ 2ab8d25fefe87a2f8ae3c4067320c70ee6c15cbd32d0fd203256eb9a4eb26dbbe7c5675d33638bbc98eff5bbbe14bfbbb19c6dc73006a10a44cfed2488088248             3567 main/binary-arm64/Packages
+ 26961bb47ef06cff629c50f0a227a25767f9a3cf582433f9aca8851880c8d9ffae70ed8f66380315e44af75e15d9be0484d11cddb3475c1e1261b73b834d7836             1198 main/binary-arm64/Packages.gz
 -----BEGIN PGP SIGNATURE-----
 
-iHUEARYKAB0WIQQ5uh52Ct5pQFWLbuwl/SovW1IOuAUCazLRPwAKCRAl/SovW1IO
-uBV2AQCYKmXI7rIcctX1ggqYSOMSnCaHnxXNoUCwiMyXraOG/QD/etdLLZBU6sE7
-KC3Z8xgIak4z7NunSKp0GtQLtFh52wc=
-=XIgV
+iHUEARYKAB0WIQQ5uh52Ct5pQFWLbuwl/SovW1IOuAUCazMF3wAKCRAl/SovW1IO
+uJqtAP9zq/nO8MW8NNc6uLlERrP9QCSEwtKENtb9sFKRLmYragEAk5cZJ/xSmVqR
+yfTOm4nipqhCJQyavR5bcAoEwULZWwo=
+=h6Dj
 -----END PGP SIGNATURE-----
