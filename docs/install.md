@@ -284,7 +284,8 @@ The checksum catches a damaged download. The attestation tells you where an arte
 From 0.9.5 on, the archives and the image carry a build provenance attestation, signed through
 Sigstore and kept by GitHub. It names the workflow, the commit and the tag they were built from.
 The packages carry one from 0.9.8 on. The key `39BA1E760ADE6940558B6EEC25FD2A2F5B520EB8` (BSNSoft
-Solutions GmbH) signs the artefacts on Maven Central, the indices of the package repositories and
-the rpm packages in them. The macOS executable is signed ad hoc and not notarised. Downloaded with
+Solutions GmbH) signs the libraries on Maven Central and in the
+[repository of this project](java-api.md#a-repository-of-this-project), the indices of the package
+repositories and the rpm packages in them. The macOS executable is signed ad hoc and not notarised. Downloaded with
 a browser, Gatekeeper blocks it until you run `xattr -dr com.apple.quarantine` on its directory.
 Homebrew sets no quarantine flag.

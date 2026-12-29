@@ -23,7 +23,8 @@
 <h1>esj package repositories</h1>
 <p>The apt repository (here) and the dnf repository (under <code>rpm/</code>) of <code>esj</code>, the command line tool of
 <a href="https://github.com/bsnsoft/esj">EN16931 Semantic JSON</a>: the native executable for
-Linux on x86_64 and arm64, with glibc 2.34 or newer. Every version goes to the suite
+Linux on x86_64 and arm64, with glibc 2.34 or newer. The Maven repository of its Java libraries is
+under <code>maven/</code>. Every version goes to the suite
 <code>stable</code>, a release candidate as <code>1.2.3~rc.1</code>, which sorts before
 <code>1.2.3</code>.</p>
 
@@ -37,6 +38,14 @@ sudo apt-get update &amp;&amp; sudo apt-get install esj</code></pre>
 <h2>Fedora and RHEL-family (dnf)</h2>
 <pre><code>sudo curl -fsSL -o /etc/yum.repos.d/esj.repo @URL@/rpm/esj.repo
 sudo dnf install esj</code></pre>
+
+<h2>Java libraries (Maven, Gradle)</h2>
+<pre><code>&lt;repository&gt;
+  &lt;id&gt;bsnsoft&lt;/id&gt;
+  &lt;url&gt;@URL@/maven&lt;/url&gt;
+&lt;/repository&gt;</code></pre>
+<p>The modules of <code>de.bsnsoft.esj</code> from 1.4.0 on, the same signed files as on Maven Central:
+<a href="https://github.com/bsnsoft/esj/blob/main/docs/java-api.md#a-repository-of-this-project">docs/java-api.md</a>.</p>
 
 <p>The indices and the rpm packages are signed with the key of BSNSoft Solutions GmbH,
 fingerprint <code>@FINGERPRINT@</code>

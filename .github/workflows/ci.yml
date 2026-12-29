@@ -322,3 +322,8 @@ jobs:
 
       - name: Install them from repositories signed with a throwaway key
         run: sh dist/repositories-test.sh dist/out/packages
+
+      # The scripts publish.yml publishes the libraries with, against a throwaway
+      # key and a stand-in for the Portal of Maven Central.
+      - name: Test the Maven repository and the upload to Maven Central
+        run: python3 dist/maven-repository-test.py

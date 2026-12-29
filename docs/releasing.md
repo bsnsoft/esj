@@ -5,14 +5,15 @@
 A release is a tag. From it, `release.yml` builds the archives and the Linux packages of the
 command line tool and attaches them to the GitHub release. It pushes the container image to the
 GitHub container registry and the packages to the apt and dnf repositories at
-`https://apt.bsnsoft.de`. `publish.yml` deploys the libraries to Maven Central. Nothing is
-published from a workstation.
+`https://apt.bsnsoft.de`. `publish.yml` puts the libraries into the Maven repository there and
+sends them to Maven Central. Nothing is published from a workstation.
 
 ## What each channel carries
 
 | Channel | Artefacts |
 |---|---|
 | Maven Central, `de.bsnsoft.esj` | the ten modules a build can depend on, each with its source and Javadoc jar; the aggregator POM they inherit from; `esj-bom`, flattened (no parent, only these modules managed) |
+| Own Maven repository, `https://apt.bsnsoft.de/maven` | the same files from 1.4.0 on, served by GitHub Pages from `maven/` in the branch `gh-pages` ([`java-api.md`](java-api.md#a-repository-of-this-project)) |
 | GitHub release assets | the native executables, the runtime image, the release zip, the four Linux packages and their checksums ([`install.md`](install.md)) |
 | Package repositories, `https://apt.bsnsoft.de` | the `.deb` and `.rpm` packages in an apt repository at the root and a dnf repository under `rpm/`, in one suite, `stable`, with every version, served by GitHub Pages from the branch `gh-pages` ([`install.md`](install.md#debian-and-ubuntu-apt)) |
 | GitHub container registry, `ghcr.io/bsnsoft/esj` | the container image of `dist/Dockerfile` for linux/amd64 and linux/arm64: the tags `<version>` and `latest` name both platforms, `<version>-linux-amd64` and `<version>-linux-arm64` one each ([`install.md`](install.md#container-image)) |
@@ -46,20 +47,15 @@ release fires no `release` event: GitHub raises none for a release a workflow cr
 token. So start `publish.yml` by hand, on the tag, with the tag as its input:
 `gh workflow run publish.yml --ref v0.9.0 -f tag=v0.9.0`. The workflow file comes from `--ref`, the
 code from the tag. A workflow fixed on `main` after the tag was cut runs with `--ref main`.
-`publish.yml` refuses a snapshot version and a tag that does not name the version of the POM. It
-signs every file and hands the reactor to the Portal as one deployment, validated and published or
-rejected as a whole. Afterwards:
+`publish.yml` refuses a snapshot version and a tag that does not name the version of the POM
+([The libraries](#the-libraries)). Afterwards:
 
 ```sh
 mvn -B versions:set -DnewVersion=0.9.1-SNAPSHOT -DgenerateBackupPoms=false
 git commit -am 'Back to a snapshot version'
 ```
 
-In the same commit, set `esj.api-baseline` in `pom.xml` to the version just released. The same
-`gh workflow run` command repeats a deployment that failed. A version the Portal has published
-cannot be deployed again. The deployment runs on Maven 3.9.16, which the workflow downloads and
-checks. With the Maven 3.10.0 of newer runner images, central-publishing-maven-plugin 0.11.0
-bundles the repository metadata, and the Portal refuses the bundle.
+In the same commit, set `esj.api-baseline` in `pom.xml` to the version just released.
 
 `mvn -B -Papi-check verify -DskipTests` compares the API of every library module with the release
 `esj.api-baseline` names (`pom.xml`). It writes `target/japicmp/api-check.html` per module. The CI
@@ -90,6 +86,34 @@ from a `v*` tag that names the version of the jar. Started by hand on a branch, 
 compares the image and pushes nothing. Every run on a tag, a release candidate's as well, moves
 `latest` to that tag. So re-running the workflow of an older tag moves `latest` back; [publishing a
 version again](#publishing-a-version-again) moves it without a build.
+
+## The libraries
+
+`publish.yml` publishes them in three jobs:
+
+1. *Build and sign the libraries* builds the tag, signs every file and writes one bundle. Only this
+   job reads the signing key. It runs on Maven 3.9.16, which the workflow downloads and checks: with
+   the Maven 3.10.0 of newer runner images, central-publishing-maven-plugin 0.11.0 bundled the
+   repository metadata, and the Portal refused the bundle.
+2. *Own Maven repository* checks every path, checksum and signature of the bundle, adds the files
+   under `maven/` on `gh-pages` and pushes the branch (`dist/maven-repository.py`). A published
+   version is never replaced.
+3. *Maven Central* takes the files from there and uploads them as one deployment, which the Portal
+   publishes or refuses as a whole (`dist/central-upload.py`). It uploads once per run.
+
+Both repositories therefore serve the same bytes. When Maven Central refuses a version, that version
+is in the own repository all the same. Start the workflow again with the same command, on `main` or
+on the tag: it builds nothing and sends the files that are there. `-f central=false` leaves Maven
+Central out. The workflow refuses a version that is on Maven Central and not in the own repository,
+which is every version before 1.4.0: another build would put other files under the same version.
+
+Maven Central limits how much an organisation publishes in a calendar month and counts files,
+bytes and releases ([publishing limits](https://central.sonatype.org/publish/maven-central-publishing-limits/)).
+A release of ESJ is 168 files and 12 MB: four files per module (POM, jar, sources, Javadoc) and one
+for each of the two POMs, each with its signature and the two checksums Central requires. Over the
+limit the Portal answers *Publishing blocked* and names the day the count starts again. A security
+fix counts like any other release, so ask for a higher limit before one is needed
+(central-support@sonatype.com).
 
 ## Pre-releases
 
@@ -160,8 +184,9 @@ job reads the release key. The rpm in the repository is the attached package wit
 replaced: a package of the same name with other contents stops the job.
 
 The branch is the whole state of the repositories. Every version stays on it, and nothing else is
-kept. GitHub Pages publishes at most 1 GB, and every release adds about 120 MB. So the job warns
-above 750 MB and stops above 1 GB. Prune by hand: delete the old packages from `pool/main/e/esj/`
+kept. GitHub Pages publishes at most 1 GB, and every release adds about 110 MB of packages and
+12 MB of libraries. So the job warns above 750 MB and stops above 1 GB. The libraries stay: a build
+that names a version has to find it. Prune by hand: delete the old packages from `pool/main/e/esj/`
 and `rpm/stable/<arch>/` on `gh-pages`, push, and at once [publish the version `latest` names
 again](#publishing-a-version-again). That regenerates every index from what is left and signs it.
 Until it has, the indices name packages that are gone. To repeat a publication that failed, re-run

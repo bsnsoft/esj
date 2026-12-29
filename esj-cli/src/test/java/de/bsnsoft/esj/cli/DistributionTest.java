@@ -758,6 +758,39 @@ class DistributionTest {
     }
 
     /**
+     * The Maven repository the pages offer is the one {@code publish.yml} writes, on the site of
+     * the package repositories: it checks the files against the key the pages name, adds them
+     * under {@code maven/}, pushes the branch, and Maven Central is sent what lies there.
+     */
+    @Test
+    void theMavenRepositoryThePagesNameIsTheOneThatIsPublished() {
+        Matcher url = REPOSITORY_URL.matcher(Fixtures.text("dist/repositories.sh"));
+        assertTrue(url.find(), "dist/repositories.sh has a default address");
+        String repository = url.group(1) + "/maven";
+        assertTrue(Fixtures.text("docs/java-api.md").contains("<url>" + repository + "</url>"),
+                "docs/java-api.md names the repository in the form a POM takes");
+        for (String page : List.of("README.md", "SECURITY.md", "docs/releasing.md")) {
+            assertTrue(Fixtures.text(page).contains(repository), page + " names " + repository);
+        }
+        assertTrue(Fixtures.text("dist/repositories-index.html")
+                        .contains("&lt;url&gt;@URL@/maven&lt;/url&gt;"),
+                "the page of the site names the repository");
+
+        String workflow = Fixtures.text(".github/workflows/publish.yml");
+        assertTrue(workflow.contains("source/dist/maven-repository.py add bundle/central-bundle.zip site"),
+                "publish.yml adds the signed bundle to the site");
+        assertTrue(workflow.contains("git push origin HEAD:gh-pages"),
+                "publish.yml pushes the branch gh-pages");
+        assertTrue(workflow.contains(
+                        "source/dist/maven-repository.py bundle site \"$VERSION\" central-bundle.zip"),
+                "publish.yml sends Maven Central the files of the site");
+        Matcher key = SIGNING_KEY.matcher(workflow);
+        assertTrue(key.find(), "publish.yml names the key it checks the files against");
+        assertTrue(Fixtures.text("SECURITY.md").contains(key.group(1)),
+                "SECURITY.md names the key the libraries are signed with, " + key.group(1));
+    }
+
+    /**
      * Every tag publishes its version on every channel, a release candidate's as well, and a
      * version a tag has released can be published again without a build.
      *

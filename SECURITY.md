@@ -20,8 +20,8 @@ Check where a release came from and that nobody changed it, with the commands of
 
 - The archives and the container image from 0.9.5 on, and the Linux packages from 0.9.8 on,
   carry a build provenance attestation. `gh attestation verify <file> --repo bsnsoft/esj` checks it.
-- The artefacts on Maven Central, the indices of the apt and dnf repositories at
-  `https://apt.bsnsoft.de` and their rpm packages are signed with the OpenPGP key of BSNSoft
+- The libraries on Maven Central and at `https://apt.bsnsoft.de/maven`, the indices of the apt and
+  dnf repositories at `https://apt.bsnsoft.de` and their rpm packages are signed with the OpenPGP key of BSNSoft
   Solutions GmbH, fingerprint `39BA1E760ADE6940558B6EEC25FD2A2F5B520EB8`.
 - The macOS executable is signed ad hoc and not notarised.
 

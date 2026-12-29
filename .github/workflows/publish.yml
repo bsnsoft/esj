@@ -1,8 +1,16 @@
-name: Publish to Maven Central
+name: Publish the libraries
 
-# The libraries of a release go to Maven Central from here, and nothing else: the
+# The libraries of a release are published from here, and nothing else: the
 # archives of the command line tool are built and attached by release.yml, and the
 # modules esj-cli and esj-generator are the two the deployment leaves out.
+#
+# They are built and signed once. The signed files go into the Maven repository of
+# this project, https://apt.bsnsoft.de/maven, which GitHub Pages serves from the
+# branch gh-pages, and from there to Maven Central, so that both serve the same
+# bytes. Maven Central limits what an organisation publishes in a month
+# (docs/releasing.md). When it refuses a version, the version is in the own
+# repository all the same, and a later run sends the same files again without
+# building them.
 on:
   release:
     types: [published]
@@ -11,16 +19,29 @@ on:
       tag:
         description: The tag to publish, for example v0.9.0
         required: true
+      central:
+        description: Also send it to Maven Central
+        type: boolean
+        required: false
+        default: true
 
 # Every action is pinned to a commit, with its release beside it for Dependabot.
-# Nothing here writes the repository.
+# The job that runs the build holds the signing key and may not write the
+# repository. The job that pushes the branch gh-pages holds no secret, and the job
+# that sends the files to Maven Central holds the token of the Portal alone.
+# Neither runs a build.
 permissions:
   contents: read
 
 jobs:
-  publish:
-    name: Deploy the libraries to Maven Central
+  look:
+    name: Tag and version
     runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      published: ${{ steps.published.outputs.published }}
+      central: ${{ steps.published.outputs.central }}
     steps:
       # The tag is a dispatch input or the name of a release, and either is text
       # someone typed. It reaches a shell only through the environment, and is
@@ -37,17 +58,59 @@ jobs:
             exit 1
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
 
+      # A published version is not built a second time: another build has other
+      # signatures, and perhaps another JDK. One the own repository holds is taken
+      # from there. One that only Maven Central holds, from before 1.4.0, is left
+      # as it is.
+      - name: Look for the version in both repositories
+        id: published
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          set -eu
+          file="maven/de/bsnsoft/esj/esj-bom/$VERSION/esj-bom-$VERSION.pom"
+          if gh api --silent "repos/$GITHUB_REPOSITORY/contents/$file?ref=gh-pages" 2> answer.txt; then
+            echo "::notice::$VERSION is in the own repository; its files are taken from there"
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          elif grep -q 'HTTP 404' answer.txt; then
+            echo "published=false" >> "$GITHUB_OUTPUT"
+          else
+            cat answer.txt >&2
+            exit 1
+          fi
+          url="https://repo1.maven.org/maven2/de/bsnsoft/esj/esj-bom/$VERSION/esj-bom-$VERSION.pom"
+          code=$(curl -sS --retry 5 -o /dev/null -w '%{http_code}' "$url")
+          case $code in
+            200)
+              echo "central=true" >> "$GITHUB_OUTPUT"
+              if ! grep -q '^published=true$' "$GITHUB_OUTPUT"; then
+                echo "::error::$VERSION is on Maven Central already; another build would publish other files under the same version"
+                exit 1
+              fi
+              echo "::notice::$VERSION is on Maven Central already" ;;
+            404) echo "central=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Maven Central answered HTTP $code"; exit 1 ;;
+          esac
+
+  bundle:
+    name: Build and sign the libraries
+    needs: look
+    if: needs.look.outputs.published == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
       - name: Check out the tag
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          ref: refs/tags/${{ needs.look.outputs.tag }}
           persist-credentials: false
 
       # The libraries are compiled for release 17 and run from Java 17 up; the
-      # deployment is built once, on the everyday JDK of this project. setup-java
-      # writes the settings.xml the publishing plugin reads its credentials from
-      # and imports the signing key into the keyring of the runner. No cache: the
+      # files are built once, on the everyday JDK of this project. setup-java imports
+      # the signing key into the keyring of the runner. No cache: the
       # job that holds the key builds from what Maven Central serves, not from a
       # local repository another run left behind.
       - name: Set up JDK 21
@@ -55,15 +118,12 @@ jobs:
         with:
           distribution: corretto
           java-version: '21'
-          server-id: central
-          server-username: CENTRAL_USER
-          server-password: CENTRAL_PASSWORD
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
 
       # The Maven of the runner image is not fixed: ubuntu24/20261004 moved it from
       # 3.9.16 to 3.10.0, and with 3.10.0 central-publishing-maven-plugin 0.11.0 leaves
       # the repository metadata of every artifact in the bundle, which the Portal
-      # refuses ("content that does NOT have a .pom file"). The deployment runs on the
+      # refuses ("content that does NOT have a .pom file"). The bundle is written by the
       # Maven it was proven with, checked against the digest Apache publishes.
       - name: Use Maven 3.9.16
         shell: bash
@@ -79,12 +139,12 @@ jobs:
           echo "$RUNNER_TEMP/apache-maven-$version/bin" >> "$GITHUB_PATH"
           "$RUNNER_TEMP/apache-maven-$version/bin/mvn" -v | head -1
 
-      # A deployment cannot be taken back, so the version is read before anything is
-      # built: a snapshot is never published, and the tag has to name the version the
+      # A published version cannot be taken back, so the version is read before anything
+      # is built: a snapshot is never published, and the tag has to name the version the
       # POM carries.
       - name: Refuse anything but the released version
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ needs.look.outputs.tag }}
         run: |
           version=$(python3 -c 'import xml.etree.ElementTree as xml
           print(xml.parse("pom.xml").findtext("{http://maven.apache.org/POM/4.0.0}version"))')
@@ -106,7 +166,7 @@ jobs:
       # on a file descriptor with the loopback pinentry, which the agent of a fresh
       # home has to allow; the run of 2026-09-26 ended in "signing failed: No
       # pinentry" without this. The probe signs a byte with the same passphrase, so
-      # a wrong or missing secret is named here and not by the deployment.
+      # a wrong or missing secret is named here and not by the build.
       - name: Prepare the signing keyring for batch use
         run: |
           set -eu
@@ -124,12 +184,132 @@ jobs:
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
 
       # No tests here: ci.yml runs every test of this commit on JDK 17, 21 and 25,
-      # and a second run would not test the deployed artefacts any further. The
-      # release profile signs every file and hands the reactor to the Portal as one
-      # deployment, which is validated and published or rejected as a whole.
-      - name: Deploy
-        run: mvn -B -Prelease -DskipTests deploy
+      # and a second run would not test the published files any further. The release
+      # profile signs every file and writes the whole reactor into one bundle. It is
+      # not uploaded from here. The checksums are the two Maven Central requires; the
+      # option names them for a tag whose POM does not (before 1.4.1).
+      - name: Build, sign and bundle
+        run: >-
+          mvn -B -Prelease -DskipTests -DskipITs -Dchecksums=required
+          -DskipUpload=true -Dmaven.install.skip=true deploy
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maven-bundle
+          path: target/central-publishing/central-bundle.zip
+          if-no-files-found: error
+
+  repository:
+    name: Own Maven repository
+    needs: [look, bundle]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # push the branch gh-pages
+    # The group of the job in release.yml that writes the apt and dnf repositories:
+    # one push to the branch at a time.
+    concurrency:
+      group: package-repositories
+      cancel-in-progress: false
+    env:
+      # The release key (docs/install.md, SECURITY.md).
+      ESJ_SIGNING_KEY: 39BA1E760ADE6940558B6EEC25FD2A2F5B520EB8
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      # The ref the run was started on: a tag from before 1.4.1 has no such script.
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          persist-credentials: false
+
+      # The one checkout that keeps the token of the run: it pushes.
+      - name: Check out the site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: site
+          fetch-depth: 1
+
+      - name: Take the bundle
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maven-bundle
+          path: bundle
+
+      # GitHub Pages publishes at most 1 GB; old versions are pruned by hand
+      # (docs/releasing.md).
+      - name: Check the signatures and add the version
+        run: |
+          set -eu
+          python3 source/dist/maven-repository.py add bundle/central-bundle.zip site \
+            --key "$ESJ_SIGNING_KEY"
+          test -f "site/maven/de/bsnsoft/esj/esj-bom/$VERSION/esj-bom-$VERSION.pom"
+          size=$(du -sm --exclude=.git site | cut -f1)
+          echo "the site holds $size MB"
+          if [ "$size" -gt 1000 ]; then
+            echo "::error::the site holds $size MB, over the 1 GB GitHub Pages publishes; prune old versions (docs/releasing.md)"
+            exit 1
+          elif [ "$size" -gt 750 ]; then
+            echo "::warning::the site holds $size MB of the 1 GB GitHub Pages publishes; prune old versions soon (docs/releasing.md)"
+          fi
+
+      - name: Push the branch gh-pages
+        working-directory: site
+        run: |
+          set -eu
+          git add -A maven
+          if git diff --cached --quiet; then
+            echo "::notice::nothing to push: $VERSION is there already"
+            exit 0
+          fi
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -q -m "esj $VERSION: libraries"
+          git push origin HEAD:gh-pages
+
+  central:
+    name: Maven Central
+    needs: [look, repository]
+    if: >-
+      ${{ !cancelled() && needs.look.result == 'success' &&
+      needs.look.outputs.central == 'false' &&
+      (github.event_name == 'release' || inputs.central) &&
+      (needs.look.outputs.published == 'true' || needs.repository.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # One upload of a version at a time.
+    concurrency:
+      group: maven-central
+      cancel-in-progress: false
+    env:
+      VERSION: ${{ needs.look.outputs.version }}
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: source
+          persist-credentials: false
+
+      - name: Check out this version of the own repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: gh-pages
+          path: site
+          persist-credentials: false
+          sparse-checkout: /maven/de/bsnsoft/esj/*/${{ needs.look.outputs.version }}/
+          sparse-checkout-cone-mode: false
+
+      # A version Maven Central has published cannot be sent again. When it refuses
+      # one, the log names the reason; a monthly limit names the day it ends.
+      - name: Send it to Maven Central
         env:
           CENTRAL_USER: ${{ secrets.CENTRAL_USER }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
-          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          set -eu
+          python3 source/dist/maven-repository.py bundle site "$VERSION" central-bundle.zip
+          python3 source/dist/central-upload.py central-bundle.zip "EN16931 Semantic JSON $VERSION"

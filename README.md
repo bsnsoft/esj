@@ -133,9 +133,10 @@ dist/out/esj-<version>-native-<os>-<arch>/esj validate invoice.xml
 `bin/esj` runs the jar without packaging it; the transcripts here and under `docs/` write `esj`
 for that script with `bin/` on the `PATH`. The libraries are on Maven Central from 0.9.0: import
 `de.bsnsoft.esj:esj-bom:1.4.0` once, then add a module by name
-([`docs/java-api.md`](docs/java-api.md)). 1.4.0 follows there in the first days of January 2027;
-until then use 1.3.0. `mvn -B install` builds `de.bsnsoft.esj:esj-core` and
-its siblings from source.
+([`docs/java-api.md`](docs/java-api.md)). From 1.4.0 on they are also in
+[a repository of this project](docs/java-api.md#a-repository-of-this-project),
+`https://apt.bsnsoft.de/maven`. 1.4.0 follows on Maven Central in the first days of January 2027.
+`mvn -B install` builds `de.bsnsoft.esj:esj-core` and its siblings from source.
 
 ```console
 $ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml

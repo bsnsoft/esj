@@ -7,7 +7,8 @@
 # present on every run, so the branch is the whole state: no database of a
 # repository tool is kept, and a package deleted from it is gone from the
 # indices after the next run. What the script does not write it leaves alone:
-# the CNAME file GitHub Pages keeps for the domain, for one.
+# the CNAME file GitHub Pages keeps for the domain, and the Maven repository of
+# the libraries under maven/ (dist/maven-repository.py).
 #
 #   dist/repositories.sh <packages-dir> <site-dir> <gpg-key>
 #   dist/repositories.sh --unlock <gpg-key>          (the passphrase on stdin)
