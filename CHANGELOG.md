@@ -17,6 +17,8 @@ named here under *Format*.
 
 - The libraries are published with the checksums Maven Central requires, MD5 and SHA-1, and no
   longer with SHA-256 and SHA-512 as well. Every file is signed as before.
+- The apt and dnf repositories keep the newest three versions. The packages of older ones stay
+  attached to their GitHub releases ([`docs/install.md`](docs/install.md#debian-and-ubuntu-apt)).
 
 ## [1.4.0] — 2026-12-28
 
