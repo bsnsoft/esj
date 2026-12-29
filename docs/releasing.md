@@ -15,7 +15,7 @@ sends them to Maven Central. Nothing is published from a workstation.
 | Maven Central, `de.bsnsoft.esj` | the ten modules a build can depend on, each with its source and Javadoc jar; the aggregator POM they inherit from; `esj-bom`, flattened (no parent, only these modules managed) |
 | Own Maven repository, `https://apt.bsnsoft.de/maven` | the same files from 1.4.0 on, served by GitHub Pages from `maven/` in the branch `gh-pages` ([`java-api.md`](java-api.md#a-repository-of-this-project)) |
 | GitHub release assets | the native executables, the runtime image, the release zip, the four Linux packages and their checksums ([`install.md`](install.md)) |
-| Package repositories, `https://apt.bsnsoft.de` | the `.deb` and `.rpm` packages in an apt repository at the root and a dnf repository under `rpm/`, in one suite, `stable`, with every version, served by GitHub Pages from the branch `gh-pages` ([`install.md`](install.md#debian-and-ubuntu-apt)) |
+| Package repositories, `https://apt.bsnsoft.de` | the `.deb` and `.rpm` packages in an apt repository at the root and a dnf repository under `rpm/`, in one suite, `stable`, with the newest three versions, served by GitHub Pages from the branch `gh-pages` ([`install.md`](install.md#debian-and-ubuntu-apt)) |
 | GitHub container registry, `ghcr.io/bsnsoft/esj` | the container image of `dist/Dockerfile` for linux/amd64 and linux/arm64: the tags `<version>` and `latest` name both platforms, `<version>-linux-amd64` and `<version>-linux-arm64` one each ([`install.md`](install.md#container-image)) |
 
 `esj-cli` and `esj-generator` are not on Central. One is the tool, the other the build tool of this
@@ -148,12 +148,11 @@ Started with `publish_version`, `release.yml` builds, attaches and deploys nothi
 release is published. *Image tag latest* then points `latest` at the multi-platform image of that
 version. It copies the manifest list unchanged, so `latest` has the digest, and with it the
 attestation, of the release. *Package repositories* regenerates and signs every index from the
-packages on `gh-pages`, adds none, checks that the four packages of the version are there, and
-pushes the branch. The workflow and the scripts come from `--ref`, which is `main`: the
+packages on `gh-pages`, adds none, and pushes the branch. The workflow and the scripts come from `--ref`, which is `main`: the
 `release.yml` of an older tag knows no `publish_version`. Use it to bring a version tagged before
 candidates were published on every channel to `latest` and `stable` (that is how 1.0.0-rc.2 got
-there), to move `latest` back to an earlier version, and to put the indices right after old
-packages are pruned.
+there) and to move `latest` back to an earlier version. The package repositories keep the newest
+three versions, so an older one comes back as the image only, and the run says so.
 
 ## The Linux packages and their repositories
 
@@ -183,14 +182,13 @@ job reads the release key. The rpm in the repository is the attached package wit
 (the header digest is the same). The `.deb` is the same file. A published package is never
 replaced: a package of the same name with other contents stops the job.
 
-The branch is the whole state of the repositories. Every version stays on it, and nothing else is
-kept. GitHub Pages publishes at most 1 GB, and every release adds about 110 MB of packages and
-12 MB of libraries. So the job warns above 750 MB and stops above 1 GB. The libraries stay: a build
-that names a version has to find it. Prune by hand: delete the old packages from `pool/main/e/esj/`
-and `rpm/stable/<arch>/` on `gh-pages`, push, and at once [publish the version `latest` names
-again](#publishing-a-version-again). That regenerates every index from what is left and signs it.
-Until it has, the indices name packages that are gone. To repeat a publication that failed, re-run
-the job *Package repositories* of its run, for as long as the run keeps its artifacts (90 days). A
+The branch is the whole state of the repositories. GitHub Pages publishes at most 1 GB, and a
+version is about 110 MB of packages and 12 MB of libraries. So every run keeps the packages of the
+newest three versions and removes older ones (`ESJ_KEEP_VERSIONS` in `dist/repositories.sh`). They
+stay attached to their GitHub releases. A patch of an older line stays until the next run. The
+libraries under `maven/` all stay: a build that names a version has to find it. The jobs that push
+the branch warn above 750 MB and stop above 1 GB. To repeat a publication that failed, re-run the
+job *Package repositories* of its run, for as long as the run keeps its artifacts (90 days). A
 package already on the branch is left as it is:
 
 ```sh
@@ -199,7 +197,7 @@ gh run view <run-id> --json jobs --jq '.jobs[] | select(.name == "Package reposi
 gh run rerun <run-id> --job <that id>
 ```
 
-The history of `gh-pages` keeps the pruned files. To shrink the branch itself, replace it by a
+The history of `gh-pages` keeps the removed files. To shrink the branch itself, replace it by a
 single commit of its current tree. The site has the custom domain `apt.bsnsoft.de`. GitHub keeps it
 in the file `CNAME` at the root of the branch, and the job leaves that file alone.
 

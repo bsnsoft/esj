@@ -545,10 +545,11 @@ jobs:
           fi
           printf '%s\n' "$GPG_PASSPHRASE" | sh source/dist/repositories.sh --unlock "$ESJ_SIGNING_KEY"
 
-      # The four packages of the version have to be in the site afterwards: the
-      # ones the tag adds, or those of the version published again. GitHub Pages
-      # publishes at most 1 GB; every release adds about 120 MB of packages, and
-      # old versions are pruned by hand (docs/releasing.md).
+      # The four packages the tag adds have to be in the site afterwards. The
+      # newest three versions stay and older ones are removed, so a version
+      # published again may be gone from the site; its image is not. GitHub Pages
+      # publishes at most 1 GB, and a version is about 110 MB of packages
+      # (docs/releasing.md).
       - name: Write the repositories
         run: |
           set -eu
@@ -560,17 +561,19 @@ jobs:
           rpm=$(sh source/dist/packages.sh --versions "$version" | sed -n 's/^rpm //p')
           for file in "pool/main/e/esj/esj_${deb}_amd64.deb" "pool/main/e/esj/esj_${deb}_arm64.deb" \
               "rpm/stable/x86_64/esj-$rpm.x86_64.rpm" "rpm/stable/aarch64/esj-$rpm.aarch64.rpm"; do
-            if [ ! -f "site/$file" ]; then
+            if [ ! -f "site/$file" ] && [ -n "$PUBLISH_VERSION" ]; then
+              echo "::warning::the repositories no longer hold $file; they keep the newest versions"
+            elif [ ! -f "site/$file" ]; then
               echo "::error::the repositories hold no $file of esj $version"
               exit 1
             fi
           done
           size=$(du -sm --exclude=.git site | cut -f1)
           if [ "$size" -gt 1000 ]; then
-            echo "::error::the site holds $size MB, over the 1 GB GitHub Pages publishes; prune old versions (docs/releasing.md)"
+            echo "::error::the site holds $size MB, over the 1 GB GitHub Pages publishes (docs/releasing.md)"
             exit 1
           elif [ "$size" -gt 750 ]; then
-            echo "::warning::the site holds $size MB of the 1 GB GitHub Pages publishes; prune old versions soon (docs/releasing.md)"
+            echo "::warning::the site holds $size MB of the 1 GB GitHub Pages publishes (docs/releasing.md)"
           fi
 
       - name: Push the branch gh-pages

@@ -41,7 +41,8 @@ BSNSoft Solutions GmbH, `39BA1E760ADE6940558B6EEC25FD2A2F5B520EB8`.
 `gpg --show-keys /etc/apt/keyrings/bsnsoft-esj.gpg` prints it.
 
 A release candidate goes into the same suite as a release, as the version `1.2.3~rc.1`. apt and dnf
-sort it before `1.2.3`, so the release replaces it.
+sort it before `1.2.3`, so the release replaces it. The repository keeps the newest three versions;
+the packages of an older one are on its [release page](https://github.com/bsnsoft/esj/releases).
 
 ## Fedora and RHEL-family (dnf)
 

@@ -240,8 +240,7 @@ jobs:
           name: maven-bundle
           path: bundle
 
-      # GitHub Pages publishes at most 1 GB; old versions are pruned by hand
-      # (docs/releasing.md).
+      # GitHub Pages publishes at most 1 GB (docs/releasing.md).
       - name: Check the signatures and add the version
         run: |
           set -eu
@@ -251,10 +250,10 @@ jobs:
           size=$(du -sm --exclude=.git site | cut -f1)
           echo "the site holds $size MB"
           if [ "$size" -gt 1000 ]; then
-            echo "::error::the site holds $size MB, over the 1 GB GitHub Pages publishes; prune old versions (docs/releasing.md)"
+            echo "::error::the site holds $size MB, over the 1 GB GitHub Pages publishes (docs/releasing.md)"
             exit 1
           elif [ "$size" -gt 750 ]; then
-            echo "::warning::the site holds $size MB of the 1 GB GitHub Pages publishes; prune old versions soon (docs/releasing.md)"
+            echo "::warning::the site holds $size MB of the 1 GB GitHub Pages publishes (docs/releasing.md)"
           fi
 
       - name: Push the branch gh-pages

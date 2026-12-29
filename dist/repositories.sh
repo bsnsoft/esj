@@ -14,9 +14,9 @@
 #   dist/repositories.sh --unlock <gpg-key>          (the passphrase on stdin)
 #
 #   <packages-dir>  the .deb and .rpm files of dist/packages.sh to add; it may
-#                   hold none, and the run then only regenerates the indices,
-#                   which is how a pruned repository is put right and how a
-#                   version already on the branch is published again
+#                   hold none, and the run then only removes old versions and
+#                   regenerates the indices, which is how a version already on
+#                   the branch is published again
 #   <site-dir>      the tree the site is served from
 #   <gpg-key>       the fingerprint of the key that signs the indices and the
 #                   rpm packages; its public part is written beside them
@@ -33,7 +33,7 @@
 # (https://apt.bsnsoft.de by default), which the .repo file and the index page
 # name:
 #
-#   pool/main/e/esj/*.deb              every version ever added
+#   pool/main/e/esj/*.deb              the newest versions, see below
 #   dists/stable/Release, Release.gpg, InRelease
 #   dists/stable/main/binary-{amd64,arm64}/Packages, Packages.gz, by-hash/
 #   bsnsoft-esj.gpg, bsnsoft-esj.asc   the public key, binary and armoured
@@ -42,7 +42,13 @@
 #   rpm/esj.repo, rpm/bsnsoft-esj.asc
 #   index.html, .nojekyll
 #
-# One suite, stable, carries every version, a release candidate as well as a
+# The newest $ESJ_KEEP_VERSIONS versions stay (3 by default), so that the site
+# keeps below what GitHub Pages publishes: a run removes the packages of every
+# older one, except those of a version it was given to add, a patch of an older
+# line for example, which the next run removes. The packages of every version
+# stay attached to its GitHub release.
+#
+# One suite, stable, carries them all, a release candidate as well as a
 # release: 1.2.3-rc.1 is packaged as 1.2.3~rc.1 (dist/packages.sh), which apt
 # and dnf sort after 1.2.2 and before 1.2.3, so a reader of the suite is given
 # the candidate and, once it is there, the release that replaces it.
@@ -137,6 +143,10 @@ url=${ESJ_REPOSITORY_URL:-https://apt.bsnsoft.de}
 url=${url%/}
 # The one suite, of apt and of dnf.
 suite=stable
+keep=${ESJ_KEEP_VERSIONS:-3}
+case $keep in
+  ''|0*|*[!0-9]*) fail "ESJ_KEEP_VERSIONS is the number of versions to keep, not '$keep'" ;;
+esac
 [ -d "$packages" ] || fail "$packages is not a directory"
 [ -d "$site" ] || fail "$site is not a directory"
 site=$(CDPATH='' cd -- "$site" && pwd)
@@ -198,12 +208,14 @@ done < "$work/testing-files"
 # moves to stable counts as published there.
 pool=$site/pool/main/e/esj
 : > "$work/plan"
+: > "$work/given"
 for deb in "$packages"/*.deb; do
   [ -f "$deb" ] || continue
   name=$(dpkg-deb --field "$deb" Package)
   version=$(dpkg-deb --field "$deb" Version)
   [ "$name" = esj ] || fail "$deb is the package $name, not esj"
   say "${deb##*/}: esj $version"
+  printf '%s\n' "$version" >> "$work/given"
   target=$pool/${deb##*/}
   if [ -e "$target" ]; then
     cmp -s "$deb" "$target" ||
@@ -225,6 +237,7 @@ for package in "$packages"/*.rpm; do
   [ "$name" = esj ] || fail "$package is the package $name, not esj"
   case $arch in x86_64|aarch64) ;; *) fail "$package is for $arch" ;; esac
   say "${package##*/}: esj $version"
+  printf '%s\n' "$version" >> "$work/given"
   target=$site/rpm/$suite/$arch/${package##*/}
   published=$target
   [ -e "$published" ] || published=$site/rpm/testing/$arch/${package##*/}
@@ -267,6 +280,28 @@ while IFS= read -r source && IFS= read -r target; do
 done < "$work/plan"
 say "$added packages added"
 
+# The old versions go. The .deb and the .rpm packages of a version carry the same
+# version (dist/packages.sh), and sort -V orders versions with a ~ as dpkg and
+# rpm do.
+: > "$work/published"
+for deb in "$pool"/*.deb; do
+  [ -f "$deb" ] || continue
+  printf '%s %s\n' "$(dpkg-deb --field "$deb" Version)" "${deb#"$site"/}" >> "$work/published"
+done
+for package in "$site"/rpm/$suite/*/*.rpm; do
+  [ -f "$package" ] || continue
+  printf '%s %s\n' "$(rpm -qp --nosignature --qf '%{VERSION}' "$package" 2>/dev/null)" \
+    "${package#"$site"/}" >> "$work/published"
+done
+cut -d ' ' -f 1 "$work/published" | sort -u | sort -rV | head -n "$keep" > "$work/kept"
+cat "$work/given" >> "$work/kept"
+while read -r version path; do
+  [ -n "$path" ] || fail "a published package names no version: $version"
+  grep -Fxq -e "$version" "$work/kept" && continue
+  rm -f -- "${site:?}/$path"
+  say "$path removed: the newest $keep versions stay"
+done < "$work/published"
+
 # The public key, as apt and dnf read it: binary for signed-by, armoured for
 # gpgkey= and for a reader who compares the fingerprint.
 mkdir -p "$site/rpm"
@@ -300,8 +335,8 @@ for package in "$site"/rpm/$suite/*/*.rpm; do
     { cat "$work/checksig.log" >&2; fail "${package##*/} is not signed by $key"; }
 done
 
-# apt: one Packages index per processor, from the pool, with every version in
-# it; the Release file over them, signed both ways.
+# apt: one Packages index per processor, from the pool, with every version left
+# in it; the Release file over them, signed both ways.
 staging=$work/dists/$suite
 for arch in amd64 arm64; do
   mkdir -p "$staging/main/binary-$arch"
@@ -320,7 +355,7 @@ apt-ftparchive \
   -o APT::FTPArchive::Release::Codename="$suite" \
   -o APT::FTPArchive::Release::Architectures="amd64 arm64" \
   -o APT::FTPArchive::Release::Components="main" \
-  -o APT::FTPArchive::Release::Description="esj, the command line tool of EN16931 Semantic JSON: every release and release candidate" \
+  -o APT::FTPArchive::Release::Description="esj, the command line tool of EN16931 Semantic JSON: the newest releases and release candidates" \
   -o APT::FTPArchive::Release::Acquire-By-Hash="yes" \
   release "$staging" > "$work/Release"
 mv "$work/Release" "$staging/Release"

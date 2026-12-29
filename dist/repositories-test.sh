@@ -22,7 +22,7 @@
 # The commands are the console blocks of docs/install.md that follow the
 # markers <!-- repositories-test: apt stable --> and <!-- repositories-test:
 # dnf stable -->, run as they are printed there: the repositories have one
-# suite, stable, with every version in it, a release candidate as well.
+# suite, stable, a release candidate as well as a release.
 #
 # Checked besides: a second run over the same packages adds nothing and leaves
 # every published file as it was, a CNAME file at the root of the site stays,
@@ -40,7 +40,10 @@
 # dists/testing, rpm/testing and rpm/esj-testing.repo go, the CNAME file stays,
 # and a second run finds nothing to move — after which apt and dnf, given the
 # source line and the .repo file of the page for that site, install
-# 1.0.0~rc.2, and upgrade to 1.0.0 once 1.0.0 is added.
+# 1.0.0~rc.2, and upgrade to 1.0.0 once 1.0.0 is added. A copy of that site is
+# given a fourth version: the oldest goes, from the pool, from rpm/ and from the
+# indices, and nothing else does; an older version added on its own stays for
+# that run and goes with the next.
 #
 # Every container runs under a time limit inside it, behind Docker's init
 # process (the timeout of coreutils 9.10, Fedora 44, exits with 125 and does
@@ -307,6 +310,38 @@ ESJ_REPOSITORY_URL=$ORDER/after sh /work/dist/repositories.sh /tmp/release /orde
   > /tmp/release.log
 grep -q '^repositories: 2 packages added$' /tmp/release.log ||
   { cat /tmp/release.log; echo "FAILED: 1.0.0 was not added" >&2; exit 1; }
+
+# The newest three versions stay. What is no package of esj is left alone.
+cp -R /order/after /tmp/pruned
+mkdir -p /tmp/pruned/maven /tmp/fourth /tmp/older
+echo libraries > /tmp/pruned/maven/file
+stand_in 1.0.1 /tmp/fourth
+stand_in 0.9.9 /tmp/older
+holds() {
+  sh /work/dist/repositories.sh "$1" /tmp/pruned "$key" > /tmp/prune.log
+  for found in \
+      "$(sed -n 's/^Version: //p' "/tmp/pruned/dists/stable/main/binary-$DEB_ARCH/Packages" | sort -V | tr '\n' ' ')" \
+      "$(find /tmp/pruned/pool -name '*.deb' | sed 's/.*esj_//; s/_[^_]*$//' | sort -V | tr '\n' ' ')" \
+      "$(find /tmp/pruned/rpm -name '*.rpm' | sed 's/.*esj-//; s/-1\..*//' | sort -V | tr '\n' ' ')"; do
+    [ "$found" = "$2 " ] ||
+      { cat /tmp/prune.log; echo "FAILED: the site holds $found, not $2" >&2; exit 1; }
+  done
+  for arch in x86_64 aarch64; do
+    listed=$(sed -n 's/.*href="\(repodata[^"]*primary.xml.gz\)".*/\1/p' "/tmp/pruned/rpm/stable/$arch/repodata/repomd.xml")
+    gzip -dc "/tmp/pruned/rpm/stable/$arch/$listed" | sed -n 's/.*<location href="\([^"]*\)".*/\1/p' > /tmp/listed
+    while IFS= read -r package; do
+      [ -f "/tmp/pruned/rpm/stable/$arch/$package" ] ||
+        { echo "FAILED: the rpm index of $arch names $package, which is gone" >&2; exit 1; }
+    done < /tmp/listed
+  done
+}
+holds /tmp/none '0.9.8 1.0.0~rc.2 1.0.0'
+holds /tmp/fourth '1.0.0~rc.2 1.0.0 1.0.1'
+holds /tmp/older '0.9.9 1.0.0~rc.2 1.0.0 1.0.1'
+holds /tmp/none '1.0.0~rc.2 1.0.0 1.0.1'
+[ "$(cat /tmp/pruned/maven/file)" = libraries ] && [ "$(cat /tmp/pruned/CNAME)" = apt.bsnsoft.de ] ||
+  { echo "FAILED: something else than an old package was removed" >&2; exit 1; }
+echo "old versions: 1.0.1 added to 0.9.8, 1.0.0~rc.2 and 1.0.0 removes 0.9.8 and nothing else"
 
 # Another key, for the clients to be refused with.
 gpg --batch --pinentry-mode loopback --passphrase '' \
