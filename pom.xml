@@ -95,7 +95,7 @@
     <picocli.version>4.7.7</picocli.version>
     <saxon.version>13.1</saxon.version>
     <pdfbox.version>3.0.8</pdfbox.version>
-    <zxing.version>3.5.4</zxing.version>
+    <zxing.version>3.6.0</zxing.version>
     <junit.version>6.1.3</junit.version>
     <json-schema-validator.version>3.0.9</json-schema-validator.version>
     <embedded-postgres.version>2.2.3</embedded-postgres.version>
@@ -108,7 +108,7 @@
     <maven-surefire-plugin.version>3.7.0</maven-surefire-plugin.version>
     <maven-jar-plugin.version>3.5.1</maven-jar-plugin.version>
     <maven-resources-plugin.version>3.5.0</maven-resources-plugin.version>
-    <maven-source-plugin.version>3.4.0</maven-source-plugin.version>
+    <maven-source-plugin.version>3.5.0</maven-source-plugin.version>
     <maven-javadoc-plugin.version>3.12.0</maven-javadoc-plugin.version>
     <maven-gpg-plugin.version>3.2.8</maven-gpg-plugin.version>
     <versions-maven-plugin.version>2.26.0</versions-maven-plugin.version>
