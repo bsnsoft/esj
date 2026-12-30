@@ -817,7 +817,20 @@ final class Reports {
      * @param report  what both engines found
      */
     static void json(Console console, Validation.Report report) {
-        Json.write(console, generator -> json(generator, report));
+        json(console, report, Optional.empty());
+    }
+
+    /**
+     * Writes the validation report as a JSON object, with the member {@code signature} where
+     * the run was asked to check one.
+     *
+     * @param console   the streams of the process
+     * @param report    what both engines found
+     * @param signature what the check of the signature found, empty where it was not asked for
+     */
+    static void json(Console console, Validation.Report report,
+                     Optional<SignatureOutcome> signature) {
+        Json.write(console, generator -> json(generator, report, signature));
     }
 
     /**
@@ -830,6 +843,11 @@ final class Reports {
      * @throws IOException if the generator cannot write
      */
     static void json(JsonGenerator generator, Validation.Report report) throws IOException {
+        json(generator, report, Optional.empty());
+    }
+
+    private static void json(JsonGenerator generator, Validation.Report report,
+                             Optional<SignatureOutcome> signature) throws IOException {
         generator.writeStartObject();
         generator.writeStringField("input", report.input());
         generator.writeStringField("detected", report.syntax().token());
@@ -860,6 +878,9 @@ final class Reports {
             generator.writeNullField("verdict");
         } else {
             generator.writeStringField("verdict", report.status().name());
+        }
+        if (signature.isPresent()) {
+            signature.get().json(generator);
         }
         generator.writeEndObject();
     }

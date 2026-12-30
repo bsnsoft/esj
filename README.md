@@ -211,6 +211,9 @@ builds their pack on your machine from a pinned recipe
 | `INDETERMINATE` | 9 | a component did not run; the output names it and the reason |
 | none | 7 | a limit was reached |
 
+`--check-signature` also says which domain signed the file and whether it was changed on the way, by
+a key the issuer publishes in its own DNS ([`docs/signature.md`](docs/signature.md), a preview).
+
 A container is judged beside the invoice. Its PDF/A conformance is what the file declares, unless
 `--verapdf` names a veraPDF installation of your own. `--report <file.html|file.pdf>` writes the
 run as one file; [`docs/validation.md`](docs/validation.md) has the table per input kind.
@@ -256,6 +259,7 @@ Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report a vulnerability as
 - [`docs/compatibility.md`](docs/compatibility.md) — what a release may change, and what it keeps
 - [`docs/cli.md`](docs/cli.md) — the command line reference and the exit codes
 - [`docs/validation.md`](docs/validation.md) — what each engine checks, what a verdict commits to
+- [`docs/signature.md`](docs/signature.md) — sign an invoice with a domain of yours, and check one
 - [`docs/b2c.md`](docs/b2c.md) — the gross figures a consumer was shown, and the policies over them
 - [`docs/editions.md`](docs/editions.md) — the editions of EN 16931-1, and `esj upgrade`
 - [`docs/pdf-input.md`](docs/pdf-input.md) — hybrid PDFs: what is read, what is refused

@@ -12,7 +12,7 @@ sends them to Maven Central. Nothing is published from a workstation.
 
 | Channel | Artefacts |
 |---|---|
-| Maven Central, `de.bsnsoft.esj` | the ten modules a build can depend on, each with its source and Javadoc jar; the aggregator POM they inherit from; `esj-bom`, flattened (no parent, only these modules managed) |
+| Maven Central, `de.bsnsoft.esj` | the eleven modules a build can depend on, each with its source and Javadoc jar; the aggregator POM they inherit from; `esj-bom`, flattened (no parent, only these modules managed) |
 | Own Maven repository, `https://apt.bsnsoft.de/maven` | the same files from 1.4.0 on, served by GitHub Pages from `maven/` in the branch `gh-pages` ([`java-api.md`](java-api.md#a-repository-of-this-project)) |
 | GitHub release assets | the native executables, the runtime image, the release zip, the four Linux packages and their checksums ([`install.md`](install.md)) |
 | Package repositories, `https://apt.bsnsoft.de` | the `.deb` and `.rpm` packages in an apt repository at the root and a dnf repository under `rpm/`, in one suite, `stable`, with the newest three versions, served by GitHub Pages from the branch `gh-pages` ([`install.md`](install.md#debian-and-ubuntu-apt)) |
@@ -109,7 +109,7 @@ which is every version before 1.4.0: another build would put other files under t
 
 Maven Central limits how much an organisation publishes in a calendar month and counts files,
 bytes and releases ([publishing limits](https://central.sonatype.org/publish/maven-central-publishing-limits/)).
-A release of ESJ is 168 files and 12 MB: four files per module (POM, jar, sources, Javadoc) and one
+A release of ESJ is 184 files and 12 MB: four files per module (POM, jar, sources, Javadoc) and one
 for each of the two POMs, each with its signature and the two checksums Central requires. Over the
 limit the Portal answers *Publishing blocked* and names the day the count starts again. A security
 fix counts like any other release, so ask for a higher limit before one is needed

@@ -1,6 +1,8 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.sign.InvoiceSigner;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
@@ -27,8 +29,11 @@ import java.util.Optional;
  * term whose registry declares {@code "transport": "none"} is reported as left behind by
  * design rather than as a loss, as {@code WriterOptions.extensions()} says.
  *
- * <p>The last is the comment at the top of the attachment that names this project. It says
+ * <p>The sixth is the comment at the top of the attachment that names this project. It says
  * nothing about the invoice and may be left out.
+ *
+ * <p>The last is a signer, a preview: the attachment is signed as the last step before it goes
+ * into the file, because a signature is over the bytes the recipient takes out of it.
  *
  * <p>Instances are immutable; every {@code with} method returns new options.
  */
@@ -36,7 +41,7 @@ public final class EmbedOptions {
 
     private static final EmbedOptions DEFAULTS = new EmbedOptions(FacturXProfile.EN_16931,
             HybridFlavour.FACTUR_X_1_0, PdfLimits.defaults(), Optional.empty(), List.of(),
-            true);
+            true, Optional.empty());
 
     private final FacturXProfile profile;
     private final HybridFlavour flavour;
@@ -44,13 +49,15 @@ public final class EmbedOptions {
     private final Optional<PdfaCheck> check;
     private final List<Registry> extensions;
     private final boolean originComment;
+    private final Optional<InvoiceSigner> signer;
 
     private EmbedOptions(FacturXProfile profile,
                          HybridFlavour flavour,
                          PdfLimits limits,
                          Optional<PdfaCheck> check,
                          List<Registry> extensions,
-                         boolean originComment) {
+                         boolean originComment,
+                         Optional<InvoiceSigner> signer) {
         Objects.requireNonNull(profile, "profile");
         Objects.requireNonNull(flavour, "flavour");
         Objects.requireNonNull(limits, "limits");
@@ -67,6 +74,7 @@ public final class EmbedOptions {
         this.check = check;
         this.extensions = extensions;
         this.originComment = originComment;
+        this.signer = signer;
     }
 
     /**
@@ -99,7 +107,8 @@ public final class EmbedOptions {
      * @throws NullPointerException     if {@code value} is {@code null}
      */
     public EmbedOptions withProfile(FacturXProfile value) {
-        return new EmbedOptions(value, flavour, limits, check, extensions, originComment);
+        return new EmbedOptions(value, flavour, limits, check, extensions, originComment,
+                signer);
     }
 
     /**
@@ -111,7 +120,8 @@ public final class EmbedOptions {
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public EmbedOptions withFlavour(HybridFlavour value) {
-        return new EmbedOptions(profile, value, limits, check, extensions, originComment);
+        return new EmbedOptions(profile, value, limits, check, extensions, originComment,
+                signer);
     }
 
     /**
@@ -122,7 +132,8 @@ public final class EmbedOptions {
      * @throws NullPointerException if {@code value} is {@code null}
      */
     public EmbedOptions withLimits(PdfLimits value) {
-        return new EmbedOptions(profile, flavour, value, check, extensions, originComment);
+        return new EmbedOptions(profile, flavour, value, check, extensions, originComment,
+                signer);
     }
 
     /**
@@ -135,7 +146,8 @@ public final class EmbedOptions {
      */
     public EmbedOptions withCheck(PdfaCheck value) {
         return new EmbedOptions(profile, flavour, limits,
-                Optional.of(Objects.requireNonNull(value, "value")), extensions, originComment);
+                Optional.of(Objects.requireNonNull(value, "value")), extensions, originComment,
+                signer);
     }
 
     /**
@@ -152,7 +164,7 @@ public final class EmbedOptions {
      */
     public EmbedOptions withExtensions(Collection<Registry> value) {
         return new EmbedOptions(profile, flavour, limits, check,
-                List.copyOf(Objects.requireNonNull(value, "value")), originComment);
+                List.copyOf(Objects.requireNonNull(value, "value")), originComment, signer);
     }
 
     /**
@@ -163,7 +175,24 @@ public final class EmbedOptions {
      * @return the options
      */
     public EmbedOptions withOriginComment(boolean value) {
-        return new EmbedOptions(profile, flavour, limits, check, extensions, value);
+        return new EmbedOptions(profile, flavour, limits, check, extensions, value, signer);
+    }
+
+    /**
+     * Returns these options with a signer for the embedded invoice. The signature is over the
+     * embedded XML; the pages of the PDF are not covered by it.
+     *
+     * <p>A signature carries the time of signing, so two runs give two files unless
+     * {@link InvoiceSigner#withClock} fixes it.
+     *
+     * @param value the signer
+     * @return the options
+     * @throws NullPointerException if {@code value} is {@code null}
+     */
+    @Preview
+    public EmbedOptions withSigner(InvoiceSigner value) {
+        return new EmbedOptions(profile, flavour, limits, check, extensions, originComment,
+                Optional.of(Objects.requireNonNull(value, "value")));
     }
 
     /**
@@ -225,6 +254,17 @@ public final class EmbedOptions {
     }
 
     /**
+     * Returns the signer of the embedded invoice, or an empty optional where it is not signed,
+     * as by default.
+     *
+     * @return the signer
+     */
+    @Preview
+    public Optional<InvoiceSigner> signer() {
+        return signer;
+    }
+
+    /**
      * Tells whether another object is of this class and has equal components.
      *
      * @param other the object to compare with
@@ -238,7 +278,8 @@ public final class EmbedOptions {
                 && Objects.equals(limits, that.limits)
                 && Objects.equals(check, that.check)
                 && Objects.equals(extensions, that.extensions)
-                && originComment == that.originComment;
+                && originComment == that.originComment
+                && signer.equals(that.signer);
     }
 
     /**
@@ -256,6 +297,7 @@ public final class EmbedOptions {
         hash = 31 * hash + Objects.hashCode(check);
         hash = 31 * hash + Objects.hashCode(extensions);
         hash = 31 * hash + Boolean.hashCode(originComment);
+        hash = 31 * hash + signer.hashCode();
         return hash;
     }
 
@@ -272,6 +314,7 @@ public final class EmbedOptions {
                 + ", check=" + check
                 + ", extensions=" + extensions
                 + ", originComment=" + originComment
+                + ", signer=" + signer
                 + "]";
     }
 }

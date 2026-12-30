@@ -251,5 +251,140 @@ public enum Phrase {
      * A document larger than this form of the report renders, so that no rendering of it
      * was made at all. One argument: how many values the document carries.
      */
-    INVOICE_TOO_LARGE_DOCUMENT
+    INVOICE_TOO_LARGE_DOCUMENT,
+
+    /** The row of what the check of a domain signature came to. No argument. */
+    ROW_SIGNATURE,
+
+    /** The row of who signed, where that is proven. No argument. */
+    ROW_SIGNED_BY,
+
+    /** The row of who a signature names, where that is not proven. No argument. */
+    ROW_SIGNER_NAMED,
+
+    /** The row of the domains of the seller's e-mail addresses. No argument. */
+    ROW_SELLER_DOMAINS,
+
+    /** The row of what a signature shows and what it does not. No argument. */
+    ROW_SIGNATURE_MEANING,
+
+    /** The row of what of a PDF a signature is about. No argument. */
+    ROW_SIGNATURE_COVERS,
+
+    /** Who signed. Three arguments: the domain, the name of the key, the time. */
+    SIGNATURE_SIGNER,
+
+    /** An invoice that names no e-mail address of the seller. No argument. */
+    SIGNATURE_SELLER_NONE,
+
+    /** What a signature shows and what it does not. No argument. */
+    SIGNATURE_MEANING,
+
+    /** What of a PDF was checked. No argument. */
+    SIGNATURE_PAGES,
+
+    /** The file is what a domain signed. One argument: the domain. */
+    SIGNATURE_FITS,
+
+    /** The signature does not fit the file. No argument. */
+    SIGNATURE_CHANGED,
+
+    /** The signature is not written in the form of its version. No argument. */
+    SIGNATURE_MALFORMED,
+
+    /** The file carries several signatures. No argument. */
+    SIGNATURE_SEVERAL_SIGNATURES,
+
+    /** A signed file in another encoding. One argument: the encoding. */
+    SIGNATURE_NOT_UTF8,
+
+    /** A signed file that starts with something no signed file has. No argument. */
+    SIGNATURE_PROLOG,
+
+    /** No key at its name. One argument: the name. */
+    SIGNATURE_NO_KEY,
+
+    /** A withdrawn key. One argument: its name. */
+    SIGNATURE_KEY_WITHDRAWN,
+
+    /**
+     * Signed too early. Three arguments: the name of the key, its first day, the day of
+     * signing.
+     */
+    SIGNATURE_KEY_NOT_YET_VALID,
+
+    /**
+     * Signed too late. Three arguments: the name of the key, its last day, the day of
+     * signing.
+     */
+    SIGNATURE_KEY_EXPIRED,
+
+    /** Several keys at one name. One argument: the name. */
+    SIGNATURE_SEVERAL_KEYS,
+
+    /**
+     * A key record that cannot be used. Two arguments: its name, the member that is the
+     * reason.
+     */
+    SIGNATURE_KEY_UNUSABLE,
+
+    /**
+     * Not signed although it should be. Three arguments: the domain, the day from which it
+     * signs every invoice, the day of receipt.
+     */
+    SIGNATURE_ALL_SIGNED,
+
+    /**
+     * The same for an invoice with an earlier date. Four arguments: those of the last one,
+     * and the invoice date.
+     */
+    SIGNATURE_ALL_SIGNED_DATED_EARLIER,
+
+    /**
+     * Signed by a domain that is not the seller's. Four arguments: the seller's domain, the
+     * day from which it signs every invoice, the day of receipt, the domain that signed.
+     */
+    SIGNATURE_SIGNED_BY_ANOTHER,
+
+    /**
+     * Not signed, and nothing says that it should be. One argument: the domains that were
+     * asked.
+     */
+    SIGNATURE_NOTHING_PUBLISHED,
+
+    /**
+     * Not signed, received before the day it would have to be. Three arguments: the domain,
+     * that day, the day of receipt.
+     */
+    SIGNATURE_BEFORE_ALL,
+
+    /** Not signed, and no domain to ask. No argument. */
+    SIGNATURE_NO_SELLER_DOMAIN,
+
+    /**
+     * The DNS gave no answer. Two arguments: the name that was asked for, and what the
+     * servers did.
+     */
+    SIGNATURE_NO_ANSWER,
+
+    /** A signature of another version. One argument: the version. */
+    SIGNATURE_UNKNOWN_VERSION,
+
+    /** A signature of another algorithm. One argument: the algorithm. */
+    SIGNATURE_UNKNOWN_ALGORITHM,
+
+    /** Several records about every invoice of a domain. One argument: their name. */
+    SIGNATURE_SEVERAL_POLICIES,
+
+    /**
+     * Such a record that cannot be used. Two arguments: its name, the member that is the
+     * reason.
+     */
+    SIGNATURE_POLICY_UNUSABLE,
+
+    /** More names than a check asks for. One argument: how many it asks for. */
+    SIGNATURE_TOO_MANY_NAMES,
+
+    /** The time of the run was up. No argument. */
+    SIGNATURE_OUT_OF_TIME
 }

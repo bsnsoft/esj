@@ -61,6 +61,13 @@ PDF=conformance/pdf/factur-x.pdf
 ARTWORK=dist/artwork
 VIEW=dist/view
 INPUTS=dist/inputs
+SIGNATURE=conformance/signature
+
+# The key of the published vectors and a fixed time, so that a signature is the same bytes in
+# every artefact, and a DNS server that is not there: port 1 of this machine, which nothing
+# listens on. A case asks no network.
+SIGNING="--key $SIGNATURE/throwaway-key.pem --domain example.de --selector 2027a --time 2027-01-04T09:12:33Z"
+NO_DNS="--dns-server 127.0.0.1:1"
 
 esj_cases() {
   cat <<CASES
@@ -283,6 +290,27 @@ view-text-esj view --text --lang en $EXAMPLES/standard-invoice.esj.json
 view-text-pdf-report view --text --lang de --report --width 120 $PDF
 view-text-no-invoice view --text --lang de $EXAMPLES/templates/letterhead.pdf
 view-text-json view --text --output json $EXAMPLES/standard-invoice.esj.json
+keys-help keys --help
+keys-show keys show $SIGNATURE/throwaway-key.pem --domain example.de --selector 2027a --from 2027-01-01 --to 2028-12-31
+keys-show-no-key keys show $EXAMPLES/standard-invoice.esj.json --domain example.de --selector 2027a
+keys-new-exists keys new --out $SIGNATURE/throwaway-key.pem --domain example.de --selector 2027a
+sign-ubl sign $SIGNATURE/invoice-ubl.xml $SIGNING
+sign-cii-out sign --out @OUT $SIGNATURE/invoice-cii.xml $SIGNING
+sign-signed sign $SIGNATURE/signed-ubl.xml $SIGNING
+sign-pdf sign $PDF $SIGNING
+sign-esj sign $EXAMPLES/standard-invoice.esj.json $SIGNING
+sign-windows-1252 sign $INPUTS/windows-1252.xml $SIGNING
+sign-truncated sign $INPUTS/truncated.xml $SIGNING
+convert-sign-half convert --to cii --sign-key $SIGNATURE/throwaway-key.pem $EXAMPLES/standard-invoice.esj.json
+signature-closed-port validate --check-signature $NO_DNS $SIGNATURE/signed-ubl.xml
+signature-closed-port-json validate --check-signature $NO_DNS --output json $SIGNATURE/signed-cii.xml
+signature-unsigned validate --check-signature $NO_DNS $SIGNATURE/invoice-ubl.xml
+signature-umlaut validate --check-signature $NO_DNS $INPUTS/umlaut-address.xml
+signature-pdf validate --check-signature $NO_DNS $PDF
+signature-several validate --check-signature $NO_DNS $SIGNATURE/two-signatures.xml
+signature-esj validate --check-signature $NO_DNS $EXAMPLES/standard-invoice.esj.json
+signature-report-html validate --check-signature $NO_DNS --report @OUT --report-format html --no-invoice $SIGNATURE/signed-ubl.xml
+signature-report-pdf validate --check-signature $NO_DNS --report @OUT --report-format pdf --no-invoice $SIGNATURE/signed-ubl.xml
 CASES
   if [ "${1-}" = "--full" ]; then
     for instance in "$CORPUS"/*.xml; do

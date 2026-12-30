@@ -1,0 +1,2 @@
+# A signature is over the bytes of a file, line ends included.
+*.xml -text

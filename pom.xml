@@ -59,6 +59,7 @@
     <module>esj-invoice</module>
     <module>esj-b2c</module>
     <module>esj-bindings</module>
+    <module>esj-sign</module>
     <module>esj-pdf</module>
     <module>esj-render</module>
     <module>esj-cli</module>

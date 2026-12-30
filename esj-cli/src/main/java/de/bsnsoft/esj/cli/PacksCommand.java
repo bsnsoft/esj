@@ -28,9 +28,9 @@ import picocli.CommandLine.Spec;
  * cannot live on the top level, {@code --packs}. {@code fetch} makes a pack from a recipe
  * this build carries: it is for artefacts whose publisher permits their use and not their
  * redistribution, so what this project ships is the recipe, and the files travel from the
- * publisher to the machine that runs them and nowhere else. It is the one command of this
- * tool that opens a network connection, and only to the base URL of the recipe it was
- * given.
+ * publisher to the machine that runs them and nowhere else. Together with
+ * {@code esj validate --check-signature}, which asks the DNS, it is what goes to a network,
+ * and it goes only to the base URL of the recipe it was given.
  */
 @Command(name = "packs",
         description = "List the validation packs a run can choose among, or make one from a"

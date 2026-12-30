@@ -347,7 +347,13 @@ public record ValidationOutcome(Identity identity,
             SYNTAX("syntax"),
 
             /** The structural layers and the business rules, over the semantic document. */
-            SEMANTIC("semantic");
+            SEMANTIC("semantic"),
+
+            /**
+             * The domain signature of the XML, where the run was asked to check it. Its rows
+             * take no part in the verdict, which is about the invoice.
+             */
+            SIGNATURE("signature");
 
             private final String token;
 
@@ -371,7 +377,7 @@ public record ValidationOutcome(Identity identity,
      *
      * <p>A row that did not run is never printed as one that passed, and neither is one
      * that ran and could not measure what it was asked to measure. That is why the status
-     * has six answers and not two.
+     * has seven answers and not two.
      *
      * @param label    what the row is called
      * @param status   what it came to
@@ -460,7 +466,13 @@ public record ValidationOutcome(Identity identity,
              * of such a row is the declaration, because a column that said
              * {@code ok} would read as a check that passed.
              */
-            DECLARED("declared");
+            DECLARED("declared"),
+
+            /**
+             * The answer of the row is a sentence rather than one of the words above, and
+             * {@code detail} is the whole of it.
+             */
+            STATED("stated");
 
             private final String token;
 

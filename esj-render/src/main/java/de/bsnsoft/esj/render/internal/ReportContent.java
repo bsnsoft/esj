@@ -251,6 +251,7 @@ final class ReportContent {
             case CONTAINER -> ReportWord.BLOCK_CONTAINER.in(language);
             case SYNTAX -> ReportWord.BLOCK_SYNTAX.in(language);
             case SEMANTIC -> ReportWord.BLOCK_SEMANTIC.in(language);
+            case SIGNATURE -> ReportWord.BLOCK_SIGNATURE.in(language);
         };
     }
 
@@ -279,6 +280,7 @@ final class ReportContent {
             case NO_VERDICT -> ReportWord.STATUS_NO_VERDICT.in(language) + tail;
             case FOUND -> counted(row, language) + tail;
             case DECLARED -> detail.orElseGet(() -> ReportWord.STATUS_DECLARED.in(language));
+            case STATED -> detail.orElse("");
         };
     }
 

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>de.bsnsoft.esj</groupId>
+    <artifactId>en16931-semantic-json</artifactId>
+    <version>1.4.1-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>esj-sign</artifactId>
+  <packaging>jar</packaging>
+
+  <name>EN16931 Semantic JSON :: Domain signature</name>
+  <description>
+    Signs the XML of an invoice with a key of the issuer and checks such a signature against
+    the public key the issuer's domain publishes in the DNS. The signature is one XML comment
+    in front of the root element, made with the Ed25519 of the Java runtime; the DNS client
+    is this module's own. A preview.
+  </description>
+
+  <properties>
+    <esj.automatic-module-name>de.bsnsoft.esj.sign</esj.automatic-module-name>
+    <!--
+      The whole module is a preview, which the API check leaves out, and it is not in the
+      release that check compares with: resolving it there would end the build.
+    -->
+    <esj.api-check.skip>true</esj.api-check.skip>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <testResources>
+      <testResource>
+        <!--
+          The published vectors of the format, from the directory of the repository, so that
+          this module is held to what another implementation is offered.
+        -->
+        <directory>${project.basedir}/../conformance/signature</directory>
+        <targetPath>conformance/signature</targetPath>
+      </testResource>
+    </testResources>
+  </build>
+</project>

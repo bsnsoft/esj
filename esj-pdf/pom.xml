@@ -46,6 +46,15 @@
       <version>${project.version}</version>
     </dependency>
     <!--
+      The signer an embedded invoice may be signed with, as the last step before it goes into
+      the file (EmbedOptions.withSigner, a preview). The module depends on esj-core alone.
+    -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-sign</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!--
       PDFBox is a dependency of this module and of esj-render, which writes the PDF
       rendering with it. It is licensed under the Apache License, Version 2.0; see the
       NOTICE file of the repository. Here it is used for

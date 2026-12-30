@@ -88,6 +88,15 @@ esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 esj validate invoice.pdf --report proof.pdf # oder proof.html: Digests, Pakete, Befunde, die Rechnung
 ```
 
+**Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Der Schlüssel
+gehört Ihnen, sein öffentlicher Teil steht im DNS Ihrer Domain. Der Empfänger sieht, welche Domain
+unterschrieben hat und ob die Datei verändert wurde. Eine Vorschau ([`signature.md`](signature.md)).
+```sh
+esj keys new --out 2027a.pem --domain example.de --selector 2027a   # einmal; gibt den Eintrag für das DNS aus
+esj sign invoice.xml --key 2027a.pem --domain example.de --selector 2027a --out signed.xml
+esj validate --check-signature signed.xml   # fragt das DNS; Signature: intact — example.de signed exactly these bytes
+```
+
 **Wie prüfe ich PDF/A, statt der Deklaration zu glauben?**
 ```sh
 esj validate invoice.pdf --verapdf /opt/verapdf   # ein eigenes veraPDF, nie gebündelt

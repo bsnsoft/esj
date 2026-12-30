@@ -17,8 +17,19 @@ import de.bsnsoft.esj.bindings.WriterOptions;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.EsjWriter;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.sign.DomainRecords;
+import de.bsnsoft.esj.sign.InvoiceSigner;
+import de.bsnsoft.esj.sign.SignatureCheck;
+import de.bsnsoft.esj.sign.SignatureKeys;
+import de.bsnsoft.esj.sign.SignatureResult;
+import de.bsnsoft.esj.sign.SignatureStatus;
 import de.bsnsoft.esj.xr.XrImporter;
 import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Optional;
@@ -413,6 +424,34 @@ class FacturXTest {
                 .withOriginComment(false)).xml(), attached(unnamed));
         assertEquals(PdfInvoiceImporter.importPdf(named).document().values(),
                 PdfInvoiceImporter.importPdf(unnamed).document().values());
+    }
+
+    /**
+     * The attachment is signed as the last step: what a recipient takes out is what the signer
+     * makes of the unsigned attachment, and the signature is sound over exactly those bytes.
+     */
+    @Test
+    void theAttachmentIsSignedBeforeItGoesIn() {
+        KeyPair key = SignatureKeys.create();
+        InvoiceSigner signer = InvoiceSigner.of(key.getPrivate(), "example.de", "2027a")
+                .withClock(Clock.fixed(Instant.parse("2027-01-04T09:12:33Z"), ZoneOffset.UTC));
+        EmbedOptions signing = XRECHNUNG.withSigner(signer);
+        assertEquals(Optional.of(signer), signing.signer());
+        assertEquals(Optional.empty(), XRECHNUNG.signer());
+        assertNotEquals(XRECHNUNG, signing);
+
+        byte[] hybrid = FacturX.embed(Pdfs.pdfa3(), document(), signing);
+
+        byte[] xml = attached(hybrid);
+        assertArrayEquals(signer.sign(CiiWriter.write(document())), xml);
+        SemanticDocument read = PdfInvoiceImporter.importPdf(hybrid).document();
+        assertEquals(PdfInvoiceImporter.importPdf(FacturX.embed(Pdfs.pdfa3(), document(),
+                XRECHNUNG)).document().values(), read.values(), "the invoice is the same one");
+        SignatureResult result = SignatureCheck.of(name -> name.equals("2027a._esj.example.de")
+                ? DomainRecords.Answer.found(List.of(SignatureKeys.record(key.getPublic(),
+                        Optional.empty(), Optional.empty())))
+                : DomainRecords.Answer.absent()).check(xml, read, LocalDate.of(2027, 2, 1));
+        assertEquals(SignatureStatus.INTACT, result.status(), result.message());
     }
 
     private static byte[] attached(byte[] hybrid) {

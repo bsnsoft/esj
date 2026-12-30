@@ -32,6 +32,9 @@ the error stream, the layout of HTML and PDF reports and renderings. Output is d
 within one version, not across versions. `esj serve` and `esj mcp` are a preview and not
 covered: the REST API, the MCP tools and the JSON they answer with ([`serve.md`](serve.md)). The
 body of `POST /api/validate` is the report of `esj validate --output json` and is covered as that.
+The domain signature is a preview and not covered either: the comment and the DNS records it is made
+of, `esj sign`, `esj keys`, the `--sign-…` options, `--check-signature` with its two options, exit
+code 10 and the member `signature` ([`signature.md`](signature.md)).
 
 ## The Java libraries
 
@@ -43,8 +46,8 @@ Not covered:
 
 - packages whose name contains `internal`;
 - anything marked `@Preview` or documented as preview: the 2026 edition of the semantic model
-  (`…typed.v2026`, `…rules.en16931.v2026`), `…upgrade`, the module `esj-b2c`, and the types
-  their Javadoc names so. They may change in any minor release;
+  (`…typed.v2026`, `…rules.en16931.v2026`), `…upgrade`, the modules `esj-b2c` and `esj-sign`, and
+  the types their Javadoc names so. They may change in any minor release;
 - `esj-generator` and `esj-cli`, which are tools and are not published as libraries.
 
 Rules within the API:
@@ -58,7 +61,8 @@ Rules within the API:
 | any other interface | methods | — |
 
 - Extension points: `SemanticHandler`, `InvoiceReader`, `JavaRule`, `RulePackSource`,
-  `InvoiceRules`, `PdfaCheck`, `RenderTemplate.Files`, `PackFetcher.Download` (preview).
+  `InvoiceRules`, `PdfaCheck`, `RenderTemplate.Files`, `PackFetcher.Download` and `DomainRecords`
+  (both preview).
 - The generated views, editors and step builders, `Coded` and the steps of `InvoiceSteps` are
   sealed: this project implements them. Do not implement `EditorList`, `ValueList`,
   `IdentifierList` or `SchemedIdentifierList`.

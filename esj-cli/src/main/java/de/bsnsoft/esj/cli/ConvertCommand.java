@@ -10,6 +10,7 @@ import de.bsnsoft.esj.bindings.WriteReport;
 import de.bsnsoft.esj.bindings.WriteResult;
 import de.bsnsoft.esj.bindings.WriterOptions;
 import de.bsnsoft.esj.json.EsjWriter;
+import de.bsnsoft.esj.sign.InvoiceSigner;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -18,6 +19,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.function.Consumer;
 import picocli.CommandLine.ArgGroup;
@@ -130,6 +132,9 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
     @ArgGroup(exclusive = true)
     private Form form = new Form();
 
+    @Mixin
+    private SigningOptions signing = new SigningOptions();
+
     ConvertCommand(Console console) {
         this.console = console;
         this.flags = new GlobalFlags(console.options());
@@ -164,6 +169,12 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
                     + " XML, and the ESJ form has none; leave the option out with --to esj");
         }
 
+        Optional<InvoiceSigner> signer = signing.signer();
+        if (target == Target.ESJ && signer.isPresent()) {
+            throw CliException.input("--sign-key signs the written XML, and an ESJ document"
+                    + " carries no signature; leave it out with --to esj");
+        }
+
         Input input = Input.read(file, console);
         Extensions extensions = Options.extension(extension);
         Loaded loaded = Loaded.read(input, Options.from(from), extensions, console);
@@ -174,7 +185,9 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
 
         WriteResult result = target == Target.ESJ ? null
                 : write(target, semantic, document, extensions);
-        byte[] converted = result == null ? form.writer().toBytes(semantic) : result.xml();
+        byte[] converted = result == null ? form.writer().toBytes(semantic)
+                : signer.map(chosen -> SigningOptions.sign(chosen, result.xml(),
+                        target.description(form))).orElseGet(result::xml);
         WriteReport report = result == null ? null : result.report();
         // A loss refuses the conversion only where the caller asked for that, and then
         // nothing leaves the process: not the file, and not the standard output.

@@ -75,7 +75,9 @@ import picocli.CommandLine.Spec;
             "     --fail-on-loss found part of the document the target syntax has no",
             "     place for, and nothing was written",
             "  9  nothing fatal was found and a component of the complete check did not",
-            "     run or did not complete: no verdict, and the report names which and why"},
+            "     run or did not complete: no verdict, and the report names which and why",
+            "  10 the invoice is valid, and the signature check that esj validate",
+            "     --check-signature asked for did not come out clean"},
         sortOptions = false)
 final class EsjCommand implements Callable<Integer> {
 

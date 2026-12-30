@@ -110,6 +110,7 @@ One process reads **one document** and writes **one result**.
 | 7 | a resource or time limit of this run was reached; no verdict on the document |
 | 8 | the conversion cannot be completed as constrained: `esj convert --fail-on-loss` found part of the document the target syntax has no place for, and nothing was written |
 | 9 | nothing fatal was found and a component of the complete check did not run or did not complete: no verdict, and the report names which and why |
+| 10 | only with `--check-signature`: the invoice is valid, and the check of its [signature](signature.md) did not come out clean |
 
 **Code 0 is a claim about coverage.** `esj validate` returns it only where the complete check for
 that kind of input ran and found nothing fatal. The tool decides per input kind what that check is;

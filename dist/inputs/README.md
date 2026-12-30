@@ -16,6 +16,7 @@ Each takes its own way through the readers. The example invoices are under
 | `after-root.xml` | an element after the root element | `validate` INVALID, exit 1, with the parser's sentence; the streaming reader reads the invoice, the XSLT importer refuses it, exit 2 |
 | `doctype.xml` | a document type declaration with an internal entity | exit 2, the declaration is refused |
 | `unknown-encoding.xml` | declares an encoding no runtime has | exit 2, the encoding is not read |
+| `umlaut-address.xml` | the seller's e-mail addresses at a domain with an umlaut | VALID, exit 0; `--check-signature` asks for `_esj.xn--mller-kva.example` |
 | `latin1-declared-utf8.xml` | declares UTF-8, written in ISO-8859-1 | `validate` INVALID, exit 1; the other commands repair it, with a warning |
 | `cp1252-declared-utf8.xml` | declares UTF-8, written in Windows-1252 | the same, read as Windows-1252; `--strict` refuses it, exit 2 |
 | `windows-1252.xml`, `iso-8859-15.xml`, `shift-jis.xml` | declared and written in that encoding, the seller's name in its script | VALID, exit 0 |

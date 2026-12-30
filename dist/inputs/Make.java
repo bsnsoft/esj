@@ -71,6 +71,10 @@ public final class Make {
                 SELLER, "&seller;")));
         write("unknown-encoding.xml", utf8(declare(ubl, "no-such-charset")));
 
+        // An address whose domain the check of a signature has to write in ASCII before it asks.
+        write("umlaut-address.xml",
+                utf8(ubl.replace("seller@email.de", "seller@M\u00fcller.example")));
+
         // Bytes of another encoding than the one declared, which a reader repairs or refuses.
         write("latin1-declared-utf8.xml",
                 encode(ubl, StandardCharsets.ISO_8859_1));

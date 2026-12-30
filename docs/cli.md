@@ -44,6 +44,8 @@ the artefacts of [`install.md`](install.md); they answer as this jar does. The e
 | `diff` | the paths at which two documents differ, across syntaxes |
 | `canonicalize` | the canonical bytes, or the two digests taken over them |
 | `upgrade` | write an ESJ document as a document of another edition of the semantic model |
+| `sign` | sign a UBL or CII file in the name of a domain ([below](#sign-and-keys), preview) |
+| `keys` | make a key to sign with, or show its DNS records (preview) |
 | `packs` | list the validation packs a run chooses among, or make one from a recipe ([below](#packs)) |
 | `serve` | the tools over HTTP: a REST API with its OpenAPI description, and an MCP server |
 | `mcp` | the tools as an MCP server over the standard streams, for an agent on this machine |
@@ -206,6 +208,7 @@ the list of what it would have lost, and leaves with 8.
 | `--to cii\|ubl` | write a cross industry invoice, or an OASIS UBL 2.1 Invoice or Credit Note |
 | `--fail-on-loss` | write nothing and leave with exit code 8 where the target syntax has no place for part of the document |
 | `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the written document ([`bindings.md`](bindings.md)) |
+| `--sign-key <file>`, `--sign-domain <domain>`, `--sign-selector <name>` | sign the written document in the name of a domain, as the last step; the three go together ([`signature.md`](signature.md), preview) |
 | `--ubl-document invoice\|creditnote\|auto` | which UBL document to write; `auto` is the default and takes it from the invoice type code BT-3, and the run says which it wrote |
 
 ```console
@@ -713,6 +716,21 @@ rendering that does not fit in the page does not fit in the heap either. A repor
 verdict to a heap exhaustion is worse than one without a picture. The PDF form has pages and carries
 the rendering. `--output json` carries every finding in full.
 
+### The signature of the file
+
+`--check-signature` also asks which domain signed the XML, whether a byte of it was changed since, and
+where it is not signed, whether the seller's domain says that every invoice is. The answer stands
+under the verdict, in `--output json` as the member `signature`, and in the report. The verdict stays
+as it is. A doubt turns exit code 0 into 10; every other code wins over it. This is the one option of
+`esj validate` that asks a network, and it asks only the DNS. [`signature.md`](signature.md) says how
+to read the answer. The check is a preview.
+
+| Option | What it does |
+|---|---|
+| `--check-signature` | check the domain signature; an ESJ document carries none and is refused with exit code 2 |
+| `--received <day>` | the day the invoice arrived, for example `2027-02-01`, which decides whether it should be signed. Default: today |
+| `--dns-server <ip[:port]>` | ask this DNS server instead of those of `/etc/resolv.conf` |
+
 ## Hybrid invoices (PDF)
 
 Every command that takes an input takes a ZUGFeRD or Factur-X invoice, a PDF with the electronic
@@ -992,6 +1010,7 @@ one.
 | `--mark framed\|plain\|none` | with `--embed cii`, how the first page says that the PDF carries the invoice: *EN 16931:2017 via ESJ* beside the title, in a frame, without one, or not at all ([below](#the-mark-of-a-hybrid-invoice)). Without it the template decides, and where it says nothing the mark is framed |
 | `--embed cii` | attach the invoice to the PDF as a cross industry invoice, so that one command writes the hybrid file ([`embed`](#embed)). PDF only |
 | `--no-origin-comment` | with `--embed cii`, leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
+| `--sign-key <file>`, `--sign-domain <domain>`, `--sign-selector <name>` | sign the attached invoice, with `--embed cii`, in the name of a domain, as the last step; the three go together ([`signature.md`](signature.md), preview) |
 | `--verapdf <path>` | with `--embed cii`, validate the rendering with a veraPDF of your own before writing into it ([below](#validating-the-pdfa-claim)) |
 | `--from`, `--extension` | as for every other command |
 
@@ -1138,6 +1157,7 @@ embeds.
 | `--profile <profile>` | what the container declares: `EN16931`, `BASIC`, `EXTENDED` or `XRECHNUNG`. Default: the profile BT-24 of the document names |
 | `--name <name>` | the container specification the file declares itself under, named by its attachment: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 and later) or `zugferd-invoice.xml` (ZUGFeRD 2.0). It decides the XMP namespace and `Version` with the name. Default: `factur-x.xml` |
 | `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
+| `--sign-key <file>`, `--sign-domain <domain>`, `--sign-selector <name>` | sign the attached invoice in the name of a domain, as the last step; the three go together ([`signature.md`](signature.md), preview) |
 | `--verapdf <path>` | validate the input PDF with a veraPDF of your own instead of believing its own declaration; a file it rejects is refused |
 | `--from`, `--extension` | as for every other command |
 
@@ -1364,6 +1384,55 @@ change*. The document digest covers the whole document and answers *is this the 
 Two extractions of the same invoice differ in `source`, and therefore in their document digests,
 while their semantic digests agree.
 
+## sign and keys
+
+Both are a preview. [`signature.md`](signature.md) has the set-up in three steps, what a signature
+shows and what it does not, and the format.
+
+`esj keys new` makes a key, writes it to a file only you can read and prints the two DNS records of
+the domain. It never overwrites a file. `esj keys show` prints the records of a key that is there:
+
+```console
+$ esj keys show conformance/signature/throwaway-key.pem --domain example.de --selector 2027a
+1. Publish the key, then sign with --domain example.de --selector 2027a:
+
+2027a._esj.example.de. IN TXT "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+
+2. Only once every invoice of example.de is signed, publish the day from which that holds,
+   in place of YYYY-MM-DD. From that day on an unsigned one is reported as suspicious:
+
+_esj.example.de. IN TXT "v=ESJ1; all=YYYY-MM-DD"
+```
+
+| Option of `keys` | What it does |
+|---|---|
+| `--out <file>` | `new`: where the private key goes, PKCS#8 in PEM, not encrypted, mode 600; required. `show` takes the file as its argument |
+| `--domain <domain>`, `--selector <name>` | the domain that signs, and the name it publishes the key under; required |
+| `--from <day>`, `--to <day>` | the first and the last day a signature with this key counts, in UTC |
+
+`esj sign` puts the signature into a UBL or CII file in UTF-8. It is one comment in front of the root
+element; no other byte changes.
+
+```console
+$ esj sign conformance/signature/invoice-ubl.xml --key conformance/signature/throwaway-key.pem \
+    --domain example.de --selector 2027a --time 2027-01-04T09:12:33Z --out signed.xml
+$ esj validate signed.xml
+...
+VALID
+```
+
+| Option of `sign` | What it does |
+|---|---|
+| `--key <file>` | the private key: a file of `esj keys new`, or an unencrypted Ed25519 key of `openssl`; required |
+| `--domain <domain>`, `--selector <name>` | who signs, and which key the recipient looks up; required |
+| `--time <moment>` | the time of signing to write, in UTC to the second. Default: now. The same file, key and time give the same bytes |
+| `--out <file\|->` | where the signed file goes. Default: the standard output |
+
+It refuses with exit code 2 a file that is signed already, is not UTF-8, is not well-formed or is an
+ESJ document, and with 4 a PDF: the invoice in a PDF is signed before it goes in, with `--sign-key`,
+`--sign-domain` and `--sign-selector` of `esj render --embed cii` and `esj embed`. No output and no
+message holds anything of the private key.
+
 ## packs
 
 `esj packs` works on the validation packs themselves, not on a document. `esj packs list` prints
@@ -1398,8 +1467,9 @@ day and never compares it with today's.
 
 `esj packs fetch <recipe> --into <directory>` makes the pack of a recipe this build carries, for
 artefacts whose publisher permits their use and not their redistribution
-([`validation.md`](validation.md#packs-made-on-this-machine)). It is the one command of the tool
-that opens a network connection, and only to the base URL of that recipe.
+([`validation.md`](validation.md#packs-made-on-this-machine)). It opens a network connection, and only
+to the base URL of that recipe. Beside it only `esj validate --check-signature` uses a network, for the
+DNS.
 
 | Option | What it does |
 |---|---|
@@ -1541,6 +1611,7 @@ Write your scripts against the exit codes; their meanings do not change:
 | 7 | a resource or time limit of this run was reached; no verdict on the document |
 | 8 | the conversion cannot be completed as constrained: `esj convert --fail-on-loss` found part of the document the target syntax has no place for, and nothing was written |
 | 9 | nothing fatal was found and a component of the complete check did not run or did not complete: no verdict, and the report names which and why |
+| 10 | the verdict alone would be 0, and the check of the signature that `esj validate --check-signature` asked for did not come out clean ([`signature.md`](signature.md#checking-an-invoice)); never without that option |
 
 **Code 0 is a claim about coverage** ([`validation.md`](validation.md#the-complete-check)): a run
 that left part of the check out leaves with 9, which is why `esj inspect` never leaves with 0.

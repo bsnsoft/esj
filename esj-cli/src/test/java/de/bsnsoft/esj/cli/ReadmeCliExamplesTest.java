@@ -21,8 +21,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Every command line example of the four pages that show this tool, run: {@code README.md},
- * {@code docs/getting-started.md}, {@code docs/cli.md} and {@code docs/b2c.md}.
+ * Every command line example of the five pages that show this tool, run: {@code README.md},
+ * {@code docs/getting-started.md}, {@code docs/cli.md}, {@code docs/b2c.md} and
+ * {@code docs/signature.md}.
  *
  * <p>The pages show what the tool prints. This test runs the same commands through
  * {@link Main#run(String[], java.io.InputStream, java.io.OutputStream, java.io.OutputStream)}
@@ -59,12 +60,15 @@ import org.junit.jupiter.params.provider.MethodSource;
  * argument it was given, so the directory is stripped from the output again before the
  * comparison, which is what lets the page show the short name a reader would type at the root
  * of the repository.
+ *
+ * <p>A command that checks a signature asks the DNS server of this test, which publishes the
+ * key the files of {@code conformance/signature} are signed with.
  */
 class ReadmeCliExamplesTest {
 
     /** The pages whose transcripts are run, in the order a reader meets them. */
     private static final List<String> PAGES = List.of("README.md",
-            "docs/getting-started.md", "docs/cli.md", "docs/b2c.md");
+            "docs/getting-started.md", "docs/cli.md", "docs/b2c.md", "docs/signature.md");
 
     /** The page that carries the complete reference, the exit codes included. */
     private static final String REFERENCE = "docs/cli.md";
@@ -97,7 +101,12 @@ class ReadmeCliExamplesTest {
 
     /** The subcommands the section is expected to show at work. */
     private static final Set<String> COMMANDS = Set.of("convert", "validate", "render",
-            "embed", "inspect", "extract", "get", "list", "diff", "canonicalize");
+            "embed", "inspect", "extract", "get", "list", "diff", "canonicalize", "sign", "keys");
+
+    /** The option that asks the DNS, and the record of the key the fixtures are signed with. */
+    private static final String CHECK_SIGNATURE = "--check-signature";
+    private static final Map<String, List<String>> DNS = Map.of("2027a._esj.example.de",
+            List.of("v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="));
 
     /** The options whose argument is a file the command writes rather than reads. */
     private static final Set<String> DESTINATIONS = Set.of("--out", "--report");
@@ -157,7 +166,7 @@ class ReadmeCliExamplesTest {
         for (int code : new int[] {ExitCode.SUCCESS, ExitCode.VALIDATION, ExitCode.INPUT,
                                    ExitCode.UNSUPPORTED, ExitCode.INTERNAL, ExitCode.OUTPUT,
                                    ExitCode.LIMIT, ExitCode.CONSTRAINED,
-                                   ExitCode.INDETERMINATE}) {
+                                   ExitCode.INDETERMINATE, ExitCode.SIGNATURE}) {
             assertTrue(section.contains("| " + code + " | "),
                     "the table under " + EXIT_CODES + " of " + REFERENCE + " lists " + code);
         }
@@ -178,6 +187,13 @@ class ReadmeCliExamplesTest {
     /** Runs one command line of a transcript and returns what it produced. */
     private Cli.Run execute(String command) {
         int pipe = command.indexOf('|');
+        if (command.contains(CHECK_SIGNATURE)) {
+            try (TestDns dns = new TestDns(DNS)) {
+                List<String> arguments = arguments(command);
+                arguments.addAll(List.of("--dns-server", dns.option()));
+                return Cli.run(arguments.toArray(String[]::new));
+            }
+        }
         if (pipe < 0) {
             return Cli.run(arguments(command).toArray(String[]::new));
         }

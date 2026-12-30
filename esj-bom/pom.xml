@@ -65,6 +65,11 @@
       </dependency>
       <dependency>
         <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-sign</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
         <artifactId>esj-pdf</artifactId>
         <version>${project.version}</version>
       </dependency>

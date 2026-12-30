@@ -88,6 +88,15 @@ esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 esj validate invoice.pdf --report proof.pdf # or proof.html: digests, packs, findings, the invoice
 ```
 
+**How do I show that an invoice comes from me, and check one I received?** The key is your own,
+and its public half stands in the DNS of your domain. The recipient sees which domain signed and
+whether the file was changed. A preview ([`signature.md`](signature.md)).
+```sh
+esj keys new --out 2027a.pem --domain example.de --selector 2027a   # once; prints the record for the DNS
+esj sign invoice.xml --key 2027a.pem --domain example.de --selector 2027a --out signed.xml
+esj validate --check-signature signed.xml   # asks the DNS; Signature: intact — example.de signed exactly these bytes
+```
+
 **How do I validate PDF/A instead of believing the declaration?**
 ```sh
 esj validate invoice.pdf --verapdf /opt/verapdf   # a veraPDF of your own, never bundled
