@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.UnaryOperator;
 
 /**
  * The page {@code esj view} writes: one HTML file that shows an invoice to the person who
@@ -22,11 +23,12 @@ import java.util.OptionalLong;
  *
  * <p>At the top the header says what the invoice is — seller and buyer, number, date, the
  * amount due — and, at the right, the short verdict: one word and the findings counted by
- * severity. Under it, one row of tabs, each a view of its own: the PDF as it came, the
- * invoice rendered from its data, the KoSIT visualization, and the validation report. A tab
- * is there only where its content is. A file that leads nowhere — a PDF without an invoice,
- * one with several candidates, a file that is not one — replaces the verdict with what it is
- * and one sentence that says what to ask the sender for.
+ * severity, and where the run checked the domain signature, who signed. Under it, one row
+ * of tabs, each a view of its own: the PDF as it came, the invoice rendered from its data,
+ * the KoSIT visualization, and the validation report. A tab is there only where its content
+ * is. A file that leads nowhere — a PDF without an invoice, one with several candidates, a
+ * file that is not one — replaces the verdict with what it is and one sentence that says
+ * what to ask the sender for.
  *
  * <h2>Inert</h2>
  *
@@ -125,6 +127,17 @@ public final class ViewPage {
             }
             """;
 
+    /** The rules of the signature in the result card, on a page that carries one. */
+    private static final String SIGNATURE_STYLE = """
+            .result .signature { margin-top: .8rem; padding-top: .8rem; font-weight: 600;
+                                 border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
+            .result .signature-doubt { color: var(--bad); }
+            .result .signature-open { color: var(--warn); }
+            .result .advice { margin-top: .3rem; color: var(--soft); font-size: .9rem;
+                              overflow-wrap: anywhere; }
+            .result code { font-size: .95em; }
+            """;
+
     private final Content content;
     private final RenderLanguage language;
     private final StringBuilder out = new StringBuilder();
@@ -177,6 +190,59 @@ public final class ViewPage {
     }
 
     /**
+     * Returns what is said about the signature of an invoice: first what it is, then what the
+     * reader should do or know. The page writes them into the result card, and a terminal
+     * prints them line by line.
+     *
+     * @param signature what the check of the signature came to
+     * @param language  the language
+     * @return the sentences, at least one
+     */
+    public static List<String> sentences(Signature signature, RenderLanguage language) {
+        return sentences(signature, language, UnaryOperator.identity());
+    }
+
+    /** Returns these sentences with every domain in them written as {@code domains} says. */
+    private static List<String> sentences(Signature signature, RenderLanguage language,
+                                          UnaryOperator<String> domains) {
+        Objects.requireNonNull(signature, "signature");
+        List<String> said = new ArrayList<>();
+        List<String> signer = signature.signer().map(ViewPage::text).map(domains).stream()
+                .toList();
+        List<String> seller = signature.seller().map(ViewPage::text).map(domains).stream()
+                .toList();
+        switch (signature.kind()) {
+            case SIGNED -> {
+                said.add(ViewWord.SIGNATURE_SIGNED.in(language, signer));
+                said.add(ViewWord.SIGNATURE_SIGNED_ASK.in(language));
+                if (!seller.isEmpty()) {
+                    said.add(ViewWord.SIGNATURE_SELLER.in(language, seller));
+                }
+                if (signature.pdf()) {
+                    said.add(ViewWord.SIGNATURE_PAGES.in(language));
+                }
+            }
+            case BROKEN -> said.add(ViewWord.SIGNATURE_BROKEN.in(language));
+            case KEY_UNKNOWN -> said.add(ViewWord.SIGNATURE_KEY_UNKNOWN.in(language, signer));
+            case KEY_NOT_VALID ->
+                    said.add(ViewWord.SIGNATURE_KEY_NOT_VALID.in(language, signer));
+            case MISSING -> said.add(ViewWord.SIGNATURE_MISSING.in(language, seller));
+            case BY_ANOTHER -> said.add(ViewWord.SIGNATURE_BY_ANOTHER.in(language,
+                    List.of(signer.get(0), seller.get(0))));
+            case UNSIGNED -> said.add(ViewWord.SIGNATURE_UNSIGNED.in(language));
+            case NO_ANSWER -> {
+                said.add(ViewWord.SIGNATURE_NO_ANSWER.in(language));
+                said.add(ViewWord.SIGNATURE_NO_ANSWER_ASK.in(language));
+            }
+            case NOT_CHECKED -> said.add(ViewWord.SIGNATURE_NOT_CHECKED.in(language));
+        }
+        if (signature.kind().doubt()) {
+            said.add(ViewWord.SIGNATURE_DOUBT_ASK.in(language));
+        }
+        return List.copyOf(said);
+    }
+
+    /**
      * Returns a verdict word as the page writes it: the words of the reader's language for
      * the three states of a verdict, for a subject that was not checked and for one a limit
      * stopped, and any other word — {@code OK} — as it stands.
@@ -206,7 +272,9 @@ public final class ViewPage {
                 .append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
                 .append("script-src 'none'; base-uri 'none'; form-action 'none'\">\n")
                 .append("<title>").append(escape(title())).append("</title>\n<style>\n")
-                .append(ReportHtml.STYLE).append(STYLE).append("</style>\n</head>\n")
+                .append(ReportHtml.STYLE).append(STYLE)
+                .append(content.signature == null ? "" : SIGNATURE_STYLE)
+                .append("</style>\n</head>\n")
                 .append("<body>\n<div class=\"view\">\n");
         header();
         tabs();
@@ -280,7 +348,10 @@ public final class ViewPage {
                 .append("</dt><dd>").append(escape(value)).append("</dd></div>\n");
     }
 
-    /** Writes the short verdict: one word, and the findings counted by severity. */
+    /**
+     * Writes the short verdict: one word, the findings counted by severity, and where the run
+     * checked the signature, what that came to.
+     */
     private void result() {
         String kind = content.outcome == null ? "NONE"
                 : content.outcome.verdict().map(Enum::name).orElse("NONE");
@@ -292,7 +363,30 @@ public final class ViewPage {
             out.append("<p class=\"counts\">").append(escape(counts(content.outcome)))
                     .append("</p>\n");
         }
+        if (content.signature != null) {
+            signature(content.signature);
+        }
         out.append("</section>\n");
+    }
+
+    /**
+     * Writes what the check of the signature came to. The domains stand in the type of code:
+     * the reader compares them letter by letter, and in the type of the page an i and an l
+     * are the same.
+     */
+    private void signature(Signature signature) {
+        String look = signature.kind().doubt() ? " signature-doubt"
+                : signature.kind().open() ? " signature-open" : "";
+        // Neither a domain nor a sentence has a brace, so the pair marks a domain until the
+        // text is escaped.
+        List<String> said = sentences(signature, language, domain -> "{" + domain + "}")
+                .stream().map(sentence -> escape(sentence).replace("{", "<code>")
+                        .replace("}", "</code>")).toList();
+        out.append("<p class=\"signature").append(look).append("\">").append(said.get(0))
+                .append("</p>\n");
+        for (String sentence : said.subList(1, said.size())) {
+            out.append("<p class=\"advice\">").append(sentence).append("</p>\n");
+        }
     }
 
     /** Returns the findings counted by severity, the severities with none left out. */
@@ -892,6 +986,87 @@ public final class ViewPage {
     }
 
     /**
+     * What the check of the domain signature came to, in the terms of a reader.
+     *
+     * @param kind   which case it is
+     * @param signer the domain the signature names; present for {@link Kind#SIGNED},
+     *               {@link Kind#KEY_UNKNOWN}, {@link Kind#KEY_NOT_VALID} and
+     *               {@link Kind#BY_ANOTHER}
+     * @param seller for {@link Kind#MISSING} and {@link Kind#BY_ANOTHER} the domain that says it
+     *               signs every invoice; for {@link Kind#SIGNED} the domains of the seller's
+     *               e-mail addresses where the signer is none of them
+     * @param pdf    whether the invoice was taken out of a PDF, whose pages the signature is
+     *               not about
+     */
+    public record Signature(Kind kind, Optional<String> signer, Optional<String> seller,
+                            boolean pdf) {
+
+        /**
+         * Checks that every domain a sentence about the case names is there.
+         *
+         * @param kind   which case it is
+         * @param signer the domain the signature names
+         * @param seller the domain of the seller
+         * @param pdf    whether the invoice was taken out of a PDF
+         */
+        public Signature {
+            Objects.requireNonNull(kind, "kind");
+            boolean needsSigner = switch (kind) {
+                case SIGNED, KEY_UNKNOWN, KEY_NOT_VALID, BY_ANOTHER -> true;
+                default -> false;
+            };
+            boolean needsSeller = kind == Kind.MISSING || kind == Kind.BY_ANOTHER;
+            if (needsSigner && signer.isEmpty() || needsSeller && seller.isEmpty()) {
+                throw new IllegalArgumentException(kind + " names a domain, and there is none");
+            }
+        }
+
+        /** The cases a reader is told apart. */
+        public enum Kind {
+
+            /** A domain signed it, and it is unchanged. */
+            SIGNED,
+
+            /** The signature and the file do not fit. */
+            BROKEN,
+
+            /** The domain does not publish the key. */
+            KEY_UNKNOWN,
+
+            /** The key does not count, or did not on the day of signing. */
+            KEY_NOT_VALID,
+
+            /** Not signed, and the seller's domain says that it signs every invoice. */
+            MISSING,
+
+            /** The same, and another domain signed it. */
+            BY_ANOTHER,
+
+            /** Not signed, and nothing says that it should be. */
+            UNSIGNED,
+
+            /** The DNS gave no answer. */
+            NO_ANSWER,
+
+            /** Not checked for another reason. */
+            NOT_CHECKED;
+
+            /** Tells whether a reader should ask the sender before paying. */
+            boolean doubt() {
+                return switch (this) {
+                    case BROKEN, KEY_UNKNOWN, KEY_NOT_VALID, MISSING, BY_ANOTHER -> true;
+                    case SIGNED, UNSIGNED, NO_ANSWER, NOT_CHECKED -> false;
+                };
+            }
+
+            /** Tells whether the question stayed open. */
+            boolean open() {
+                return this == NO_ANSWER || this == NOT_CHECKED;
+            }
+        }
+    }
+
+    /**
      * What a run of {@code esj view} came to, and the files it wrote beside the page: the
      * one input of {@link #html(Content)}. Every file name is relative to the page; what is
      * left unset is not on the page.
@@ -913,6 +1088,7 @@ public final class ViewPage {
         private String kosit;
         private List<String> exportNotes = List.of();
         private DeadEnd deadEnd;
+        private Signature signature;
 
         /**
          * Starts the content of a page.
@@ -1012,6 +1188,17 @@ public final class ViewPage {
         public Content kosit(String file, List<String> notes) {
             this.kosit = Objects.requireNonNull(file, "file");
             this.exportNotes = List.copyOf(notes);
+            return this;
+        }
+
+        /**
+         * Gives what the check of the signature came to, for a run that was asked for one.
+         *
+         * @param value what it came to
+         * @return this content
+         */
+        public Content signature(Signature value) {
+            this.signature = Objects.requireNonNull(value, "value");
             return this;
         }
 

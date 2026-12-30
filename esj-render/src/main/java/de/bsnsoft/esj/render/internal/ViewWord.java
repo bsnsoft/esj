@@ -86,6 +86,62 @@ enum ViewWord {
     /** Several notes. */
     NOTES("%1$s notes", "%1$s Hinweise"),
 
+    /** An invoice that a domain signed and nobody changed since. */
+    SIGNATURE_SIGNED("Signed by %1$s, unchanged", "Signiert von %1$s, unverändert"),
+
+    /** What to do about it: a forger can sign as well, with a domain of his own. */
+    SIGNATURE_SIGNED_ASK("Compare the domain with the one you know this sender by.",
+            "Vergleichen Sie die Domain mit der, die Sie von diesem Absender kennen."),
+
+    /** The domain of the seller's e-mail address, where another one signed. */
+    SIGNATURE_SELLER("The seller's e-mail address in the invoice belongs to %1$s.",
+            "Die E-Mail-Adresse des Verkäufers in der Rechnung gehört zu %1$s."),
+
+    /** What of a signed PDF the signature is about. */
+    SIGNATURE_PAGES("The signature covers the invoice data, not the pages of the PDF. Pay by"
+            + " the invoice data.",
+            "Die Signatur schützt die Rechnungsdaten, nicht die Seiten des PDF. Zahlen Sie"
+                    + " nach den Rechnungsdaten."),
+
+    /** A file that was changed after it was signed, or whose signature was. */
+    SIGNATURE_BROKEN("The signature does not fit this file.",
+            "Die Signatur passt nicht zu dieser Datei."),
+
+    /** A signature whose key the domain does not publish. */
+    SIGNATURE_KEY_UNKNOWN("Signed with a key that %1$s has not published.",
+            "Signiert mit einem Schlüssel, den %1$s nicht veröffentlicht hat."),
+
+    /** A signature whose key was withdrawn or did not count on that day. */
+    SIGNATURE_KEY_NOT_VALID("Signed with a key that is not valid for %1$s.",
+            "Signiert mit einem Schlüssel, der für %1$s nicht gilt."),
+
+    /** An invoice without the signature its seller's domain promises. */
+    SIGNATURE_MISSING("Not signed, although %1$s signs every invoice.",
+            "Nicht signiert, obwohl %1$s alle Rechnungen signiert."),
+
+    /** The same, where somebody else signed it. */
+    SIGNATURE_BY_ANOTHER("Signed by %1$s, not by %2$s.", "Signiert von %1$s, nicht von %2$s."),
+
+    /** What to do about each of these. */
+    SIGNATURE_DOUBT_ASK("Ask the sender before you pay, but not at an address or number from"
+            + " this invoice.",
+            "Fragen Sie vor der Zahlung beim Absender nach, aber nicht unter einer Adresse oder"
+                    + " Nummer aus dieser Rechnung."),
+
+    /** An invoice without a signature, which nothing says it should have. */
+    SIGNATURE_UNSIGNED("Not signed", "Nicht signiert"),
+
+    /** A signature that was not checked, because the DNS did not answer. */
+    SIGNATURE_NO_ANSWER("Signature not checked: no answer from the DNS",
+            "Signatur nicht geprüft: keine Antwort vom DNS"),
+
+    /** What to do about it. */
+    SIGNATURE_NO_ANSWER_ASK("Open the invoice again later.",
+            "Öffnen Sie die Rechnung später noch einmal."),
+
+    /** A signature that was not checked for another reason, which the report names. */
+    SIGNATURE_NOT_CHECKED("Signature not checked", "Signatur nicht geprüft"),
+
     /** A PDF without an electronic invoice. */
     NO_INVOICE("This PDF contains no e-invoice.", "Dieses PDF enthält keine E-Rechnung."),
 

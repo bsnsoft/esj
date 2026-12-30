@@ -76,8 +76,8 @@ import picocli.CommandLine.Spec;
             "     place for, and nothing was written",
             "  9  nothing fatal was found and a component of the complete check did not",
             "     run or did not complete: no verdict, and the report names which and why",
-            "  10 the invoice is valid, and the signature check that esj validate",
-            "     --check-signature asked for did not come out clean"},
+            "  10 the code would be 0, and the signature check that --check-signature of",
+            "     esj validate and esj view asked for did not come out clean"},
         sortOptions = false)
 final class EsjCommand implements Callable<Integer> {
 

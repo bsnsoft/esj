@@ -12,11 +12,12 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * The check {@code esj validate --check-signature} adds to a run: which domain signed the XML,
- * whether it was changed since, and whether it should be signed where it is not.
+ * The check {@code --check-signature} adds to a run of {@code esj validate} or
+ * {@code esj view}: which domain signed the XML, whether it was changed since, and whether it
+ * should be signed where it is not.
  *
- * <p>It is the one part of that command that asks a network, and it asks only the DNS. It runs
- * after the validation and takes no part in the verdict. The time it gets is half of what is
+ * <p>It is the one part of these commands that asks a network, and it asks only the DNS. It
+ * runs after the validation and takes no part in the verdict. The time it gets is half of what is
  * left, so that servers that do not answer cost the answer about the signature and not the
  * verdict or the report.
  */
@@ -85,10 +86,20 @@ final class SignatureRun {
      */
     static void requireXml(Loaded loaded) {
         if (loaded.syntax() == InputSyntax.ESJ) {
-            throw CliException.input(loaded.name() + " is an ESJ document, and only the XML of"
-                    + " an invoice carries a signature; --check-signature takes the UBL or CII"
-                    + " file, or the PDF, as it arrived");
+            throw noXml(loaded.name());
         }
+    }
+
+    /**
+     * Returns the refusal of an ESJ document.
+     *
+     * @param name what the message calls the input
+     * @return the refusal
+     */
+    static CliException noXml(String name) {
+        return CliException.input(name + " is an ESJ document, and only the XML of an invoice"
+                + " carries a signature; --check-signature takes the UBL or CII file, or the"
+                + " PDF, as it arrived");
     }
 
     /**

@@ -147,6 +147,54 @@ class ViewPageTest {
         assertEquals("OK", ViewPage.word("OK", RenderLanguage.GERMAN));
     }
 
+    /**
+     * Every case of a signature opens with what it is, and a case that raises a doubt says
+     * whom to ask, in both languages and with every domain in its place.
+     */
+    @Test
+    void aSignatureSaysWhoSignedAndWhatToDo() {
+        for (RenderLanguage language : RenderLanguage.values()) {
+            for (ViewPage.Signature.Kind kind : ViewPage.Signature.Kind.values()) {
+                List<String> said = ViewPage.sentences(new ViewPage.Signature(kind,
+                        Optional.of("signer.example"), Optional.of("seller.example"), false),
+                        language);
+                assertFalse(said.toString().contains("%"), said.toString());
+                assertEquals(kind.doubt(), said.contains(
+                        ViewWord.SIGNATURE_DOUBT_ASK.in(language)), said.toString());
+            }
+        }
+        assertEquals(List.of("Signiert von signer.example, unverändert",
+                        "Vergleichen Sie die Domain mit der, die Sie von diesem Absender kennen.",
+                        "Die Signatur schützt die Rechnungsdaten, nicht die Seiten des PDF."
+                                + " Zahlen Sie nach den Rechnungsdaten."),
+                ViewPage.sentences(new ViewPage.Signature(ViewPage.Signature.Kind.SIGNED,
+                        Optional.of("signer.example"), Optional.empty(), true),
+                        RenderLanguage.GERMAN));
+        assertEquals("Signiert von signer.example, nicht von seller.example.",
+                ViewPage.sentences(new ViewPage.Signature(ViewPage.Signature.Kind.BY_ANOTHER,
+                        Optional.of("signer.example"), Optional.of("seller.example"), true),
+                        RenderLanguage.GERMAN).get(0));
+        assertThrows(IllegalArgumentException.class, () -> new ViewPage.Signature(
+                ViewPage.Signature.Kind.SIGNED, Optional.empty(), Optional.empty(), false));
+    }
+
+    @Test
+    void aSignatureStandsInTheResultCardAndOnlyWhereItWasChecked() {
+        ViewPage.Content shown = content()
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"));
+        assertFalse(ViewPage.html(shown).contains("signature"), "a page without the check is"
+                + " the page it was before there was one");
+        String page = ViewPage.html(shown.signature(new ViewPage.Signature(
+                ViewPage.Signature.Kind.MISSING, Optional.empty(),
+                Optional.of("<b>\u202Ex</b>"), false)));
+        int card = page.indexOf("<section class=\"card result\"");
+        assertTrue(page.substring(card, page.indexOf("</section>", card)).contains(
+                "<p class=\"signature signature-doubt\">Not signed, although"
+                        + " <code>&lt;b&gt; x&lt;/b&gt;</code> signs every invoice.</p>\n"
+                        + "<p class=\"advice\">Ask the sender before you pay"), page);
+    }
+
     /** A dead end says what the file is and what to ask for, and a limit names its option. */
     @Test
     void aDeadEndSaysWhatToAskTheSenderFor() {

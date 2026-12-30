@@ -36,15 +36,31 @@ base-uri 'none'; form-action 'none'`) holds the browser to it. The KoSIT renderi
 script for its own tabs, in a frame sandboxed without the origin of the page. ESJ escapes every
 text of the document and takes out the characters that steer the reading order.
 
+### Who signed it
+
+With `--check-signature` the result card also says whether a domain signed the invoice
+([`signature.md`](signature.md), a preview): *Signiert von example.de, unverändert* / *Signed by
+example.de, unchanged*. Compare the domain with the one you know the sender by. A signature that
+does not fit, a key the domain does not stand behind, or an invoice without the signature its
+seller's domain promises appears in red, with the advice to ask the sender before you pay. For a
+PDF the card adds that the signature covers the invoice data and not the pages: a forger can change
+what the page shows and leave the data as they are.
+
+The switch makes `esj view` ask the DNS. Without it, nothing leaves your machine, and the page has no
+such line. The entries under [*Open with*](#open-with) do not use it. `--received` and `--dns-server`
+work as for `esj validate`. A doubt turns exit code 0 into 10. An ESJ document carries no signature
+and is refused with exit code 2 before a page is written.
+
 ## In the terminal
 
 `esj view --text` writes no page and opens nothing. It prints the invoice as `esj render --text`
 does: seller, buyer, number and dates, the lines as a table, totals, payment, notes and
 attachments, and with `--details all` every value besides. It is plain UTF-8 text, `--width`
 characters wide (default: `COLUMNS` where it is at least 60, otherwise 100). With `--report`, the
-lines of `esj validate` follow under a rule. For a PDF it prints the embedded invoice, never the
-page image. For a file that leads nowhere it prints the line the page would show, with the exit code
-below. `--text` with `--output json` exits with 2.
+lines of `esj validate` follow under a rule. With `--check-signature` the sentences of the page about
+the signature stand under the invoice, or with `--report` the lines of `esj validate`. For a PDF it
+prints the embedded invoice, never the page image. For a file that leads nowhere it prints the line
+the page would show, with the exit code below. `--text` with `--output json` exits with 2.
 
 ## Every outcome is a page
 
@@ -54,7 +70,7 @@ and into `--output json`.
 
 | Outcome | Exit | The page says |
 |---|---|---|
-| Read | 0, with `--report` the verdict's (0, 1, 9) | header and tabs |
+| Read | 0, with `--report` the verdict's (0, 1, 9), with `--check-signature` 10 instead of 0 where a doubt is left | header and tabs |
 | PDF of a profile that is no EN 16931 invoice (MINIMUM, BASIC WL) | 0, with `--report` 1 | the invoice, with the profile named |
 | PDF without an electronic invoice | 2 | *This PDF contains no e-invoice.* Ask the sender for it |
 | PDF whose attachments were not classified | 2 | it cannot be determined whether it contains one; ask for the XML |
@@ -67,7 +83,8 @@ and into `--output json`.
 | The letter refused (an edition this build does not carry, a document that fails the format) | as read | *This invoice cannot be shown here*, in the *Invoice* tab |
 
 Only what a terminal alone can cause gets no page: a name that is no readable file, the standard
-input, a command line or a template that does not parse, and exit codes 3 and 6.
+input, a command line or a template that does not parse, `--check-signature` on an ESJ document, and
+exit codes 3 and 6.
 
 ## Files and directory
 
@@ -93,7 +110,8 @@ shell on Windows. If no browser starts, you get a warning and the exit code stay
 `--output json` prints an object instead: `page`, `directory`, `opened`, `state` (what the file
 turned out to be: `read`, `no-invoice`, `not-established`, `several`, `unsupported`, `encrypted`,
 `not-read`, `limit`), `files` (`received`, `letter`, `html`, `reportHtml`, `reportPdf`, each
-`null` where not written), `message` (the error text or `null`) and `validation` (the object of
+`null` where not written), `signature` (the member of `esj validate --output json`, only with
+`--check-signature`), `message` (the error text or `null`) and `validation` (the object of
 `esj validate --output json`, `null` without `--report`).
 
 Set the language with `--lang`. Without it, the page is German where the first of `LC_ALL`,

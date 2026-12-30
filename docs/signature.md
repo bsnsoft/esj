@@ -112,6 +112,9 @@ over it, so a script that wants the status in every case reads it from `--output
 }
 ```
 
+`esj view --check-signature` shows the answer to a person, in the browser beside the verdict or with
+`--text` in the terminal, with what to do about it ([`view.md`](view.md#who-signed-it)).
+
 `--report` puts the same into the HTML or PDF report, in German or English, with the answer directly
 under the verdict.
 

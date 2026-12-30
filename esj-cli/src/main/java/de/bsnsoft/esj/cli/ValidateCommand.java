@@ -202,24 +202,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " document stays invalid. Text output only.")
     private boolean afterRepair;
 
-    @Option(order = 150, names = "--check-signature",
-            description = "Also check the domain signature of the XML: which domain signed it,"
-                    + " whether it was changed since, and where it is not signed, whether the"
-                    + " seller's domain says that every invoice is. This asks the DNS and is"
-                    + " the one thing esj validate asks a network for. The verdict on the"
-                    + " invoice stays as it is; a doubt about the signature turns exit code 0"
-                    + " into 10. Preview; see docs/signature.md.")
-    private boolean checkSignature;
-
-    @Option(order = 160, names = "--dns-server", paramLabel = "<ip[:port]>",
-            description = "With --check-signature, ask this DNS server instead of the ones in"
-                    + " /etc/resolv.conf.")
-    private String dnsServer;
-
-    @Option(order = 170, names = "--received", paramLabel = "<day>",
-            description = "With --check-signature, the day the invoice arrived, which decides"
-                    + " whether it should be signed. Default: today.")
-    private String received;
+    @Mixin
+    private SignatureOptions signatureOptions = new SignatureOptions();
 
     ValidateCommand(Console console) {
         this.console = console;
@@ -242,8 +226,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         ValidationLayer layer = Options.level(level);
         Extensions extensions = Options.extension(extension);
         boolean businessRules = Options.rules(rules);
-        Optional<SignatureRun> signatureRun =
-                SignatureRun.of(checkSignature, dnsServer, received, console);
+        Optional<SignatureRun> signatureRun = signatureOptions.run(console);
         Deadline deadline = Deadline.of(console.options().maxRuntime());
         PackChoice chosen = deadline.within("reading the validation packs",
                 () -> PackChoice.of(pack, packs, console));

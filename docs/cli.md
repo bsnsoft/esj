@@ -1199,6 +1199,7 @@ the directory and the entries that offer it under *Open with*.
 | `--out <dir>` | write into this directory and open nothing. Default: a new directory below `esj-view` in the downloads on Linux, in the temporary directory elsewhere |
 | `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the state, the files, the message and the validation |
 | `--pack`, `--packs` | with `--report`, as for `validate` |
+| `--check-signature`, `--dns-server`, `--received` | say in the result card which domain signed the invoice, as for [`validate`](#the-signature-of-the-file); a doubt turns exit code 0 into 10. Asks the DNS, and nothing is asked without it. Preview |
 | `--from`, `--extension`, `--attachment`, `--attachment-index` | as for every other command |
 
 ```console
@@ -1213,7 +1214,7 @@ file manager shows no error stream. A refusal of the read leaves with the code `
 for the same file, and a page that shows the invoice with 0. With `--report` the code is the one of
 `validate`. With `--text` a refusal prints the line the page would show. Only four cases answer on
 the error stream alone: a name that is no readable file, the standard input, a command line that
-does not parse, and a template that is not one. Limits and `--max-runtime` are those of `render`.
+does not parse or asks for the signature of an ESJ document, and a template that is not one. Limits and `--max-runtime` are those of `render`.
 The directory is never deleted, because the browser reads it after the command ends.
 
 ## inspect
@@ -1611,7 +1612,7 @@ Write your scripts against the exit codes; their meanings do not change:
 | 7 | a resource or time limit of this run was reached; no verdict on the document |
 | 8 | the conversion cannot be completed as constrained: `esj convert --fail-on-loss` found part of the document the target syntax has no place for, and nothing was written |
 | 9 | nothing fatal was found and a component of the complete check did not run or did not complete: no verdict, and the report names which and why |
-| 10 | the verdict alone would be 0, and the check of the signature that `esj validate --check-signature` asked for did not come out clean ([`signature.md`](signature.md#checking-an-invoice)); never without that option |
+| 10 | the code would be 0, and the check of the signature that `--check-signature` of `esj validate` or `esj view` asked for did not come out clean ([`signature.md`](signature.md#checking-an-invoice)); never without that option |
 
 **Code 0 is a claim about coverage** ([`validation.md`](validation.md#the-complete-check)): a run
 that left part of the check out leaves with 9, which is why `esj inspect` never leaves with 0.

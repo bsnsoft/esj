@@ -5,6 +5,7 @@ import de.bsnsoft.esj.internal.report.Phrase;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Block;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Row;
+import de.bsnsoft.esj.render.internal.ViewPage;
 import de.bsnsoft.esj.sign.SignatureReason;
 import de.bsnsoft.esj.sign.SignatureResult;
 import de.bsnsoft.esj.sign.SignatureStatus;
@@ -14,8 +15,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * What the check of a domain signature came to, in the three forms a run writes it: lines for a
- * person, a member of the JSON report, and a block of the report file.
+ * What the check of a domain signature came to, in the forms a run writes it: lines for a
+ * person, a member of the JSON report, a block of the report file, and a line of the page
+ * {@code esj view} writes.
  *
  * <p>Every form names the domain that signed. A signature shows nothing but that, and the
  * reader is the one who knows which domain the supplier has.
@@ -69,6 +71,32 @@ record SignatureOutcome(SignatureResult result, boolean pdf) {
         generator.writeEndArray();
         generator.writeStringField("reason", result.message());
         generator.writeEndObject();
+    }
+
+    /** Returns what the page of {@code esj view} says about it. */
+    ViewPage.Signature view() {
+        ViewPage.Signature.Kind kind = switch (result.reason()) {
+            case ALL_SIGNED, ALL_SIGNED_DATED_EARLIER -> ViewPage.Signature.Kind.MISSING;
+            case SIGNED_BY_ANOTHER -> ViewPage.Signature.Kind.BY_ANOTHER;
+            case NO_ANSWER, OUT_OF_TIME -> ViewPage.Signature.Kind.NO_ANSWER;
+            default -> switch (result.status()) {
+                case INTACT -> ViewPage.Signature.Kind.SIGNED;
+                case BROKEN -> ViewPage.Signature.Kind.BROKEN;
+                case KEY_UNKNOWN -> ViewPage.Signature.Kind.KEY_UNKNOWN;
+                case KEY_NOT_VALID -> ViewPage.Signature.Kind.KEY_NOT_VALID;
+                case UNSIGNED -> ViewPage.Signature.Kind.UNSIGNED;
+                case MISSING, NOT_CHECKED -> ViewPage.Signature.Kind.NOT_CHECKED;
+            };
+        };
+        // The domain that says it signs every invoice can be a parent of the seller's, so it
+        // is the one the reason names. Beside a sound signature the seller's own is told
+        // where it is another one.
+        Optional<String> seller = switch (kind) {
+            case MISSING, BY_ANOTHER -> Optional.of(result.arguments().get(0));
+            case SIGNED -> result.signedByAnotherDomain() ? seller() : Optional.empty();
+            default -> Optional.empty();
+        };
+        return new ViewPage.Signature(kind, result.domain(), seller, pdf);
     }
 
     /** Returns the block of the report file. */
