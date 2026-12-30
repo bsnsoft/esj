@@ -135,8 +135,8 @@ for that script with `bin/` on the `PATH`. The libraries are on Maven Central fr
 `de.bsnsoft.esj:esj-bom:1.4.0` once, then add a module by name
 ([`docs/java-api.md`](docs/java-api.md)). From 1.4.0 on they are also in
 [a repository of this project](docs/java-api.md#a-repository-of-this-project),
-`https://apt.bsnsoft.de/maven`. 1.4.0 follows on Maven Central in the first days of January 2027.
-`mvn -B install` builds `de.bsnsoft.esj:esj-core` and its siblings from source.
+`https://apt.bsnsoft.de/maven`. `mvn -B install` builds `de.bsnsoft.esj:esj-core` and its siblings
+from source.
 
 ```console
 $ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
