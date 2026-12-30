@@ -8,6 +8,80 @@
     "file": "signed-ubl.xml",
     "text": "esj-signature: v=1; a=ed25519; d=example.de; s=2027a; t=2027-01-04T09:12:33Z\nffba4295bd428531dffe37ec94c2256e92698cbfd63fc8c36443baa15b012b92"
   },
+  "addresses": [
+    {
+      "address": "rechnung@example.de",
+      "domain": "example.de"
+    },
+    {
+      "address": " Info@Mail.EXAMPLE.de. ",
+      "domain": "mail.example.de"
+    },
+    {
+      "address": "rechnung@example.de\u00a0",
+      "domain": "example.de"
+    },
+    {
+      "address": "info@müller.example",
+      "domain": "xn--mller-kva.example"
+    },
+    {
+      "address": "info@straße.example",
+      "domain": "xn--strae-oqa.example"
+    },
+    {
+      "address": "Rechnung <rechnung@example.de>",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de;",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de, x@other.example",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de@other.example",
+      "domain": null
+    },
+    {
+      "address": "\"rechnung@example.de\"@other.example",
+      "domain": null
+    },
+    {
+      "address": "rechnung@re_1.example.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de\u200b",
+      "domain": null
+    },
+    {
+      "address": "rechnung@exam\u00adple.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung\uff20example.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung@\uff45xample.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung(at)example.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung@[192.0.2.1]",
+      "domain": null
+    },
+    {
+      "address": "rechnung@localhost",
+      "domain": null
+    }
+  ],
   "vectors": [
     {
       "name": "a signed UBL invoice",
@@ -627,6 +701,132 @@
       }
     },
     {
+      "name": "signed by the domain of one address, and the domain of the other signs every invoice",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "other.example",
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "SIGNED_BY_ANOTHER"
+      }
+    },
+    {
+      "name": "the same, and the domain that signed stands second",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de",
+        "mail.other.example"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "SIGNED_BY_ANOTHER"
+      }
+    },
+    {
+      "name": "names another domain that does not answer, and the seller's domain signs every invoice",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "k1._esj.other.example": "failed",
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "NAMES_ANOTHER"
+      }
+    },
+    {
+      "name": "a domain that does not answer hides none that signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "post.example",
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.post.example": "failed",
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
+      "name": "a domain with too many parents hides none that signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "a.b.c.d.e.post.example",
+        "mail.example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.a.b.c.d.e.post.example": null,
+        "_esj.b.c.d.e.post.example": null,
+        "_esj.mail.example.de": null,
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
+      "name": "an address that cannot be read hides none that signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "unreadableAddresses": [
+        "BT-43"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
       "name": "nothing published",
       "file": "invoice-ubl.xml",
       "sellerDomains": [
@@ -774,6 +974,77 @@
       }
     },
     {
+      "name": "no answer about the key of another domain, and the seller's domain says nothing",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "k1._esj.other.example": "failed",
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "NO_ANSWER"
+      }
+    },
+    {
+      "name": "an address of the seller that cannot be read",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [],
+      "unreadableAddresses": [
+        "BT-43"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "not-checked",
+        "reason": "ADDRESS_UNREADABLE"
+      }
+    },
+    {
+      "name": "the domain of one address says nothing, and the other cannot be read",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "unreadableAddresses": [
+        "BT-34"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "ADDRESS_UNREADABLE"
+      }
+    },
+    {
+      "name": "signed by another domain, and the seller's address cannot be read",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [],
+      "unreadableAddresses": [
+        "BT-34",
+        "BT-43"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "ADDRESS_UNREADABLE"
+      }
+    },
+    {
       "name": "version 2",
       "file": "version-2.xml",
       "sellerDomains": [
@@ -842,17 +1113,18 @@
       "name": "a domain with more parents than a check asks for",
       "file": "invoice-ubl.xml",
       "sellerDomains": [
-        "a.b.c.d.example.de",
+        "a.b.c.d.e.example.de",
         "other.example"
       ],
       "invoiceDate": "2027-01-04",
       "received": "2027-01-06",
       "records": {
-        "_esj.a.b.c.d.example.de": null,
-        "_esj.b.c.d.example.de": null,
-        "_esj.c.d.example.de": null,
-        "_esj.d.example.de": null,
-        "_esj.example.de": null
+        "_esj.a.b.c.d.e.example.de": null,
+        "_esj.other.example": null,
+        "_esj.b.c.d.e.example.de": null,
+        "_esj.c.d.e.example.de": null,
+        "_esj.d.e.example.de": null,
+        "_esj.e.example.de": null
       },
       "expected": {
         "status": "not-checked",

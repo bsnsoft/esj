@@ -76,9 +76,11 @@ record SignatureOutcome(SignatureResult result, boolean pdf) {
     /** Returns what the page of {@code esj view} says about it. */
     ViewPage.Signature view() {
         ViewPage.Signature.Kind kind = switch (result.reason()) {
-            case ALL_SIGNED, ALL_SIGNED_DATED_EARLIER -> ViewPage.Signature.Kind.MISSING;
+            case ALL_SIGNED, ALL_SIGNED_DATED_EARLIER, NAMES_ANOTHER ->
+                    ViewPage.Signature.Kind.MISSING;
             case SIGNED_BY_ANOTHER -> ViewPage.Signature.Kind.BY_ANOTHER;
             case NO_ANSWER, OUT_OF_TIME -> ViewPage.Signature.Kind.NO_ANSWER;
+            case ADDRESS_UNREADABLE -> ViewPage.Signature.Kind.ADDRESS_UNREADABLE;
             default -> switch (result.status()) {
                 case INTACT -> ViewPage.Signature.Kind.SIGNED;
                 case BROKEN -> ViewPage.Signature.Kind.BROKEN;
@@ -89,11 +91,11 @@ record SignatureOutcome(SignatureResult result, boolean pdf) {
             };
         };
         // The domain that says it signs every invoice can be a parent of the seller's, so it
-        // is the one the reason names. Beside a sound signature the seller's own is told
-        // where it is another one.
+        // is the one the reason names. Beside a sound signature those are told it does not
+        // speak for, and without one all of them: a forger names an address of his own.
         Optional<String> seller = switch (kind) {
             case MISSING, BY_ANOTHER -> Optional.of(result.arguments().get(0));
-            case SIGNED -> result.signedByAnotherDomain() ? seller() : Optional.empty();
+            case SIGNED, UNSIGNED -> joined(result.otherSellerDomains());
             default -> Optional.empty();
         };
         return new ViewPage.Signature(kind, result.domain(), seller, pdf);
@@ -146,7 +148,10 @@ record SignatureOutcome(SignatureResult result, boolean pdf) {
     }
 
     private Optional<String> seller() {
-        return result.sellerDomains().isEmpty() ? Optional.empty()
-                : Optional.of(String.join(", ", result.sellerDomains()));
+        return joined(result.sellerDomains());
+    }
+
+    private static Optional<String> joined(List<String> domains) {
+        return domains.isEmpty() ? Optional.empty() : Optional.of(String.join(", ", domains));
     }
 }

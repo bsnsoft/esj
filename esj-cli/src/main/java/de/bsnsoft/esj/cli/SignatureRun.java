@@ -2,6 +2,7 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.sign.DnsRecords;
 import de.bsnsoft.esj.sign.DomainRecords;
+import de.bsnsoft.esj.sign.SellerDomains;
 import de.bsnsoft.esj.sign.SignatureCheck;
 import de.bsnsoft.esj.sign.SignatureReason;
 import de.bsnsoft.esj.sign.SignatureResult;
@@ -134,7 +135,8 @@ final class SignatureRun {
     private SignatureResult result(byte[] xml, Loaded loaded, DomainRecords from) {
         SignatureCheck check = SignatureCheck.of(from);
         return loaded.document().map(invoice -> check.check(xml, invoice, received))
-                .orElseGet(() -> check.check(xml, List.of(), Optional.empty(), received));
+                .orElseGet(() -> check.check(xml, SellerDomains.none(), Optional.empty(),
+                        received));
     }
 
     /**

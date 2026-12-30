@@ -14,12 +14,14 @@ Each entry of `vectors` is one check:
 |---|---|
 | `file` | the file to check, in this directory |
 | `sellerDomains` | the domains of the seller's e-mail addresses, BT-34 before BT-43, given here so that no invoice has to be read |
+| `unreadableAddresses` | the terms of the seller whose content is no bare e-mail address; absent where there are none |
 | `invoiceDate`, `received` | BT-2 and the day of receipt |
 | `records` | what the DNS says, by name: a list of TXT records with their strings joined, `null` where there is none, `"failed"` where no answer comes. Every name that may be asked for is here, and each is asked for once |
 | `expected.status` | the answer |
 | `expected.reason` | which case it is, by the name this project gives it (`SignatureReason`); informative |
 
-`signedBytes` is the text the signature of `signed-ubl.xml` is over, for the first try.
+`signedBytes` is the text the signature of `signed-ubl.xml` is over, for the first try. `addresses` says
+which domain is read from an e-mail address, and `null` where it cannot be read as one.
 
 | Files | How they were made |
 |---|---|

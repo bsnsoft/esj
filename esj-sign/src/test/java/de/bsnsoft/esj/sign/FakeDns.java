@@ -39,13 +39,23 @@ final class FakeDns implements AutoCloseable {
 
     FakeDns(Script script) {
         this.script = script;
-        try {
-            InetAddress loopback = InetAddress.getLoopbackAddress();
-            this.tcp = new ServerSocket(0, 5, loopback);
-            this.udp = new DatagramSocket(tcp.getLocalPort(), loopback);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        InetAddress loopback = InetAddress.getLoopbackAddress();
+        ServerSocket streams = null;
+        DatagramSocket packets = null;
+        // The port that is free for TCP can be taken for UDP, so another one is tried then.
+        for (int left = 20; packets == null; left--) {
+            try {
+                streams = new ServerSocket(0, 5, loopback);
+                packets = new DatagramSocket(streams.getLocalPort(), loopback);
+            } catch (IOException e) {
+                if (left == 0) {
+                    throw new UncheckedIOException(e);
+                }
+                closeQuietly(streams);
+            }
         }
+        this.tcp = streams;
+        this.udp = packets;
         start("fake-dns-udp", this::serveUdp);
         start("fake-dns-tcp", this::serveTcp);
     }
@@ -59,6 +69,16 @@ final class FakeDns implements AutoCloseable {
         udp.close();
         try {
             tcp.close();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static void closeQuietly(ServerSocket socket) {
+        try {
+            if (socket != null) {
+                socket.close();
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

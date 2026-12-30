@@ -42,7 +42,8 @@ With `--check-signature` the result card also says whether a domain signed the i
 ([`signature.md`](signature.md), a preview): *Signiert von example.de, unverändert* / *Signed by
 example.de, unchanged*. Compare the domain with the one you know the sender by. A signature that
 does not fit, a key the domain does not stand behind, or an invoice without the signature its
-seller's domain promises appears in red, with the advice to ask the sender before you pay. For a
+seller's domain promises appears in red, with the advice to ask the sender before you pay. For an
+unsigned invoice the card names the domain of the seller's e-mail address: compare that one too. For a
 PDF the card adds that the signature covers the invoice data and not the pages: a forger can change
 what the page shows and leave the data as they are.
 
@@ -58,7 +59,7 @@ does: seller, buyer, number and dates, the lines as a table, totals, payment, no
 attachments, and with `--details all` every value besides. It is plain UTF-8 text, `--width`
 characters wide (default: `COLUMNS` where it is at least 60, otherwise 100). With `--report`, the
 lines of `esj validate` follow under a rule. With `--check-signature` the sentences of the page about
-the signature stand under the invoice, or with `--report` the lines of `esj validate`. For a PDF it
+the signature stand first, above anything the invoice itself can say. For a PDF it
 prints the embedded invoice, never the page image. For a file that leads nowhere it prints the line
 the page would show, with the exit code below. `--text` with `--output json` exits with 2.
 

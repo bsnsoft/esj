@@ -718,7 +718,8 @@ class ViewCommandTest {
                 new Row("split.xml", KEY, "Die Signatur passt nicht zu dieser Datei.", 10),
                 new Row("invoice-ubl.xml", ALL_SIGNED,
                         "Nicht signiert, obwohl example.de alle Rechnungen signiert.", 10),
-                new Row("invoice-ubl.xml", Map.of(), "Nicht signiert\n", 0),
+                new Row("invoice-ubl.xml", Map.of(), "Nicht signiert\nDie E-Mail-Adresse des"
+                        + " Verkäufers in der Rechnung gehört zu example.de.\n", 0),
                 new Row("version-2.xml", Map.of(), "Signatur nicht geprüft\n", 10),
                 new Row("signed-ubl.xml", Map.of("2027a._esj.example.de", List.of()),
                         "Signatur nicht geprüft: keine Antwort vom DNS", 10));
@@ -732,7 +733,7 @@ class ViewCommandTest {
                 assertEquals(row.exit(), run.exitCode(), row + run.err());
                 String card = card(directory);
                 assertTrue(card.contains(row.says()), () -> row + card);
-                assertEquals(row.exit() == 10 && !row.says().startsWith("Signatur nicht"),
+                assertEquals(row.exit() == 10 && !row.says().endsWith("Antwort vom DNS"),
                         card.contains("Fragen Sie vor der Zahlung beim Absender nach"), card);
             }
         }
@@ -764,20 +765,22 @@ class ViewCommandTest {
                 + " invoice."), card(directory));
     }
 
+    /** The answer stands first: the invoice below it can hold the same words. */
     @Test
-    void theTerminalSaysTheSameUnderTheInvoice() {
+    void theTerminalSaysTheSameAboveTheInvoice() {
         String input = copy("conformance/signature/invoice-ubl.xml");
         try (TestDns dns = new TestDns(ALL_SIGNED)) {
             Cli.Run run = view("view", "--text", "--lang", "en", "--check-signature",
                     "--dns-server", dns.option(), "--received", "2027-03-01", input);
             assertEquals(ExitCode.SIGNATURE, run.exitCode(), run.err());
-            assertTrue(run.text().endsWith("\n\nNot signed, although example.de signs every"
-                    + " invoice.\nAsk the sender before you pay, but not at an address or number"
-                    + " from this invoice.\n"), run.text());
+            String answer = "Not signed, although example.de signs every invoice.\nAsk the sender"
+                    + " before you pay, but not at an address or number from this invoice.\n\n";
+            assertTrue(run.text().startsWith(answer), run.text());
             Cli.Run checked = view("view", "--text", "--lang", "en", "--report",
                     "--check-signature", "--dns-server", dns.option(), "--received",
                     "2027-03-01", input);
             assertEquals(ExitCode.SIGNATURE, checked.exitCode(), checked.err());
+            assertTrue(checked.text().startsWith(answer), checked.text());
             assertTrue(checked.text().contains("\nSignature:        missing — "),
                     checked.text());
         }

@@ -86,6 +86,15 @@ public enum SignatureReason {
             "%1$s says that it signs every invoice from %2$s on, and this one, received on"
                     + " %3$s, is signed by %4$s instead"),
 
+    /**
+     * The file carries a signature that names another domain, and the DNS gave no answer about
+     * its key. Four arguments: those of {@link #ALL_SIGNED}, and the domain the signature names.
+     */
+    NAMES_ANOTHER(SignatureStatus.MISSING, 4,
+            "%1$s says that it signs every invoice from %2$s on, and this one, received on"
+                    + " %3$s, carries only a signature that names %4$s, about whose key the DNS"
+                    + " gave no answer"),
+
     /** One argument: the domains that were asked. */
     NOTHING_PUBLISHED(SignatureStatus.UNSIGNED, 1,
             "the file is not signed, and nothing published for %1$s says that it should be"),
@@ -95,10 +104,18 @@ public enum SignatureReason {
             "the file is not signed; %1$s signs every invoice from %2$s on, and this one was"
                     + " received on %3$s"),
 
-    /** No e-mail address of the seller can be read from the invoice. No argument. */
+    /** The invoice names no e-mail address of the seller. No argument. */
     NO_SELLER_DOMAIN(SignatureStatus.UNSIGNED, 0,
-            "the file is not signed, and no e-mail address of the seller can be read from it,"
-                    + " so there was no domain to ask"),
+            "the file is not signed, and it names no e-mail address of the seller, so there was"
+                    + " no domain to ask"),
+
+    /**
+     * What stands where the seller's e-mail address belongs is no bare address, so a reader sees
+     * a domain that nobody asked. One argument: the terms, for example {@code BT-43}.
+     */
+    ADDRESS_UNREADABLE(SignatureStatus.NOT_CHECKED, 1,
+            "what the invoice gives as the seller's e-mail address (%1$s) cannot be read as one,"
+                    + " so its domain was not asked whether it signs every invoice"),
 
     /** Two arguments: the name that was asked for, and why there is no answer. */
     NO_ANSWER(SignatureStatus.NOT_CHECKED, 2, "the DNS gave no answer about %1$s: %2$s"),
@@ -119,9 +136,9 @@ public enum SignatureReason {
     POLICY_UNUSABLE(SignatureStatus.NOT_CHECKED, 2,
             "the record at %1$s cannot be used: its member %2$s is not readable"),
 
-    /** One argument: how many names a check asks for at most. */
+    /** One argument: how many names a check asks for at most for one domain. */
     TOO_MANY_NAMES(SignatureStatus.NOT_CHECKED, 1,
-            "the seller's domains have more parent names than the %1$s a check asks for"),
+            "a domain of the seller has more parent names than the %1$s a check asks for"),
 
     /** The time the caller allowed ran out before the DNS had answered. No argument. */
     OUT_OF_TIME(SignatureStatus.NOT_CHECKED, 0,

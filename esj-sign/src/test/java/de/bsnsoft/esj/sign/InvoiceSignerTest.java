@@ -41,7 +41,8 @@ class InvoiceSignerTest {
         return SignatureCheck.of(name -> name.startsWith("2027a.")
                         ? DomainRecords.Answer.found(List.of(RECORD))
                         : DomainRecords.Answer.absent())
-                .check(xml, List.of("example.de"), Optional.empty(), DAY).status();
+                .check(xml, new SellerDomains(List.of("example.de"), List.of()),
+                        Optional.empty(), DAY).status();
     }
 
     @Test

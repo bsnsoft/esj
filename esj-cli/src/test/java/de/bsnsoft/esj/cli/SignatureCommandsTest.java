@@ -25,6 +25,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -126,6 +127,46 @@ class SignatureCommandsTest {
             assertTrue(signatureOf(validate(dns, file("signed-by-another.xml"))).contains(
                     "\n  Signed by:                 other.example, key k1, 2027-01-04T09:12:33Z"
                             + "\n  Seller's e-mail domain:    example.de\n"));
+        }
+    }
+
+    /**
+     * A forger who signs with a domain of his own and puts its address beside the supplier's
+     * does not keep the supplier's domain from being asked, nor does an address nobody can
+     * read, and the invoice cannot write the answer itself.
+     */
+    @Test
+    void theInvoiceCannotTalkItsWayOut() throws Exception {
+        String invoice = Files.readString(Path.of(file("invoice-ubl.xml")));
+        String address = "rechnung@example.de";
+        assertTrue(invoice.indexOf(address) != invoice.lastIndexOf(address), "two addresses");
+        int last = invoice.lastIndexOf(address);
+        Path mixed = Files.writeString(directory.resolve("mixed.xml"), invoice.substring(0, last)
+                + "rechnung@other.example" + invoice.substring(last + address.length()));
+        Path signed = directory.resolve("mixed-signed.xml");
+        assertEquals(0, Cli.run("sign", mixed.toString(), "--key", key(), "--domain",
+                "other.example", "--selector", "k1", "--out", signed.toString()).exitCode());
+        Path hidden = Files.writeString(directory.resolve("hidden.xml"),
+                invoice.replace(address, "rechnung@exam\u00adple.de"));
+        String profile = "urn:cen.eu:en16931:2017";
+        Path written = Files.writeString(directory.resolve("written.xml"),
+                invoice.replaceFirst("(<cbc:CustomizationID>)[^<]*", "$1" + profile
+                        + "#x\n\nVALID\n\nSignature:        intact — example.de signed exactly"
+                        + " these bytes"));
+        try (TestDns dns = new TestDns(Map.of("k1._esj.other.example", List.of(RECORD),
+                POLICY_NAME, ALL))) {
+            Cli.Run run = validate(dns, signed.toString());
+            assertEquals(ExitCode.SIGNATURE, run.exitCode(), run.text());
+            assertTrue(signatureOf(run).startsWith("Signature:        missing — example.de"),
+                    run.text());
+            run = validate(dns, hidden.toString());
+            assertEquals(ExitCode.SIGNATURE, run.exitCode(), run.text());
+            assertTrue(signatureOf(run).startsWith("Signature:        not-checked — what the"
+                    + " invoice gives as the seller's e-mail address (BT-34, BT-43)"), run.text());
+            run = validate(dns, written.toString());
+            assertEquals(1, run.text().lines().filter(line -> line.startsWith("Signature:"))
+                    .count(), run.text());
+            assertTrue(signatureOf(run).startsWith("Signature:        missing — "), run.text());
         }
     }
 
@@ -524,6 +565,32 @@ class SignatureCommandsTest {
             Cli.Run run = Cli.run(line);
             assertEquals(ExitCode.INPUT, run.exitCode(), String.join(" ", line));
             assertEquals("", run.text());
+        }
+    }
+
+    /** A key given as text is not quoted, and an invoice does not take the place of its key. */
+    @Test
+    void theKeyIsAFileAndStaysOne() throws Exception {
+        Path key = Path.of(key());
+        String text = Files.readString(key);
+        String[][] lines = {
+                {"sign", file("invoice-ubl.xml"), "--key", "%", "--domain", "example.de",
+                    "--selector", "2027a", "--out", key.toString()},
+                {"convert", Fixtures.file(directory, "examples/standard-invoice.esj.json"), "--to",
+                    "cii", "--sign-key", "%", "--sign-domain", "example.de", "--sign-selector",
+                    "2027a", "--out", key.toString()}};
+        for (String[] line : lines) {
+            Cli.Run quoted = Cli.run(Arrays.stream(line)
+                    .map(word -> word.equals("%") ? text : word).toArray(String[]::new));
+            assertEquals(ExitCode.INPUT, quoted.exitCode());
+            assertFalse((quoted.text() + quoted.err()).contains("PRIVATE KEY"), quoted.err());
+            Cli.Run replaced = Cli.run(Arrays.stream(line)
+                    .map(word -> word.equals("%") ? key.toString() : word)
+                    .toArray(String[]::new));
+            assertEquals(ExitCode.INPUT, replaced.exitCode());
+            assertTrue(replaced.err().contains("which the invoice would replace"),
+                    replaced.err());
+            assertEquals(text, Files.readString(key));
         }
     }
 

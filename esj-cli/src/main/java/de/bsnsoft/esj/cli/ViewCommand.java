@@ -418,6 +418,12 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             validationLines(columns);
             return ExitCode.LIMIT;
         }
+        // In front of the invoice, whose own words can say anything, this line among them.
+        signature = signatureRun.map(asked -> asked.check(input, loaded, deadline));
+        signature.ifPresent(found -> {
+            ViewPage.sentences(found.view(), language).forEach(console::line);
+            console.line();
+        });
         Optional<String> refused = document == null ? Optional.of("no document was built")
                 : unreadable(loaded);
         if (refused.isPresent()) {
@@ -439,12 +445,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                 console.line(ViewPage.notRendered(language));
             }
         }
-        signature = signatureRun.map(asked -> asked.check(input, loaded, deadline));
         if (!report) {
-            signature.ifPresent(found -> {
-                console.line();
-                ViewPage.sentences(found.view(), language).forEach(console::line);
-            });
             return ExitCode.SUCCESS;
         }
         validationLines(columns);

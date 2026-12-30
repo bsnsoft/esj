@@ -304,10 +304,14 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
      *
      * <p>The line is absent where the syntax engine did not run, because then no pack was
      * chosen, and a line that named one would be describing something that did not happen.
+     *
+     * <p>The identifier is written as one line whatever is in it. With its line feeds it could
+     * write a verdict or an answer about the signature above the real one.
      */
     private static void profile(Console console, SyntaxCheck check) {
         check.report().ifPresent(report -> console.line("Profile:          "
-                + (report.customizationId().isEmpty() ? "(none named)" : report.customizationId())
+                + (report.customizationId().isEmpty() ? "(none named)"
+                        : ValueText.oneLine(report.customizationId()))
                 + pack(report)));
     }
 

@@ -229,14 +229,23 @@ public final class ViewPage {
             case MISSING -> said.add(ViewWord.SIGNATURE_MISSING.in(language, seller));
             case BY_ANOTHER -> said.add(ViewWord.SIGNATURE_BY_ANOTHER.in(language,
                     List.of(signer.get(0), seller.get(0))));
-            case UNSIGNED -> said.add(ViewWord.SIGNATURE_UNSIGNED.in(language));
+            case UNSIGNED -> {
+                said.add(ViewWord.SIGNATURE_UNSIGNED.in(language));
+                if (seller.isEmpty()) {
+                    said.add(ViewWord.SIGNATURE_SELLER_NONE.in(language));
+                } else {
+                    said.add(ViewWord.SIGNATURE_SELLER.in(language, seller));
+                    said.add(ViewWord.SIGNATURE_SIGNED_ASK.in(language));
+                }
+            }
             case NO_ANSWER -> {
                 said.add(ViewWord.SIGNATURE_NO_ANSWER.in(language));
                 said.add(ViewWord.SIGNATURE_NO_ANSWER_ASK.in(language));
             }
+            case ADDRESS_UNREADABLE -> said.add(ViewWord.SIGNATURE_ADDRESS.in(language));
             case NOT_CHECKED -> said.add(ViewWord.SIGNATURE_NOT_CHECKED.in(language));
         }
-        if (signature.kind().doubt()) {
+        if (signature.kind().asks()) {
             said.add(ViewWord.SIGNATURE_DOUBT_ASK.in(language));
         }
         return List.copyOf(said);
@@ -994,7 +1003,8 @@ public final class ViewPage {
      *               {@link Kind#BY_ANOTHER}
      * @param seller for {@link Kind#MISSING} and {@link Kind#BY_ANOTHER} the domain that says it
      *               signs every invoice; for {@link Kind#SIGNED} the domains of the seller's
-     *               e-mail addresses where the signer is none of them
+     *               e-mail addresses the signer does not speak for, for {@link Kind#UNSIGNED} all
+     *               of them
      * @param pdf    whether the invoice was taken out of a PDF, whose pages the signature is
      *               not about
      */
@@ -1048,20 +1058,35 @@ public final class ViewPage {
             /** The DNS gave no answer. */
             NO_ANSWER,
 
+            /** Not checked, because an address of the seller cannot be read as one. */
+            ADDRESS_UNREADABLE,
+
             /** Not checked for another reason. */
             NOT_CHECKED;
 
-            /** Tells whether a reader should ask the sender before paying. */
+            /** Tells whether something is wrong. */
             boolean doubt() {
                 return switch (this) {
                     case BROKEN, KEY_UNKNOWN, KEY_NOT_VALID, MISSING, BY_ANOTHER -> true;
-                    case SIGNED, UNSIGNED, NO_ANSWER, NOT_CHECKED -> false;
+                    case SIGNED, UNSIGNED, NO_ANSWER, ADDRESS_UNREADABLE, NOT_CHECKED -> false;
                 };
             }
 
             /** Tells whether the question stayed open. */
             boolean open() {
-                return this == NO_ANSWER || this == NOT_CHECKED;
+                return switch (this) {
+                    case NO_ANSWER, ADDRESS_UNREADABLE, NOT_CHECKED -> true;
+                    default -> false;
+                };
+            }
+
+            /**
+             * Tells whether a reader should ask the sender before paying. A question that
+             * stayed open is one a forger can have kept open; where the DNS did not answer, the
+             * page has words of its own.
+             */
+            boolean asks() {
+                return doubt() || open() && this != NO_ANSWER;
             }
         }
     }

@@ -30,9 +30,10 @@ The private key is in 2027a.pem. Keep it secret and keep a copy.
 ```
 
 Take the domain of the e-mail address your invoices name for the seller (BT-34 or BT-43), or a
-parent of it. That is the domain a recipient can compare. The selector is a name you choose; it
-lets a new key stand beside the old one. A form at your DNS provider asks for the name
-`2027a._esj`, the type TXT and the text between the quotation marks.
+parent of it. That is the domain a recipient can compare. Write the bare address into both terms,
+`billing@example.de` and not `Billing <billing@example.de>`: from anything else no domain is read.
+The selector is a name you choose; it lets a new key stand beside the old one. A form at your DNS
+provider asks for the name `2027a._esj`, the type TXT and the text between the quotation marks.
 
 **2. Sign every invoice as the last step.** The signature is over the bytes. A program that reads
 the XML afterwards and writes it anew breaks it, even where it changes no value.
@@ -55,6 +56,8 @@ _esj.example.de. IN TXT "v=ESJ1; all=2027-02-01"
 
 From then on a recipient who gets an unsigned invoice with your address reads `missing`. Publish it
 too early, or forget one system that sends invoices, and they read that about an invoice of yours.
+Each of the two addresses counts for itself. If your invoices name two domains, only the one that
+signs can say this.
 
 **Later.** Leave the record of a key in the DNS as long as somebody may check an invoice signed with
 it; without it the answer is `key-unknown`. To retire a key, make one with a new selector and add
@@ -84,8 +87,8 @@ $ echo $?
 
 **Read the domain.** A forger has a domain too and can sign with it; `intact` then says that the
 forger's file is unchanged. Compare the domain letter by letter with the one you know, from an
-earlier invoice or the contract, not from this one. Where the signing domain is not the domain of
-the seller's e-mail address, a second line names that one.
+earlier invoice or the contract, not from this one. Where the invoice names another domain for the
+seller as well, a second line shows it.
 
 | Status | What it means | Exit code |
 |---|---|---|
@@ -95,7 +98,7 @@ the seller's e-mail address, a second line names that one.
 | `key-unknown` | signed, but the named domain publishes no such key | 10 |
 | `key-not-valid` | the key was withdrawn, did not count on the day of signing, or its record cannot be used | 10 |
 | `missing` | the seller's domain says that it signs every invoice, and this one does not carry its signature | 10 |
-| `not-checked` | the DNS gave no answer, or the signature is of a version this program does not know | 10 |
+| `not-checked` | the DNS gave no answer, the seller's e-mail address cannot be read, or the signature is of a version this program does not know | 10 |
 
 The verdict on the invoice stays as it is: a forged invoice can be `VALID`, and a signed one
 `INVALID`. Exit code 10 stands where the verdict alone would give 0. The codes 1, 2, 6, 7 and 9 win
@@ -127,11 +130,16 @@ under the verdict.
 In the container image, start the check without `--network none`: it needs the DNS.
 
 **Which domains are asked where the seller did not sign?** That of the electronic address BT-34 where
-its scheme is `EM`, then that of the contact address BT-43, each with its parent names down to two
-labels, until a record is found; five names at most. An invoice that has more is `not-checked`. The
-same names are asked where another domain signed: if the seller's domain says that it signs every
-invoice, the answer is `missing`, not `intact`. An invoice that names no such address is `unsigned`,
-and the line says that there was no domain to ask.
+its scheme is `EM` or it holds an at sign, and that of the contact address BT-43, each with its
+parent names down to two labels, until a record is found; five names at most for each. The same is
+asked where a domain signed that does not speak for both: if the other one says that it signs every
+invoice, the answer is `missing`, not `intact`. So a forger gains nothing with an address of their own
+beside the supplier's.
+
+**An address you can read and `esj` cannot** gives `not-checked` and exit code 10: a name around it,
+a second address behind it, a character nobody sees. Look at the address and compare its domain
+yourself. An invoice that names no address at all is `unsigned`, and the line says that there was no
+domain to ask.
 
 **The day of receipt decides, not the invoice date.** A forger can write any date into the invoice.
 Where BT-2 lies before the day the domain names, the line mentions it.
@@ -152,12 +160,15 @@ carries no signature and is refused with exit code 2.
 - **Anything once the private key is stolen**, until the domain withdraws it. The thief can write
   any time of signing into the comment, so an expired key helps only against a careless one.
 - **When it was signed.** The time is what the signer wrote.
+- **That it was sent to you, or only once.** A signed invoice stays signed when somebody sends it
+  again. A number you have booked before is still a duplicate.
 - **That something is wrong** where the status is `broken`. A mail gateway or an archive that writes
   the XML anew breaks the signature as well. Ask for the original file.
 
 **What leaves your machine.** The DNS server you ask learns the domains, and the domain that is asked
-can see that somebody checks. `--check-signature` and `esj packs fetch` are the two things for
-which `esj` goes to a network.
+can see that somebody checks. The invoice chooses the names. A sender who writes another subdomain or
+selector into every invoice sees which one was checked, and when. `--check-signature` and
+`esj packs fetch` are the two things for which `esj` goes to a network.
 
 ## In Java
 
@@ -256,14 +267,23 @@ Both are TXT records.
 2. More than one: `broken`. None: go to step 6.
 3. An unknown `v` or `a`: `not-checked`. Not of the form above, or the file declares another encoding
    than UTF-8: `broken`.
-4. Ask for the key record. No answer: `not-checked`. No record: `key-unknown`. Unusable or withdrawn:
-   `key-not-valid`. The signature does not verify: `broken`. The day of `t` outside `from` and `to`:
-   `key-not-valid`.
-5. `d` is the domain of an e-mail address of the seller, or a parent of one: `intact`. Otherwise do
-   step 6; `unsigned` there is `intact` here.
+4. Ask for the key record. No record: `key-unknown`. Unusable or withdrawn: `key-not-valid`. The
+   signature does not verify: `broken`. The day of `t` outside `from` and `to`: `key-not-valid`. No
+   answer: do step 5; `missing` there is the answer, and anything else is `not-checked`.
+5. Leave out every domain of the seller that is `d` or lies below it. None is left, and every address
+   could be read: `intact`. Otherwise do step 6 with the rest; `unsigned` there is `intact` here.
 6. For each domain of the seller ask for `_esj.<domain>`, then for its parent names down to two labels,
-   and stop at the first record. Its `all` is not later than the day of receipt: `missing`. No answer,
-   an unusable record or a sixth name: `not-checked`. Otherwise `unsigned`.
+   and stop at the first record. Ask for the domains themselves first and for the parents in turn.
+   - One has an `all` not later than the day of receipt: `missing`, whatever the others gave.
+   - Otherwise an address that could not be read, no answer, an unusable record or a sixth name for
+     one domain: `not-checked`.
+   - Otherwise `unsigned`.
+
+**An address of the seller** is one bare address: letters, digits, marks on letters and
+`` !#$%&'*+-/=?^_`{|}~. `` in front of one at sign, and behind it a domain of two labels at least. White
+space around it does not count. A letter outside ASCII goes into the `xn--` form as it is written,
+in lower case and composed (NFC); one that NFKC would change, such as a full-width letter, makes the
+address unreadable. `vectors.json` has examples.
 
 **An answer that did not come is never "there is none".** That a name does not exist, or has no TXT
 record, says so. A timeout, `SERVFAIL`, `REFUSED`, an answer that is cut off or cannot be read, and an

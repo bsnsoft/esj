@@ -93,9 +93,13 @@ enum ViewWord {
     SIGNATURE_SIGNED_ASK("Compare the domain with the one you know this sender by.",
             "Vergleichen Sie die Domain mit der, die Sie von diesem Absender kennen."),
 
-    /** The domain of the seller's e-mail address, where another one signed. */
+    /** The domain of the seller's e-mail address, where it did not sign. */
     SIGNATURE_SELLER("The seller's e-mail address in the invoice belongs to %1$s.",
             "Die E-Mail-Adresse des Verkäufers in der Rechnung gehört zu %1$s."),
+
+    /** An invoice that names no such address. */
+    SIGNATURE_SELLER_NONE("The invoice names no e-mail address of the seller.",
+            "Die Rechnung nennt keine E-Mail-Adresse des Verkäufers."),
 
     /** What of a signed PDF the signature is about. */
     SIGNATURE_PAGES("The signature covers the invoice data, not the pages of the PDF. Pay by"
@@ -136,8 +140,15 @@ enum ViewWord {
             "Signatur nicht geprüft: keine Antwort vom DNS"),
 
     /** What to do about it. */
-    SIGNATURE_NO_ANSWER_ASK("Open the invoice again later.",
-            "Öffnen Sie die Rechnung später noch einmal."),
+    SIGNATURE_NO_ANSWER_ASK("Open the invoice again before you pay. If this stays so, ask the"
+            + " sender, but not at an address or number from this invoice.",
+            "Öffnen Sie die Rechnung vor der Zahlung noch einmal. Bleibt es dabei, fragen Sie"
+                    + " beim Absender nach, aber nicht unter einer Adresse oder Nummer aus dieser"
+                    + " Rechnung."),
+
+    /** An address of the seller a person may read and this program could not. */
+    SIGNATURE_ADDRESS("Signature not checked: the seller's e-mail address cannot be read",
+            "Signatur nicht geprüft: Die E-Mail-Adresse des Verkäufers ist nicht lesbar"),
 
     /** A signature that was not checked for another reason, which the report names. */
     SIGNATURE_NOT_CHECKED("Signature not checked", "Signatur nicht geprüft"),

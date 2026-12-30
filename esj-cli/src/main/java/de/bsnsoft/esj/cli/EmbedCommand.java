@@ -112,7 +112,7 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
     @Override
     public Integer call() {
         Extensions extensions = Options.extension(extension);
-        Optional<InvoiceSigner> signer = signing.signer();
+        Optional<InvoiceSigner> signer = signing.signer(out);
         Deadline deadline = Deadline.of(console.options().maxRuntime());
         Input container = Input.read(pdf, console);
         Input invoice = Input.read(file, console);

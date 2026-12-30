@@ -532,6 +532,14 @@ enum ReportWord {
             "fehlt — %1$s erklärt, ab %2$s jede Rechnung zu signieren, und diese,"
                     + " eingegangen am %3$s, ist stattdessen von %4$s signiert"),
 
+    /** Carries a signature that names another domain and could not be checked. */
+    SIGNATURE_NAMES_ANOTHER("missing — %1$s says that it signs every invoice from %2$s"
+            + " on, and this one, received on %3$s, carries only a signature that names %4$s,"
+            + " about whose key the DNS gave no answer",
+            "fehlt — %1$s erklärt, ab %2$s jede Rechnung zu signieren, und diese,"
+                    + " eingegangen am %3$s, trägt nur eine Signatur, die %4$s nennt und zu deren"
+                    + " Schlüssel das DNS keine Antwort gab"),
+
     /** Not signed, and nothing says that it should be. */
     SIGNATURE_NOTHING_PUBLISHED("unsigned — the file is not signed, and nothing published"
             + " for %1$s says that it should be",
@@ -545,10 +553,18 @@ enum ReportWord {
                     + " Rechnung, und diese ging am %3$s ein"),
 
     /** Not signed, and no domain to ask. */
-    SIGNATURE_NO_SELLER_DOMAIN("unsigned — the file is not signed, and no e-mail address"
-            + " of the seller can be read from it, so there was no domain to ask",
-            "nicht signiert — die Datei trägt keine Signatur, und keine E-Mail-Adresse des"
-                    + " Verkäufers ist aus ihr zu lesen, also gab es keine Domain zu fragen"),
+    SIGNATURE_NO_SELLER_DOMAIN("unsigned — the file is not signed, and it names no e-mail"
+            + " address of the seller, so there was no domain to ask",
+            "nicht signiert — die Datei trägt keine Signatur und nennt keine E-Mail-Adresse des"
+                    + " Verkäufers, also gab es keine Domain zu fragen"),
+
+    /** What stands where the seller's e-mail address belongs cannot be read as one. */
+    SIGNATURE_ADDRESS_UNREADABLE("not-checked — what the invoice gives as the seller's e-mail"
+            + " address (%1$s) cannot be read as one, so its domain was not asked whether it"
+            + " signs every invoice",
+            "nicht geprüft — was die Rechnung als E-Mail-Adresse des Verkäufers angibt (%1$s),"
+                    + " ist nicht als solche lesbar, also wurde ihre Domain nicht gefragt, ob sie"
+                    + " jede Rechnung signiert"),
 
     /** The DNS gave no answer. */
     SIGNATURE_NO_ANSWER("not-checked — the DNS gave no answer about %1$s: %2$s",
@@ -578,10 +594,10 @@ enum ReportWord {
                     + " nicht lesbar"),
 
     /** More names than a check asks for. */
-    SIGNATURE_TOO_MANY_NAMES("not-checked — the seller's domains have more parent names"
+    SIGNATURE_TOO_MANY_NAMES("not-checked — a domain of the seller has more parent names"
             + " than the %1$s a check asks for",
-            "nicht geprüft — die Domains des Verkäufers haben mehr übergeordnete Namen als"
-                    + " die %1$s, nach denen eine Prüfung fragt"),
+            "nicht geprüft — eine Domain des Verkäufers hat mehr übergeordnete Namen als die"
+                    + " %1$s, nach denen eine Prüfung fragt"),
 
     /** The time of the run was up. */
     SIGNATURE_OUT_OF_TIME("not-checked — the time given to this run was up before the DNS"
@@ -689,6 +705,8 @@ enum ReportWord {
             case SIGNATURE_NOTHING_PUBLISHED -> SIGNATURE_NOTHING_PUBLISHED;
             case SIGNATURE_BEFORE_ALL -> SIGNATURE_BEFORE_ALL;
             case SIGNATURE_NO_SELLER_DOMAIN -> SIGNATURE_NO_SELLER_DOMAIN;
+            case SIGNATURE_ADDRESS_UNREADABLE -> SIGNATURE_ADDRESS_UNREADABLE;
+            case SIGNATURE_NAMES_ANOTHER -> SIGNATURE_NAMES_ANOTHER;
             case SIGNATURE_NO_ANSWER -> SIGNATURE_NO_ANSWER;
             case SIGNATURE_UNKNOWN_VERSION -> SIGNATURE_UNKNOWN_VERSION;
             case SIGNATURE_UNKNOWN_ALGORITHM -> SIGNATURE_UNKNOWN_ALGORITHM;

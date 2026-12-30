@@ -44,10 +44,11 @@ final class SigningOptions {
     /**
      * Returns the signer these options name.
      *
+     * @param out where the command writes, which must not be the file of the key
      * @return the signer, empty where none of the options was given
      * @throws CliException if only some were given, or one of them cannot be used
      */
-    Optional<InvoiceSigner> signer() {
+    Optional<InvoiceSigner> signer(String out) {
         if (key == null && domain == null && selector == null) {
             return Optional.empty();
         }
@@ -56,7 +57,7 @@ final class SigningOptions {
                     + " together; a signature needs the key, the domain that signs and the name"
                     + " the domain publishes the key under");
         }
-        return Optional.of(signer(key, domain, selector));
+        return Optional.of(signer(key, domain, selector, out));
     }
 
     /**
@@ -65,13 +66,29 @@ final class SigningOptions {
      * @param key      the file of the private key
      * @param domain   the domain
      * @param selector the selector
+     * @param out      where the command writes, {@code null} for the standard output
      * @return the signer
      */
-    static InvoiceSigner signer(String key, String domain, String selector) {
+    static InvoiceSigner signer(String key, String domain, String selector, String out) {
+        InvoiceSigner signer;
         try {
-            return InvoiceSigner.of(key(key).getPrivate(), domain, selector);
+            signer = InvoiceSigner.of(key(key).getPrivate(), domain, selector);
         } catch (IllegalArgumentException e) {
             throw CliException.input(e.getMessage(), e);
+        }
+        if (out != null && isKeyFile(key, out)) {
+            throw CliException.input("--out names the file of the private key, which the invoice"
+                    + " would replace");
+        }
+        return signer;
+    }
+
+    private static boolean isKeyFile(String key, String out) {
+        try {
+            return Files.isSameFile(Path.of(key), Path.of(out));
+        } catch (InvalidPathException | IOException e) {
+            // A file that is not there yet is not the key.
+            return false;
         }
     }
 
@@ -92,12 +109,17 @@ final class SigningOptions {
     }
 
     /**
-     * Reads a private key from a file. No message quotes what is in it.
+     * Reads a private key from a file. No message quotes what is in it, and none quotes a key
+     * that was given in place of the name: messages end up in logs.
      *
      * @param file the name of the file
      * @return the key
      */
     static KeyPair key(String file) {
+        if (file.contains("-----BEGIN") || file.indexOf('\n') >= 0 || file.indexOf('\r') >= 0) {
+            throw CliException.input("the private key is given as the name of a file, not as its"
+                    + " text");
+        }
         byte[] bytes;
         try (InputStream in = Files.newInputStream(Path.of(file))) {
             bytes = in.readNBytes(MAX_KEY_BYTES + 1);

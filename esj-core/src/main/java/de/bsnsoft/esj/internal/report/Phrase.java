@@ -347,6 +347,12 @@ public enum Phrase {
     SIGNATURE_SIGNED_BY_ANOTHER,
 
     /**
+     * Carries a signature that names a domain other than the seller's and could not be checked.
+     * Four arguments: those of the last one, with the domain the signature names.
+     */
+    SIGNATURE_NAMES_ANOTHER,
+
+    /**
      * Not signed, and nothing says that it should be. One argument: the domains that were
      * asked.
      */
@@ -360,6 +366,12 @@ public enum Phrase {
 
     /** Not signed, and no domain to ask. No argument. */
     SIGNATURE_NO_SELLER_DOMAIN,
+
+    /**
+     * What stands where the seller's e-mail address belongs cannot be read as one. One
+     * argument: the terms.
+     */
+    SIGNATURE_ADDRESS_UNREADABLE,
 
     /**
      * The DNS gave no answer. Two arguments: the name that was asked for, and what the
@@ -382,7 +394,7 @@ public enum Phrase {
      */
     SIGNATURE_POLICY_UNUSABLE,
 
-    /** More names than a check asks for. One argument: how many it asks for. */
+    /** More names than a check asks for one domain. One argument: how many it asks for. */
     SIGNATURE_TOO_MANY_NAMES,
 
     /** The time of the run was up. No argument. */

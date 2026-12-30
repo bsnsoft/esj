@@ -1431,8 +1431,9 @@ VALID
 
 It refuses with exit code 2 a file that is signed already, is not UTF-8, is not well-formed or is an
 ESJ document, and with 4 a PDF: the invoice in a PDF is signed before it goes in, with `--sign-key`,
-`--sign-domain` and `--sign-selector` of `esj render --embed cii` and `esj embed`. No output and no
-message holds anything of the private key.
+`--sign-domain` and `--sign-selector` of `esj render --embed cii` and `esj embed`. The key is the name
+of a file and never its text, and `--out` may not name that file. No output and no message holds
+anything of the private key.
 
 ## packs
 

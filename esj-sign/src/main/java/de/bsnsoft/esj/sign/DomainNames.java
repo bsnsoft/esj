@@ -18,6 +18,9 @@ final class DomainNames {
 
     private static final String ACE_PREFIX = "xn--";
 
+    /** What may stand in front of the at sign beside letters and digits (RFC 5322, 3.2.3). */
+    private static final String LOCAL_PART = "!#$%&'*+-/=?^_`{|}~.";
+
     private DomainNames() {
         throw new AssertionError("no instances");
     }
@@ -71,16 +74,19 @@ final class DomainNames {
     }
 
     /**
-     * Returns the domain of an e-mail address, or nothing where the text has none.
+     * Returns the domain of an e-mail address, or nothing where the text is not one bare
+     * address.
      *
-     * <p>What stands behind the last at sign counts, which is where a mail server looks as
-     * well. A domain written in letters outside ASCII is brought into the form the DNS has
-     * for it.
+     * <p>Nothing is guessed. A text with a name around the address, with two addresses or with
+     * a character nobody sees shows a reader one domain and gives a program another one or
+     * none, so whoever asks has to say that the address could not be read. White space around
+     * it does not count. A domain written in letters outside ASCII is brought into the form
+     * the DNS has for it.
      */
     static Optional<String> ofAddress(String address) {
-        String text = address.strip();
-        int at = text.lastIndexOf('@');
-        if (at < 1) {
+        String text = trimmed(address);
+        int at = text.indexOf('@');
+        if (at < 1 || !text.substring(0, at).codePoints().allMatch(DomainNames::inLocalPart)) {
             return Optional.empty();
         }
         String domain = text.substring(at + 1);
@@ -93,20 +99,54 @@ final class DomainNames {
         return ascii(domain.toLowerCase(Locale.ROOT)).filter(DomainNames::isDomain);
     }
 
+    /** Returns a text without the white space around it, the space that does not break included. */
+    static String trimmed(String text) {
+        int start = 0;
+        int end = text.length();
+        while (start < end && isSpace(text.charAt(start))) {
+            start++;
+        }
+        while (end > start && isSpace(text.charAt(end - 1))) {
+            end--;
+        }
+        return text.substring(start, end);
+    }
+
+    private static boolean isSpace(char c) {
+        return Character.isWhitespace(c) || Character.isSpaceChar(c);
+    }
+
+    private static boolean inLocalPart(int point) {
+        return isWritten(point) || LOCAL_PART.indexOf(point) >= 0;
+    }
+
+    /** Tells whether a character is a letter, a digit or a mark on one. */
+    private static boolean isWritten(int point) {
+        int type = Character.getType(point);
+        return Character.isLetterOrDigit(point) || type == Character.NON_SPACING_MARK
+                || type == Character.COMBINING_SPACING_MARK;
+    }
+
     /**
      * Returns a domain with every label that is not ASCII in its {@code xn--} form.
      *
      * <p>{@code java.net.IDN} follows the first edition of the standard and turns the sharp s
      * into two letters, which since 2010 is another domain: the invoice of
      * {@code straße.example} would be held against what {@code strasse.example} publishes. So
-     * the labels are encoded here as they are written, in lower case and composed form.
+     * the labels are encoded here as they are written, in lower case and composed form. A
+     * letter in another shape, such as a full-width one, is refused: a mail program sends to
+     * the plain letter it stands for, and the DNS would be asked for another name.
      */
     private static Optional<String> ascii(String domain) {
         if (domain.chars().allMatch(c -> c < 0x80)) {
             return Optional.of(domain);
         }
+        String composed = Normalizer.normalize(domain, Normalizer.Form.NFC);
+        if (!Normalizer.isNormalized(composed, Normalizer.Form.NFKC)) {
+            return Optional.empty();
+        }
         StringBuilder name = new StringBuilder();
-        for (String label : Normalizer.normalize(domain, Normalizer.Form.NFC).split("\\.", -1)) {
+        for (String label : composed.split("\\.", -1)) {
             if (name.length() > 0) {
                 name.append('.');
             }
@@ -116,8 +156,7 @@ final class DomainNames {
             }
             int[] points = label.codePoints().toArray();
             for (int point : points) {
-                if (point != '-' && !Character.isLetterOrDigit(point)
-                        && Character.getType(point) != Character.NON_SPACING_MARK) {
+                if (point != '-' && !isWritten(point)) {
                     return Optional.empty();
                 }
             }

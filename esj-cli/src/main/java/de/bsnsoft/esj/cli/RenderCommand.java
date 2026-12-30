@@ -263,7 +263,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " and this run embeds nothing; the rendering is the same with and"
                     + " without it");
         }
-        Optional<InvoiceSigner> signer = signing.signer();
+        Optional<InvoiceSigner> signer = signing.signer(out);
         if (signer.isPresent() && !embedding) {
             throw CliException.input("--sign-key signs the invoice that is written into the PDF,"
                     + " and this run embeds nothing; add --embed cii, or leave the --sign"

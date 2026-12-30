@@ -9,7 +9,9 @@ import java.security.PublicKey;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,8 +24,8 @@ import java.util.Optional;
  *
  * <p>What the check needs beside the file is what the domains publish, which it asks a
  * {@link DomainRecords} for, and the domains of the seller's e-mail addresses. It asks for the
- * key of a signed file, and for at most {@value #MAX_POLICY_NAMES} names where the seller's
- * domain did not sign it.
+ * key of a signed file, and for at most {@value #MAX_POLICY_NAMES} names for each domain of the
+ * seller that did not sign it.
  *
  * <p>A signature proves that whoever controls the DNS of a domain signed the file. It does not
  * prove that this domain is the supplier: a forger has a domain as well. A program shows
@@ -35,7 +37,7 @@ import java.util.Optional;
 @Preview
 public final class SignatureCheck {
 
-    /** How many names are asked for what the seller's domains say about every invoice. */
+    /** How many names are asked for what one domain of the seller says about every invoice. */
     static final int MAX_POLICY_NAMES = 5;
 
     private static final SemanticPath INVOICE_DATE = SemanticPath.of("/BT-2");
@@ -75,28 +77,22 @@ public final class SignatureCheck {
      * Checks a file.
      *
      * @param xml           the bytes of the XML as they arrived, or as they stand in the PDF
-     * @param sellerDomains the domains of the seller's e-mail addresses, as
-     *                      {@link SellerDomains} returns them; empty where the invoice cannot
-     *                      be read
+     * @param seller        the domains of the seller's e-mail addresses;
+     *                      {@link SellerDomains#none()} where the invoice cannot be read
      * @param invoiceDate   the invoice date, which is only named in a sentence
      * @param received      the day the invoice arrived
      * @return what the check found
-     * @throws IllegalArgumentException if a seller domain is not written as a domain is
      */
-    public SignatureResult check(byte[] xml, List<String> sellerDomains,
+    public SignatureResult check(byte[] xml, SellerDomains seller,
                                  Optional<LocalDate> invoiceDate, LocalDate received) {
         Objects.requireNonNull(xml, "xml");
+        Objects.requireNonNull(seller, "seller");
         Objects.requireNonNull(invoiceDate, "invoiceDate");
         Objects.requireNonNull(received, "received");
-        for (String domain : sellerDomains) {
-            if (!DomainNames.isDomain(domain)) {
-                throw new IllegalArgumentException("a seller domain is written like example.de");
-            }
-        }
-        Claim claim = new Claim(sellerDomains);
+        Claim claim = new Claim(seller.domains());
         Prolog prolog = Prolog.of(xml);
         if (prolog.signatures().isEmpty()) {
-            Answer policy = policy(sellerDomains, received);
+            Answer policy = policy(seller, received);
             return switch (policy.reason()) {
                 case ALL_SIGNED -> invoiceDate
                         .filter(date -> date.isBefore(LocalDate.parse(policy.arguments().get(1))))
@@ -128,32 +124,40 @@ public final class SignatureCheck {
         }
         Answer key = key(signature, SignatureComment.signedBytes(signature.signed(), xml,
                 comment.start(), comment.end()));
-        if (key.reason() != SignatureReason.FITS) {
-            return claim.result(key);
-        }
-        return claim.result(byAnother(signature.domain(), sellerDomains, received).orElse(key));
+        return claim.result(switch (key.reason()) {
+            case FITS -> besideAnother(key, SignatureReason.SIGNED_BY_ANOTHER, signature.domain(),
+                    seller, received);
+            case NO_ANSWER -> besideAnother(key, SignatureReason.NAMES_ANOTHER,
+                    signature.domain(), seller, received);
+            default -> key;
+        });
     }
 
     /**
-     * Returns why a sound signature is not the one the invoice should have, where that is so.
+     * Returns the answer about a signature after the domains of the seller it does not speak
+     * for were asked.
      *
      * <p>A forger who changes an invoice can sign it anew with a domain of his own, and that
-     * signature is sound. Where the seller's domain says that it signs every invoice, such a
-     * file lacks a signature just as an unsigned one does. The question is asked only where the
-     * signing domain is neither the domain of a seller's address nor a parent of one, so an
-     * ordinary signed invoice costs one lookup.
+     * signature is sound. Where a domain of the seller says that it signs every invoice, such a
+     * file lacks a signature just as an unsigned one does. Every address counts for itself: one
+     * of the forger's own beside the supplier's would otherwise keep the supplier's domain from
+     * being asked. An invoice whose addresses all belong to the domain that signed it costs one
+     * lookup.
+     *
+     * @param key     the answer about the signature alone
+     * @param missing the reason where a domain that did not sign says that it always does
      */
-    private Optional<Answer> byAnother(String signer, List<String> sellerDomains,
-                                       LocalDate received) {
-        if (sellerDomains.stream().anyMatch(seller -> DomainNames.isWithin(seller, signer))) {
-            return Optional.empty();
+    private Answer besideAnother(Answer key, SignatureReason missing, String signer,
+                                 SellerDomains seller, LocalDate received) {
+        SellerDomains others = seller.notCoveredBy(signer);
+        if (others.isEmpty()) {
+            return key;
         }
-        Answer policy = policy(sellerDomains, received);
+        Answer policy = policy(others, received);
         return switch (policy.reason().status()) {
-            case MISSING -> Optional.of(new Answer(SignatureReason.SIGNED_BY_ANOTHER,
-                    policy.with(signer)));
-            case UNSIGNED -> Optional.empty();
-            default -> Optional.of(policy);
+            case MISSING -> new Answer(missing, policy.with(signer));
+            case UNSIGNED -> key;
+            default -> key.reason() == SignatureReason.FITS ? policy : key;
         };
     }
 
@@ -214,61 +218,89 @@ public final class SignatureCheck {
      * Asks the seller's domains whether they sign every invoice.
      *
      * <p>For each domain the nearest record counts, from the domain itself up to two labels.
-     * Whoever writes the invoice chooses the domain and so how many parent names it has. A walk
-     * that had to stop has not found out that nothing is published, and says so instead.
+     * Whoever writes the invoice chooses the domains, so one of them can stand there only to
+     * use up names or time. Each has a number of names of its own, the domains take turns, and
+     * one that says it signs every invoice counts whatever became of the others. Where none
+     * does, a question that stayed open is the answer: a walk that had to stop has not found
+     * out that nothing is published.
      */
-    private Answer policy(List<String> domains, LocalDate received) {
-        if (domains.isEmpty()) {
+    private Answer policy(SellerDomains seller, LocalDate received) {
+        if (seller.isEmpty()) {
             return Answer.of(SignatureReason.NO_SELLER_DOMAIN);
         }
-        Map<String, List<String>> asked = new HashMap<>();
+        Optional<Answer> open = seller.unreadable().isEmpty() ? Optional.empty()
+                : Optional.of(Answer.of(SignatureReason.ADDRESS_UNREADABLE,
+                        String.join(", ", seller.unreadable())));
         Optional<Answer> later = Optional.empty();
-        for (String domain : domains) {
-            Optional<String> next = Optional.of(domain);
-            while (next.isPresent()) {
-                String at = next.get();
-                String name = DomainNames.policyName(at);
-                List<String> published = asked.get(name);
-                if (published == null) {
-                    if (asked.size() == MAX_POLICY_NAMES) {
-                        return Answer.of(SignatureReason.TOO_MANY_NAMES,
-                                Integer.toString(MAX_POLICY_NAMES));
-                    }
-                    DomainRecords.Answer answer = records.texts(name);
-                    if (answer.outcome() == DomainRecords.Outcome.FAILED) {
-                        return Answer.of(SignatureReason.NO_ANSWER, name, answer.reason());
-                    }
-                    published = PublishedRecord.among(answer.texts());
-                    asked.put(name, published);
+        Map<String, DomainRecords.Answer> asked = new HashMap<>();
+        Deque<Walk> walks = new ArrayDeque<>();
+        seller.domains().forEach(domain -> walks.add(new Walk(domain, 1)));
+        while (!walks.isEmpty()) {
+            Walk walk = walks.remove();
+            if (walk.names() > MAX_POLICY_NAMES) {
+                open = open.or(() -> Optional.of(Answer.of(SignatureReason.TOO_MANY_NAMES,
+                        Integer.toString(MAX_POLICY_NAMES))));
+                continue;
+            }
+            Optional<Answer> said = said(walk.at(),
+                    asked.computeIfAbsent(DomainNames.policyName(walk.at()), records::texts),
+                    received);
+            if (said.isEmpty()) {
+                DomainNames.parent(walk.at())
+                        .ifPresent(parent -> walks.add(new Walk(parent, walk.names() + 1)));
+                continue;
+            }
+            Answer answer = said.get();
+            switch (answer.reason()) {
+                case ALL_SIGNED -> {
+                    return answer;
                 }
-                if (published.isEmpty()) {
-                    next = DomainNames.parent(at);
-                    continue;
+                case NOTHING_PUBLISHED -> {
+                    // A record that promises nothing ends the walk and says nothing.
                 }
-                if (published.size() > 1) {
-                    return Answer.of(SignatureReason.SEVERAL_POLICIES, name);
-                }
-                Optional<LocalDate> all;
-                try {
-                    all = PublishedRecord.read(published.get(0)).day("all");
-                } catch (PublishedRecord.Unusable e) {
-                    return Answer.of(SignatureReason.POLICY_UNUSABLE, name, e.member());
-                }
-                if (all.isPresent()) {
-                    boolean due = !received.isBefore(all.get());
-                    Answer says = Answer.of(due ? SignatureReason.ALL_SIGNED
-                            : SignatureReason.BEFORE_ALL, at, all.get().toString(),
-                            received.toString());
-                    if (due) {
-                        return says;
-                    }
-                    later = later.isPresent() ? later : Optional.of(says);
-                }
-                next = Optional.empty();
+                case BEFORE_ALL -> later = later.or(() -> said);
+                default -> open = open.or(() -> said);
             }
         }
-        return later.orElseGet(() ->
-                Answer.of(SignatureReason.NOTHING_PUBLISHED, String.join(", ", domains)));
+        if (open.isPresent()) {
+            return open.get();
+        }
+        return later.orElseGet(() -> Answer.of(SignatureReason.NOTHING_PUBLISHED,
+                String.join(", ", seller.domains())));
+    }
+
+    /** Returns what one name says about every invoice, or nothing where it has no record. */
+    private static Optional<Answer> said(String domain, DomainRecords.Answer answer,
+                                         LocalDate received) {
+        String name = DomainNames.policyName(domain);
+        if (answer.outcome() == DomainRecords.Outcome.FAILED) {
+            return Optional.of(Answer.of(SignatureReason.NO_ANSWER, name, answer.reason()));
+        }
+        List<String> published = PublishedRecord.among(answer.texts());
+        if (published.isEmpty()) {
+            return Optional.empty();
+        }
+        if (published.size() > 1) {
+            return Optional.of(Answer.of(SignatureReason.SEVERAL_POLICIES, name));
+        }
+        try {
+            return Optional.of(PublishedRecord.read(published.get(0)).day("all")
+                    .map(all -> Answer.of(received.isBefore(all) ? SignatureReason.BEFORE_ALL
+                            : SignatureReason.ALL_SIGNED, domain, all.toString(),
+                            received.toString()))
+                    .orElseGet(() -> Answer.of(SignatureReason.NOTHING_PUBLISHED, domain)));
+        } catch (PublishedRecord.Unusable e) {
+            return Optional.of(Answer.of(SignatureReason.POLICY_UNUSABLE, name, e.member()));
+        }
+    }
+
+    /**
+     * Where the walk from a domain of the seller to its parents stands.
+     *
+     * @param at    the domain to ask next
+     * @param names how many names the walk has asked for with this one
+     */
+    private record Walk(String at, int names) {
     }
 
     private static Optional<LocalDate> date(SemanticDocument invoice) {

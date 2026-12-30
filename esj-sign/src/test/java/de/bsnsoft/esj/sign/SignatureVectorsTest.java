@@ -43,7 +43,8 @@ class SignatureVectorsTest {
             return "failed".equals(published) ? DomainRecords.Answer.failed("a test")
                     : DomainRecords.Answer.found((List<String>) published);
         }).check(Vectors.file((String) vector.get("file")),
-                (List<String>) vector.get("sellerDomains"),
+                new SellerDomains((List<String>) vector.get("sellerDomains"),
+                        (List<String>) vector.getOrDefault("unreadableAddresses", List.of())),
                 Optional.of(LocalDate.parse((String) vector.get("invoiceDate"))),
                 LocalDate.parse((String) vector.get("received")));
 
@@ -64,6 +65,14 @@ class SignatureVectorsTest {
         // A prolog no signer writes is a file no reader opens, and time is a caller's.
         assertEquals(EnumSet.of(SignatureReason.PROLOG, SignatureReason.OUT_OF_TIME),
                 EnumSet.complementOf(EnumSet.copyOf(covered)));
+    }
+
+    @TestFactory
+    Stream<DynamicTest> everyAddressHasItsDomain() {
+        return ((List<Map<String, Object>>) Vectors.index().get("addresses")).stream()
+                .map(entry -> DynamicTest.dynamicTest((String) entry.get("address"),
+                        () -> assertEquals(Optional.ofNullable(entry.get("domain")),
+                                DomainNames.ofAddress((String) entry.get("address")))));
     }
 
     @Test

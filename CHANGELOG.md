@@ -14,7 +14,8 @@ named here under *Format*.
   which domain signed the file, whether a byte of it was changed, and whether a missing signature is
   suspicious because the seller's domain signs every invoice. `esj view --check-signature` shows it
   beside the verdict, with what to do about it. The verdict stays as it is. The new exit
-  code 10 says that a valid invoice raised a doubt about its signature. The answer is also in
+  code 10 says that a valid invoice raised a doubt about its signature. Both domains the invoice
+  names for its seller count, and an address that cannot be read is told. The answer is also in
   `--output json` (`signature`) and in the report. Without the option nothing changes and no network is
   used ([`docs/signature.md`](docs/signature.md)).
 - `esj keys new` makes a key and prints the DNS records, `esj keys show` prints them again, and

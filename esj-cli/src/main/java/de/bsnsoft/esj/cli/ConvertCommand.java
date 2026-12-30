@@ -169,7 +169,7 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
                     + " XML, and the ESJ form has none; leave the option out with --to esj");
         }
 
-        Optional<InvoiceSigner> signer = signing.signer();
+        Optional<InvoiceSigner> signer = signing.signer(out);
         if (target == Target.ESJ && signer.isPresent()) {
             throw CliException.input("--sign-key signs the written XML, and an ESJ document"
                     + " carries no signature; leave it out with --to esj");

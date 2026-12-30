@@ -69,7 +69,7 @@ final class SignCommand implements Callable<Integer>, ReadsADocument {
 
     @Override
     public Integer call() {
-        InvoiceSigner signer = SigningOptions.signer(key, domain, selector);
+        InvoiceSigner signer = SigningOptions.signer(key, domain, selector, out);
         if (time != null) {
             signer = signer.withClock(Clock.fixed(moment(time), ZoneOffset.UTC));
         }

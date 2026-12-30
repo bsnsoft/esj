@@ -148,8 +148,8 @@ class ViewPageTest {
     }
 
     /**
-     * Every case of a signature opens with what it is, and a case that raises a doubt says
-     * whom to ask, in both languages and with every domain in its place.
+     * Every case of a signature opens with what it is, and a case that raises a doubt or stays
+     * open says whom to ask, in both languages and with every domain in its place.
      */
     @Test
     void aSignatureSaysWhoSignedAndWhatToDo() {
@@ -159,7 +159,7 @@ class ViewPageTest {
                         Optional.of("signer.example"), Optional.of("seller.example"), false),
                         language);
                 assertFalse(said.toString().contains("%"), said.toString());
-                assertEquals(kind.doubt(), said.contains(
+                assertEquals(kind.asks(), said.contains(
                         ViewWord.SIGNATURE_DOUBT_ASK.in(language)), said.toString());
             }
         }
@@ -174,6 +174,17 @@ class ViewPageTest {
                 ViewPage.sentences(new ViewPage.Signature(ViewPage.Signature.Kind.BY_ANOTHER,
                         Optional.of("signer.example"), Optional.of("seller.example"), true),
                         RenderLanguage.GERMAN).get(0));
+        // A forger names an address of his own, so the domain that was asked is told.
+        assertEquals(List.of("Nicht signiert",
+                        "Die E-Mail-Adresse des Verkäufers in der Rechnung gehört zu"
+                                + " seller.example.",
+                        "Vergleichen Sie die Domain mit der, die Sie von diesem Absender kennen."),
+                ViewPage.sentences(new ViewPage.Signature(ViewPage.Signature.Kind.UNSIGNED,
+                        Optional.empty(), Optional.of("seller.example"), true),
+                        RenderLanguage.GERMAN));
+        assertEquals(List.of("Not signed", "The invoice names no e-mail address of the seller."),
+                ViewPage.sentences(new ViewPage.Signature(ViewPage.Signature.Kind.UNSIGNED,
+                        Optional.empty(), Optional.empty(), false), RenderLanguage.ENGLISH));
         assertThrows(IllegalArgumentException.class, () -> new ViewPage.Signature(
                 ViewPage.Signature.Kind.SIGNED, Optional.empty(), Optional.empty(), false));
     }

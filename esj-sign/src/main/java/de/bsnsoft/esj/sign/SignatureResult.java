@@ -71,14 +71,13 @@ public record SignatureResult(SignatureReason reason,
     }
 
     /**
-     * Tells whether the signature is of another domain than the seller's e-mail addresses:
-     * there is one, and its domain is neither the domain of one of those addresses nor a
-     * parent of it. Where the invoice names no such address, every domain is another one.
+     * Returns the domains of the seller's e-mail addresses the signature does not speak for:
+     * those that are neither the signing domain nor below it. Without a signature, all of them.
      *
-     * @return {@code true} if a reader should be shown both
+     * @return the domains a reader should be shown beside the one that signed
      */
-    public boolean signedByAnotherDomain() {
-        return domain.isPresent() && sellerDomains.stream()
-                .noneMatch(seller -> DomainNames.isWithin(seller, domain.get()));
+    public List<String> otherSellerDomains() {
+        return sellerDomains.stream().filter(seller -> domain
+                .filter(signer -> DomainNames.isWithin(seller, signer)).isEmpty()).toList();
     }
 }
