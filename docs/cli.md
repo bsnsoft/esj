@@ -449,6 +449,7 @@ $ esj validate examples/invalid/unknown-term.esj.json --output json
   "detected": "esj",
   "semanticModel": "EN16931-1:2017+A1:2019/AC:2020",
   "container": null,
+  "checks": null,
   "invoice": {
     "checked": true,
     "ok": false,
@@ -735,6 +736,9 @@ Container
   Factur-X XMP metadata      OK
   Embedded file params       OK
 
+esj checks
+  not compared: the pages carry no text
+
 Detected syntax:  CII
 Semantic model:   EN16931-1:2017+A1:2019/AC:2020
 Profile:          urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0 (pack xrechnung/3.0.2/2026-10-12)
@@ -759,16 +763,19 @@ $ echo $?
 0
 ```
 
-The checks are structural. They cover the embedded files name tree, the associated files array, the
-embedded file dictionary, and the XMP packet with the Factur-X extension schema, including whether
-it agrees with the attachment and with BT-24. **PDF/A conformance is none of them**; only
-[`--verapdf`](#validating-the-pdfa-claim) validates it, with a validator you name.
+The page of this example is empty, so the esj checks have nothing to compare
+([below](#does-the-page-show-the-invoice)).
+
+The checks of the container are structural. They cover the embedded files name tree, the associated
+files array, the embedded file dictionary, and the XMP packet with the Factur-X extension schema,
+including whether it agrees with the attachment and with BT-24. **PDF/A conformance is none of
+them**; only [`--verapdf`](#validating-the-pdfa-claim) validates it, with a validator you name.
 
 The two verdicts stay apart, and either one failing is exit code 1. `--output json` carries them as
 `container.ok` and `invoice.checked` with `invoice.ok`. A layer that did not run has not failed:
 `invoice.reason` says what kept it from running or made it fail ([above](#the-json-report)).
 
-**Nothing is read off the page.** A PDF whose invoice exists only as printed text carries no
+**No invoice is read off the page.** A PDF whose invoice exists only as printed text carries no
 structured invoice; the run says so, with exit code 2.
 
 | What the file is | What happens | Code |
@@ -818,6 +825,41 @@ such a file, reports the container and says
 ordinary path; the rules of each are in [`validation.md`](validation.md#zugferd-and-factur-x).
 ZUGFeRD 1.0 is refused, not read: its root element is `CrossIndustryDocument` and it is no binding
 of EN 16931. Exit code 4 keeps that apart from the codes that say something about the document.
+
+### Does the page show the invoice
+
+The block `esj checks` looks for the IBAN, the number, the date, the totals and the VAT of the
+embedded invoice in the text of the pages:
+
+```console
+$ esj validate dist/pages/differs.pdf
+...
+esj checks
+  IBAN                       DE79 0000 0000 1234 5678 90: not on the page
+    PAGE-IBAN-OTHER [warning] the IBAN of the invoice, DE79 0000 0000 1234 5678 90, is not in the text of the pages; the pages name another account, DE89 3704 0044 0532 0130 00
+  invoice number             123456XX: page 1
+  invoice date               2016-04-04: page 1
+...
+VALID
+
+Container:        OK
+Invoice:          VALID
+Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total, VAT amount)
+$ echo $?
+0
+```
+
+A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
+stands there only on a mismatch.
+
+| Option | |
+|---|---|
+| `--no-page-check` | leave the checks out, and the pages unread; for `validate`, `view` and `embed` |
+| `--marked <file.pdf>` | also write a copy of the pages with a green box around every value found; it carries no invoice and no attachment. A copy that was not written leaves exit code 6 unless the verdict is INVALID |
+
+`--output json` has them as `checks`, with the place of every value, and `null` for an input that is
+no PDF. [`page-checks.md`](page-checks.md) is the reference: every spelling a value is found in,
+what stays unnoticed, the JSON, the bounds.
 
 ### Validating the PDF/A claim
 
@@ -1139,6 +1181,8 @@ embeds.
 | `--name <name>` | the container specification the file declares itself under, named by its attachment: `factur-x.xml` (Factur-X 1.0, ZUGFeRD 2.1 and later) or `zugferd-invoice.xml` (ZUGFeRD 2.0). It decides the XMP namespace and `Version` with the name. Default: `factur-x.xml` |
 | `--no-origin-comment` | leave out the XML comment that names ESJ at the top of the attached invoice ([`bindings.md`](bindings.md)) |
 | `--verapdf <path>` | validate the input PDF with a veraPDF of your own instead of believing its own declaration; a file it rejects is refused |
+| `--no-page-check` | do not compare the invoice with the pages |
+| `--output <text\|json>` | `json` prints an object on the standard output: `pdf`, `input`, `detected`, `out`, `bytes`, `values`, what the attachment has no place for (`complete`, `dropped`, `notPlaced`, as under [`convert`](#convert)) and `checks`. It needs a file for `--out` |
 | `--from`, `--extension` | as for every other command |
 
 ```console
@@ -1153,6 +1197,20 @@ $ echo $?
 0
 ```
 
+**The command warns you before the invoice goes out.** It looks for the values of the invoice in the
+text of the pages. Each one that is not there is a warning on the error stream, with `--output json`
+as well. The file is written and the exit code stays 0 ([`page-checks.md`](page-checks.md)):
+
+```console
+$ esj render examples/standard-invoice.esj.json --out pages.pdf
+...
+$ esj embed pages.pdf examples/multiple-lines.esj.json --out invoice.pdf
+warning: pages.pdf: PAGE-VALUE-MISSING: the invoice number RE-2026-0107 is not in the text of the pages
+...
+$ echo $?
+0
+```
+
 **Nothing is converted and nothing is overwritten.** The command refuses a PDF/A-1 or PDF/A-2 input
 instead of lifting it to part 3. It refuses a file that already carries something that could be the
 invoice instead of giving it a second one. Every refusal leaves with exit code 2.
@@ -1162,10 +1220,11 @@ facts about the format were taken from.
 ## view
 
 `esj view` shows an invoice in the browser. The page carries the invoice facts and the verdict at
-the top. Below them, it has a tab each for the PDF as it came, the letter `render` draws from its
-data, the KoSIT rendering and, with `--report`, the report of `validate`. With `--text` it shows the
-invoice in the terminal. [`view.md`](view.md) is the reference: the page, the outcomes, the files,
-the directory and the entries that offer it under *Open with*.
+the top. Below them, it has a tab each for the PDF with the values of the invoice marked, the
+letter `render` draws from its data, the KoSIT rendering and, with `--report`, the report of
+`validate`. With `--text` it shows the invoice in the terminal. [`view.md`](view.md) is the
+reference: the page, the outcomes, the files, the directory and the entries that offer it under
+*Open with*.
 
 | Option | |
 |---|---|
@@ -1176,8 +1235,9 @@ the directory and the entries that offer it under *Open with*.
 | `--template <file>` | the letter on a branded template, as under `render` |
 | `--no-payment-code` | the letter without the EPC QR code, as under `render` |
 | `--details none\|all` | the letter, and the text of `--text`, without or with every value it has no place for, as under `render` |
+| `--no-page-check` | show the PDF as it came, unmarked and not compared |
 | `--out <dir>` | write into this directory and open nothing. Default: a new directory below `esj-view` in the downloads on Linux, in the temporary directory elsewhere |
-| `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the state, the files, the message and the validation |
+| `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the state, the files, the message, the esj checks and the validation |
 | `--pack`, `--packs` | with `--report`, as for `validate` |
 | `--from`, `--extension`, `--attachment`, `--attachment-index` | as for every other command |
 
@@ -1537,7 +1597,7 @@ Write your scripts against the exit codes; their meanings do not change:
 | 3 | not this tool's: the out-of-memory abort under `-XX:+ExitOnOutOfMemoryError`; its notice goes to the standard output, or to the error stream from the native executable, so it is a crash and no verdict |
 | 4 | a feature this version does not implement, such as a ZUGFeRD 1.0 attachment |
 | 5 | an internal error |
-| 6 | the output could not be written in full: a full disk, or a `--report` the run could not deliver |
+| 6 | the output could not be written in full: a full disk, or a `--report` or `--marked` the run could not deliver |
 | 7 | a resource or time limit of this run was reached; no verdict on the document |
 | 8 | the conversion cannot be completed as constrained: `esj convert --fail-on-loss` found part of the document the target syntax has no place for, and nothing was written |
 | 9 | nothing fatal was found and a component of the complete check did not run or did not complete: no verdict, and the report names which and why |

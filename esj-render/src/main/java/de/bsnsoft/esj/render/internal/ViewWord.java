@@ -28,6 +28,21 @@ enum ViewWord {
     /** The tab of the KoSIT visualization. */
     TAB_KOSIT("KoSIT", "KoSIT"),
 
+    /** The one link of the PDF tab: the file as it came, where the tab shows the marked copy. */
+    WITHOUT_MARKS("Without marks", "Ohne Markierungen"),
+
+    /** The title of the marked copy, which a browser shows over it. */
+    MARKED_TITLE("Marked copy, not the invoice", "Markierte Kopie, nicht die Rechnung"),
+
+    /** An account on the pages that is not the one of the invoice data. */
+    OTHER_ACCOUNT("The PDF names another account.", "Im PDF steht ein anderes Konto."),
+
+    /** Values that are not on the pages. One argument: their names. */
+    NOT_ON_PAGE("Not on the PDF page: %1$s.", "Nicht auf der PDF-Seite: %1$s."),
+
+    /** What stands after the first names of a list that is longer. One argument: how many. */
+    AND_MORE(" and %1$s more", " und %1$s weitere"),
+
     /** The one quiet line over the letter. */
     CAPTION_INVOICE("Rendered from the invoice data", "Aus den Rechnungsdaten erzeugt"),
 

@@ -31,9 +31,11 @@ import java.util.Optional;
  * which, or it carries one in a format this project does not read. See
  * {@link PdfException} for the whole list and what each one means.
  *
- * <p><strong>Nothing is read off the page.</strong> A PDF whose invoice exists only as
- * printed text carries no structured invoice, and that is what is reported. There is no
- * optical character recognition here and no heuristic extraction of any kind.
+ * <p><strong>No value of the invoice comes from the page.</strong> A PDF whose invoice
+ * exists only as printed text carries no structured invoice, and that is what is reported.
+ * There is no optical character recognition here and no heuristic extraction of any kind.
+ * Whether the page shows the values of the invoice is a question of its own, which
+ * {@link PageChecks} answers.
  */
 public final class PdfInvoiceImporter {
 

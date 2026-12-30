@@ -250,8 +250,8 @@
       </testResource>
       <testResource>
         <!--
-          The README, docs/getting-started.md, docs/cli.md and docs/b2c.md show what this
-          tool prints, docs/deployment.md shows the Java a caller spawns it with, and
+          The README, docs/getting-started.md, docs/cli.md, docs/b2c.md and
+          docs/page-checks.md show what this tool prints, docs/deployment.md shows the Java a caller spawns it with, and
           docs/validation.md quotes figures of the ledger. Tests compare the pages with the
           tool and with the data, so that they describe what the command does and not what
           it did once. docs/conformance.md and the README repeat figures the ledgers of
@@ -287,6 +287,7 @@
           <include>SECURITY.md</include>
           <include>docs/faq.md</include>
           <include>docs/faq-de.md</include>
+          <include>docs/page-checks.md</include>
           <include>docs/java-api.md</include>
           <include>docs/storage.md</include>
           <include>docs/bindings-ts.md</include>

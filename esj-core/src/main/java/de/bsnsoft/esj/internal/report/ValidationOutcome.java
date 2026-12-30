@@ -52,13 +52,17 @@ import java.util.Optional;
  *                   an encoding that was repaired, an attachment that was taken out of a
  *                   container, an observation the import made that lost nothing. Empty
  *                   where the bytes were read as they arrived.
+ * @param pages      whether the values of the invoice stand on the pages of the PDF it came
+ *                   in, empty where it came in none or was not compared with them. It takes
+ *                   no part in the verdict
  */
 public record ValidationOutcome(Identity identity,
                                 List<Block> blocks,
                                 Optional<ValidationStatus> verdict,
                                 Optional<Text> detail,
                                 List<Subject> subjects,
-                                List<Text> provenance) {
+                                List<Text> provenance,
+                                Optional<PageComparison> pages) {
 
     /**
      * What a report writes in place of a verdict where {@link #verdict()} is empty.
@@ -97,6 +101,8 @@ public record ValidationOutcome(Identity identity,
      *                   an encoding that was repaired, an attachment that was taken out of a
      *                   container, an observation the import made that lost nothing. Empty
      *                   where the bytes were read as they arrived.
+     * @param pages      whether the values of the invoice stand on the pages of the PDF it
+     *                   came in, empty where they were not compared
      */
     public ValidationOutcome {
         Objects.requireNonNull(identity, "identity");
@@ -105,6 +111,23 @@ public record ValidationOutcome(Identity identity,
         blocks = List.copyOf(blocks);
         subjects = List.copyOf(subjects);
         provenance = List.copyOf(provenance);
+        Objects.requireNonNull(pages, "pages");
+    }
+
+    /**
+     * Creates the outcome of a run that compared no pages.
+     *
+     * @param identity   what was judged, and by which artefacts
+     * @param blocks     the check table, one block per engine that had something to say
+     * @param verdict    the verdict over every engine, empty where a bound stopped the run
+     * @param detail     what the verdict line says beyond the word
+     * @param subjects   the verdicts of the subjects a run judged apart
+     * @param provenance what was done to the bytes before they were read
+     */
+    public ValidationOutcome(Identity identity, List<Block> blocks,
+                             Optional<ValidationStatus> verdict, Optional<Text> detail,
+                             List<Subject> subjects, List<Text> provenance) {
+        this(identity, blocks, verdict, detail, subjects, provenance, Optional.empty());
     }
 
     /**

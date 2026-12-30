@@ -42,9 +42,11 @@ which resolves no entity, fetches no schema, processes no XInclude and executes 
 was not given. It reads within the bounds of `--limits` (specification, section 12.2). For input
 you do not control, run the packaged command line as a separate process with a heap ceiling and a
 timeout: a document that exhausts a resource then costs one process
-([`docs/deployment.md`](docs/deployment.md), [`docs/install.md`](docs/install.md)). ESJ opens a
-PDF as a container only. It reads nothing off the page, and an attachment is what the container
-declares it to be.
+([`docs/deployment.md`](docs/deployment.md), [`docs/install.md`](docs/install.md)). ESJ takes the
+invoice out of a PDF and no value from its pages. The esj checks read the text of the pages to
+compare it with the invoice, within bounds of their own; `--no-page-check` leaves the pages unread
+([`docs/page-checks.md`](docs/page-checks.md)). They find mistakes and are no protection against a
+page made to deceive.
 
 A verdict of `VALID` speaks about EN 16931 and the packs the report names. It does not say that
 the document is safe to act on.

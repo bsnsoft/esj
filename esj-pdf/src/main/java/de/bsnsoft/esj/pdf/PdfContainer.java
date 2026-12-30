@@ -35,11 +35,12 @@ import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
  * file can be embedded from is enumerated — the embedded files name tree, the catalog's
  * associated files array, and on every page its associated files array, its file
  * attachment annotations and their associated files arrays; the metadata stream is read,
- * and that is the whole of it. In particular this module never renders a page, never reads
- * its content stream, never loads a font, never processes a form or an annotation action,
- * never executes JavaScript — PDFBox executes none — and never dereferences a reference
- * that leaves the file. A file specification that names a file without embedding it is
- * reported as carrying no content and is not fetched.
+ * and that is the whole of it. In particular a container never renders a page, never reads
+ * its content stream, never processes a form or an annotation action, never executes
+ * JavaScript — PDFBox executes none — and never dereferences a reference that leaves the
+ * file. A file specification that names a file without embedding it is reported as carrying
+ * no content and is not fetched. {@link PageChecks} reads the text of the pages, out of the
+ * same bytes and on its own: it opens the file once more and leaves the container alone.
  *
  * <p>Every step is bounded by the {@link PdfLimits} the container was opened with: the
  * bytes of the file before anything is parsed, the number of attachments enumerated and of
@@ -192,7 +193,7 @@ public final class PdfContainer implements AutoCloseable {
      * <p>It is package-private and it stays package-private: a caller that could reach the
      * object model of a container could do to it whatever PDFBox allows, and everything
      * this module promises about what it does to a file — that no page is rendered, no
-     * form is processed and nothing is decrypted — would then be a promise about this
+     * form is filled and nothing is decrypted — would then be a promise about this
      * module and not about the document a caller gets back.
      */
     PDDocument document() {

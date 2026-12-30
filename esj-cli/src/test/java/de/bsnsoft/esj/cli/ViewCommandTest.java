@@ -33,7 +33,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  * command would start, so no test writes outside its own directories and none starts a
  * browser.
  *
- * <p>The goldens are {@code index.html} of six states in both languages, with the two
+ * <p>The goldens are {@code index.html} of seven states in both languages, with the two
  * things in it that are not a property of the input replaced: the directory the page lies
  * in, written {@code ${directory}}, and the version of the build, written {@code ${version}}
  * — and the directory a test put its input into, written {@code ${input}}. Run this test
@@ -74,8 +74,8 @@ class ViewCommandTest {
 
     static List<String> goldens() {
         List<String> names = new ArrayList<>();
-        for (String state : List.of("read", "hybrid", "no-invoice", "several", "encrypted",
-                                    "limit")) {
+        for (String state : List.of("read", "hybrid", "differs", "no-invoice", "several",
+                                    "encrypted", "limit")) {
             for (String language : List.of("de", "en")) {
                 names.add(state + "-" + language);
             }
@@ -100,6 +100,10 @@ class ViewCommandTest {
             case "hybrid" -> {
                 args.add("--report");
                 args.add(copy(HYBRID));
+                expected = ExitCode.SUCCESS;
+            }
+            case "differs" -> {
+                args.add(copy("dist/pages/differs.pdf"));
                 expected = ExitCode.SUCCESS;
             }
             case "no-invoice" -> {

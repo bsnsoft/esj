@@ -1,10 +1,12 @@
 package de.bsnsoft.esj.render.internal;
 
+import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.render.RenderLanguage;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 /**
@@ -180,6 +182,7 @@ final class ReportHtml {
         sections.identity();
         sections.out.append("</section>\n");
         sections.checks();
+        sections.pages();
         sections.findings();
         sections.provenance();
     }
@@ -196,6 +199,7 @@ final class ReportHtml {
                 .append("</h1>\n");
         verdict(true, UnaryOperator.identity());
         checks();
+        pages();
         findings();
         provenance();
         invoice(invoice);
@@ -290,6 +294,37 @@ final class ReportHtml {
                         .append(escape(ReportContent.status(row, language)))
                         .append("</td></tr>\n");
             }
+        }
+        out.append("</table>\n</section>\n");
+    }
+
+    /**
+     * Writes where the values of the invoice stand on the pages of the PDF it came in, where
+     * they were looked for: a table of value, result and page, a mismatch in bold.
+     */
+    private void pages() {
+        if (outcome.pages().isEmpty()) {
+            return;
+        }
+        PageComparison pages = outcome.pages().orElseThrow();
+        heading(ReportWord.PAGES.in(language));
+        note(ReportWord.PAGES_SCOPE.in(language));
+        Optional<String> notCompared = ReportContent.notCompared(pages, language);
+        if (notCompared.isPresent()) {
+            out.append("<p>").append(escape(notCompared.orElseThrow()))
+                    .append("</p>\n</section>\n");
+            return;
+        }
+        out.append("<table>\n<tr class=\"block\"><th>")
+                .append(escape(ReportWord.PAGES_VALUE.in(language))).append("</th><th>")
+                .append(escape(ReportWord.PAGES_RESULT.in(language))).append("</th><th>")
+                .append(escape(ReportWord.PAGES_PAGE.in(language))).append("</th></tr>\n");
+        for (ReportContent.PageLine line : ReportContent.pages(pages, language)) {
+            out.append("<tr><td>").append(escape(line.label())).append(": ")
+                    .append(escape(line.value())).append("</td><td class=\"status\">")
+                    .append(line.mismatch() ? "<b>" : "").append(escape(line.result()))
+                    .append(line.mismatch() ? "</b>" : "").append("</td><td>")
+                    .append(escape(line.pages())).append("</td></tr>\n");
         }
         out.append("</table>\n</section>\n");
     }

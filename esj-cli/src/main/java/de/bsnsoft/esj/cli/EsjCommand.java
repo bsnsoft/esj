@@ -28,8 +28,8 @@ import picocli.CommandLine.Spec;
             "esj reads a UBL 2.1 invoice or credit note, a UN/CEFACT CII D16B invoice, an"
                     + " ESJ document, or a PDF carrying one of the three, brings it into the"
                     + " EN 16931 semantic model and writes, checks, renders or summarizes it"
-                    + " from there. Nothing is read off the page of a PDF: a file that carries"
-                    + " no structured invoice is reported as carrying none.",
+                    + " from there. No invoice is read off the page of a PDF: a file that"
+                    + " carries no structured invoice is reported as carrying none.",
             "",
             "A file name of - reads the standard input. The document goes to the standard"
                     + " output; every diagnostic, warning and error goes to the standard error"

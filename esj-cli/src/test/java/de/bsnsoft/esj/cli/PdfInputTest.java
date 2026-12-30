@@ -143,7 +143,7 @@ class PdfInputTest {
         assertEquals(ExitCode.INPUT, run.exitCode());
         assertTrue(run.err().contains("the PDF contains no structured invoice representation"),
                 run.err());
-        assertTrue(run.err().contains("nothing is read off the page"), run.err());
+        assertTrue(run.err().contains("no invoice is read off the page"), run.err());
     }
 
     @Test

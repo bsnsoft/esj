@@ -4,6 +4,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
@@ -22,7 +23,8 @@ import java.util.OptionalLong;
  *
  * <p>At the top the header says what the invoice is — seller and buyer, number, date, the
  * amount due — and, at the right, the short verdict: one word and the findings counted by
- * severity. Under it, one row of tabs, each a view of its own: the PDF as it came, the
+ * severity. Under it, one row of tabs, each a view of its own: the PDF as it came, or the
+ * copy of it that marks the values of the invoice with the list of them beside it, the
  * invoice rendered from its data, the KoSIT visualization, and the validation report. A tab
  * is there only where its content is. A file that leads nowhere — a PDF without an invoice,
  * one with several candidates, a file that is not one — replaces the verdict with what it is
@@ -51,6 +53,9 @@ public final class ViewPage {
     /** The heading level of the sections of the report in its tab. */
     private static final int REPORT_LEVEL = 2;
 
+    /** How many missing values the header names; the list beside the PDF names all of them. */
+    private static final int MISSING_NAMED = 2;
+
     /** The rules of the page, after the report's. */
     private static final String STYLE = """
             :root { color-scheme: light; }
@@ -74,6 +79,8 @@ public final class ViewPage {
                              font-variant-numeric: tabular-nums; }
             .result p { margin: 0; }
             .result .counts { margin-top: .3rem; color: var(--soft); }
+            .result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
+                                border-left: 3px solid var(--warn); }
             .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
             .card.state.limit { border-left-color: var(--none); }
             .card.state p { margin: .5rem 0 0; }
@@ -101,6 +108,23 @@ public final class ViewPage {
             .pane iframe { height: calc(100vh - 4rem); min-height: 30rem; }
             .pane > p { margin: 0 0 .6rem; }
             .pane .caption { color: var(--soft); font-size: .85rem; }
+            .pages { display: grid; grid-template-columns: minmax(0, 1fr) 17rem;
+                     gap: 1.2rem; align-items: start; }
+            .pages .values { grid-column: 2; grid-row: 1; }
+            .pages .sheet { grid-column: 1; grid-row: 1; min-width: 0; }
+            .values h2 { margin: 0 0 .4rem; }
+            .values p { margin: 0 0 .8rem; }
+            .values dl { display: block; margin: 0 0 .8rem; }
+            .values dl div { padding: .3rem 0 .3rem .6rem; margin: 0 0 .35rem;
+                             border-left: 3px solid var(--ok); }
+            .values dl .found { display: grid; grid-template-columns: 1fr auto; }
+            .values .found dd { grid-row: 2; grid-column: 1 / 3; }
+            .values .found dd.on { grid-row: 1; grid-column: 2; }
+            .values dl .missing { border-left-color: var(--warn); }
+            .values dl .open { border-left-color: var(--rule); }
+            .values dt { font-size: .8rem; }
+            .values dd.on { color: var(--soft); font-size: .85rem; }
+            .values .missing dd.on { color: var(--ink); font-weight: 600; }
             .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
             .report .save { margin: 0 0 1rem; }
             footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
@@ -108,7 +132,8 @@ public final class ViewPage {
             footer p { margin: 0; }
             footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
             @media (max-width: 64rem) {
-              .summary { grid-template-columns: minmax(0, 1fr); }
+              .summary, .pages { grid-template-columns: minmax(0, 1fr); }
+              .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
             }
             @media (max-width: 40rem) {
               .view { padding: 1rem; }
@@ -122,6 +147,7 @@ public final class ViewPage {
               .report { max-height: none; overflow: visible; }
               .pane iframe { height: 24cm; }
               .card, .finding, tr, .facts { break-inside: avoid; }
+              .pages { display: block; }
             }
             """;
 
@@ -163,6 +189,16 @@ public final class ViewPage {
         String head = head(end, language, check);
         Optional<ViewWord> ask = ask(end.kind());
         return ask.isEmpty() ? head : head + " " + ask.get().in(language);
+    }
+
+    /**
+     * Returns the title of the marked copy of a PDF, which says that it is not the invoice.
+     *
+     * @param language the language
+     * @return the title
+     */
+    public static String markedTitle(RenderLanguage language) {
+        return ViewWord.MARKED_TITLE.in(language);
     }
 
     /**
@@ -292,7 +328,36 @@ public final class ViewPage {
             out.append("<p class=\"counts\">").append(escape(counts(content.outcome)))
                     .append("</p>\n");
         }
+        mismatch();
         out.append("</section>\n");
+    }
+
+    /**
+     * Writes what a person who pays from the PDF has to know: that it names another account,
+     * and which values of the invoice are not on its pages. The verdict above it is about the
+     * data and says nothing of either.
+     */
+    private void mismatch() {
+        if (content.pages == null || content.pages.missing().isEmpty()) {
+            return;
+        }
+        List<PageComparison.Value> missing = content.pages.missing();
+        List<String> sentences = new ArrayList<>();
+        if (missing.stream().anyMatch(value -> !value.others().isEmpty())) {
+            sentences.add(ViewWord.OTHER_ACCOUNT.in(language));
+        }
+        List<String> names = missing.stream().filter(value -> value.others().isEmpty())
+                .map(value -> ReportContent.name(value.kind()).in(language)).distinct()
+                .toList();
+        if (!names.isEmpty()) {
+            int left = names.size() - MISSING_NAMED;
+            String listed = left <= 1 ? String.join(", ", names)
+                    : String.join(", ", names.subList(0, MISSING_NAMED))
+                            + ViewWord.AND_MORE.in(language, List.of(Integer.toString(left)));
+            sentences.add(ViewWord.NOT_ON_PAGE.in(language, List.of(listed)));
+        }
+        out.append("<p class=\"mismatch\">").append(escape(String.join(" ", sentences)))
+                .append("</p>\n");
     }
 
     /** Returns the findings counted by severity, the severities with none left out. */
@@ -487,7 +552,7 @@ public final class ViewPage {
             out.append("<section class=\"pane\" id=\"pane-").append(tab.id)
                     .append("\" aria-label=\"").append(escape(label(tab))).append("\">\n");
             switch (tab) {
-                case PDF -> frame("received/" + content.received, label(tab), false);
+                case PDF -> pdf();
                 case INVOICE -> invoice();
                 case KOSIT -> kosit();
                 case REPORT -> report();
@@ -495,6 +560,50 @@ public final class ViewPage {
             out.append("</section>\n");
         }
         out.append("</main>\n");
+    }
+
+    /**
+     * Writes the received PDF: with the values of the invoice looked up on its pages, the
+     * copy that marks them and the list of the values beside it, else the file as it came.
+     */
+    private void pdf() {
+        String received = "received/" + content.received;
+        if (content.pages == null) {
+            frame(received, label(Tab.PDF), false);
+            return;
+        }
+        out.append("<div class=\"pages\">\n<div class=\"values\">\n<h2>")
+                .append(escape(ReportWord.PAGES.in(language))).append("</h2>\n");
+        Optional<String> notCompared = ReportContent.notCompared(content.pages, language);
+        if (notCompared.isPresent()) {
+            out.append("<p>").append(escape(notCompared.orElseThrow())).append("</p>\n");
+        } else {
+            out.append("<dl>\n");
+            ReportContent.pages(content.pages, language).forEach(this::value);
+            out.append("</dl>\n");
+        }
+        if (content.marked != null) {
+            out.append("<p><a href=\"").append(href(received))
+                    .append("\" target=\"_blank\" rel=\"noopener\">")
+                    .append(escape(ViewWord.WITHOUT_MARKS.in(language))).append("</a></p>\n");
+        }
+        out.append("</div>\n<div class=\"sheet\">\n");
+        frame(content.marked == null ? received : content.marked, label(Tab.PDF), false);
+        out.append("</div>\n</div>\n");
+    }
+
+    /** Writes one value of the list: what it is, what it says, and where it is on the pages. */
+    private void value(ReportContent.PageLine line) {
+        String on = line.onPages(language);
+        out.append(switch (line.state()) {
+            case MATCH -> "<div class=\"found\">";
+            case MISMATCH -> "<div class=\"missing\">";
+            case NOT_COMPARED -> "<div class=\"open\">";
+        }).append("<dt>").append(escape(line.label())).append("</dt><dd>")
+                .append(escape(line.value())).append("</dd><dd class=\"on\">")
+                .append(escape(on.isEmpty() ? line.result()
+                        : Character.toUpperCase(on.charAt(0)) + on.substring(1)))
+                .append("</dd></div>\n");
     }
 
     private void frame(String file, String title, boolean sandboxed) {
@@ -903,6 +1012,8 @@ public final class ViewPage {
         private final String directory;
         private final String tool;
         private String received;
+        private PageComparison pages;
+        private String marked;
         private String notEn16931;
         private SemanticDocument document;
         private Registry registry;
@@ -938,6 +1049,21 @@ public final class ViewPage {
          */
         public Content received(String name) {
             this.received = Objects.requireNonNull(name, "name");
+            return this;
+        }
+
+        /**
+         * Gives where the values of the invoice stand on the pages of the received PDF, and
+         * the copy of the pages that marks them.
+         *
+         * @param value the comparison
+         * @param copy  the file name of the marked copy, or {@code null} where the page shows
+         *              the received file itself
+         * @return this content
+         */
+        public Content pages(PageComparison value, String copy) {
+            this.pages = Objects.requireNonNull(value, "value");
+            this.marked = copy;
             return this;
         }
 

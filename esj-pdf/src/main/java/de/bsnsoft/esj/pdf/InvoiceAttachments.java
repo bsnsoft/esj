@@ -337,8 +337,8 @@ public final class InvoiceAttachments {
                     .toList();
             throw new NoInvoiceAttachmentException(unestablished.isEmpty()
                     ? "this PDF carries no attachment whose bytes spell an electronic"
-                            + " invoice, so there is no structured invoice to read; nothing"
-                            + " is extracted from the page"
+                            + " invoice, so there is no structured invoice to read; no"
+                            + " invoice is read off the page"
                     : "no attachment of this PDF was established to be an electronic"
                             + " invoice: " + unestablished.size()
                             + (unestablished.size() == 1 ? " of them was" : " of them were")

@@ -1,0 +1,514 @@
+%PDF-1.7
+%‚„œ”
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R /Metadata 3 0 R /Names << /EmbeddedFiles << /Names [(factur-x.xml) 4 0 R] >> >> /AF [4 0 R] >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [6 0 R 8 0 R 12 0 R 14 0 R 17 0 R 21 0 R] /Count 6 >>
+endobj
+3 0 obj
+<< /Type /Metadata /Subtype /XML /Length 733 >>
+stream
+<?xpacket begin="" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+        xmlns:pdfaid="http://www.aiim.org/pdfa/ns/id/">
+      <pdfaid:part>3</pdfaid:part>
+      <pdfaid:conformance>B</pdfaid:conformance>
+    </rdf:Description>
+    <rdf:Description rdf:about=""
+        xmlns:fx="urn:factur-x:pdfa:CrossIndustryDocument:invoice:1p0#">
+      <fx:DocumentType>INVOICE</fx:DocumentType>
+      <fx:DocumentFileName>factur-x.xml</fx:DocumentFileName>
+      <fx:Version>1.0</fx:Version>
+      <fx:ConformanceLevel>XRECHNUNG</fx:ConformanceLevel>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="w"?>
+endstream
+endobj
+4 0 obj
+<< /Type /Filespec /F (factur-x.xml) /UF (factur-x.xml) /AFRelationship /Alternative /EF << /F 5 0 R /UF 5 0 R >> >>
+endobj
+5 0 obj
+<< /Type /EmbeddedFile /Subtype /text#2Fxml /Params << /Size 9622 >> /Length 9622 >>
+stream
+<?xml version="1.0" encoding="UTF-8"?>
+<rsm:CrossIndustryInvoice xmlns:rsm="urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100"
+                          xmlns:ram="urn:un:unece:uncefact:data:standard:ReusableAggregateBusinessInformationEntity:100"
+                          xmlns:qdt="urn:un:unece:uncefact:data:standard:QualifiedDataType:100"
+                          xmlns:udt="urn:un:unece:uncefact:data:standard:UnqualifiedDataType:100">
+    <rsm:ExchangedDocumentContext>
+        <ram:BusinessProcessSpecifiedDocumentContextParameter>
+            <ram:ID>urn:fdc:peppol.eu:2017:poacc:billing:01:1.0</ram:ID>
+        </ram:BusinessProcessSpecifiedDocumentContextParameter>
+        <ram:GuidelineSpecifiedDocumentContextParameter>
+            <ram:ID>urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0</ram:ID>
+        </ram:GuidelineSpecifiedDocumentContextParameter>
+    </rsm:ExchangedDocumentContext>
+    <rsm:ExchangedDocument>
+        <ram:ID>123456XX</ram:ID>
+        <ram:TypeCode>380</ram:TypeCode>
+        <ram:IssueDateTime>
+            <udt:DateTimeString format="102">20160404</udt:DateTimeString>
+        </ram:IssueDateTime>
+        <ram:IncludedNote>
+            <ram:Content>Es gelten unsere Allgem. Gesch√§ftsbedingungen, die Sie unter [‚Ä¶] finden.</ram:Content>
+            <ram:SubjectCode>ADU</ram:SubjectCode>
+        </ram:IncludedNote>
+    </rsm:ExchangedDocument>
+    <rsm:SupplyChainTradeTransaction>
+        <ram:IncludedSupplyChainTradeLineItem>
+            <ram:AssociatedDocumentLineDocument>
+                <ram:LineID>Zeitschrift [...]</ram:LineID>
+                <ram:IncludedNote>
+                    <ram:Content>Die letzte Lieferung im Rahmen des abgerechneten Abonnements erfolgt in 12/2016 Lieferung erfolgt / erfolgte direkt vom Verlag</ram:Content>
+                </ram:IncludedNote>
+            </ram:AssociatedDocumentLineDocument>
+            <ram:SpecifiedTradeProduct>
+                <ram:SellerAssignedID>246</ram:SellerAssignedID>
+                <ram:Name>Zeitschrift [...]</ram:Name>
+                <ram:Description>Zeitschrift Inland</ram:Description>
+                <ram:DesignatedProductClassification>
+                    <ram:ClassCode listID="IB">0721-880X</ram:ClassCode>
+                </ram:DesignatedProductClassification>
+            </ram:SpecifiedTradeProduct>
+            <ram:SpecifiedLineTradeAgreement>
+                <ram:BuyerOrderReferencedDocument>
+                    <ram:LineID>6171175.1</ram:LineID>
+                </ram:BuyerOrderReferencedDocument>
+                <ram:NetPriceProductTradePrice>
+                    <ram:ChargeAmount>288.79</ram:ChargeAmount>
+                </ram:NetPriceProductTradePrice>
+            </ram:SpecifiedLineTradeAgreement>
+            <ram:SpecifiedLineTradeDelivery>
+                <ram:BilledQuantity unitCode="XPP">1</ram:BilledQuantity>
+            </ram:SpecifiedLineTradeDelivery>
+            <ram:SpecifiedLineTradeSettlement>
+                <ram:ApplicableTradeTax>
+                    <ram:TypeCode>VAT</ram:TypeCode>
+                    <ram:CategoryCode>S</ram:CategoryCode>
+                    <ram:RateApplicablePercent>7</ram:RateApplicablePercent>
+                </ram:ApplicableTradeTax>
+                <ram:BillingSpecifiedPeriod>
+                    <ram:StartDateTime>
+                        <udt:DateTimeString format="102">20160101</udt:DateTimeString>
+                    </ram:StartDateTime>
+                    <ram:EndDateTime>
+                        <udt:DateTimeString format="102">20161231</udt:DateTimeString>
+                    </ram:EndDateTime>
+                </ram:BillingSpecifiedPeriod>
+                <ram:SpecifiedTradeSettlementLineMonetarySummation>
+                    <ram:LineTotalAmount>288.79</ram:LineTotalAmount>
+                </ram:SpecifiedTradeSettlementLineMonetarySummation>
+            </ram:SpecifiedLineTradeSettlement>
+        </ram:IncludedSupplyChainTradeLineItem>
+        <ram:IncludedSupplyChainTradeLineItem>
+            <ram:AssociatedDocumentLineDocument>
+                <ram:LineID>Porto + Versandkosten</ram:LineID>
+            </ram:AssociatedDocumentLineDocument>
+            <ram:SpecifiedTradeProduct>
+                <ram:Name>Porto + Versandkosten</ram:Name>
+            </ram:SpecifiedTradeProduct>
+            <ram:SpecifiedLineTradeAgreement>
+                <ram:NetPriceProductTradePrice>
+                    <ram:ChargeAmount>26.07</ram:ChargeAmount>
+                </ram:NetPriceProductTradePrice>
+            </ram:SpecifiedLineTradeAgreement>
+            <ram:SpecifiedLineTradeDelivery>
+                <ram:BilledQuantity unitCode="XPP">1</ram:BilledQuantity>
+            </ram:SpecifiedLineTradeDelivery>
+            <ram:SpecifiedLineTradeSettlement>
+                <ram:ApplicableTradeTax>
+                    <ram:TypeCode>VAT</ram:TypeCode>
+                    <ram:CategoryCode>S</ram:CategoryCode>
+                    <ram:RateApplicablePercent>7</ram:RateApplicablePercent>
+                </ram:ApplicableTradeTax>
+                <ram:SpecifiedTradeSettlementLineMonetarySummation>
+                    <ram:LineTotalAmount>26.07</ram:LineTotalAmount>
+                </ram:SpecifiedTradeSettlementLineMonetarySummation>
+            </ram:SpecifiedLineTradeSettlement>
+        </ram:IncludedSupplyChainTradeLineItem>
+        <ram:ApplicableHeaderTradeAgreement>
+            <ram:BuyerReference>04011000-12345-03</ram:BuyerReference>
+            <ram:SellerTradeParty>
+                <ram:Name>[Seller name]</ram:Name>
+                <ram:Description>123/456/7890, HRA-Eintrag in [‚Ä¶]</ram:Description>
+                <ram:SpecifiedLegalOrganization>
+                    <ram:ID>[HRA-Eintrag]</ram:ID>
+                    <ram:TradingBusinessName>[Seller trading name]</ram:TradingBusinessName>
+                </ram:SpecifiedLegalOrganization>
+                <ram:DefinedTradeContact>
+                    <ram:PersonName>nicht vorhanden</ram:PersonName>
+                    <ram:TelephoneUniversalCommunication>
+                        <ram:CompleteNumber>+49 1234-5678</ram:CompleteNumber>
+                    </ram:TelephoneUniversalCommunication>
+                    <ram:EmailURIUniversalCommunication>
+                        <ram:URIID>seller@email.de</ram:URIID>
+                    </ram:EmailURIUniversalCommunication>
+                </ram:DefinedTradeContact>
+                <ram:PostalTradeAddress>
+                    <ram:PostcodeCode>12345</ram:PostcodeCode>
+                    <ram:LineOne>[Seller address line 1]</ram:LineOne>
+                    <ram:CityName>[Seller city]</ram:CityName>
+                    <ram:CountryID>DE</ram:CountryID>
+                </ram:PostalTradeAddress>
+                <ram:URIUniversalCommunication>
+                    <ram:URIID schemeID="EM">seller@email.de</ram:URIID>
+                </ram:URIUniversalCommunication>
+                <ram:SpecifiedTaxRegistration>
+                    <ram:ID schemeID="VA">DE 123456789</ram:ID>
+                </ram:SpecifiedTaxRegistration>
+            </ram:SellerTradeParty>
+            <ram:BuyerTradeParty>
+                <ram:ID>[Buyer identifier]</ram:ID>
+                <ram:Name>[Buyer name]</ram:Name>
+                <ram:PostalTradeAddress>
+                    <ram:PostcodeCode>12345</ram:PostcodeCode>
+                    <ram:LineOne>[Buyer address line 1]</ram:LineOne>
+                    <ram:CityName>[Buyer city]</ram:CityName>
+                    <ram:CountryID>DE</ram:CountryID>
+                </ram:PostalTradeAddress>                
+                <ram:URIUniversalCommunication>
+                    <ram:URIID schemeID="EM">buyer@info.de</ram:URIID>
+                </ram:URIUniversalCommunication>                
+            </ram:BuyerTradeParty>
+        </ram:ApplicableHeaderTradeAgreement>
+        <ram:ApplicableHeaderTradeDelivery/>
+        <ram:ApplicableHeaderTradeSettlement>
+            <ram:InvoiceCurrencyCode>EUR</ram:InvoiceCurrencyCode>
+            <ram:SpecifiedTradeSettlementPaymentMeans>
+                <ram:TypeCode>58</ram:TypeCode>
+                <ram:PayeePartyCreditorFinancialAccount>
+                    <!-- dies ist eine nicht existerende aber valide IBAN als test dummy -->
+                    <ram:IBANID>DE79000000001234567890</ram:IBANID>
+                </ram:PayeePartyCreditorFinancialAccount>
+            </ram:SpecifiedTradeSettlementPaymentMeans>
+            <ram:ApplicableTradeTax>
+                <ram:CalculatedAmount>22.04</ram:CalculatedAmount>
+                <ram:TypeCode>VAT</ram:TypeCode>
+                <ram:BasisAmount>314.86</ram:BasisAmount>
+                <ram:CategoryCode>S</ram:CategoryCode>
+                <ram:RateApplicablePercent>7</ram:RateApplicablePercent>
+            </ram:ApplicableTradeTax>
+            <ram:SpecifiedTradePaymentTerms>
+                <ram:Description>Zahlbar sofort ohne Abzug.</ram:Description>
+            </ram:SpecifiedTradePaymentTerms>
+            <ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+                <ram:LineTotalAmount>314.86</ram:LineTotalAmount>
+                <ram:TaxBasisTotalAmount>314.86</ram:TaxBasisTotalAmount>
+                <ram:TaxTotalAmount currencyID="EUR">22.04</ram:TaxTotalAmount>
+                <ram:GrandTotalAmount>336.9</ram:GrandTotalAmount>
+                <ram:DuePayableAmount>336.9</ram:DuePayableAmount>
+            </ram:SpecifiedTradeSettlementHeaderMonetarySummation>
+        </ram:ApplicableHeaderTradeSettlement>
+    </rsm:SupplyChainTradeTransaction>
+</rsm:CrossIndustryInvoice>
+
+endstream
+endobj
+6 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /TrueType /BaseFont /CourierNew /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600] >> >> >> /Contents 7 0 R >>
+endobj
+7 0 obj
+<< /Length 317 >>
+stream
+BT /F1 11 Tf 18 TL 60 760 Td
+<526563686E756E67203132333435365858> Tj T*
+<446174756D2030342E30342E32303136> Tj T*
+<4E6574746F203331342C383620455552> Tj T*
+<5553742E203720252032322C303420455552> Tj T*
+<476573616D74203333362C393020455552> Tj T*
+<4942414E20444537392030303030203030303020313233342035363738203930> Tj T*
+ET
+endstream
+endobj
+8 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /ABCDEF+Compact /FirstChar 1 /LastChar 36 /Widths [600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600] /ToUnicode 10 0 R /FontDescriptor << /Type /FontDescriptor /FontName /ABCDEF+Compact /Flags 4 /FontBBox [0 -200 600 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 /FontFile3 11 0 R >> >> >> >> /Contents 9 0 R >>
+endobj
+9 0 obj
+<< /Length 317 >>
+stream
+BT /F1 11 Tf 18 TL 60 760 Td
+<161C1B1E2024201D01060708090A0B1919> Tj T*
+<111A23241F010509040509040705060B> Tj T*
+<151C23232101080609030D0B01121816> Tj T*
+<18172304010C010201070703050901121816> Tj T*
+<131C221A1F230108080B030E0501121816> Tj T*
+<14100F150111120C0E010505050501050505050106070809010A0B0C0D010E05> Tj T*
+ET
+endstream
+endobj
+10 0 obj
+<< /Length 620 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CMapName /Page def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+36 beginbfchar
+<01> <0020>
+<02> <0025>
+<03> <002C>
+<04> <002E>
+<05> <0030>
+<06> <0031>
+<07> <0032>
+<08> <0033>
+<09> <0034>
+<0A> <0035>
+<0B> <0036>
+<0C> <0037>
+<0D> <0038>
+<0E> <0039>
+<0F> <0041>
+<10> <0042>
+<11> <0044>
+<12> <0045>
+<13> <0047>
+<14> <0049>
+<15> <004E>
+<16> <0052>
+<17> <0053>
+<18> <0055>
+<19> <0058>
+<1A> <0061>
+<1B> <0063>
+<1C> <0065>
+<1D> <0067>
+<1E> <0068>
+<1F> <006D>
+<20> <006E>
+<21> <006F>
+<22> <0073>
+<23> <0074>
+<24> <0075>
+endbfchar
+endcmap
+end
+end
+
+endstream
+endobj
+11 0 obj
+<< /Subtype /Type1C /Length 15 >>
+stream
+no font program
+endstream
+endobj
+12 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /GHIJKL+Named /FirstChar 1 /LastChar 36 /Widths [600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600] /Encoding << /Type /Encoding /Differences [1 /space /percent /comma /period /zero /one /two /three /four /five /six /seven /eight /nine /A /B /D /E /G /I /N /R /S /U /X /a /c /e /g /h /m /n /o /s /t /u] >> /FontDescriptor << /Type /FontDescriptor /FontName /GHIJKL+Named /Flags 4 /FontBBox [0 -200 600 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >> >> >> >> /Contents 13 0 R >>
+endobj
+13 0 obj
+<< /Length 317 >>
+stream
+BT /F1 11 Tf 18 TL 60 760 Td
+<161C1B1E2024201D01060708090A0B1919> Tj T*
+<111A23241F010509040509040705060B> Tj T*
+<151C23232101080609030D0B01121816> Tj T*
+<18172304010C010201070703050901121816> Tj T*
+<131C221A1F230108080B030E0501121816> Tj T*
+<14100F150111120C0E010505050501050505050106070809010A0B0C0D010E05> Tj T*
+ET
+endstream
+endobj
+14 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type0 /BaseFont /MNOPQR+Glyphs /Encoding /Identity-H /ToUnicode 16 0 R /DescendantFonts [<< /Type /Font /Subtype /CIDFontType2 /BaseFont /MNOPQR+Glyphs /CIDToGIDMap /Identity /DW 600 /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor << /Type /FontDescriptor /FontName /MNOPQR+Glyphs /Flags 4 /FontBBox [0 -200 600 800] /ItalicAngle 0 /Ascent 800 /Descent -200 /CapHeight 700 /StemV 80 >> >>] >> >> >> /Contents 15 0 R >>
+endobj
+15 0 obj
+<< /Length 549 >>
+stream
+BT /F1 11 Tf 18 TL 60 760 Td
+<0039003F003E0041004300470043004000240029002A002B002C002D002E003C003C> Tj T*
+<0034003D00460047004200240028002C00270028002C0027002A00280029002E> Tj T*
+<0038003F0046004600440024002B0029002C00260030002E00240035003B0039> Tj T*
+<003B003A004600270024002F002400250024002A002A00260028002C00240035003B0039> Tj T*
+<0036003F0045003D004200460024002B002B002E00260031002800240035003B0039> Tj T*
+<0037003300320038002400340035002F0031002400280028002800280024002800280028002800240029002A002B002C0024002D002E002F0030002400310028> Tj T*
+ET
+endstream
+endobj
+16 0 obj
+<< /Length 696 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CMapName /Page def
+/CMapType 2 def
+1 begincodespacerange
+<0000> <FFFF>
+endcodespacerange
+36 beginbfchar
+<0024> <0020>
+<0025> <0025>
+<0026> <002C>
+<0027> <002E>
+<0028> <0030>
+<0029> <0031>
+<002A> <0032>
+<002B> <0033>
+<002C> <0034>
+<002D> <0035>
+<002E> <0036>
+<002F> <0037>
+<0030> <0038>
+<0031> <0039>
+<0032> <0041>
+<0033> <0042>
+<0034> <0044>
+<0035> <0045>
+<0036> <0047>
+<0037> <0049>
+<0038> <004E>
+<0039> <0052>
+<003A> <0053>
+<003B> <0055>
+<003C> <0058>
+<003D> <0061>
+<003E> <0063>
+<003F> <0065>
+<0040> <0067>
+<0041> <0068>
+<0042> <006D>
+<0043> <006E>
+<0044> <006F>
+<0045> <0073>
+<0046> <0074>
+<0047> <0075>
+endbfchar
+endcmap
+end
+end
+
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type3 /FontBBox [0 0 600 700] /FontMatrix [0.001 0 0 0.001 0 0] /FirstChar 1 /LastChar 36 /Widths [600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600 600] /Resources << >> /Encoding << /Type /Encoding /Differences [1 /g1 /g2 /g3 /g4 /g5 /g6 /g7 /g8 /g9 /g10 /g11 /g12 /g13 /g14 /g15 /g16 /g17 /g18 /g19 /g20 /g21 /g22 /g23 /g24 /g25 /g26 /g27 /g28 /g29 /g30 /g31 /g32 /g33 /g34 /g35 /g36] >> /CharProcs << /g1 20 0 R /g2 20 0 R /g3 20 0 R /g4 20 0 R /g5 20 0 R /g6 20 0 R /g7 20 0 R /g8 20 0 R /g9 20 0 R /g10 20 0 R /g11 20 0 R /g12 20 0 R /g13 20 0 R /g14 20 0 R /g15 20 0 R /g16 20 0 R /g17 20 0 R /g18 20 0 R /g19 20 0 R /g20 20 0 R /g21 20 0 R /g22 20 0 R /g23 20 0 R /g24 20 0 R /g25 20 0 R /g26 20 0 R /g27 20 0 R /g28 20 0 R /g29 20 0 R /g30 20 0 R /g31 20 0 R /g32 20 0 R /g33 20 0 R /g34 20 0 R /g35 20 0 R /g36 20 0 R >> /ToUnicode 19 0 R >> >> >> /Contents 18 0 R >>
+endobj
+18 0 obj
+<< /Length 317 >>
+stream
+BT /F1 11 Tf 18 TL 60 760 Td
+<161C1B1E2024201D01060708090A0B1919> Tj T*
+<111A23241F010509040509040705060B> Tj T*
+<151C23232101080609030D0B01121816> Tj T*
+<18172304010C010201070703050901121816> Tj T*
+<131C221A1F230108080B030E0501121816> Tj T*
+<14100F150111120C0E010505050501050505050106070809010A0B0C0D010E05> Tj T*
+ET
+endstream
+endobj
+19 0 obj
+<< /Length 620 >>
+stream
+/CIDInit /ProcSet findresource begin
+12 dict begin
+begincmap
+/CMapName /Page def
+/CMapType 2 def
+1 begincodespacerange
+<00> <FF>
+endcodespacerange
+36 beginbfchar
+<01> <0020>
+<02> <0025>
+<03> <002C>
+<04> <002E>
+<05> <0030>
+<06> <0031>
+<07> <0032>
+<08> <0033>
+<09> <0034>
+<0A> <0035>
+<0B> <0036>
+<0C> <0037>
+<0D> <0038>
+<0E> <0039>
+<0F> <0041>
+<10> <0042>
+<11> <0044>
+<12> <0045>
+<13> <0047>
+<14> <0049>
+<15> <004E>
+<16> <0052>
+<17> <0053>
+<18> <0055>
+<19> <0058>
+<1A> <0061>
+<1B> <0063>
+<1C> <0065>
+<1D> <0067>
+<1E> <0068>
+<1F> <006D>
+<20> <006E>
+<21> <006F>
+<22> <0073>
+<23> <0074>
+<24> <0075>
+endbfchar
+endcmap
+end
+end
+
+endstream
+endobj
+20 0 obj
+<< /Length 39 >>
+stream
+600 0 50 0 550 700 d1 50 0 500 700 re f
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >> /Contents 22 0 R >>
+endobj
+22 0 obj
+<< /Length 317 >>
+stream
+BT /F1 11 Tf 18 TL 60 760 Td
+<526563686E756E67203132333435365858> Tj T*
+<446174756D2030342E30342E32303136> Tj T*
+<4E6574746F203331342C383620455552> Tj T*
+<5553742E203720252032322C303420455552> Tj T*
+<476573616D74203333362C393020455552> Tj T*
+<4942414E20444537392030303030203030303020313233342035363738203930> Tj T*
+ET
+endstream
+endobj
+xref
+0 23
+0000000000 65535 f 
+0000000015 00000 n 
+0000000156 00000 n 
+0000000247 00000 n 
+0000001061 00000 n 
+0000001193 00000 n 
+0000010933 00000 n 
+0000011557 00000 n 
+0000011925 00000 n 
+0000012493 00000 n 
+0000012861 00000 n 
+0000013533 00000 n 
+0000013616 00000 n 
+0000014352 00000 n 
+0000014721 00000 n 
+0000015303 00000 n 
+0000015904 00000 n 
+0000016652 00000 n 
+0000017741 00000 n 
+0000018110 00000 n 
+0000018782 00000 n 
+0000018872 00000 n 
+0000019076 00000 n 
+trailer
+<< /Size 23 /Root 1 0 R >>
+startxref
+19445
+%%EOF

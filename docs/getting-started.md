@@ -53,7 +53,7 @@ String invoiceNumber = fromXml.value(SemanticPath.of("/BT-1"))
 ```
 
 `read` recognizes the root element and refuses a syntax it does not know. `importPdf` takes the
-electronic invoice out of the container and reads nothing off the page
+electronic invoice out of the container and no value from the page
 ([`pdf-input.md`](pdf-input.md)). The report beside the document says what did not reach it
 ([`java-api.md`](java-api.md#reading-ubl-and-cii-without-a-tree)). `XrImporter` of `esj-xr` reads
 the same three types through the vendored KoSIT stylesheets.

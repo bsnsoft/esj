@@ -151,6 +151,114 @@ enum ReportWord {
     /** What stands where no engine found anything. */
     NOTHING_FOUND("Nothing was found.", "Nichts gefunden."),
 
+    /**
+     * The heading over the comparison of the invoice with the pages of its PDF: the name of
+     * the check, the same in every language.
+     */
+    PAGES("esj checks", "esj checks"),
+
+    /** What the comparison is about, and that the verdict does not depend on it. */
+    PAGES_SCOPE("Do the figures of the e-invoice stand in the text of the PDF pages? The"
+            + " verdict does not depend on it.",
+            "Stehen die Angaben der E-Rechnung im Text der PDF-Seiten? Das Urteil hängt davon"
+                    + " nicht ab."),
+
+    /** The label of the line that names the values missing on the pages, under the verdict. */
+    PAGES_MISMATCH("Not on the PDF page", "Nicht auf der PDF-Seite"),
+
+    /** The column of the values that were looked for. */
+    PAGES_VALUE("Value", "Angabe"),
+
+    /** The column of what became of each. */
+    PAGES_RESULT("Result", "Ergebnis"),
+
+    /** The column of the pages a value is on. */
+    PAGES_PAGE("Page", "Seite"),
+
+    /** A value that is on a page. */
+    PAGES_FOUND("found", "gefunden"),
+
+    /** A value that is on none. */
+    PAGES_MISSING("not on the page", "nicht auf der Seite"),
+
+    /** The account the pages name instead. One argument: the IBAN. */
+    PAGES_OTHER_IBAN("not on the page, which names another account: %1$s",
+            "nicht auf der Seite, dort steht ein anderes Konto: %1$s"),
+
+    /** Several of them. One argument: the IBANs. */
+    PAGES_OTHER_IBANS("not on the page, which names other accounts: %1$s",
+            "nicht auf der Seite, dort stehen andere Konten: %1$s"),
+
+    /** A value, or all of them, that could not be compared. One argument: why. */
+    PAGES_NOT_COMPARED("not compared: %1$s", "nicht verglichen: %1$s"),
+
+    /** The page a value is on, where the line has no column for it. */
+    PAGES_ON("page %1$s", "Seite %1$s"),
+
+    /** Several of them. */
+    PAGES_ON_SEVERAL("pages %1$s", "Seiten %1$s"),
+
+    /** An account the invoice is paid to. */
+    PAGES_IBAN("IBAN", "IBAN"),
+
+    /** The number of an invoice. */
+    PAGES_NUMBER("Invoice number", "Rechnungsnummer"),
+
+    /** The date of an invoice. */
+    PAGES_DATE("Invoice date", "Rechnungsdatum"),
+
+    /** The total without VAT. */
+    PAGES_NET("Total without VAT", "Gesamtbetrag netto"),
+
+    /** The total with VAT. */
+    PAGES_GROSS("Total with VAT", "Gesamtbetrag brutto"),
+
+    /** The amount due. */
+    PAGES_DUE("Amount due", "Fälliger Betrag"),
+
+    /** The VAT of the whole invoice. */
+    PAGES_VAT_TOTAL("VAT in total", "Umsatzsteuer gesamt"),
+
+    /** The VAT of one rate. */
+    PAGES_VAT("VAT", "Umsatzsteuer"),
+
+    /** A VAT rate. */
+    PAGES_RATE("VAT rate", "Steuersatz"),
+
+    /** Why: a scan, or an empty page. */
+    PAGES_NO_TEXT("a page carries no text", "eine Seite enthält keinen Text"),
+
+    /** Why: fonts that do not name their characters. */
+    PAGES_UNREADABLE("the text of the PDF cannot be read out",
+            "der Text des PDFs lässt sich nicht auslesen"),
+
+    /** Why: a bound. */
+    PAGES_BOUND("the PDF is larger than this check reads",
+            "das PDF ist umfangreicher, als diese Prüfung liest"),
+
+    /** Why: a damaged file. */
+    PAGES_FAILED("the pages cannot be read", "die Seiten lassen sich nicht lesen"),
+
+    /** Why: an invoice without any of the values. */
+    PAGES_NO_VALUES("the e-invoice states none of these values",
+            "die E-Rechnung nennt keine dieser Angaben"),
+
+    /** Why: an account that is no IBAN. */
+    PAGES_NOT_AN_IBAN("the account number is not an IBAN",
+            "die Kontonummer ist keine IBAN"),
+
+    /** Why: a rate in a column of its own. */
+    PAGES_NO_PERCENT("the number is on the page without a percent sign",
+            "die Zahl steht dort ohne Prozentzeichen"),
+
+    /** Why: a month in a word this check does not know. */
+    PAGES_MONTH("the month is on the page in another language",
+            "der Monat steht dort in einer anderen Sprache"),
+
+    /** Why a value in the file counts as missing. */
+    PAGES_INVISIBLE("the text is there and nobody sees it",
+            "der Text ist da, aber unsichtbar"),
+
     /** The heading over what was done to the bytes before they were read. */
     PROVENANCE("Before the check", "Vor der Prüfung"),
 

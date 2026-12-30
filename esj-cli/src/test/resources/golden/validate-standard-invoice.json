@@ -3,6 +3,7 @@
   "detected": "esj",
   "semanticModel": "EN16931-1:2017+A1:2019/AC:2020",
   "container": null,
+  "checks": null,
   "invoice": {
     "checked": true,
     "ok": true,

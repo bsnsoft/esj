@@ -333,6 +333,42 @@ the question, so a file the validator rejects is a container that is wrong about
 `Container: INVALID`, exit code 1. That leaves the invoice inside untouched. The two verdicts
 stay two lines, as they do for every other container finding.
 
+## The page is asked whether it shows the invoice, and is never read
+
+Until 1.4.0 this project had a rule in one sentence: nothing is extracted from the page. It opened
+a hybrid PDF as a container and looked at no page at all. **Changed on 2026-12-30.** From 1.4.1 the
+esj checks look for the IBAN, the number, the date, the totals and the VAT of the embedded invoice
+in the text of the pages ([`page-checks.md`](page-checks.md)).
+
+**Why.** A hybrid invoice is one XML and one picture of it, and nothing in the file keeps the two
+alike. When they differ, a person approves the page and a program books the XML. ESJ held both,
+showed both side by side, and noticed nothing. An old account in a letterhead or a total corrected
+in one of the two is an ordinary mistake, and the one place that has both halves is the place to
+find it.
+
+**What stays of the rule.** No value is taken from the page. The value comes from the XML, and the
+page is asked one question about it: do you contain this? There is still no optical character
+recognition, no layout analysis and no guess at what a number means, because a check that guesses
+raises false alarms, and a warning that is often wrong is one nobody reads. The one thing the check
+reports from a page is another IBAN, and that one proves itself by its length and check digits.
+
+**Why a warning and never a verdict.** The invoice is the XML. A page that shows something else does
+not make it invalid, and a rule of this project is no rule of EN 16931. So verdict, container and
+exit code are the ones the run would have had without the check, also where the check fails or runs
+into a bound.
+
+**Why a text reader of its own.** The PDF library brings one. It loads the fonts of a stranger's
+file, looks for missing ones on the system, writes a cache file into the home directory and sorts
+the glyphs of a page in ways that can take quadratic time. ESJ reads the text operators itself and
+takes from a font dictionary what it says about its codes. It opens no font program, so the answer
+is the same on every machine, and every step counts against one budget.
+
+**What it costs.** ESJ now reads content streams of files from strangers, which it did not before;
+the bounds and the hostile tests are the larger half of the work. A font that does not say which
+characters it draws leaves the values uncompared, where a reader that opened the font program would
+sometimes have known. And a check that finds mistakes will be taken for one that finds fraud, so
+the page says what it does not notice.
+
 ## Two layouts, one content rule
 
 *Revised on 18 December 2026. Until version 1.1.0 the letter printed every term occurrence: what it

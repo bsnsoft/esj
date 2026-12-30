@@ -22,13 +22,21 @@ per view. A tab appears only where it has content, and the first one is selected
 
 | Tab (de / en) | Shows |
 |---|---|
-| PDF | a PDF input, copied byte for byte, in the PDF viewer of the browser |
+| PDF | a PDF input with a green box around every value of the invoice found on its pages, and the list of the values beside it |
 | Rechnung / Invoice | the letter `esj render` draws from the data, in the same viewer |
 | KoSIT | the HTML rendering of `esj render --html` ([`rendering.md`](rendering.md)); none for a document of the 2026 edition |
 | Prüfbericht / Report | with `--report`: verdict, identity, checks and findings, and one link that saves the report as a PDF |
 
 To see the PDF beside the invoice, open the page in a second window. Printing prints the selected
-tab. The verdict judges the data of the electronic invoice, not the page image of a PDF.
+tab. The verdict judges the data of the electronic invoice, not the pages of a PDF.
+
+**Whether the pages show that data** is what the list *esj checks* beside the PDF says: the IBAN, the
+number, the date, the totals and the VAT, each with its page or *nicht auf der Seite* / *not on the
+page* ([`page-checks.md`](page-checks.md)). Where a value is missing, the header says so under the
+result; where the PDF names another account, it says that first. The marked PDF is a copy without
+the invoice, titled *Markierte Kopie, nicht die Rechnung* / *Marked copy, not the invoice*. The link
+*Ohne Markierungen* / *Without marks* opens the file as it came. ESJ shows that file itself where it
+found nothing to mark, where it cannot copy the pages, and with `--no-page-check`.
 
 The page runs no script and fetches nothing. The tabs are radio buttons styled by CSS, and every
 reference names a file of its directory. A content security policy (`script-src 'none';
@@ -43,8 +51,9 @@ does: seller, buyer, number and dates, the lines as a table, totals, payment, no
 attachments, and with `--details all` every value besides. It is plain UTF-8 text, `--width`
 characters wide (default: `COLUMNS` where it is at least 60, otherwise 100). With `--report`, the
 lines of `esj validate` follow under a rule. For a PDF it prints the embedded invoice, never the
-page image. For a file that leads nowhere it prints the line the page would show, with the exit code
-below. `--text` with `--output json` exits with 2.
+page. Without `--report`, a value that is not on the pages is a warning on the error stream. For a
+file that leads nowhere it prints the line the page would show, with the exit code below. `--text`
+with `--output json` exits with 2.
 
 ## Every outcome is a page
 
@@ -75,6 +84,7 @@ input, a command line or a template that does not parse, and exit codes 3 and 6.
 |---|---|
 | `index.html` | the page |
 | `received/<file name>` | the input, for every PDF except an encrypted one and one over `--max-pdf-bytes` |
+| `<stem>.marked.pdf` | `esj validate <file> --marked …`, with a title in the language of the page; where a value was found on the pages |
 | `<stem>.letter.pdf` | `esj render <file> [--template …] [--no-payment-code] [--details …] --lang <l>` |
 | `<stem>.kosit.html` | `esj render <file> --html --lang <l>` |
 | `<stem>.report.html`, `<stem>.report.pdf` | `esj validate <file> --report-lang <l> --report …`, with `--report` |
@@ -92,9 +102,10 @@ The standard output is the absolute path of the page. esj opens it with `open` o
 shell on Windows. If no browser starts, you get a warning and the exit code stays.
 `--output json` prints an object instead: `page`, `directory`, `opened`, `state` (what the file
 turned out to be: `read`, `no-invoice`, `not-established`, `several`, `unsupported`, `encrypted`,
-`not-read`, `limit`), `files` (`received`, `letter`, `html`, `reportHtml`, `reportPdf`, each
-`null` where not written), `message` (the error text or `null`) and `validation` (the object of
-`esj validate --output json`, `null` without `--report`).
+`not-read`, `limit`), `files` (`received`, `marked`, `letter`, `html`, `reportHtml`, `reportPdf`,
+each `null` where not written), `message` (the error text or `null`), `checks`
+([the esj checks](page-checks.md#the-json-member), `null` without a PDF) and `validation` (the
+object of `esj validate --output json`, `null` without `--report`).
 
 Set the language with `--lang`. Without it, the page is German where the first of `LC_ALL`,
 `LC_MESSAGES` and `LANG` that is set (on Windows the user's locale) says German, else English.
@@ -117,6 +128,6 @@ and how the bundle is built.
 ## Not in this version
 
 Choosing a candidate, switching the language or showing two views side by side on the page (each
-needs a script), a dark mode, a window of its own around the page, comparing picture and data,
-reading anything off the page image, a file extension for ESJ, a default association, an
-installer, notarisation, and cleaning up old view directories.
+needs a script), a dark mode, a window of its own around the page, comparing more of the page with
+the data than the esj checks do, a file extension for ESJ, a default association, an installer,
+notarisation, and cleaning up old view directories.

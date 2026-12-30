@@ -314,7 +314,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                 console.information(LevelShift.line(shifted,
                         loaded.syntax().invoiceSyntax().orElseThrow(), InvoiceSyntax.CII));
             }
-            rendering = Embedding.into(rendering, document, container, console);
+            rendering = Embedding.into(rendering, document, container, console).pdf();
         }
         Output.write(out, rendering, console);
         console.verbose("rendered " + input.name() + " (" + loaded.syntax().label() + ", "

@@ -36,10 +36,11 @@ import java.util.OptionalLong;
  * own, because a container that is wrong about the invoice it carries and an invoice that
  * is wrong are two different answers.
  *
- * <p><strong>Nothing is read off the page.</strong> A PDF whose invoice exists only as
- * printed text carries no structured invoice, and that is what is reported, with exit code
- * {@link ExitCode#INPUT}. There is no optical character recognition here and no heuristic
- * extraction of any kind.
+ * <p><strong>No value of the invoice comes from the page.</strong> A PDF whose invoice
+ * exists only as printed text carries no structured invoice, and that is what is reported,
+ * with exit code {@link ExitCode#INPUT}. There is no optical character recognition here and
+ * no heuristic extraction of any kind. Whether the page shows the values of the invoice is
+ * asked later and of nobody but the text of the page, by {@link PageCheckStep}.
  *
  * <p>The class also owns the one translation the command line needs: a failure of the
  * reader becomes an exit code. A bound of this run is {@link ExitCode#LIMIT} and never
@@ -657,7 +658,7 @@ final class Container {
      *
      * <p>There are two cases and they are two statements. Where every attachment was
      * classified, the file carries no structured invoice and the tool says so, with the
-     * sentence that this is the end of the matter because nothing is read off the page.
+     * sentence that this is the end of the matter because no invoice is read off the page.
      * Where an attachment begins an XML document whose root element lies beyond the bytes
      * this reader classifies by, nothing of the sort was established: the attachment may
      * well be an invoice, the reader simply did not look far enough, and the caller is
@@ -671,7 +672,7 @@ final class Container {
                             ? " and carries no attachment at all"
                             : "; none of its attachments is an electronic invoice:"
                                     + numbered(none.attachments()))
-                    + "\n  nothing is read off the page: this tool validates structured"
+                    + "\n  no invoice is read off the page: this tool validates structured"
                     + " data or says that there is none";
         }
         boolean beyondWindow = none.unestablished().stream()

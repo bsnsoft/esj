@@ -226,6 +226,7 @@ final class Reports {
         notApplicable(console, report);
         console.line();
         containerChecks(console, report);
+        report.pageChecks().ifPresent(checks -> PageLines.block(console, checks));
         console.line();
     }
 
@@ -271,6 +272,10 @@ final class Reports {
      * bound — stops the command with {@link ExitCode#LIMIT} and no report, which is the
      * third state reached the only way a container can reach it.
      *
+     * <p>A third line stands under the two where a value of the invoice is not on the pages.
+     * It is no verdict and changes none, and it is here because the last lines are the ones
+     * a person reads.
+     *
      * @param console the streams of the process
      * @param report  what this run found
      */
@@ -281,6 +286,8 @@ final class Reports {
         console.line();
         console.line(header("Container:") + (report.containerFailed() ? "INVALID" : "OK"));
         console.line(header("Invoice:") + invoiceVerdict(report));
+        report.pageChecks().flatMap(PageLines::mismatch)
+                .ifPresent(missing -> console.line(header("Pages:") + missing));
     }
 
     /**
@@ -835,6 +842,7 @@ final class Reports {
         generator.writeStringField("detected", report.syntax().token());
         writeOrNull(generator, "semanticModel", report.semanticModel());
         containerJson(generator, report);
+        PageLines.json(generator, "checks", report.pageChecks());
         invoiceJson(generator, report);
         xmlJson(generator, report);
         syntaxJson(generator, "syntax", report.syntaxCheck());

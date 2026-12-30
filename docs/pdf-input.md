@@ -6,11 +6,15 @@ the attachment, it reads it exactly as it reads the same XML on its own.
 
 ## The boundary
 
-**Only an embedded electronic invoice is read. Nothing is extracted from the page.**
+**Only an embedded electronic invoice is read. No value of it comes from the page.**
 
 ESJ does no optical character recognition, no layout analysis and no heuristic or model-based
 extraction, and none is planned. A PDF whose invoice exists only as printed text carries no
 instance of the semantic model, so ESJ answers that there is none.
+
+Once it holds the invoice, ESJ asks whether the page shows it. The esj checks look for the IBAN, the
+number, the date, the totals and the VAT of the XML in the text of the pages, and warn where one is
+missing. They change neither the document nor the verdict ([`page-checks.md`](page-checks.md)).
 
 A PDF falls into one of three cases:
 
@@ -173,9 +177,13 @@ A PDF is a larger attack surface than an XML document, and the module is written
 
 * ESJ uses PDFBox for the object structure, the catalog name trees, the `/AF` arrays, the page
   tree and the annotation dictionaries as far as they refer to embedded files, the embedded
-  file streams and the XMP packet. It uses it for nothing else. **ESJ renders no page, reads no
-  content stream, loads no font, processes no form or annotation action and executes no
-  JavaScript.** PDFBox executes none.
+  file streams and the XMP packet. Reading the invoice takes nothing else. **ESJ renders no page,
+  opens no font program, processes no form or annotation action and executes no JavaScript.**
+  PDFBox executes none.
+* The [esj checks](page-checks.md#limits) read more: the content streams of the pages, their form
+  XObjects, the appearances of annotations, and what a font dictionary says about its codes. They
+  open the file a second time, after the invoice was read, with a budget and a clock of their own.
+  Whatever a page does to them ends in *not compared*. `--no-page-check` leaves them out.
 * The stream cache lives in memory only. Nothing goes to a temporary directory: a library does
   not get to put somebody's invoice on a disk.
 * ESJ fetches nothing that lies outside the file. It reports a file specification that names a

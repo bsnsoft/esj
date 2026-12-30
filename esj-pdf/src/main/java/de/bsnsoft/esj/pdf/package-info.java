@@ -9,10 +9,14 @@
  * {@code esj-bindings} unless the caller names another. From there nothing is different
  * from reading the same XML on its own.
  *
- * <p><strong>The page is never read.</strong> There is no optical character recognition,
- * no layout analysis and no heuristic or model-based extraction here, and none is
- * planned: EN 16931 is about structured data, and a PDF that carries none is reported as
- * carrying none rather than guessed at. That is a decision of the project and not a gap.
+ * <p><strong>No value comes from the page.</strong> The invoice is the attachment. There is
+ * no optical character recognition, no layout analysis and no heuristic or model-based
+ * extraction here, and none is planned: EN 16931 is about structured data, and a PDF that
+ * carries none is reported as carrying none rather than guessed at. That is a decision of
+ * the project and not a gap. What is asked of the pages is the other question, whether they
+ * show what the attachment says: {@link de.bsnsoft.esj.pdf.PageChecks} looks the account
+ * number, the number, the date, the totals and the VAT of the invoice up in their text, and
+ * {@link de.bsnsoft.esj.pdf.MarkedCopy} draws a box around what was found.
  *
  * <p>The entry point is {@link de.bsnsoft.esj.pdf.PdfInvoiceImporter}.
  * {@link de.bsnsoft.esj.pdf.PdfContainer} is the container on its own, for a

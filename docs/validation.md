@@ -425,6 +425,11 @@ business-rule finding is `INVALID`, as for the KoSIT validator. For German VAT t
 and no format error stays an e-invoice under § 14 UStG where its mandatory details are complete and
 correct. This version does not check those mandatory details ([`legal-de.md`](legal-de.md)).
 
+**The verdict judges the XML, not the page.** Whether the pages of a hybrid PDF show the IBAN, the
+number, the date, the totals and the VAT of that XML is reported beside it, as `esj checks`. A
+mismatch is a warning and changes neither verdict nor exit code
+([`page-checks.md`](page-checks.md)).
+
 A run stopped by a **bound of this run** reaches none of the three, and leaves with exit code **7**.
 A bound was met and the document was not judged: read it again against a larger bound, do not reject
 it. Whether you get a report depends on whether the document had been built by then:
@@ -502,7 +507,7 @@ verdict, the rows and the exit code the command printed, never a second run
 
 | | |
 |---|---|
-| What is in it | the input and the document it became, with their digests; every pack with its version; the check table row by row; the findings of both engines with their categories and both levels; what the import could not carry; and the invoice as [`rendering.md`](rendering.md) draws it |
+| What is in it | the input and the document it became, with their digests; every pack with its version; the check table row by row; the findings of both engines with their categories and both levels; for a PDF, whether its pages show the invoice; what the import could not carry; and the invoice as [`rendering.md`](rendering.md) draws it |
 | Two forms | HTML, one page with the invoice in a sandboxed frame; PDF, the same content as pages with the invoice after it in the same file. One file either way, nothing fetched when it is opened |
 | Two languages | `--report-lang de` (the default) or `en`, for the report's own words and for the invoice in it. A rule, a check or a pack someone else named keeps the name it came with |
 | The same bytes | the same input and the same options give the same file: no clock, no duration, no build stamp. `--report-time` prints the moment the caller passes, exactly as written |

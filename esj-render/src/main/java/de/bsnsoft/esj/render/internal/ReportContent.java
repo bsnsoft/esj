@@ -1,7 +1,9 @@
 package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.render.RenderLanguage;
@@ -11,6 +13,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 
 /**
  * What a validation report says, once and for both forms it is written in.
@@ -141,7 +144,9 @@ final class ReportContent {
      * <p>A run over a container judged the file and the invoice inside it separately, and
      * the one word above them cannot say that a conformant container carries no EN 16931
      * invoice, or that a sound invoice sits in a file that is wrong about it. Both lines
-     * are printed under the word for that reason, in both forms.
+     * are printed under the word for that reason, in both forms. Where a value of the
+     * invoice is not on the pages of the PDF, a third line names it: the word above says
+     * nothing about the page, and this is where a reader would take it to.
      *
      * @param outcome  what the run came to
      * @param language the language of the report
@@ -174,7 +179,24 @@ final class ReportContent {
             lines.add(new Line(label.in(language), plain(words.apply(subject.verdict()))
                     + detail));
         }
+        outcome.pages().flatMap(pages -> missing(pages, language))
+                .ifPresent(names -> lines.add(new Line(
+                        ReportWord.PAGES_MISMATCH.in(language), names)));
         return List.copyOf(lines);
+    }
+
+    /**
+     * Returns the names of the values that are not on the pages of the PDF, each once.
+     *
+     * @param pages    the comparison
+     * @param language the language of the report
+     * @return the names separated by commas, empty where nothing is missing
+     */
+    static Optional<String> missing(PageComparison pages, RenderLanguage language) {
+        List<PageComparison.Value> missing = pages.missing();
+        return missing.isEmpty() ? Optional.empty()
+                : Optional.of(missing.stream().map(value -> name(value.kind()).in(language))
+                        .distinct().collect(Collectors.joining(", ")));
     }
 
     /**
@@ -390,6 +412,104 @@ final class ReportContent {
     }
 
     /**
+     * Returns the values of an invoice with what became of each on the pages of its PDF.
+     *
+     * @param pages    the comparison
+     * @param language the language of the report
+     * @return the lines, in report order
+     */
+    static List<PageLine> pages(PageComparison pages, RenderLanguage language) {
+        List<PageLine> lines = new ArrayList<>();
+        for (PageComparison.Value value : pages.values()) {
+            lines.add(new PageLine(name(value.kind()).in(language),
+                    shown(value, pages.currency(), language), result(value, language),
+                    value.pages().stream().map(String::valueOf)
+                            .collect(Collectors.joining(", ")),
+                    value.state()));
+        }
+        return List.copyOf(lines);
+    }
+
+    /**
+     * Returns the one sentence that stands in place of the list where nothing was compared.
+     *
+     * @param pages    the comparison
+     * @param language the language of the report
+     * @return the sentence, empty where at least one value was compared
+     */
+    static Optional<String> notCompared(PageComparison pages, RenderLanguage language) {
+        boolean compared = pages.values().stream()
+                .anyMatch(value -> value.state() != PageComparison.State.NOT_COMPARED);
+        if (compared || pages.reason().isEmpty()) {
+            return Optional.empty();
+        }
+        String sentence = ReportWord.PAGES_NOT_COMPARED.in(language,
+                List.of(reason(pages.reason().orElseThrow()).in(language)));
+        return Optional.of(Character.toUpperCase(sentence.charAt(0))
+                + sentence.substring(1) + ".");
+    }
+
+    /** Returns the name of a kind of value. */
+    static ReportWord name(PageComparison.Kind kind) {
+        return switch (kind) {
+            case IBAN -> ReportWord.PAGES_IBAN;
+            case INVOICE_NUMBER -> ReportWord.PAGES_NUMBER;
+            case INVOICE_DATE -> ReportWord.PAGES_DATE;
+            case NET_TOTAL -> ReportWord.PAGES_NET;
+            case GROSS_TOTAL -> ReportWord.PAGES_GROSS;
+            case AMOUNT_DUE -> ReportWord.PAGES_DUE;
+            case VAT_TOTAL -> ReportWord.PAGES_VAT_TOTAL;
+            case VAT_AMOUNT -> ReportWord.PAGES_VAT;
+            case VAT_RATE -> ReportWord.PAGES_RATE;
+        };
+    }
+
+    private static ReportWord reason(PageComparison.Reason reason) {
+        return switch (reason) {
+            case NO_TEXT -> ReportWord.PAGES_NO_TEXT;
+            case UNREADABLE_TEXT -> ReportWord.PAGES_UNREADABLE;
+            case BOUND -> ReportWord.PAGES_BOUND;
+            case FAILED -> ReportWord.PAGES_FAILED;
+            case NO_VALUES -> ReportWord.PAGES_NO_VALUES;
+            case NOT_AN_IBAN -> ReportWord.PAGES_NOT_AN_IBAN;
+            case NO_PERCENT_SIGN -> ReportWord.PAGES_NO_PERCENT;
+            case UNKNOWN_MONTH -> ReportWord.PAGES_MONTH;
+            case INVISIBLE -> ReportWord.PAGES_INVISIBLE;
+        };
+    }
+
+    /** Returns a value as the invoice layouts write it: a reader compares it with the page. */
+    private static String shown(PageComparison.Value value, String currency,
+                                RenderLanguage language) {
+        String shown = switch (value.kind()) {
+            case IBAN -> LetterLayout.grouped(value.value());
+            case INVOICE_NUMBER -> value.value();
+            case INVOICE_DATE -> Formats.date(value.value(), language);
+            case VAT_RATE -> Formats.percentageAsWritten(value.value(), language);
+            case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
+                    Formats.value(SemanticType.AMOUNT, value.value(), language)
+                            + (currency.isEmpty() ? "" : " " + currency);
+        };
+        return cut(Characters.oneLine(plain(shown)), language);
+    }
+
+    private static String result(PageComparison.Value value, RenderLanguage language) {
+        return switch (value.state()) {
+            case MATCH -> ReportWord.PAGES_FOUND.in(language);
+            case NOT_COMPARED -> ReportWord.PAGES_NOT_COMPARED.in(language, List.of(
+                    value.reason().map(why -> reason(why).in(language)).orElse("–")));
+            case MISMATCH -> value.others().isEmpty()
+                    ? ReportWord.PAGES_MISSING.in(language) + value.reason()
+                            .map(why -> ": " + reason(why).in(language)).orElse("")
+                    : (value.others().size() == 1 ? ReportWord.PAGES_OTHER_IBAN
+                            : ReportWord.PAGES_OTHER_IBANS).in(language, List.of(
+                                    value.others().stream().map(ReportContent::plain)
+                                            .map(LetterLayout::grouped)
+                                            .collect(Collectors.joining(", "))));
+        };
+    }
+
+    /**
      * Returns the head of a finding: what it is, how much it weighs, and who said it.
      *
      * <p>Where a core invoice usage specification asked for another level than the finding
@@ -502,5 +622,29 @@ final class ReportContent {
      * @param value what it says
      */
     record Line(String label, String value) {
+    }
+
+    /**
+     * One value of the comparison with the pages.
+     *
+     * @param label  what the value is
+     * @param value  the value, as the layouts of an invoice write it
+     * @param result what became of it
+     * @param pages  the pages it is on, separated by commas, empty for none
+     * @param state  whether it is on a page, for the form that marks a mismatch
+     */
+    record PageLine(String label, String value, String result, String pages,
+                    PageComparison.State state) {
+
+        /** Tells whether the line has to catch the eye. */
+        boolean mismatch() {
+            return state == PageComparison.State.MISMATCH;
+        }
+
+        /** Returns the pages with their name, for a line that has no column for them. */
+        String onPages(RenderLanguage language) {
+            return pages.isEmpty() ? "" : (pages.indexOf(',') < 0 ? ReportWord.PAGES_ON
+                    : ReportWord.PAGES_ON_SEVERAL).in(language, List.of(pages));
+        }
     }
 }

@@ -83,6 +83,14 @@ der Profile BASIC und EXTENDED gelten die Regeln des Profils, die von ZUGFeRD 2.
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
+**Wie prüfe ich, ob auf der Seite steht, was in der XML steht?** Die Prüfung sucht IBAN, Nummer,
+Datum, Summen und Umsatzsteuer der XML im Text der Seiten und warnt
+([`page-checks.md`](page-checks.md)). Das Urteil bleibt.
+```sh
+esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not on the page"
+esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Kasten um jeden gefundenen Wert
+```
+
 **Wie weise ich die Konformität in einer Datei nach?**
 ```sh
 esj validate invoice.pdf --report proof.pdf # oder proof.html: Digests, Pakete, Befunde, die Rechnung

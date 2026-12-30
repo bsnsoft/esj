@@ -1,0 +1,398 @@
+package de.bsnsoft.esj.cli;
+
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.json.EsjReader;
+import de.bsnsoft.esj.json.EsjWriter;
+import de.bsnsoft.esj.pdf.PdfContainer;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The esj checks on the command line: a hybrid invoice whose page and whose data are of two
+ * invoices, over every command that says so, and the promise that goes with it — the
+ * verdict, the container and the exit code are the ones they were.
+ *
+ * <p>The case is the one the check was built for. The page asks for 119.00 to one account,
+ * the XML for 1190.00 to another: each half is a sound invoice, and a person approves the
+ * one while a program books the other.
+ */
+class PageCheckCommandsTest {
+
+    private static final String EXAMPLE = "examples/standard-invoice.esj.json";
+    private static final String TEMPLATES = "examples/templates/";
+
+    /** The account of the example, and another one. */
+    private static final String SHOWN = "DE89 3704 0044 0532 0130 00";
+    private static final String BOOKED = "DE12 5001 0517 0648 4898 90";
+
+    @TempDir
+    static Path directory;
+
+    /** The page of the small invoice, without an attachment. */
+    private static String page;
+    /** The large invoice, as ESJ. */
+    private static String large;
+    /** The page with its own data in it. */
+    private static String same;
+    /** The page with the data of the large invoice in it. */
+    private static String differs;
+
+    @BeforeAll
+    static void twoInvoicesAndOnePage() {
+        String small = invoice("small.esj.json", "10", "100", "19", "119", SHOWN);
+        large = invoice("large.esj.json", "100", "1000", "190", "1190", BOOKED);
+        page = path("page.pdf");
+        same = path("same.pdf");
+        differs = path("differs.pdf");
+        String template = Fixtures.directory(directory.resolve("templates"), TEMPLATES)
+                .resolve("letter.json").toString();
+        done(Cli.run("render", small, "--template", template, "--lang", "de", "--out", page));
+        done(Cli.run("embed", page, small, "--out", same));
+        done(Cli.run("embed", page, large, "--out", differs, "--no-page-check"));
+    }
+
+    private static String invoice(String name, String price, String net, String vat,
+                                  String gross, String iban) {
+        SemanticDocument example = EsjReader.strict().read(Fixtures.bytes(EXAMPLE));
+        Map<String, String> changed = new HashMap<>();
+        for (String path : List.of("/BG-22/BT-106", "/BG-22/BT-109", "/BG-23/0/BT-116",
+                "/BG-25/0/BT-131")) {
+            changed.put(path, net);
+        }
+        changed.put("/BG-25/0/BG-29/BT-146", price);
+        changed.put("/BG-22/BT-110", vat);
+        changed.put("/BG-23/0/BT-117", vat);
+        changed.put("/BG-22/BT-112", gross);
+        changed.put("/BG-22/BT-115", gross);
+        changed.put("/BG-16/BG-17/0/BT-84", iban.replace(" ", ""));
+        SemanticDocument.Builder document = SemanticDocument.builder();
+        example.values().forEach((path, value) -> {
+            String at = path.toString();
+            if (changed.containsKey(at)) {
+                document.put(path, changed.get(at));
+            } else if (!at.startsWith("/BG-25/") || at.startsWith("/BG-25/0/")) {
+                document.put(path, value);
+            }
+        });
+        return Fixtures.write(directory, name, EsjWriter.canonical().toBytes(document.build()));
+    }
+
+    private static String path(String name) {
+        return directory.resolve(name).toString();
+    }
+
+    private static void done(Cli.Run run) {
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+    }
+
+    private static byte[] bytes(String file) {
+        try {
+            return Files.readAllBytes(Path.of(file));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Returns the member {@code checks} of a JSON report, without the white space. */
+    private static String checks(String json) {
+        String compact = json.replaceAll("\\s+(?=([^\"]*\"[^\"]*\")*[^\"]*$)", "");
+        int from = compact.indexOf("\"checks\":");
+        assertTrue(from >= 0, json);
+        return compact.substring(from + "\"checks\":".length());
+    }
+
+    // ---- esj validate ----------------------------------------------------------------
+
+    @Test
+    void aPageOfTheSameInvoiceIsAListOfPages() {
+        Cli.Run run = Cli.run("validate", same);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.text().contains("""
+
+                esj checks
+                  IBAN                       DE89 3704 0044 0532 0130 00: page 1
+                  invoice number             RE-2026-0042: page 1
+                  invoice date               2026-02-03: page 1
+                  total without VAT          100.00: page 1
+                  total with VAT             119.00: page 1
+                  amount due                 119.00: page 1
+                  VAT total                  19.00: page 1
+                  VAT amount                 19.00: page 1
+                  VAT rate                   19 %: page 1
+
+                Detected syntax:"""), run.text());
+        assertFalse(run.text().contains("PAGE-"), run.text());
+        assertTrue(run.text().endsWith("Invoice:          VALID\n"), run.text());
+        assertEquals("", run.err());
+    }
+
+    @Test
+    void aPageOfAnotherInvoiceIsAWarningAndTheVerdictStays() {
+        Cli.Run run = Cli.run("validate", differs);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        String text = run.text();
+        assertTrue(text.contains("""
+                esj checks
+                  IBAN                       DE12 5001 0517 0648 4898 90: not on the page
+                    PAGE-IBAN-OTHER [warning] the IBAN of the invoice, DE12 5001 0517 0648 \
+                4898 90, is not in the text of the pages; the pages name another account, \
+                DE89 3704 0044 0532 0130 00
+                  invoice number             RE-2026-0042: page 1
+                """), text);
+        assertTrue(text.contains("""
+                  total with VAT             1190.00: not on the page
+                    PAGE-VALUE-MISSING [warning] the total with VAT 1190.00 is not in the \
+                text of the pages
+                """), text);
+        assertTrue(text.contains("\nVALID\n"), text);
+        assertTrue(text.endsWith("""
+                Container:        OK
+                Invoice:          VALID
+                Pages:            MISMATCH (not on the page: IBAN, total without VAT, total \
+                with VAT, amount due, VAT total, VAT amount)
+                """), text);
+    }
+
+    @Test
+    void theJsonReportCarriesTheBoxesAndTheVerdictItHad() {
+        String checks = checks(Cli.run("validate", differs, "--output", "json").text());
+        assertTrue(checks.startsWith("{\"status\":\"mismatch\",\"reason\":null,"
+                + "\"detail\":null,\"pages\":1,\"pagesRead\":1,\"values\":[{\"kind\":\"iban\","
+                + "\"path\":\"/BG-16/BG-17/0/BT-84\",\"value\":\"DE12500105170648489890\","
+                + "\"status\":\"missing\",\"reason\":null,\"count\":0,\"occurrences\":[],"
+                + "\"otherIbans\":[\"DE89370400440532013000\"]}"), checks);
+        assertTrue(checks.contains("{\"kind\":\"invoice-number\",\"path\":\"/BT-1\","
+                + "\"value\":\"RE-2026-0042\",\"status\":\"found\",\"reason\":null,\"count\":4,"
+                + "\"occurrences\":[{\"page\":1,\"text\":\"RE-2026-0042\",\"boxes\":[{\"left\":"),
+                checks);
+        assertTrue(checks.contains("\"verdict\":\"VALID\""), checks);
+    }
+
+    @Test
+    void whereThereIsNoPageThereIsNoCheck() {
+        Cli.Run text = Cli.run("validate", large);
+        assertFalse(text.text().contains("esj checks"), text.text());
+        String json = Cli.run("validate", large, "--output", "json").text();
+        assertTrue(checks(json).startsWith("null,"), json);
+    }
+
+    @Test
+    void theCheckCanBeLeftOutAndNothingElseChanges() {
+        Cli.Run with = Cli.run("validate", differs);
+        Cli.Run without = Cli.run("validate", differs, "--no-page-check");
+        assertEquals(with.exitCode(), without.exitCode());
+        String text = with.text();
+        int from = text.indexOf("esj checks\n");
+        String block = text.substring(from, text.indexOf("Detected syntax:"));
+        assertEquals(text.replace(block, "").replaceAll("Pages: .*\n", ""), without.text());
+        String json = Cli.run("validate", differs, "--no-page-check", "--output", "json").text();
+        assertTrue(checks(json).startsWith("null,"), json);
+    }
+
+    /** A file the check cannot read keeps its verdict and says that nothing was compared. */
+    @Test
+    void aPageThatCannotBeReadIsNoStatementAboutTheInvoice() {
+        byte[] broken = replace(bytes(same), "/MediaBox", "/NoOfBox");
+        String file = Fixtures.write(directory, "broken.pdf", broken);
+        Cli.Run run = Cli.run("validate", file);
+        assertEquals(Cli.run("validate", file, "--no-page-check").exitCode(), run.exitCode());
+        assertTrue(run.text().contains("esj checks\n"), run.text());
+    }
+
+    private static byte[] replace(byte[] in, String from, String to) {
+        String text = new String(in, StandardCharsets.ISO_8859_1);
+        return text.replace(from, to).getBytes(StandardCharsets.ISO_8859_1);
+    }
+
+    // ---- the marked copy -------------------------------------------------------------
+
+    @Test
+    void theMarkedCopyHasThePagesAndNoInvoice() throws IOException {
+        String marked = path("marked.pdf");
+        Cli.Run run = Cli.run("validate", differs, "--marked", marked);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        byte[] copy = bytes(marked);
+        try (PdfContainer container = PdfContainer.open(copy)) {
+            assertEquals(List.of(), container.embeddedFiles());
+            assertTrue(container.facturX().isEmpty());
+            assertTrue(container.pdfaIdentification().isEmpty());
+        }
+        try (PDDocument document = Loader.loadPDF(copy)) {
+            assertEquals("Marked copy, not the invoice",
+                    document.getDocumentInformation().getTitle());
+            assertEquals(1, document.getNumberOfPages());
+            assertTrue(new PDFTextStripper().getText(document).contains("RE-2026-0042"));
+        }
+        assertEquals(ExitCode.INPUT, Cli.run("validate", marked).exitCode(),
+                "nothing takes the copy for an invoice");
+        String again = path("marked-again.pdf");
+        Cli.run("validate", differs, "--marked", again, "--output", "json");
+        assertArrayEquals(copy, bytes(again));
+    }
+
+    @Test
+    void aMarkedCopyNeedsAPlaceOfItsOwnAndACheck() {
+        assertRefused("name a file", "validate", same, "--marked", "-");
+        assertRefused("give one of the two", "validate", same, "--marked", path("x.pdf"),
+                "--no-page-check");
+        byte[] before = bytes(same);
+        assertRefused("name another file", "validate", same, "--marked", same);
+        assertArrayEquals(before, bytes(same));
+    }
+
+    private static void assertRefused(String message, String... arguments) {
+        Cli.Run run = Cli.run(arguments);
+        assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
+        assertTrue(run.err().contains(message), run.err());
+    }
+
+    @Test
+    void aCopyThatWasNotWrittenIsAnOutputThatIsMissing() {
+        Cli.Run xml = Cli.run("validate", large, "--marked", path("none.pdf"));
+        assertEquals(ExitCode.OUTPUT, xml.exitCode(), xml.err());
+        assertTrue(xml.err().contains("is no PDF"), xml.err());
+        assertTrue(xml.text().contains("\nVALID\n"), xml.text());
+        assertFalse(Files.exists(directory.resolve("none.pdf")));
+
+        Cli.Run nowhere = Cli.run("validate", same, "--marked", path("no/such/copy.pdf"));
+        assertEquals(ExitCode.OUTPUT, nowhere.exitCode(), nowhere.err());
+        assertTrue(nowhere.err().contains("cannot write"), nowhere.err());
+    }
+
+    // ---- the report ------------------------------------------------------------------
+
+    @Test
+    void theReportHasASectionForThePages() throws IOException {
+        String html = path("report.html");
+        Cli.run("validate", differs, "--report", html, "--report-lang", "de");
+        String german = new String(bytes(html), StandardCharsets.UTF_8);
+        assertTrue(german.contains("<h2>esj checks</h2>"), german);
+        assertTrue(german.contains("<tr class=\"block\"><th>Angabe</th><th>Ergebnis</th>"
+                + "<th>Seite</th></tr>"), german);
+        assertTrue(german.contains("<tr><td>Gesamtbetrag brutto: 1.190,00 EUR</td>"
+                + "<td class=\"status\"><b>nicht auf der Seite</b></td><td></td></tr>"), german);
+        assertTrue(german.contains("dort steht ein anderes Konto: " + SHOWN), german);
+        assertTrue(german.contains("<tr><td>Rechnungsnummer: RE-2026-0042</td>"
+                + "<td class=\"status\">gefunden</td><td>1</td></tr>"), german);
+        assertTrue(german.contains("Nicht auf der PDF-Seite:"), german);
+
+        Cli.run("validate", differs, "--report", html, "--report-lang", "en");
+        String english = new String(bytes(html), StandardCharsets.UTF_8);
+        assertTrue(english.contains("<h2>esj checks</h2>"), english);
+        assertTrue(english.contains("<tr><td>Total with VAT: 1,190.00 EUR</td>"
+                + "<td class=\"status\"><b>not on the page</b></td><td></td></tr>"), english);
+
+        String pdf = path("report.pdf");
+        Cli.run("validate", differs, "--report", pdf, "--report-lang", "de");
+        try (PDDocument document = Loader.loadPDF(bytes(pdf))) {
+            String text = new PDFTextStripper().getText(document);
+            assertTrue(text.contains("esj checks"), text);
+            assertTrue(text.contains("Gesamtbetrag brutto: 1.190,00 EUR"), text);
+            assertTrue(text.contains("gefunden, Seite 1"), text);
+        }
+
+        Cli.run("validate", differs, "--report", html, "--no-page-check");
+        assertFalse(new String(bytes(html), StandardCharsets.UTF_8).contains("esj checks"));
+    }
+
+    // ---- esj view --------------------------------------------------------------------
+
+    @Test
+    void thePageShowsTheMarkedCopyAndKeepsTheOriginal() throws IOException {
+        Path out = directory.resolve("view");
+        Cli.Run run = Cli.run("view", differs, "--out", out.toString(), "--lang", "de",
+                "--report", "--output", "json");
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertArrayEquals(bytes(differs), Files.readAllBytes(
+                out.resolve("received").resolve("differs.pdf")));
+        byte[] marked = Files.readAllBytes(out.resolve("differs.marked.pdf"));
+        try (PDDocument document = Loader.loadPDF(marked)) {
+            assertEquals("Markierte Kopie, nicht die Rechnung",
+                    document.getDocumentInformation().getTitle());
+        }
+        String page = Files.readString(out.resolve("index.html"));
+        assertTrue(page.contains("<iframe src=\"differs.marked.pdf\" title=\"PDF\">"), page);
+        assertTrue(page.contains("<p><a href=\"received/differs.pdf\" target=\"_blank\""
+                + " rel=\"noopener\">Ohne Markierungen</a></p>"), page);
+        assertTrue(page.contains("<p class=\"mismatch\">Im PDF steht ein anderes Konto. Nicht"
+                + " auf der PDF-Seite: Gesamtbetrag netto, Gesamtbetrag brutto und 3"
+                + " weitere.</p>"), page);
+        assertTrue(page.contains("<div class=\"found\"><dt>Rechnungsnummer</dt>"
+                + "<dd>RE-2026-0042</dd><dd class=\"on\">Seite 1</dd></div>"), page);
+        assertTrue(page.contains("<div class=\"missing\"><dt>Fälliger Betrag</dt>"
+                + "<dd>1.190,00 EUR</dd><dd class=\"on\">nicht auf der Seite</dd></div>"), page);
+        assertTrue(run.text().contains("differs.marked.pdf"), run.text());
+        assertTrue(checks(run.text()).startsWith("{\"status\":\"mismatch\""), run.text());
+        String report = path("same-report.html");
+        Cli.run("validate", differs, "--report", report, "--report-lang", "de");
+        assertArrayEquals(bytes(report), Files.readAllBytes(out.resolve("differs.report.html")),
+                "the report beside the page is the one esj validate writes");
+    }
+
+    @Test
+    void withoutTheCheckThePageShowsTheFileAsItCame() throws IOException {
+        Path out = directory.resolve("plain");
+        done(Cli.run("view", same, "--out", out.toString(), "--no-page-check"));
+        String page = Files.readString(out.resolve("index.html"));
+        assertTrue(page.contains("<iframe src=\"received/same.pdf\""), page);
+        assertFalse(page.contains("esj checks"), page);
+        assertFalse(Files.exists(out.resolve("same.marked.pdf")));
+    }
+
+    @Test
+    void theTerminalHearsOfAMismatchToo() {
+        Cli.Run run = Cli.run("view", differs, "--text");
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.err().contains("PAGE-IBAN-OTHER"), run.err());
+        assertEquals("", Cli.run("view", same, "--text").err().lines()
+                .filter(line -> line.contains("PAGE-")).findAny().orElse(""));
+    }
+
+    // ---- esj embed -------------------------------------------------------------------
+
+    @Test
+    void theSenderIsWarnedAndTheFileIsWritten() {
+        String out = path("sent.pdf");
+        Cli.Run run = Cli.run("embed", page, large, "--out", out);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.err().contains("warning: " + page + ": PAGE-IBAN-OTHER: the IBAN of the"
+                + " invoice, " + BOOKED), run.err());
+        assertTrue(run.err().contains("PAGE-VALUE-MISSING: the amount due 1190.00"), run.err());
+        assertEquals("", run.text());
+        assertArrayEquals(bytes(differs), bytes(out), "the check leaves the file alone");
+
+        Cli.Run quiet = Cli.run("embed", page, large, "--out", out, "--no-page-check");
+        assertEquals(ExitCode.SUCCESS, quiet.exitCode());
+        assertFalse(quiet.err().contains("PAGE-"), quiet.err());
+    }
+
+    @Test
+    void theJsonOfEmbedCarriesTheCheck() {
+        Cli.Run run = Cli.run("embed", page, large, "--out", path("json.pdf"), "--output",
+                "json");
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(checks(run.text()).startsWith("{\"status\":\"mismatch\""), run.text());
+        assertTrue(run.text().contains("\"complete\": true"), run.text());
+        assertTrue(run.err().contains("PAGE-IBAN-OTHER"), run.err());
+        assertRefused("needs a file", "embed", page, large, "--out", "-", "--output", "json");
+        assertRefused("takes text or json", "embed", page, large, "--out", path("json.pdf"),
+                "--output", "xml");
+    }
+}

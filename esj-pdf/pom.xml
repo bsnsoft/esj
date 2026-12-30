@@ -17,9 +17,10 @@
   <description>
     Reads the electronic invoice out of a hybrid PDF: the embedded file streams, the
     associated files array and the XMP packet of a Factur-X, ZUGFeRD 2.x or comparable
-    container, and from there the ordinary import path of esj-xr. Nothing is extracted
+    container, and from there the ordinary import path of esj-xr. No value is extracted
     from the visual page content: a PDF without an embedded structured invoice is
-    reported as such and nothing else is attempted.
+    reported as such and nothing else is attempted. A page check asks whether the pages
+    show what the embedded invoice says.
   </description>
 
   <properties>
@@ -50,8 +51,9 @@
       rendering with it. It is licensed under the Apache License, Version 2.0; see the
       NOTICE file of the repository. Here it is used for
       the object structure, the catalog name trees, the associated files array, the
-      embedded file streams and the XMP packet, and for nothing else: no page is rendered,
-      no font is loaded and no form is processed.
+      embedded file streams, the XMP packet, and, for a page check, the dictionaries of the
+      pages and of their fonts. No page is rendered, no font program is opened and no form
+      is processed: the text of a page is read by this module, see PageReader.
     -->
     <dependency>
       <groupId>org.apache.pdfbox</groupId>
@@ -109,6 +111,16 @@
         <excludes>
           <exclude>scale/out/**</exclude>
         </excludes>
+      </testResource>
+      <!-- Hybrid invoices whose pages show the invoice in every kind of font, or show
+           another one: the packaging smoke test runs over them, and the esj checks are
+           tested over them here. -->
+      <testResource>
+        <directory>${project.basedir}/../dist/pages</directory>
+        <targetPath>dist/pages</targetPath>
+        <includes>
+          <include>*.pdf</include>
+        </includes>
       </testResource>
     </testResources>
   </build>

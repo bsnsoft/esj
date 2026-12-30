@@ -7,6 +7,8 @@ import de.bsnsoft.esj.pdf.AttachmentKind;
 import de.bsnsoft.esj.pdf.EmbeddedFile;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.NoInvoiceAttachmentException;
+import de.bsnsoft.esj.pdf.PageCheck;
+import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PdfAccessException;
 import de.bsnsoft.esj.render.FurtherDetails;
 import de.bsnsoft.esj.render.PageSize;
@@ -153,6 +155,12 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                     + " docs/letter-layout.md.")
     private String details;
 
+    @Option(order = 38, names = "--no-page-check",
+            description = "Leave the esj checks out: show a PDF as it came, without looking"
+                    + " for the values of the invoice on its pages and without marking"
+                    + " them.")
+    private boolean noPageCheck;
+
     @Option(order = 40, names = "--out", paramLabel = "<directory>",
             description = "Write the page and its files into this directory, created where"
                     + " it is missing, and open nothing: the path of the page is printed."
@@ -183,8 +191,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     @Option(order = 80, names = "--output", paramLabel = "<text|json>", defaultValue = "text",
             description = "What is printed: the path of the page, or an object with the page,"
                     + " the directory, whether it was opened, the state, the files written,"
-                    + " the message and, with --report, the validation esj validate --output"
-                    + " json prints.")
+                    + " the message, the esj checks and, with --report, the validation"
+                    + " esj validate --output json prints.")
     private String output;
 
     /** The files written beside the page, by their member in the JSON object. */
@@ -287,6 +295,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     /** What the syntax engine did, with {@code --report}. */
     private SyntaxCheck syntax;
 
+    /** Where the values of the invoice stand on the pages of the PDF it came in. */
+    private Optional<PageCheckReport> pages = Optional.empty();
+
     /** The input, once it was read. */
     private Input input;
 
@@ -312,14 +323,24 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             ValidationRun.Result checked =
                     run.check(input, loaded, chosen, Optional::empty, deadline);
             syntax = checked.syntax();
-            validation = checked.report();
+            pages(deadline);
+            validation = checked.report().withPageChecks(pages);
             return loaded.document().orElse(null);
         }
         loaded = deadline.within(input.name() + ": reading the document into the"
                         + " semantic model",
                 () -> Loaded.read(input, Options.from(from), extensions, console));
         loaded.reportNotes(console);
-        return loaded.require(console);
+        SemanticDocument document = loaded.require(console);
+        pages(deadline);
+        return document;
+    }
+
+    /** Looks for the values of the invoice on the pages of a PDF, unless told not to. */
+    private void pages(Deadline deadline) {
+        if (!noPageCheck) {
+            pages = PageCheckStep.over(input, loaded, console, deadline);
+        }
     }
 
     /**
@@ -338,6 +359,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         }
         if (input.isPdf()) {
             received(content, directory);
+            marked(content, directory, stem, document, language, deadline);
         }
         header(content, document, extensions);
 
@@ -419,6 +441,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             }
         }
         if (!report) {
+            pages.ifPresent(checks -> PageLines.warn(console, input.name(), checks));
             return ExitCode.SUCCESS;
         }
         validationLines(columns);
@@ -566,6 +589,35 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             content.received(name);
             written.put("received", copy);
         }
+    }
+
+    /**
+     * Gives the page where the values of the invoice stand on the pages of the received PDF,
+     * and writes the copy that marks them. The page shows the received file itself where
+     * nothing was found to mark, and where no copy could be made.
+     */
+    private void marked(ViewPage.Content content, Path directory, String stem,
+                        SemanticDocument document, RenderLanguage language,
+                        Deadline deadline) {
+        if (pages.isEmpty() || document == null) {
+            return;
+        }
+        PageCheckReport checks = pages.orElseThrow();
+        String name = null;
+        if (!checks.values(PageCheck.Status.FOUND).isEmpty()) {
+            try {
+                Path copy = directory.resolve(stem + ".marked.pdf");
+                if (write(copy, PageCheckStep.marked(input.bytes(), input.name(), checks,
+                        ViewPage.markedTitle(language), console.options().bounds().pdfLimits(),
+                        deadline))) {
+                    written.put("marked", copy);
+                    name = copy.getFileName().toString();
+                }
+            } catch (CliException e) {
+                console.warning(e.getMessage());
+            }
+        }
+        content.pages(Outcome.pages(checks, document), name);
     }
 
     /**
@@ -829,8 +881,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             generator.writeBooleanField("opened", opened);
             generator.writeStringField("state", state);
             generator.writeObjectFieldStart("files");
-            for (String member : List.of("received", "letter", "html", "reportHtml",
-                                         "reportPdf")) {
+            for (String member : List.of("received", "marked", "letter", "html",
+                                         "reportHtml", "reportPdf")) {
                 Path path = written.get(member);
                 if (path == null) {
                     generator.writeNullField(member);
@@ -844,6 +896,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             } else {
                 generator.writeStringField("message", message);
             }
+            PageLines.json(generator, "checks", pages);
             if (validation == null) {
                 generator.writeNullField("validation");
             } else {

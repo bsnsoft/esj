@@ -1,7 +1,11 @@
 package de.bsnsoft.esj.cli.serve;
 
+import de.bsnsoft.esj.pdf.PageCheck;
+import de.bsnsoft.esj.pdf.PageCheckReport;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * The OpenAPI 3.1 description of the REST API, made from the tool table.
@@ -86,7 +90,9 @@ final class OpenApi {
                                 ? "The report of esj validate --output json, byte for byte."
                                 : "The result.")
                         .put("content", Jv.object().put("application/json", Jv.object()
-                                .put("schema", Jv.object().put("type", "object").build())
+                                .put("schema", "validate".equals(tool.name())
+                                        ? ref("ValidationReport")
+                                        : Jv.object().put("type", "object").build())
                                 .build()).build())
                         .build());
         for (Outcome.Status status : ERRORS) {
@@ -232,11 +238,103 @@ final class OpenApi {
                                         .put("format", "date-time").build())
                                 .build())
                         .build())
+                .put("ValidationReport", validationReport())
+                .put("EsjChecks", esjChecks())
                 .build());
         if (token) {
             components.put("securitySchemes", Jv.object().put("bearer", Jv.object()
                     .put("type", "http").put("scheme", "bearer").build()).build());
         }
         return components.build();
+    }
+
+    /** The members of a validation report a caller branches on; docs/cli.md has all of them. */
+    private static Jv.Obj validationReport() {
+        return Jv.object()
+                .put("type", "object")
+                .put("properties", Jv.object()
+                        .put("verdict", Jv.object()
+                                .put("type", nullable("string"))
+                                .put("enum", Jv.array(List.of(Jv.of("VALID"), Jv.of("INVALID"),
+                                        Jv.of("INDETERMINATE"), Jv.NULL)))
+                                .build())
+                        .put("checks", Jv.object()
+                                .put("description", "Whether the values of the invoice stand"
+                                        + " on the pages of the PDF; null where the document"
+                                        + " is no PDF. It never changes the verdict.")
+                                .put("oneOf", Jv.array(List.of(ref("EsjChecks"),
+                                        Jv.object().put("type", "null").build())))
+                                .build())
+                        .build())
+                .build();
+    }
+
+    private static Jv.Obj esjChecks() {
+        Jv.Obj number = Jv.object().put("type", "number").build();
+        Jv.Obj integer = Jv.object().put("type", "integer").build();
+        Jv.Obj string = Jv.object().put("type", "string").build();
+        Jv.Obj optional = Jv.object().put("type", nullable("string")).build();
+        Jv.Obj box = Jv.object()
+                .put("type", "object")
+                .put("description", "In points of the page, from its lower left corner,"
+                        + " before the page is turned.")
+                .put("properties", Jv.object().put("left", number).put("bottom", number)
+                        .put("right", number).put("top", number).build())
+                .build();
+        Jv.Obj occurrence = Jv.object()
+                .put("type", "object")
+                .put("properties", Jv.object()
+                        .put("page", Jv.object().put("type", "integer").put("minimum", 1)
+                                .build())
+                        .put("text", string)
+                        .put("boxes", list(box))
+                        .build())
+                .build();
+        Jv.Obj value = Jv.object()
+                .put("type", "object")
+                .put("properties", Jv.object()
+                        .put("kind", names(Arrays.stream(PageCheck.Kind.values())
+                                .map(PageCheck.Kind::id)))
+                        .put("path", string)
+                        .put("value", string)
+                        .put("status", names(Arrays.stream(PageCheck.Status.values())
+                                .map(PageCheck.Status::id)))
+                        .put("reason", optional)
+                        .put("count", integer)
+                        .put("occurrences", list(occurrence))
+                        .put("otherIbans", list(string))
+                        .build())
+                .build();
+        Jv.Obj finding = Jv.object()
+                .put("type", "object")
+                .put("properties", Jv.object().put("code", string).put("severity", string)
+                        .put("path", optional).put("message", string).build())
+                .build();
+        return Jv.object()
+                .put("type", "object")
+                .put("properties", Jv.object()
+                        .put("status", names(Arrays.stream(PageCheckReport.Status.values())
+                                .map(PageCheckReport.Status::id)))
+                        .put("reason", optional)
+                        .put("detail", optional)
+                        .put("pages", integer)
+                        .put("pagesRead", integer)
+                        .put("values", list(value))
+                        .put("findings", list(finding))
+                        .build())
+                .build();
+    }
+
+    private static Jv.Obj list(Jv.Obj items) {
+        return Jv.object().put("type", "array").put("items", items).build();
+    }
+
+    private static Jv.Obj names(Stream<String> tokens) {
+        return Jv.object().put("type", "string")
+                .put("enum", Jv.array(tokens.map(Jv::of).toList())).build();
+    }
+
+    private static Jv nullable(String type) {
+        return Jv.array(List.of(Jv.of(type), Jv.of("null")));
     }
 }

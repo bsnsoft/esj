@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.render.RenderLanguage;
 import java.util.List;
@@ -92,6 +93,50 @@ class ViewPageTest {
         assertTrue(xml.contains("id=\"tab-invoice\" checked>"),
                 "without a PDF the invoice is the first tab, and selected: " + xml);
         assertFalse(xml.contains("id=\"tab-pdf\""), xml);
+    }
+
+    /**
+     * With the pages compared, the PDF tab shows the marked copy, the list of the values
+     * beside it and one link, to the file as it came; the header names what is missing.
+     * What a stranger wrote into a value stays text.
+     */
+    @Test
+    void theValuesStandBesideTheMarkedPdf() {
+        PageComparison pages = new PageComparison(PageComparison.State.MISMATCH,
+                Optional.empty(), "EUR", List.of(
+                value(PageComparison.Kind.INVOICE_NUMBER, HOSTILE, PageComparison.State.MATCH,
+                        1),
+                value(PageComparison.Kind.GROSS_TOTAL, "1190.00",
+                        PageComparison.State.MISMATCH)));
+        String page = ViewPage.html(content().received("x.pdf")
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .pages(pages, "x.marked.pdf"));
+
+        assertFalse(page.contains("<script"), page);
+        assertFalse(page.contains("‮"), "the reading order is not the stranger's");
+        assertTrue(page.contains("<p class=\"mismatch\">Not on the PDF page: Total with VAT.</p>"),
+                page);
+        assertTrue(page.contains("<div class=\"missing\"><dt>Total with VAT</dt><dd>1,190.00 EUR"
+                + "</dd><dd class=\"on\">not on the page</dd></div>"), page);
+        assertTrue(page.contains("<dd class=\"on\">Page 1</dd>"), page);
+        assertTrue(page.contains("<iframe src=\"x.marked.pdf\""), page);
+        assertTrue(page.contains("<a href=\"received/x.pdf\""), page);
+
+        String unmarked = ViewPage.html(content().received("x.pdf")
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .pages(new PageComparison(PageComparison.State.NOT_COMPARED,
+                        Optional.of(PageComparison.Reason.NO_TEXT), "EUR", List.of()), null));
+        assertTrue(unmarked.contains("<iframe src=\"received/x.pdf\""), unmarked);
+        assertFalse(unmarked.contains("<a href"), "no copy, no link to the other: " + unmarked);
+        assertFalse(unmarked.contains("class=\"mismatch\""), unmarked);
+    }
+
+    private static PageComparison.Value value(PageComparison.Kind kind, String value,
+                                              PageComparison.State state, Integer... pages) {
+        return new PageComparison.Value(kind, value, state, Optional.empty(), List.of(pages),
+                List.of());
     }
 
     @Test

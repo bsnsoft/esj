@@ -49,6 +49,11 @@
 # dist/native-image.sh and dist/package.sh, and the cases in Windows-1252,
 # ISO-8859-15 and Shift_JIS are what holds both to the jar.
 #
+# The pages of a PDF are read as well, for the esj checks. The files under
+# dist/pages show one invoice in every kind of font a page can be set in, the
+# amounts of another one, a text no reader can name the characters of, and a
+# picture; the case embed-other writes an invoice into the pages of another.
+#
 # Copyright 2026 BSNSoft Solutions GmbH. Author: Christian Bürckert. Licensed under the Apache License, Version 2.0.
 
 set -eu
@@ -61,6 +66,7 @@ PDF=conformance/pdf/factur-x.pdf
 ARTWORK=dist/artwork
 VIEW=dist/view
 INPUTS=dist/inputs
+PAGES=dist/pages
 
 esj_cases() {
   cat <<CASES
@@ -178,6 +184,23 @@ extract-hybrid-list extract --list @FROM:render-embed
 extract-hybrid-invoice extract --attachment factur-x.xml @FROM:render-embed
 render-of-hybrid render --out @OUT @FROM:render-embed
 validate-hybrid-json validate --output json @FROM:render-embed
+validate-hybrid-marked validate --marked @OUT @FROM:render-embed
+embed-other embed @FROM:render-pdf $EXAMPLES/multiple-lines.esj.json --out @OUT
+embed-other-json embed @FROM:render-pdf $EXAMPLES/multiple-lines.esj.json --output json --out @OUT
+pages-fonts validate $PAGES/fonts.pdf
+pages-fonts-json validate --output json $PAGES/fonts.pdf
+pages-fonts-marked validate --marked @OUT $PAGES/fonts.pdf
+pages-fonts-view view --out @OUT --lang de --report $PAGES/fonts.pdf
+pages-differs validate $PAGES/differs.pdf
+pages-differs-json validate --output json $PAGES/differs.pdf
+pages-differs-marked validate --marked @OUT $PAGES/differs.pdf
+pages-differs-report validate --report @OUT --report-format pdf --report-lang de $PAGES/differs.pdf
+pages-differs-html validate --report @OUT --report-format html --report-lang en $PAGES/differs.pdf
+pages-differs-view view --out @OUT --lang en $PAGES/differs.pdf
+pages-differs-text view --text --lang en $PAGES/differs.pdf
+pages-no-unicode validate $PAGES/no-unicode.pdf
+pages-scan validate --report @OUT --report-format pdf $PAGES/scan.pdf
+pages-off validate --no-page-check $PAGES/differs.pdf
 upgrade-2026 upgrade $EXAMPLES/standard-invoice.esj.json --to 2026 --out @OUT
 upgrade-2017 upgrade @FROM:upgrade-2026 --to 2017 --out @OUT
 upgrade-json upgrade $EXAMPLES/minimal.esj.json --to 2026 --output json --out @OUT

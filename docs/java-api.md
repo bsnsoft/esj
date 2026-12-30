@@ -90,7 +90,7 @@ minor release. **Internal** is public only because another module needs it ([`co
 | `.invoice`, `.invoice.code` | `esj-invoice` | API | the domain API and the code list enums |
 | `.b2c` | `esj-b2c` | preview | the B2C extension |
 | `.bindings` | `esj-bindings` | API | streaming reader, CII and UBL writers |
-| `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments` preview) |
+| `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `PageChecks`, `MarkedCopy` preview) |
 | `.render` | `esj-render` | API | HTML and PDF rendering |
 | `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal` | | internal | |
 
@@ -1032,6 +1032,40 @@ it does not, and what it comes to beside the official artefacts.
 [`../rules/README.md`](../rules/README.md) is the rule language. These findings are a layer of
 their own and never ESJ conformance (`SPEC.md` 9.4). CEN/TC 434 and the core invoice usage
 specifications remain the authority on the rules.
+
+## Does the page show the invoice
+
+A hybrid PDF is the invoice twice: the XML and the page a person approves. `PageChecks` of
+`esj-pdf` looks for the IBAN, the number, the date, the totals and the VAT of the XML in the text of
+the pages ([`page-checks.md`](page-checks.md)). It is a preview.
+
+```java
+byte[] pdf = Files.readAllBytes(pdfFile);
+SemanticDocument invoice = PdfInvoiceImporter.importPdf(pdf).document();
+PageCheckReport pages = PageChecks.run(pdf, invoice);
+
+if (pages.status() == PageCheckReport.Status.MISMATCH) {
+    for (PageFinding finding : pages.findings()) {
+        System.out.println(finding.code() + ": " + finding.message());
+    }
+}
+for (PageCheck value : pages.values(PageCheck.Status.FOUND)) {
+    PageOccurrence first = value.occurrences().get(0);
+    System.out.println(value.kind().label() + " on page " + first.page() + ": " + first.text());
+}
+try (OutputStream copy = Files.newOutputStream(markedFile)) {
+    MarkedCopy.write(pdf, pages, copy);
+}
+```
+
+`run` never throws for what is in the file. A page nobody can read, a bound that is reached and an
+error of the PDF library all end in `NOT_COMPARED` with a reason. An occurrence has its page, the
+text as printed and its boxes in points of that page. Before you approve a payment, look for
+`PageFinding.IBAN_OTHER`: the page names another account than the invoice.
+
+`PageCheckOptions` has the bounds. `MarkedCopy` writes the pages with a green box around every value
+found, without the invoice and without any other attachment. It throws `EsjLimitException` past a
+bound and `PdfException` for a file it cannot copy.
 
 ## Building from source
 

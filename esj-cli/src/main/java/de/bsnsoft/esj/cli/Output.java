@@ -50,6 +50,26 @@ final class Output {
         console.verbose("wrote " + content.length + " bytes to " + argument);
     }
 
+    /**
+     * Tells whether two arguments name one file, so that a command does not write over the
+     * file it read.
+     *
+     * @param read    the argument that names the input
+     * @param written the argument that names the output
+     * @return whether both name the same existing file
+     */
+    static boolean sameFile(String read, String written) {
+        if (Input.STDIN_ARGUMENT.equals(read) || Input.STDIN_ARGUMENT.equals(written)) {
+            return false;
+        }
+        try {
+            Path output = path(written);
+            return Files.exists(output) && Files.isSameFile(path(read), output);
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     /** Returns what a caller is told about a write that did not happen. */
     private static String reason(IOException e, String argument) {
         if (e instanceof AccessDeniedException) {

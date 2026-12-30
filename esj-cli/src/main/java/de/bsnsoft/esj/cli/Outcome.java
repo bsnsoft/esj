@@ -1,10 +1,15 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.pdf.ContainerFinding;
 import de.bsnsoft.esj.pdf.FacturXProfile;
+import de.bsnsoft.esj.pdf.PageCheck;
+import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PdfaIdentification;
+import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Phrase;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
@@ -76,6 +81,9 @@ final class Outcome {
     /** The role the native rule pack has in the identity of a report. */
     private static final String RULES_ROLE = "rules";
 
+    /** The currency of an invoice, BT-5. */
+    private static final SemanticPath CURRENCY = SemanticPath.of("/BT-5");
+
     private Outcome() {
         throw new AssertionError("no instances");
     }
@@ -94,7 +102,63 @@ final class Outcome {
         blocks.add(syntax(report));
         blocks.add(semantic(report, loaded));
         return new ValidationOutcome(identity(input, loaded, report), blocks,
-                verdict(report), detail(report), subjects(report), provenance(loaded));
+                verdict(report), detail(report), subjects(report), provenance(loaded),
+                report.pageChecks().flatMap(checks -> loaded.document()
+                        .map(document -> pages(checks, document))));
+    }
+
+    /**
+     * Returns what a comparison with the pages came to, in the form a report is written from.
+     *
+     * @param checks   the comparison
+     * @param document the invoice that was compared
+     * @return the comparison, its words left to the report
+     */
+    static PageComparison pages(PageCheckReport checks, SemanticDocument document) {
+        List<PageComparison.Value> values = new ArrayList<>();
+        for (PageCheck check : checks.values()) {
+            values.add(new PageComparison.Value(kind(check.kind()), check.value(),
+                    switch (check.status()) {
+                        case FOUND -> PageComparison.State.MATCH;
+                        case MISSING -> PageComparison.State.MISMATCH;
+                        case NOT_COMPARED -> PageComparison.State.NOT_COMPARED;
+                    }, check.reason().map(Outcome::reason),
+                    List.copyOf(PageLines.pageNumbers(check)), check.otherIbans()));
+        }
+        return new PageComparison(switch (checks.status()) {
+            case MATCH -> PageComparison.State.MATCH;
+            case MISMATCH -> PageComparison.State.MISMATCH;
+            case NOT_COMPARED -> PageComparison.State.NOT_COMPARED;
+        }, checks.reason().map(Outcome::reason), document.value(CURRENCY)
+                .map(SemanticValue::content).orElse(""), values);
+    }
+
+    private static PageComparison.Kind kind(PageCheck.Kind kind) {
+        return switch (kind) {
+            case IBAN -> PageComparison.Kind.IBAN;
+            case INVOICE_NUMBER -> PageComparison.Kind.INVOICE_NUMBER;
+            case INVOICE_DATE -> PageComparison.Kind.INVOICE_DATE;
+            case NET_TOTAL -> PageComparison.Kind.NET_TOTAL;
+            case GROSS_TOTAL -> PageComparison.Kind.GROSS_TOTAL;
+            case AMOUNT_DUE -> PageComparison.Kind.AMOUNT_DUE;
+            case VAT_TOTAL -> PageComparison.Kind.VAT_TOTAL;
+            case VAT_AMOUNT -> PageComparison.Kind.VAT_AMOUNT;
+            case VAT_RATE -> PageComparison.Kind.VAT_RATE;
+        };
+    }
+
+    private static PageComparison.Reason reason(PageCheck.Reason reason) {
+        return switch (reason) {
+            case NO_TEXT -> PageComparison.Reason.NO_TEXT;
+            case UNREADABLE_TEXT -> PageComparison.Reason.UNREADABLE_TEXT;
+            case BOUND -> PageComparison.Reason.BOUND;
+            case FAILED -> PageComparison.Reason.FAILED;
+            case NO_VALUES -> PageComparison.Reason.NO_VALUES;
+            case NOT_AN_IBAN -> PageComparison.Reason.NOT_AN_IBAN;
+            case NO_PERCENT_SIGN -> PageComparison.Reason.NO_PERCENT_SIGN;
+            case UNKNOWN_MONTH -> PageComparison.Reason.UNKNOWN_MONTH;
+            case INVISIBLE -> PageComparison.Reason.INVISIBLE;
+        };
     }
 
     /** Returns what was judged and what judged it. */
