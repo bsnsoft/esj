@@ -112,7 +112,8 @@ over it, so a script that wants the status in every case reads it from `--output
 }
 ```
 
-`--report` puts the same into the HTML or PDF report, in German or English.
+`--report` puts the same into the HTML or PDF report, in German or English, with the answer directly
+under the verdict.
 
 | Option | What it does |
 |---|---|
@@ -139,6 +140,9 @@ carries no signature and is refused with exit code 2.
 
 - **Who the supplier is.** The signature names a domain. That the domain belongs to the company on
   the invoice is what you know, or have to find out.
+- **That an unsigned invoice is genuine.** `unsigned` is no all-clear. A forger writes an e-mail address
+  of his own into the invoice, and then it is his domain that is asked. The line names the domain;
+  read it as you read the one of a signature.
 - **What the pages of a PDF say.** They can show another amount than the XML. Book from the XML.
 - **Anything on a network somebody else controls.** `esj` does not check DNSSEC. Whoever can forge
   the answers of your DNS server can forge a key.

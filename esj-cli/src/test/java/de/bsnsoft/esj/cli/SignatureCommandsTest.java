@@ -272,6 +272,11 @@ class SignatureCommandsTest {
                                 "Seller&#39;s e-mail domain", "with the domain you know")) {
                     assertTrue(page.contains(expected), () -> expected + " in " + page);
                 }
+                // The verdict of a forged invoice is VALID, so the answer about the
+                // signature stands under it and not only at the end of the table.
+                int answer = page.indexOf("other.example");
+                assertTrue(answer > page.indexOf("VALID") && answer < page.indexOf("<table"),
+                        page);
                 Path pdf = directory.resolve(language + ".pdf");
                 assertEquals(ExitCode.SIGNATURE, validate(dns, signed, "--report",
                         pdf.toString(), "--report-lang", language, "--no-invoice").exitCode());
@@ -280,6 +285,8 @@ class SignatureCommandsTest {
                     pages = new PDFTextStripper().getText(document);
                 }
                 assertTrue(pages.contains("other.example"), pages);
+                String title = "de".equals(language) ? "Domain-Signatur:" : "Domain signature:";
+                assertTrue(pages.contains(title), pages);
                 assertTrue(pages.contains("de".equals(language) ? "Domain-Signatur"
                         : "Domain signature"), pages);
             }
