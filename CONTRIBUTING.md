@@ -9,7 +9,7 @@ what your change has to satisfy to be merged, and what gets declined.
 mvn -B verify
 ```
 
-is the whole check. It builds the 13 modules with a JDK 17, 21 or 25 at release 17, runs every test,
+is the whole check. It builds the 14 modules with a JDK 17, 21 or 25 at release 17, runs every test,
 builds the source and Javadoc jars, and writes the self-contained `esj-cli/target/esj.jar` that
 `bin/esj` runs. Warnings are errors: the compiler runs with `-Xlint:all` and `failOnWarning`,
 Javadoc with `doclint` on every group and `failOnWarnings`. The check needs no network.
@@ -298,7 +298,8 @@ its section (`// README: <section>`, `// docs/java-api.md: <section>`) and the a
 module holds the tests for its own snippets in
 `src/test/java/de/bsnsoft/esj/<package>/ReadmeExamplesTest.java`: `esj-core` and `esj-typed` in
 `esj-typed`, the two readers in `esj-bindings` and `esj-xr`, the syntax engine in `esj-syntax`, the
-rule engine in `esj-rules`, the renderers in `esj-render`. The domain API is tested in
+rule engine in `esj-rules`, the renderers in `esj-render`. The domain signature is tested in
+`esj-sign/src/test/java/de/bsnsoft/esj/sign/SignaturePageTest.java`, the domain API is tested in
 `esj-invoice/src/test/java/de/bsnsoft/esj/invoice/DomainInvoiceTest.java`, the two-line read of an
 XML file and a PDF in `esj-pdf/src/test/java/de/bsnsoft/esj/pdf/GettingStartedExamplesTest.java`.
 Change a snippet there first and copy it into the page, so no page can describe an API the modules

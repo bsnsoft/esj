@@ -1,0 +1,1135 @@
+{
+  "about": "Vectors of the domain signature of an invoice, version 1; README.md in this directory says how to read them.",
+  "key": {
+    "file": "throwaway-key.pem",
+    "publicKey": "11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+  },
+  "signedBytes": {
+    "file": "signed-ubl.xml",
+    "text": "esj-signature: v=1; a=ed25519; d=example.de; s=2027a; t=2027-01-04T09:12:33Z\nffba4295bd428531dffe37ec94c2256e92698cbfd63fc8c36443baa15b012b92"
+  },
+  "addresses": [
+    {
+      "address": "rechnung@example.de",
+      "domain": "example.de"
+    },
+    {
+      "address": " Info@Mail.EXAMPLE.de. ",
+      "domain": "mail.example.de"
+    },
+    {
+      "address": "rechnung@example.de\u00a0",
+      "domain": "example.de"
+    },
+    {
+      "address": "info@müller.example",
+      "domain": "xn--mller-kva.example"
+    },
+    {
+      "address": "info@straße.example",
+      "domain": "xn--strae-oqa.example"
+    },
+    {
+      "address": "Rechnung <rechnung@example.de>",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de;",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de, x@other.example",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de@other.example",
+      "domain": null
+    },
+    {
+      "address": "\"rechnung@example.de\"@other.example",
+      "domain": null
+    },
+    {
+      "address": "rechnung@re_1.example.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung@example.de\u200b",
+      "domain": null
+    },
+    {
+      "address": "rechnung@exam\u00adple.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung\uff20example.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung@\uff45xample.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung(at)example.de",
+      "domain": null
+    },
+    {
+      "address": "rechnung@[192.0.2.1]",
+      "domain": null
+    },
+    {
+      "address": "rechnung@localhost",
+      "domain": null
+    }
+  ],
+  "vectors": [
+    {
+      "name": "a signed UBL invoice",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "a signed cross industry invoice",
+      "file": "signed-cii.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "a byte order mark and CRLF line ends",
+      "file": "signed-bom-crlf.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "no XML declaration",
+      "file": "signed-no-declaration.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "two hyphens in a row, in the domain and in the selector",
+      "file": "signed-idn.xml",
+      "sellerDomains": [
+        "mail.xn--mller-kva.example"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "a--b._esj.xn--mller-kva.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "the comment stands further back in the prolog",
+      "file": "moved.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "a key with a period, on its first day",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=; from=2027-01-04; to=2027-12-31"
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "a key with a period, on its last day",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=; from=2026-01-01; to=2027-01-04"
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "an unknown member and other spacing in the record",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v = ESJ1;k=ed25519 ; note=hello; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=;"
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "a TXT record of somebody else at the same name",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=spf1 -all",
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "signed by the parent of the seller's domain",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "mail.example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "signed by another domain, and the seller's domain says nothing",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "intact",
+        "reason": "FITS"
+      }
+    },
+    {
+      "name": "an amount was changed",
+      "file": "changed-value.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "broken",
+        "reason": "CHANGED"
+      }
+    },
+    {
+      "name": "the domain in the signature was changed",
+      "file": "changed-domain.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.com": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "broken",
+        "reason": "CHANGED"
+      }
+    },
+    {
+      "name": "another key",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=PUAXw+hDiVqStwqnTRt+vJyYLM8uxJaMwM1V8Sr0Zgw="
+        ]
+      },
+      "expected": {
+        "status": "broken",
+        "reason": "CHANGED"
+      }
+    },
+    {
+      "name": "base64 that spells the same bytes another way",
+      "file": "changed-base64.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "broken",
+        "reason": "MALFORMED"
+      }
+    },
+    {
+      "name": "one more space in the comment",
+      "file": "changed-spacing.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "broken",
+        "reason": "MALFORMED"
+      }
+    },
+    {
+      "name": "the comment was split in two",
+      "file": "split.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "broken",
+        "reason": "MALFORMED"
+      }
+    },
+    {
+      "name": "two signature comments",
+      "file": "two-signatures.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "broken",
+        "reason": "SEVERAL_SIGNATURES"
+      }
+    },
+    {
+      "name": "a signed file that says it is ISO-8859-1",
+      "file": "latin-1.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "broken",
+        "reason": "NOT_UTF8"
+      }
+    },
+    {
+      "name": "no record at the selector",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": null
+      },
+      "expected": {
+        "status": "key-unknown",
+        "reason": "NO_KEY"
+      }
+    },
+    {
+      "name": "only a record of somebody else",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=spf1 -all"
+        ]
+      },
+      "expected": {
+        "status": "key-unknown",
+        "reason": "NO_KEY"
+      }
+    },
+    {
+      "name": "a withdrawn key",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p="
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_WITHDRAWN"
+      }
+    },
+    {
+      "name": "signed a day too early",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=; from=2027-01-05"
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_NOT_YET_VALID"
+      }
+    },
+    {
+      "name": "signed a day too late",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=; to=2027-01-03"
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_EXPIRED"
+      }
+    },
+    {
+      "name": "two key records",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=",
+          "v=ESJ1; k=ed25519; p="
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "SEVERAL_KEYS"
+      }
+    },
+    {
+      "name": "a record without a key",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519"
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_UNUSABLE"
+      }
+    },
+    {
+      "name": "a key of another algorithm",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=rsa; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_UNUSABLE"
+      }
+    },
+    {
+      "name": "a day that does not exist",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=; to=2027-02-30"
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_UNUSABLE"
+      }
+    },
+    {
+      "name": "a member twice",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo=; from=2027-01-01; from=2026-01-01"
+        ]
+      },
+      "expected": {
+        "status": "key-not-valid",
+        "reason": "KEY_UNUSABLE"
+      }
+    },
+    {
+      "name": "not signed, and the domain signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-01",
+      "received": "2027-02-01",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
+      "name": "the same, dated before that day",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-02-01",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED_DATED_EARLIER"
+      }
+    },
+    {
+      "name": "the parent of the seller's domain signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "mail.example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.mail.example.de": null,
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED_DATED_EARLIER"
+      }
+    },
+    {
+      "name": "the second address of the seller decides",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "post.example",
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.post.example": null,
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED_DATED_EARLIER"
+      }
+    },
+    {
+      "name": "signed by another domain, and the seller's domain signs every invoice",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-02-01",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "SIGNED_BY_ANOTHER"
+      }
+    },
+    {
+      "name": "signed by the domain of one address, and the domain of the other signs every invoice",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "other.example",
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "SIGNED_BY_ANOTHER"
+      }
+    },
+    {
+      "name": "the same, and the domain that signed stands second",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de",
+        "mail.other.example"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "SIGNED_BY_ANOTHER"
+      }
+    },
+    {
+      "name": "names another domain that does not answer, and the seller's domain signs every invoice",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "k1._esj.other.example": "failed",
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "NAMES_ANOTHER"
+      }
+    },
+    {
+      "name": "a domain that does not answer hides none that signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "post.example",
+        "example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.post.example": "failed",
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
+      "name": "a domain with too many parents hides none that signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "a.b.c.d.e.post.example",
+        "mail.example.de"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.a.b.c.d.e.post.example": null,
+        "_esj.b.c.d.e.post.example": null,
+        "_esj.mail.example.de": null,
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
+      "name": "an address that cannot be read hides none that signs every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "unreadableAddresses": [
+        "BT-43"
+      ],
+      "invoiceDate": "2027-02-20",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "missing",
+        "reason": "ALL_SIGNED"
+      }
+    },
+    {
+      "name": "nothing published",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "unsigned",
+        "reason": "NOTHING_PUBLISHED"
+      }
+    },
+    {
+      "name": "received the day before every invoice is signed",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-31",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01"
+        ]
+      },
+      "expected": {
+        "status": "unsigned",
+        "reason": "BEFORE_ALL"
+      }
+    },
+    {
+      "name": "the nearest record counts, and it promises nothing",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "mail.example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.mail.example.de": [
+          "v=ESJ1"
+        ]
+      },
+      "expected": {
+        "status": "unsigned",
+        "reason": "NOTHING_PUBLISHED"
+      }
+    },
+    {
+      "name": "the invoice names no address of the seller",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "unsigned",
+        "reason": "NO_SELLER_DOMAIN"
+      }
+    },
+    {
+      "name": "a signature comment behind the root element is a comment",
+      "file": "behind-root.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "unsigned",
+        "reason": "NOTHING_PUBLISHED"
+      }
+    },
+    {
+      "name": "a signature comment inside a processing instruction is none",
+      "file": "in-instruction.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "unsigned",
+        "reason": "NOTHING_PUBLISHED"
+      }
+    },
+    {
+      "name": "no answer about the key",
+      "file": "signed-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "2027a._esj.example.de": "failed"
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "NO_ANSWER"
+      }
+    },
+    {
+      "name": "no answer about the seller's domain",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": "failed"
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "NO_ANSWER"
+      }
+    },
+    {
+      "name": "signed by another domain, and no answer about the seller's domain",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ],
+        "_esj.example.de": "failed"
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "NO_ANSWER"
+      }
+    },
+    {
+      "name": "no answer about the key of another domain, and the seller's domain says nothing",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "k1._esj.other.example": "failed",
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "NO_ANSWER"
+      }
+    },
+    {
+      "name": "an address of the seller that cannot be read",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [],
+      "unreadableAddresses": [
+        "BT-43"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "not-checked",
+        "reason": "ADDRESS_UNREADABLE"
+      }
+    },
+    {
+      "name": "the domain of one address says nothing, and the other cannot be read",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "unreadableAddresses": [
+        "BT-34"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": null
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "ADDRESS_UNREADABLE"
+      }
+    },
+    {
+      "name": "signed by another domain, and the seller's address cannot be read",
+      "file": "signed-by-another.xml",
+      "sellerDomains": [],
+      "unreadableAddresses": [
+        "BT-34",
+        "BT-43"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "k1._esj.other.example": [
+          "v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="
+        ]
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "ADDRESS_UNREADABLE"
+      }
+    },
+    {
+      "name": "version 2",
+      "file": "version-2.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "not-checked",
+        "reason": "UNKNOWN_VERSION"
+      }
+    },
+    {
+      "name": "another algorithm",
+      "file": "other-algorithm.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {},
+      "expected": {
+        "status": "not-checked",
+        "reason": "UNKNOWN_ALGORITHM"
+      }
+    },
+    {
+      "name": "two records about every invoice",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-03-01",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=2027-02-01",
+          "v=ESJ1"
+        ]
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "SEVERAL_POLICIES"
+      }
+    },
+    {
+      "name": "a record about every invoice without a readable day",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "example.de"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.example.de": [
+          "v=ESJ1; all=YYYY-MM-DD"
+        ]
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "POLICY_UNUSABLE"
+      }
+    },
+    {
+      "name": "a domain with more parents than a check asks for",
+      "file": "invoice-ubl.xml",
+      "sellerDomains": [
+        "a.b.c.d.e.example.de",
+        "other.example"
+      ],
+      "invoiceDate": "2027-01-04",
+      "received": "2027-01-06",
+      "records": {
+        "_esj.a.b.c.d.e.example.de": null,
+        "_esj.other.example": null,
+        "_esj.b.c.d.e.example.de": null,
+        "_esj.c.d.e.example.de": null,
+        "_esj.d.e.example.de": null,
+        "_esj.e.example.de": null
+      },
+      "expected": {
+        "status": "not-checked",
+        "reason": "TOO_MANY_NAMES"
+      }
+    }
+  ]
+}

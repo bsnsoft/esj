@@ -32,6 +32,8 @@ package de.bsnsoft.esj.cli;
  *   <tr><td>9</td><td>nothing fatal was found and a component of the complete check did
  *                     not run or did not complete: no verdict, and the report names which
  *                     and why</td></tr>
+ *   <tr><td>10</td><td>the run alone would be code 0, and the check of the signature that
+ *                     {@code --check-signature} asked for raised a doubt</td></tr>
  * </table>
  *
  * <p>Code 3 is in the table although the tool never returns it, because the deployment
@@ -188,6 +190,20 @@ public final class ExitCode {
      * conversion, and a code that carries two meanings is a code nobody can branch on.
      */
     public static final int INDETERMINATE = 9;
+
+    /**
+     * The run would leave with {@link #SUCCESS}, and the check of the domain signature did not
+     * come out clean: {@code esj validate} or {@code esj view} with {@code --check-signature}
+     * found a signature that is broken or whose key does not count, found none where the
+     * seller's domain says that every invoice is signed, or got no answer.
+     *
+     * <p>It is never a statement about the invoice, whose verdict is printed as without the
+     * switch. Every other code wins over it: a run that found the invoice invalid, reached no
+     * verdict, met a limit or could not deliver its output leaves with the code that says so,
+     * and the report carries what became of the signature. Without the switch no run leaves
+     * with this code.
+     */
+    public static final int SIGNATURE = 10;
 
     private ExitCode() {
         throw new AssertionError("no instances");

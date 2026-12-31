@@ -42,7 +42,7 @@ import java.util.stream.Stream;
  * weighs each against the digest the recipe pins, compiles the Schematron files to XSLT,
  * copies the schema components out of a bundled pack and writes the manifest.
  *
- * <p>It is the only code of this project that opens a network connection, and it opens
+ * <p>It is one of the two places of this project that go to a network, and it opens
  * one only to the base URL of a recipe this module carries, only over {@code https}, and
  * only because a caller asked for that recipe. Nothing a document says reaches it.
  *

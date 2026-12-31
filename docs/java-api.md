@@ -23,7 +23,8 @@ module is built for Java 17 and depends on `esj-core`. From 0.9.0 they are on Ma
 | `esj-rules` | the business rules of the standard over the semantic model | — |
 | `esj-invoice` | the domain API: invoice objects, code list enums, one `build()` | `esj-typed`, `esj-rules` |
 | `esj-b2c` | the B2C extension: the gross figures a consumer was shown, and the policies that derive the net invoice from them ([`b2c.md`](b2c.md)) | `esj-invoice` |
-| `esj-pdf` | hybrid PDFs: the embedded invoice read, and an invoice written into a PDF/A-3 file | `esj-bindings`, PDFBox |
+| `esj-sign` | the domain signature of an invoice file: keys, signing, the check against the DNS ([`signature.md`](signature.md)); a preview | — |
+| `esj-pdf` | hybrid PDFs: the embedded invoice read, and an invoice written into a PDF/A-3 file | `esj-bindings`, `esj-sign`, PDFBox |
 | `esj-render` | the XR export, the HTML page and the PDF/A-3b rendering, plain or on a template | `esj-xr`, PDFBox, ZXing |
 | `esj-generator` | generates the sources of `esj-typed` and the per-term schema, under `-Pgenerate`; a build tool, not published | — |
 | `esj-cli` | the `esj` command line tool | every module above but `esj-invoice`, picocli |
@@ -90,7 +91,8 @@ minor release. **Internal** is public only because another module needs it ([`co
 | `.invoice`, `.invoice.code` | `esj-invoice` | API | the domain API and the code list enums |
 | `.b2c` | `esj-b2c` | preview | the B2C extension |
 | `.bindings` | `esj-bindings` | API | streaming reader, CII and UBL writers |
-| `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments` preview) |
+| `.sign` | `esj-sign` | preview | the domain signature: `InvoiceSigner`, `SignatureCheck`, `SignatureKeys`, `DomainRecords` |
+| `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `EmbedOptions.withSigner` preview) |
 | `.render` | `esj-render` | API | HTML and PDF rendering |
 | `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal` | | internal | |
 
@@ -630,9 +632,9 @@ identifier.
 
 | kind | exceptions |
 |---|---|
-| `DATA` | `EsjFormatException`, `XmlEncodingException`, `ValueTypeException`, `MissingValueException`, `DerivationException`, `BuildException`, `PolicyPreconditionException`, `BindingFormatException` about a document, `BindingSyntaxException`, `XrFormatException` about a document, `XrSyntaxException`, every `PdfException`, `RenderContentException`, `InvoiceArgumentException` |
+| `DATA` | `EsjFormatException`, `XmlEncodingException`, `ValueTypeException`, `MissingValueException`, `DerivationException`, `BuildException`, `PolicyPreconditionException`, `BindingFormatException` about a document, `BindingSyntaxException`, `XrFormatException` about a document, `XrSyntaxException`, every `PdfException`, `RenderContentException`, `SigningRefusedException`, `InvoiceArgumentException` |
 | `LIMIT` | `EsjLimitException` |
-| `SETUP` | `PackException`, `SyntaxNotSupportedException`, `RulePackException`, `TemplateException`, `BindingEditionException`, `BindingFormatException` about a binding table, `XrFormatException` about a stylesheet or the XML parser of the module |
+| `SETUP` | `PackException`, `SyntaxNotSupportedException`, `RulePackException`, `TemplateException`, `SignatureKeyException`, `BindingEditionException`, `BindingFormatException` about a binding table, `XrFormatException` about a stylesheet or the XML parser of the module |
 | `INTERNAL` | `RenderEngineException` |
 
 ## Replaying a document
@@ -1041,7 +1043,7 @@ Build with Maven and a JDK 17, 21 or 25; the compiler targets release 17.
 mvn -B verify
 ```
 
-That compiles the 11 modules, runs every test, builds the source and Javadoc jars and writes
+That compiles the 14 modules, runs every test, builds the source and Javadoc jars and writes
 `esj-cli/target/esj.jar`, which `bin/esj` runs. Warnings are errors in `javac` and in Javadoc. The
 generated sources under `esj-typed/src` and `esj-invoice/src` and the model schemas under `schema/`
 are checked in. Regenerate them from the registries with

@@ -19,6 +19,7 @@ import de.bsnsoft.esj.render.RenderTemplate;
 import de.bsnsoft.esj.render.Rendering;
 import de.bsnsoft.esj.render.TemplateException;
 import de.bsnsoft.esj.render.internal.InvoiceText;
+import de.bsnsoft.esj.sign.InvoiceSigner;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import de.bsnsoft.esj.xr.ExportNote;
 import java.nio.charset.StandardCharsets;
@@ -197,6 +198,9 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " of the invoice do not see it.")
     private boolean noOriginComment;
 
+    @Mixin
+    private SigningOptions signing = new SigningOptions();
+
     RenderCommand(Console console) {
         this.console = console;
         this.flags = new GlobalFlags(console.options());
@@ -259,6 +263,12 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                     + " and this run embeds nothing; the rendering is the same with and"
                     + " without it");
         }
+        Optional<InvoiceSigner> signer = signing.signer(out);
+        if (signer.isPresent() && !embedding) {
+            throw CliException.input("--sign-key signs the invoice that is written into the PDF,"
+                    + " and this run embeds nothing; add --embed cii, or leave the --sign"
+                    + " options out");
+        }
         if (verapdf != null && !embedding) {
             console.warning("--verapdf checks the file the invoice is written into, and"
                     + " this run embeds nothing; nothing was validated");
@@ -314,7 +324,8 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                 console.information(LevelShift.line(shifted,
                         loaded.syntax().invoiceSyntax().orElseThrow(), InvoiceSyntax.CII));
             }
-            rendering = Embedding.into(rendering, document, container, console);
+            rendering = Embedding.into(rendering, document,
+                    signer.map(container::withSigner).orElse(container), console);
         }
         Output.write(out, rendering, console);
         console.verbose("rendered " + input.name() + " (" + loaded.syntax().label() + ", "

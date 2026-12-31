@@ -65,6 +65,12 @@ conformance/
   scale/                     the generator for synthetic instances of tens of megabytes and
                              hundreds of thousands of lines, which the corpus has none of;
                              see scale/README.md. What it writes is not checked in.
+  signature/
+    README.md                how to read the vectors of the domain signature
+    vectors.json             the checks: a file, what the DNS says, the expected answer
+    *.xml                    one invoice, signed, and changed in every way a check has to
+                             notice
+    throwaway-key.pem        the key they are signed with, which is public
   creditnote/
     README.md                why a hand-written document stands beside a corpus, what is
                              in it and where the two readers part on it

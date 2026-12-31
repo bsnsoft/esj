@@ -66,6 +66,9 @@ import picocli.CommandLine.Parameters;
  * while it is being drawn, in which case the file is what is given up, and not the
  * verdict; {@code docs/cli.md} says what is in it.
  *
+ * <p>{@code --check-signature} asks another question than the verdict answers: which domain
+ * the file came from. {@link SignatureRun} answers it beside the verdict and never in it.
+ *
  * <p>One finding is not a verdict about the invoice: a limit of this run that the document
  * outgrew. It is printed in the report like every other finding, and the command leaves
  * with {@link ExitCode#LIMIT} rather than with {@link ExitCode#VALIDATION}, because a
@@ -199,6 +202,9 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " document stays invalid. Text output only.")
     private boolean afterRepair;
 
+    @Mixin
+    private SignatureOptions signatureOptions = new SignatureOptions();
+
     ValidateCommand(Console console) {
         this.console = console;
         this.flags = new GlobalFlags(console.options());
@@ -220,6 +226,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         ValidationLayer layer = Options.level(level);
         Extensions extensions = Options.extension(extension);
         boolean businessRules = Options.rules(rules);
+        Optional<SignatureRun> signatureRun = signatureOptions.run(console);
         Deadline deadline = Deadline.of(console.options().maxRuntime());
         PackChoice chosen = deadline.within("reading the validation packs",
                 () -> PackChoice.of(pack, packs, console));
@@ -230,6 +237,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                 () -> Input.read(file, console));
         Loaded loaded = run.load(input, deadline);
         loaded.reportNotes(console);
+        signatureRun.ifPresent(any -> SignatureRun.requireXml(loaded));
         ValidationRun.Result checked = run.check(input, loaded, chosen,
                 () -> pdfa(input, loaded, deadline), deadline);
         SyntaxCheck syntax = checked.syntax();
@@ -238,21 +246,25 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                 ? Validation.RuleRequest.pack(chosen)
                 : Validation.RuleRequest.notRun(RuleCheck.BY_OPTION);
 
+        Optional<SignatureOutcome> signature =
+                signatureRun.map(asked -> asked.check(input, loaded, deadline));
+
         if (json) {
-            Reports.json(console, validation);
+            Reports.json(console, validation, signature);
         } else {
             lines(printer, validation, syntax);
             afterRepair(printer, input, request, layer, extensions, validation);
+            signature.ifPresent(found -> found.text(printer));
         }
         boolean delivered = form == null
-                || writeReport(form, input, loaded, validation, extensions, deadline);
+                || writeReport(form, input, loaded, validation, signature, extensions, deadline);
         Optional<Finding> limit = validation.limit();
         if (limit.isPresent()) {
             console.error(console.options().bounds()
                     .refusal(validation.input(), limit.orElseThrow().message()));
             return ExitCode.LIMIT;
         }
-        int verdict = Validation.exitCode(validation);
+        int verdict = SignatureRun.exitCode(Validation.exitCode(validation), signature);
         // A report the caller asked for and did not get is an output that was not written
         // in full, and code 0 is a claim that everything the caller asked for was
         // delivered. A verdict of invalid outranks it: it is the answer the caller came
@@ -292,10 +304,14 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
      *
      * <p>The line is absent where the syntax engine did not run, because then no pack was
      * chosen, and a line that named one would be describing something that did not happen.
+     *
+     * <p>The identifier is written as one line whatever is in it. With its line feeds it could
+     * write a verdict or an answer about the signature above the real one.
      */
     private static void profile(Console console, SyntaxCheck check) {
         check.report().ifPresent(report -> console.line("Profile:          "
-                + (report.customizationId().isEmpty() ? "(none named)" : report.customizationId())
+                + (report.customizationId().isEmpty() ? "(none named)"
+                        : ValueText.oneLine(report.customizationId()))
                 + pack(report)));
     }
 
@@ -441,6 +457,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                              Input input,
                              Loaded loaded,
                              Validation.Report validation,
+                             Optional<SignatureOutcome> signature,
                              Extensions extensions,
                              Deadline deadline) {
         ReportOptions options = new ReportOptions(language(reportLang), !noInvoice,
@@ -449,7 +466,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         byte[] bytes;
         try {
             bytes = ValidationRun.report(form == ReportForm.PDF, input, loaded, validation,
-                    extensions, deadline, options);
+                    signature, extensions, deadline, options);
         } catch (CliException e) {
             if (e.exitCode() != ExitCode.LIMIT) {
                 throw e;

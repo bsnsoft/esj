@@ -874,7 +874,7 @@ class DistributionTest {
                 }
             }
         }
-        assertEquals(15, commands.size(), "the commands of the help text: " + commands);
+        assertEquals(17, commands.size(), "the commands of the help text: " + commands);
         return commands;
     }
 }

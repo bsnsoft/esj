@@ -72,6 +72,15 @@
       <version>${project.version}</version>
     </dependency>
     <!--
+      The domain signature: esj sign, esj keys, and the check a run of esj validate adds on
+      request, which is the one place where this tool asks the DNS.
+    -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-sign</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!--
       The renderings esj render writes. The vendored KoSIT visualization and the vendored
       font faces travel into the fat jar as its resources; the NOTICE of this repository
       names all of them.
@@ -250,8 +259,8 @@
       </testResource>
       <testResource>
         <!--
-          The README, docs/getting-started.md, docs/cli.md and docs/b2c.md show what this
-          tool prints, docs/deployment.md shows the Java a caller spawns it with, and
+          The README, docs/getting-started.md, docs/cli.md, docs/b2c.md and docs/signature.md
+          show what this tool prints, docs/deployment.md shows the Java a caller spawns it with, and
           docs/validation.md quotes figures of the ledger. Tests compare the pages with the
           tool and with the data, so that they describe what the command does and not what
           it did once. docs/conformance.md and the README repeat figures the ledgers of
@@ -282,6 +291,7 @@
           <include>docs/compatibility.md</include>
           <include>docs/validation.md</include>
           <include>docs/b2c.md</include>
+          <include>docs/signature.md</include>
           <include>docs/install.md</include>
           <include>docs/releasing.md</include>
           <include>SECURITY.md</include>

@@ -207,6 +207,8 @@ public final class Main {
                 .addSubcommand(new ListCommand(console))
                 .addSubcommand(new DiffCommand(console))
                 .addSubcommand(new CanonicalizeCommand(console))
+                .addSubcommand(new SignCommand(console))
+                .addSubcommand(KeysCommand.tree(console))
                 .addSubcommand(PacksCommand.tree(console))
                 .addSubcommand(new ServeCommand(console))
                 .addSubcommand(new McpCommand(console));

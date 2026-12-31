@@ -146,6 +146,34 @@ final class ValidationRun {
                          Extensions extensions,
                          Deadline deadline,
                          ReportOptions options) {
+        return report(pdf, input, loaded, validation, Optional.empty(), extensions, deadline,
+                options);
+    }
+
+    /**
+     * Draws the report of a validation with what the check of the signature found, where the
+     * run was asked for one.
+     *
+     * @param pdf        whether the report is a PDF rather than an HTML page
+     * @param input      the input
+     * @param loaded     the document, as the validation read it
+     * @param validation what every engine found
+     * @param signature  what the check of the signature found, empty where it was not asked for
+     * @param extensions the extension registries this run loaded
+     * @param deadline   what is left of the time the command was given
+     * @param options    the language of the report, whether the invoice is in it, the
+     *                   moment and the paper
+     * @return the bytes of the report
+     * @throws CliException as the method without a signature says
+     */
+    static byte[] report(boolean pdf,
+                         Input input,
+                         Loaded loaded,
+                         Validation.Report validation,
+                         Optional<SignatureOutcome> signature,
+                         Extensions extensions,
+                         Deadline deadline,
+                         ReportOptions options) {
         Optional<SemanticDocument> built = loaded.document();
         Registry registry = built.flatMap(judged -> Editions.forDocument(judged, extensions))
                 .orElseGet(() -> Validation.registry(extensions));
@@ -155,7 +183,9 @@ final class ValidationRun {
                 .orElse(null);
         try {
             return deadline.within(input.name() + ": writing the report", () -> {
-                ValidationOutcome outcome = Outcome.of(input, loaded, validation);
+                ValidationOutcome judged = Outcome.of(input, loaded, validation);
+                ValidationOutcome outcome = signature
+                        .map(found -> Outcome.with(judged, found.block())).orElse(judged);
                 return pdf
                         ? renderer.pdf(outcome, document, options)
                         : renderer.html(outcome, document, options)

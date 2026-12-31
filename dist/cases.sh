@@ -61,6 +61,13 @@ PDF=conformance/pdf/factur-x.pdf
 ARTWORK=dist/artwork
 VIEW=dist/view
 INPUTS=dist/inputs
+SIGNATURE=conformance/signature
+
+# The key of the published vectors and a fixed time, so that a signature is the same bytes in
+# every artefact, and a DNS server that is not there: port 1 of this machine, which nothing
+# listens on. A case asks no network.
+SIGNING="--key $SIGNATURE/throwaway-key.pem --domain example.de --selector 2027a --time 2027-01-04T09:12:33Z"
+NO_DNS="--dns-server 127.0.0.1:1"
 
 esj_cases() {
   cat <<CASES
@@ -272,6 +279,9 @@ view-no-invoice view --out @OUT --lang en --report $EXAMPLES/templates/letterhea
 view-not-well-formed view --out @OUT --lang de $VIEW/not-well-formed.xml
 view-limit view --out @OUT --lang de --max-input-bytes 1000 $CORPUS/01.01a-INVOICE_ubl.xml
 view-json view --out @OUT --lang en --output json --report $EXAMPLES/standard-invoice.esj.json
+view-signature view --out @OUT --lang de --check-signature $NO_DNS $SIGNATURE/signed-ubl.xml
+view-signature-several view --out @OUT --lang en --check-signature $NO_DNS $SIGNATURE/two-signatures.xml
+view-signature-esj view --out @OUT --check-signature $NO_DNS $EXAMPLES/standard-invoice.esj.json
 view-no-payment-code view --out @OUT --lang de --no-payment-code $EXAMPLES/standard-invoice.esj.json
 render-text-esj render --text --lang de --out - $EXAMPLES/standard-invoice.esj.json
 render-text-credit-note render --text --lang en --width 80 --out - $EXAMPLES/credit-note.esj.json
@@ -281,8 +291,30 @@ render-text-pdf render --text --lang de --out - $PDF
 render-text-file render --text --lang en --out @OUT $CORPUS/01.01a-INVOICE_ubl.xml
 view-text-esj view --text --lang en $EXAMPLES/standard-invoice.esj.json
 view-text-pdf-report view --text --lang de --report --width 120 $PDF
+view-text-signature view --text --lang de --check-signature $NO_DNS $SIGNATURE/invoice-ubl.xml
 view-text-no-invoice view --text --lang de $EXAMPLES/templates/letterhead.pdf
 view-text-json view --text --output json $EXAMPLES/standard-invoice.esj.json
+keys-help keys --help
+keys-show keys show $SIGNATURE/throwaway-key.pem --domain example.de --selector 2027a --from 2027-01-01 --to 2028-12-31
+keys-show-no-key keys show $EXAMPLES/standard-invoice.esj.json --domain example.de --selector 2027a
+keys-new-exists keys new --out $SIGNATURE/throwaway-key.pem --domain example.de --selector 2027a
+sign-ubl sign $SIGNATURE/invoice-ubl.xml $SIGNING
+sign-cii-out sign --out @OUT $SIGNATURE/invoice-cii.xml $SIGNING
+sign-signed sign $SIGNATURE/signed-ubl.xml $SIGNING
+sign-pdf sign $PDF $SIGNING
+sign-esj sign $EXAMPLES/standard-invoice.esj.json $SIGNING
+sign-windows-1252 sign $INPUTS/windows-1252.xml $SIGNING
+sign-truncated sign $INPUTS/truncated.xml $SIGNING
+convert-sign-half convert --to cii --sign-key $SIGNATURE/throwaway-key.pem $EXAMPLES/standard-invoice.esj.json
+signature-closed-port validate --check-signature $NO_DNS $SIGNATURE/signed-ubl.xml
+signature-closed-port-json validate --check-signature $NO_DNS --output json $SIGNATURE/signed-cii.xml
+signature-unsigned validate --check-signature $NO_DNS $SIGNATURE/invoice-ubl.xml
+signature-umlaut validate --check-signature $NO_DNS $INPUTS/umlaut-address.xml
+signature-pdf validate --check-signature $NO_DNS $PDF
+signature-several validate --check-signature $NO_DNS $SIGNATURE/two-signatures.xml
+signature-esj validate --check-signature $NO_DNS $EXAMPLES/standard-invoice.esj.json
+signature-report-html validate --check-signature $NO_DNS --report @OUT --report-format html --no-invoice $SIGNATURE/signed-ubl.xml
+signature-report-pdf validate --check-signature $NO_DNS --report @OUT --report-format pdf --no-invoice $SIGNATURE/signed-ubl.xml
 CASES
   if [ "${1-}" = "--full" ]; then
     for instance in "$CORPUS"/*.xml; do

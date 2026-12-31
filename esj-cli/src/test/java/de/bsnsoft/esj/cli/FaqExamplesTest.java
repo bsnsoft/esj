@@ -161,6 +161,13 @@ class FaqExamplesTest {
      */
     private static final String TEMPLATES = "examples/templates/";
 
+    /** The option that asks the DNS. The test answers with the records the block had printed. */
+    private static final String CHECK_SIGNATURE = "--check-signature";
+
+    /** One record as {@code esj keys new} prints it for the DNS. */
+    private static final Pattern RECORD = Pattern.compile("^(\\S+)\\. IN TXT \"([^\"]*)\"$",
+            Pattern.MULTILINE);
+
     /** The options whose argument is a file the command writes rather than reads. */
     private static final Set<String> DESTINATIONS = Set.of("--out", "--report");
 
@@ -169,6 +176,9 @@ class FaqExamplesTest {
 
     /** The files this block had the tool write, by the name the page shows for each. */
     private final Map<String, String> written = new LinkedHashMap<>();
+
+    /** The keys this block made, by the name each is published at. */
+    private final Map<String, List<String>> published = new LinkedHashMap<>();
 
     /** The shell blocks of both pages, in the order a reader meets them. */
     static List<Block> blocks() {
@@ -202,10 +212,30 @@ class FaqExamplesTest {
             }
             String command = withoutComment(line);
             int expected = exitCode(line);
-            Cli.Run run = Cli.run(arguments(command).toArray(String[]::new));
+            Cli.Run run = run(command);
             assertEquals(expected, run.exitCode(),
                     () -> report(block.page(), command, expected, run));
         }
+    }
+
+    /**
+     * Runs one command. A key it makes is published, and one that checks a signature asks a DNS
+     * server of this test for the keys published so far.
+     */
+    private Cli.Run run(String command) {
+        List<String> arguments = arguments(command);
+        if (command.contains(CHECK_SIGNATURE)) {
+            try (TestDns dns = new TestDns(published)) {
+                arguments.addAll(List.of("--dns-server", dns.option()));
+                return Cli.run(arguments.toArray(String[]::new));
+            }
+        }
+        Cli.Run run = Cli.run(arguments.toArray(String[]::new));
+        Matcher record = RECORD.matcher(run.text());
+        if (record.find()) {
+            published.put(record.group(1), List.of(record.group(2)));
+        }
+        return run;
     }
 
     /**

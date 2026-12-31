@@ -143,9 +143,14 @@ final class ReportContent {
      * invoice, or that a sound invoice sits in a file that is wrong about it. Both lines
      * are printed under the word for that reason, in both forms.
      *
+     * <p>What the check of a domain signature came to stands there as well, where the run was
+     * asked for one. It is no part of the verdict, and a reader who sees {@code VALID} over a
+     * forged invoice has to meet it before the end of the check table.
+     *
      * @param outcome  what the run came to
      * @param language the language of the report
-     * @return the lines, in report order, empty for a run with one subject
+     * @return the lines, in report order, empty for a run with one subject and no check of a
+     *         signature
      */
     static List<Line> subjects(ValidationOutcome outcome, RenderLanguage language) {
         return subjects(outcome, language, UnaryOperator.identity());
@@ -174,6 +179,12 @@ final class ReportContent {
             lines.add(new Line(label.in(language), plain(words.apply(subject.verdict()))
                     + detail));
         }
+        outcome.blocks().stream()
+                .filter(block -> block.kind() == ValidationOutcome.Block.Kind.SIGNATURE)
+                .flatMap(block -> block.rows().stream().limit(1))
+                .forEach(result -> lines.add(new Line(heading(
+                        ValidationOutcome.Block.Kind.SIGNATURE, language),
+                        status(result, language))));
         return List.copyOf(lines);
     }
 
@@ -251,6 +262,7 @@ final class ReportContent {
             case CONTAINER -> ReportWord.BLOCK_CONTAINER.in(language);
             case SYNTAX -> ReportWord.BLOCK_SYNTAX.in(language);
             case SEMANTIC -> ReportWord.BLOCK_SEMANTIC.in(language);
+            case SIGNATURE -> ReportWord.BLOCK_SIGNATURE.in(language);
         };
     }
 
@@ -279,6 +291,7 @@ final class ReportContent {
             case NO_VERDICT -> ReportWord.STATUS_NO_VERDICT.in(language) + tail;
             case FOUND -> counted(row, language) + tail;
             case DECLARED -> detail.orElseGet(() -> ReportWord.STATUS_DECLARED.in(language));
+            case STATED -> detail.orElse("");
         };
     }
 

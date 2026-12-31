@@ -8,6 +8,22 @@ named here under *Format*.
 
 ### Added
 
+- A domain signature for invoice files, as a preview. The issuer signs the XML with a key of its own
+  (Ed25519) and publishes the public key in the DNS of its domain. The signature is one XML comment in
+  front of the root element; nothing else of the file changes. `esj validate --check-signature` says
+  which domain signed the file, whether a byte of it was changed, and whether a missing signature is
+  suspicious because the seller's domain signs every invoice. `esj view --check-signature` shows it
+  beside the verdict, with what to do about it. The verdict stays as it is. The new exit
+  code 10 says that a valid invoice raised a doubt about its signature. Both domains the invoice
+  names for its seller count, and an address that cannot be read is told. The answer is also in
+  `--output json` (`signature`) and in the report. Without the option nothing changes and no network is
+  used ([`docs/signature.md`](docs/signature.md)).
+- `esj keys new` makes a key and prints the DNS records, `esj keys show` prints them again, and
+  `esj sign` signs a UBL or CII file. `esj convert --to cii|ubl`, `esj embed` and `esj render --embed cii`
+  sign what they write with `--sign-key`, `--sign-domain` and `--sign-selector`.
+- The module `esj-sign` (preview): `SignatureKeys`, `InvoiceSigner`, `SignatureCheck` and
+  `DomainRecords` with the DNS client `DnsRecords`. `EmbedOptions.withSigner` of `esj-pdf` signs the
+  invoice before it goes into the PDF. `conformance/signature` has vectors for other implementations.
 - A Maven repository of this project, `https://apt.bsnsoft.de/maven`, carries every version of the
   libraries from 1.4.0 on, as the same signed files Maven Central gets. Maven Central limits what a
   publisher uploads in a month; a version it takes later can be used from here on the day it is out

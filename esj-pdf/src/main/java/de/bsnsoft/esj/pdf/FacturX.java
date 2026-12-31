@@ -86,7 +86,8 @@ import org.apache.pdfbox.pdmodel.common.filespecification.PDEmbeddedFile;
  * {@link EmbedOptions#withExtensions}, so a term whose registry keeps it out of every
  * transport syntax is named there as left behind by design and not as a loss.
  *
- * <p>Embedding the same document into the same file twice gives the same bytes. Nothing
+ * <p>Embedding the same document into the same file twice gives the same bytes, unless
+ * {@link EmbedOptions#withSigner} signs the attachment with the time of the run. Nothing
  * of the machine, the moment or the run takes part: the only date written is BT-2, the
  * issue date of the invoice itself; the attachment is a function of the document; the
  * packet is fixed text; and the second element of the file identifier is a digest of the
@@ -217,7 +218,9 @@ public final class FacturX {
                             + " a packet, so this one does not declare what it is"));
             byte[] merged = FacturXXmp.merged(packet, options.flavour(), options.profile());
             PDDocument open = container.document();
-            attach(open, invoice.xml(), options.flavour().attachmentName(),
+            byte[] xml = options.signer().map(signer -> signer.sign(invoice.xml()))
+                    .orElseGet(invoice::xml);
+            attach(open, xml, options.flavour().attachmentName(),
                     modificationDate(document));
             metadata(open, merged);
             return new EmbedResult(saved(open, container.budget(), pdf.length),

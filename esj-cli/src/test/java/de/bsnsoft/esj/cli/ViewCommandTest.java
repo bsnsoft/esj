@@ -686,6 +686,132 @@ class ViewCommandTest {
         assertEquals("'it'\\''s.pdf'", ViewCommand.quoted("it's.pdf"));
     }
 
+    // ------------------------------------------------------------------- the signature
+
+    /** The published key of the vectors, as a record. */
+    private static final Map<String, List<String>> KEY = Map.of("2027a._esj.example.de",
+            List.of("v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="));
+
+    private static final Map<String, List<String>> ALL_SIGNED =
+            Map.of("_esj.example.de", List.of("v=ESJ1; all=2027-02-01"));
+
+    /** The lines of the result card, without the markup. */
+    private static String card(Path directory) throws IOException {
+        String page = Files.readString(directory.resolve("index.html"));
+        int card = page.indexOf("<section class=\"card result\"");
+        return page.substring(card, page.indexOf("</section>", card))
+                .replaceAll("<[^>]*>", "");
+    }
+
+    @Test
+    void thePageSaysWhoSignedAndADoubtIsTheExitCode() throws IOException {
+        record Row(String file, Map<String, List<String>> records, String says, int exit) {
+        }
+        List<Row> rows = List.of(
+                new Row("signed-ubl.xml", KEY, "Signiert von example.de, unverändert", 0),
+                new Row("signed-ubl.xml", Map.of(),
+                        "Signiert mit einem Schlüssel, den example.de nicht veröffentlicht hat.",
+                        10),
+                new Row("signed-ubl.xml", Map.of("2027a._esj.example.de",
+                        List.of("v=ESJ1; k=ed25519; p=")),
+                        "Signiert mit einem Schlüssel, der für example.de nicht gilt.", 10),
+                new Row("split.xml", KEY, "Die Signatur passt nicht zu dieser Datei.", 10),
+                new Row("invoice-ubl.xml", ALL_SIGNED,
+                        "Nicht signiert, obwohl example.de alle Rechnungen signiert.", 10),
+                new Row("invoice-ubl.xml", Map.of(), "Nicht signiert\nDie E-Mail-Adresse des"
+                        + " Verkäufers in der Rechnung gehört zu example.de.\n", 0),
+                new Row("version-2.xml", Map.of(), "Signatur nicht geprüft\n", 10),
+                new Row("signed-ubl.xml", Map.of("2027a._esj.example.de", List.of()),
+                        "Signatur nicht geprüft: keine Antwort vom DNS", 10));
+        for (Row row : rows) {
+            try (TestDns dns = new TestDns(row.records())) {
+                Path directory = Files.createTempDirectory(out, "signature");
+                Cli.Run run = view("view", "--out", directory.toString(), "--lang", "de",
+                        "--check-signature", "--dns-server", dns.option(), "--received",
+                        "2027-03-01", "--max-runtime", "12s",
+                        copy("conformance/signature/" + row.file()));
+                assertEquals(row.exit(), run.exitCode(), row + run.err());
+                String card = card(directory);
+                assertTrue(card.contains(row.says()), () -> row + card);
+                assertEquals(row.exit() == 10 && !row.says().endsWith("Antwort vom DNS"),
+                        card.contains("Fragen Sie vor der Zahlung beim Absender nach"), card);
+            }
+        }
+    }
+
+    /**
+     * With {@code --report} the answer is in the report beside the page too, which is the one
+     * {@code esj validate} writes with the same options, and the JSON object carries it.
+     */
+    @Test
+    void theReportOfThePageCarriesTheAnswerAboutTheSignature() throws IOException {
+        String input = copy("conformance/signature/invoice-ubl.xml");
+        Path directory = out.resolve("signed");
+        try (TestDns dns = new TestDns(ALL_SIGNED)) {
+            Cli.Run run = view("view", "--out", directory.toString(), "--lang", "en",
+                    "--report", "--output", "json", "--check-signature", "--dns-server",
+                    dns.option(), "--received", "2027-03-01", input);
+            assertEquals(ExitCode.SIGNATURE, run.exitCode(), run.err());
+            assertTrue(run.text().contains("\"status\": \"missing\""), run.text());
+            for (String form : List.of("html", "pdf")) {
+                Path report = out.resolve("signed.report." + form);
+                assertEquals(ExitCode.SIGNATURE, Cli.run("validate", input, "--report-lang",
+                        "en", "--report", report.toString(), "--check-signature",
+                        "--dns-server", dns.option(), "--received", "2027-03-01").exitCode());
+                assertSameBytes(report, directory.resolve("invoice-ubl.report." + form));
+            }
+        }
+        assertTrue(card(directory).contains("Not signed, although example.de signs every"
+                + " invoice."), card(directory));
+    }
+
+    /** The answer stands first: the invoice below it can hold the same words. */
+    @Test
+    void theTerminalSaysTheSameAboveTheInvoice() {
+        String input = copy("conformance/signature/invoice-ubl.xml");
+        try (TestDns dns = new TestDns(ALL_SIGNED)) {
+            Cli.Run run = view("view", "--text", "--lang", "en", "--check-signature",
+                    "--dns-server", dns.option(), "--received", "2027-03-01", input);
+            assertEquals(ExitCode.SIGNATURE, run.exitCode(), run.err());
+            String answer = "Not signed, although example.de signs every invoice.\nAsk the sender"
+                    + " before you pay, but not at an address or number from this invoice.\n\n";
+            assertTrue(run.text().startsWith(answer), run.text());
+            Cli.Run checked = view("view", "--text", "--lang", "en", "--report",
+                    "--check-signature", "--dns-server", dns.option(), "--received",
+                    "2027-03-01", input);
+            assertEquals(ExitCode.SIGNATURE, checked.exitCode(), checked.err());
+            assertTrue(checked.text().startsWith(answer), checked.text());
+            assertTrue(checked.text().contains("\nSignature:        missing — "),
+                    checked.text());
+        }
+    }
+
+    /** Without the switch no name is asked for, and the page is what it was. */
+    @Test
+    void withoutTheSwitchNothingIsAsked() throws IOException {
+        Path directory = out.resolve("not-asked");
+        try (TestDns dns = new TestDns(KEY)) {
+            Cli.Run run = view("view", "--out", directory.toString(), "--lang", "de",
+                    "--dns-server", dns.option(),
+                    copy("conformance/signature/signed-ubl.xml"));
+            assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+            assertTrue(run.err().contains("belong to --check-signature"), run.err());
+            assertEquals(List.of(), dns.asked);
+        }
+        assertFalse(Files.readString(directory.resolve("index.html")).contains("signature"));
+    }
+
+    /** An ESJ document carries no signature, and the refusal leaves no directory behind. */
+    @Test
+    void anEsjDocumentIsRefusedBeforeADirectoryIsMade() {
+        Path directory = out.resolve("never-made");
+        Cli.Run run = view("view", "--out", directory.toString(), "--check-signature",
+                "--dns-server", "127.0.0.1:1", copy(EXAMPLE));
+        assertEquals(ExitCode.INPUT, run.exitCode());
+        assertTrue(run.err().contains("is an ESJ document"), run.err());
+        assertFalse(Files.exists(directory));
+    }
+
     // ------------------------------------------------------------------- helpers
 
     /** Returns the language a page was written in, from its {@code lang} attribute. */

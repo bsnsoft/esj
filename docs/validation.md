@@ -79,8 +79,9 @@ a pack, and every report shows all three. A bugfix release adds, removes or re-l
 new release is a new directory beside the old one.
 
 **Nothing is fetched at run time.** The packs are in the jar, so a build works offline. Every build
-recomputes the digests in `SOURCES.md`, so they are those of the artefacts that judged. The one
-command that goes to the network is `esj packs fetch` (below), and only when you call it.
+recomputes the digests in `SOURCES.md`, so they are those of the artefacts that judged. `esj` goes to
+a network in two cases, and only when you ask for them: `esj packs fetch` (below) fetches the files of
+a pack, and `--check-signature` of `esj validate` and `esj view` asks the DNS about the [signature](signature.md) of a file.
 
 **You can replace a pack, and every form says when you did.** `--pack <directory>` runs a pack from
 a directory holding a `pack.json`. `--pack <id>` selects a bundled pack or one of a pack directory.

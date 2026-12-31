@@ -97,6 +97,20 @@ final class Outcome {
                 verdict(report), detail(report), subjects(report), provenance(loaded));
     }
 
+    /**
+     * Returns an outcome with one more block behind the others.
+     *
+     * @param outcome the outcome
+     * @param block   the block
+     * @return the outcome with it
+     */
+    static ValidationOutcome with(ValidationOutcome outcome, Block block) {
+        List<Block> blocks = new ArrayList<>(outcome.blocks());
+        blocks.add(block);
+        return new ValidationOutcome(outcome.identity(), blocks, outcome.verdict(),
+                outcome.detail(), outcome.subjects(), outcome.provenance());
+    }
+
     /** Returns what was judged and what judged it. */
     private static ValidationOutcome.Identity identity(Input input,
                                                        Loaded loaded,

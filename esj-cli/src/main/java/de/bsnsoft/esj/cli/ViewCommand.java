@@ -21,6 +21,7 @@ import de.bsnsoft.esj.validate.Finding;
 import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.xr.ExportNote;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -50,7 +51,8 @@ import picocli.CommandLine.Parameters;
  * {@code --report} the report as an HTML file and as a PDF — and hands the page to the
  * browser of the desktop. The page says at the top what the invoice is and, with
  * {@code --report}, whether it is valid; under it the views are tabs. Nothing is fetched and
- * nothing is sent; the page runs no script. {@code docs/view.md} says what is on it.
+ * nothing is sent, but for the question to the DNS that {@code --check-signature} asks for;
+ * the page runs no script. {@code docs/view.md} says what is on it.
  *
  * <p><strong>Every outcome is a page.</strong> From a file manager nobody sees the error
  * stream, so a PDF without an invoice, a PDF with several candidates, a file that is not an
@@ -58,8 +60,8 @@ import picocli.CommandLine.Parameters;
  * ask the sender for. The exit code is the one {@code esj render} leaves with for the same
  * file, and with {@code --report} the one {@code esj validate} leaves with. What only a
  * terminal can cause — a name that is no readable file, a command line that does not parse,
- * a template that is not one — is answered on the error stream alone, as every other
- * command answers it.
+ * a template that is not one, the signature of an ESJ document — is answered on the error
+ * stream alone, as every other command answers it.
  *
  * <p><strong>One read.</strong> Without {@code --report} the file is read as
  * {@code esj render} reads it, repairing an encoding with one warning line; with it the run is
@@ -92,6 +94,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
 
     /** The longest stem of a file name the page's files are named with. */
     private static final int STEM_LENGTH = 80;
+
+    /** How many bytes of the input tell an ESJ document from XML and from a PDF. */
+    private static final int SNIFFED = 1 << 12;
 
     /** The characters a stem does not carry, besides separators and controls. */
     private static final String UNSAFE = "<>:\"|?*#%/\\";
@@ -187,6 +192,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                     + " json prints.")
     private String output;
 
+    @Mixin
+    private SignatureOptions signatureOptions = new SignatureOptions();
+
     /** The files written beside the page, by their member in the JSON object. */
     private final Map<String, Path> written = new LinkedHashMap<>();
 
@@ -232,7 +240,11 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         // is not a template is the caller's mistake, answered where the caller typed it.
         RenderTemplate branded = template == null || text ? null
                 : RenderCommand.branded(template);
+        Optional<SignatureRun> signatureRun = signatureOptions.run(console);
         Path source = readable(file);
+        if (signatureRun.isPresent()) {
+            requireXml(source);
+        }
         if (!report && (pack != null || !packs.isEmpty())) {
             console.warning("--pack and --packs choose the pack of the validation --report"
                     + " runs; without --report nothing is validated");
@@ -243,7 +255,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                         () -> PackChoice.of(pack, packs, console))
                 : null;
         if (text) {
-            return text(language, extensions, chosen, deadline, columns);
+            int code = text(language, extensions, chosen, signatureRun, deadline, columns);
+            return SignatureRun.exitCode(code, signature);
         }
 
         String name = source.getFileName().toString();
@@ -255,7 +268,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             content.reportAsked();
         }
         int code = view(content, directory, stem, language, extensions, branded, chosen,
-                deadline);
+                signatureRun, deadline);
 
         Path page = directory.resolve(PAGE);
         write(page, ViewPage.html(content).getBytes(StandardCharsets.UTF_8));
@@ -272,7 +285,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         if (out == null && Desktop.display(console.options()) && !opened) {
             console.warning("could not open a browser; the page is at " + page);
         }
-        return failedWrite ? ExitCode.OUTPUT : code;
+        return failedWrite ? ExitCode.OUTPUT : SignatureRun.exitCode(code, signature);
     }
 
     /** The outcome of the run, as the JSON object names it. */
@@ -286,6 +299,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
 
     /** What the syntax engine did, with {@code --report}. */
     private SyntaxCheck syntax;
+
+    /** What the check of the signature found, with {@code --check-signature}. */
+    private Optional<SignatureOutcome> signature = Optional.empty();
 
     /** The input, once it was read. */
     private Input input;
@@ -329,7 +345,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
      */
     private int view(ViewPage.Content content, Path directory, String stem,
                      RenderLanguage language, Extensions extensions, RenderTemplate branded,
-                     PackChoice chosen, Deadline deadline) {
+                     PackChoice chosen, Optional<SignatureRun> signatureRun,
+                     Deadline deadline) {
         SemanticDocument document;
         try {
             document = read(extensions, chosen, deadline);
@@ -355,6 +372,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             return ExitCode.LIMIT;
         }
 
+        signature = signatureRun.map(asked -> asked.check(input, loaded, deadline));
+        signature.ifPresent(found -> content.signature(found.view()));
         boolean letterLimited = letter(content, directory, stem, document, language,
                 extensions, branded, deadline);
         kosit(content, directory, stem, document, language, extensions, deadline);
@@ -372,13 +391,15 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
 
     /**
      * Prints the invoice as text, and with {@code --report} the lines of the validation under
-     * it; or, where the file leads nowhere, the line the page would open with.
+     * it; or, where the file leads nowhere, the line the page would open with. What the check
+     * of the signature found stands under the invoice in the words of the page, or behind the
+     * lines of the validation as {@code esj validate} prints it.
      *
      * @return the exit code: the one {@code esj render} leaves with, or with {@code --report}
      *         the verdict's
      */
     private int text(RenderLanguage language, Extensions extensions, PackChoice chosen,
-                     Deadline deadline, int columns) {
+                     Optional<SignatureRun> signatureRun, Deadline deadline, int columns) {
         SemanticDocument document;
         try {
             document = read(extensions, chosen, deadline);
@@ -397,6 +418,12 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             validationLines(columns);
             return ExitCode.LIMIT;
         }
+        // In front of the invoice, whose own words can say anything, this line among them.
+        signature = signatureRun.map(asked -> asked.check(input, loaded, deadline));
+        signature.ifPresent(found -> {
+            ViewPage.sentences(found.view(), language).forEach(console::line);
+            console.line();
+        });
         Optional<String> refused = document == null ? Optional.of("no document was built")
                 : unreadable(loaded);
         if (refused.isPresent()) {
@@ -422,6 +449,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             return ExitCode.SUCCESS;
         }
         validationLines(columns);
+        signature.ifPresent(found -> found.text(console));
         return Validation.exitCode(validation);
     }
 
@@ -686,7 +714,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private boolean reports(ViewPage.Content content, Path directory, String stem,
                             Extensions extensions, Deadline deadline, RenderLanguage language) {
         ReportOptions options = ReportOptions.defaults().withLanguage(language);
-        ValidationOutcome outcome = Outcome.of(input, loaded, validation);
+        ValidationOutcome judged = Outcome.of(input, loaded, validation);
+        ValidationOutcome outcome = signature
+                .map(found -> Outcome.with(judged, found.block())).orElse(judged);
         String html = stem + ".report.html";
         String pdf = stem + ".report.pdf";
         boolean htmlWritten = report(false, directory.resolve(html), "reportHtml", input, loaded,
@@ -701,8 +731,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                            Extensions extensions, Deadline deadline, ReportOptions options) {
         byte[] bytes;
         try {
-            bytes = ValidationRun.report(pdf, input, loaded, validation, extensions, deadline,
-                    options);
+            bytes = ValidationRun.report(pdf, input, loaded, validation, signature, extensions,
+                    deadline, options);
         } catch (CliException | EsjLimitException e) {
             console.error("no " + (pdf ? "PDF" : "HTML") + " report was written: "
                     + e.getMessage());
@@ -716,6 +746,23 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     }
 
     // ------------------------------------------------------------------- files
+
+    /**
+     * Refuses an ESJ document whose signature is to be checked, before a directory is made:
+     * it carries none, and only a command line can ask for it.
+     */
+    private void requireXml(Path source) {
+        byte[] start;
+        try (InputStream in = Files.newInputStream(source)) {
+            start = in.readNBytes(SNIFFED);
+        } catch (IOException e) {
+            // Reading the input says why.
+            return;
+        }
+        if (InputDetector.detect(start).filter(InputSyntax.ESJ::equals).isPresent()) {
+            throw SignatureRun.noXml(Input.label(file));
+        }
+    }
 
     /**
      * Returns the input as a path, where it names a file this run can read, and refuses it
@@ -839,6 +886,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                 }
             }
             generator.writeEndObject();
+            if (signature.isPresent()) {
+                signature.get().json(generator);
+            }
             if (message == null) {
                 generator.writeNullField("message");
             } else {

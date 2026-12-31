@@ -102,6 +102,9 @@ enum ReportWord {
     /** The block of the structural layers and the business rules. */
     BLOCK_SEMANTIC("Semantic", "Semantik"),
 
+    /** The block of the domain signature. */
+    BLOCK_SIGNATURE("Domain signature", "Domain-Signatur"),
+
     /** A row that ran and found nothing. */
     STATUS_OK("OK", "OK"),
 
@@ -404,7 +407,202 @@ enum ReportWord {
             "Die Rechnung steht nicht in dieser Datei: ihre Darstellung hat %1$s Zeichen"
                     + " und ist damit größer, als diese Form des Berichts trägt. Die"
                     + " PDF-Form des Berichts trägt sie als Seiten, und esj render"
-                    + " schreibt sie für sich.");
+                    + " schreibt sie für sich."),
+
+    /** The row of what the check of a domain signature came to. */
+    ROW_SIGNATURE("Result",
+            "Ergebnis"),
+
+    /** The row of who signed, where that is proven. */
+    ROW_SIGNED_BY("Signed by",
+            "Signiert von"),
+
+    /** The row of who a signature names, where that is not proven. */
+    ROW_SIGNER_NAMED("Named as signer",
+            "Als Unterzeichner genannt"),
+
+    /** The row of the domains of the seller's e-mail addresses. */
+    ROW_SELLER_DOMAINS("Seller's e-mail domain",
+            "E-Mail-Domain des Verkäufers"),
+
+    /** The row of what a signature shows and what it does not. */
+    ROW_SIGNATURE_MEANING("Meaning",
+            "Bedeutung"),
+
+    /** The row of what of a PDF a signature is about. */
+    ROW_SIGNATURE_COVERS("Checked",
+            "Geprüft"),
+
+    /** Who signed. */
+    SIGNATURE_SIGNER("%1$s, key %2$s, %3$s",
+            "%1$s, Schlüssel %2$s, %3$s"),
+
+    /** An invoice that names no e-mail address of the seller. */
+    SIGNATURE_SELLER_NONE("none in the invoice",
+            "keine in der Rechnung"),
+
+    /** What a signature shows and what it does not. */
+    SIGNATURE_MEANING("a signature shows which domain signed the file, not that this"
+            + " domain is the supplier: compare it with the domain you know",
+            "eine Signatur zeigt, welche Domain die Datei signiert hat, nicht, dass sie die"
+                    + " des Lieferanten ist: mit der bekannten Domain vergleichen"),
+
+    /** What of a PDF was checked. */
+    SIGNATURE_PAGES("the XML inside the PDF; a signature does not cover the pages",
+            "das XML im PDF; die Seiten deckt eine Signatur nicht ab"),
+
+    /** The file is what a domain signed. */
+    SIGNATURE_FITS("intact — %1$s signed exactly these bytes",
+            "unversehrt — %1$s hat genau diese Bytes signiert"),
+
+    /** The signature does not fit the file. */
+    SIGNATURE_CHANGED("broken — the signature does not fit the file: one of the two was"
+            + " changed",
+            "gebrochen — die Signatur passt nicht zur Datei: eine von beiden wurde geändert"),
+
+    /** The signature is not written in the form of its version. */
+    SIGNATURE_MALFORMED("broken — the signature comment does not have the form of version 1",
+            "gebrochen — der Signaturkommentar hat nicht die Form der Version 1"),
+
+    /** The file carries several signatures. */
+    SIGNATURE_SEVERAL_SIGNATURES("broken — the file carries more than one signature comment",
+            "gebrochen — die Datei trägt mehr als einen Signaturkommentar"),
+
+    /** A signed file in another encoding. */
+    SIGNATURE_NOT_UTF8("broken — the file says that it is written in %1$s, and a signed"
+            + " file is UTF-8",
+            "gebrochen — die Datei nennt als Kodierung %1$s, und eine signierte Datei ist"
+                    + " UTF-8"),
+
+    /** A signed file that starts with something no signed file has. */
+    SIGNATURE_PROLOG("broken — what stands in front of the root element is not allowed in"
+            + " a signed file",
+            "gebrochen — was vor dem Wurzelelement steht, ist in einer signierten Datei"
+                    + " nicht erlaubt"),
+
+    /** No key at its name. */
+    SIGNATURE_NO_KEY("key-unknown — no key is published at %1$s",
+            "Schlüssel unbekannt — unter %1$s ist kein Schlüssel veröffentlicht"),
+
+    /** A withdrawn key. */
+    SIGNATURE_KEY_WITHDRAWN("key-not-valid — the key at %1$s was withdrawn",
+            "Schlüssel ungültig — der Schlüssel unter %1$s wurde zurückgezogen"),
+
+    /** Signed too early. */
+    SIGNATURE_KEY_NOT_YET_VALID("key-not-valid — the key at %1$s counts from %2$s on, and"
+            + " the signature is of %3$s",
+            "Schlüssel ungültig — der Schlüssel unter %1$s gilt ab %2$s, und die Signatur"
+                    + " ist vom %3$s"),
+
+    /** Signed too late. */
+    SIGNATURE_KEY_EXPIRED("key-not-valid — the key at %1$s counted until %2$s, and the"
+            + " signature is of %3$s",
+            "Schlüssel ungültig — der Schlüssel unter %1$s galt bis %2$s, und die Signatur"
+                    + " ist vom %3$s"),
+
+    /** Several keys at one name. */
+    SIGNATURE_SEVERAL_KEYS("key-not-valid — more than one key record is published at %1$s,"
+            + " so none of them counts",
+            "Schlüssel ungültig — unter %1$s steht mehr als ein Schlüsseleintrag, also zählt"
+                    + " keiner"),
+
+    /** A key record that cannot be used. */
+    SIGNATURE_KEY_UNUSABLE("key-not-valid — the key record at %1$s cannot be used: its"
+            + " member %2$s is missing or not readable",
+            "Schlüssel ungültig — der Schlüsseleintrag unter %1$s ist unbrauchbar: die"
+                    + " Angabe %2$s fehlt oder ist nicht lesbar"),
+
+    /** Not signed although it should be. */
+    SIGNATURE_ALL_SIGNED("missing — %1$s says that it signs every invoice from %2$s on,"
+            + " and this one, received on %3$s, is not signed",
+            "fehlt — %1$s erklärt, ab %2$s jede Rechnung zu signieren, und diese,"
+                    + " eingegangen am %3$s, ist nicht signiert"),
+
+    /** The same for an invoice with an earlier date. */
+    SIGNATURE_ALL_SIGNED_DATED_EARLIER("missing — %1$s says that it signs every invoice"
+            + " from %2$s on, and this one, received on %3$s, is not signed; it is dated"
+            + " %4$s, but a forger can write any date",
+            "fehlt — %1$s erklärt, ab %2$s jede Rechnung zu signieren, und diese,"
+                    + " eingegangen am %3$s, ist nicht signiert; sie trägt das Datum %4$s,"
+                    + " aber ein Fälscher kann jedes Datum schreiben"),
+
+    /** Signed by a domain that is not the seller's. */
+    SIGNATURE_SIGNED_BY_ANOTHER("missing — %1$s says that it signs every invoice from %2$s"
+            + " on, and this one, received on %3$s, is signed by %4$s instead",
+            "fehlt — %1$s erklärt, ab %2$s jede Rechnung zu signieren, und diese,"
+                    + " eingegangen am %3$s, ist stattdessen von %4$s signiert"),
+
+    /** Carries a signature that names another domain and could not be checked. */
+    SIGNATURE_NAMES_ANOTHER("missing — %1$s says that it signs every invoice from %2$s"
+            + " on, and this one, received on %3$s, carries only a signature that names %4$s,"
+            + " about whose key the DNS gave no answer",
+            "fehlt — %1$s erklärt, ab %2$s jede Rechnung zu signieren, und diese,"
+                    + " eingegangen am %3$s, trägt nur eine Signatur, die %4$s nennt und zu deren"
+                    + " Schlüssel das DNS keine Antwort gab"),
+
+    /** Not signed, and nothing says that it should be. */
+    SIGNATURE_NOTHING_PUBLISHED("unsigned — the file is not signed, and nothing published"
+            + " for %1$s says that it should be",
+            "nicht signiert — die Datei trägt keine Signatur, und für %1$s ist nichts"
+                    + " veröffentlicht, wonach sie eine haben müsste"),
+
+    /** Not signed, received before the day it would have to be. */
+    SIGNATURE_BEFORE_ALL("unsigned — the file is not signed; %1$s signs every invoice from"
+            + " %2$s on, and this one was received on %3$s",
+            "nicht signiert — die Datei trägt keine Signatur; %1$s signiert ab %2$s jede"
+                    + " Rechnung, und diese ging am %3$s ein"),
+
+    /** Not signed, and no domain to ask. */
+    SIGNATURE_NO_SELLER_DOMAIN("unsigned — the file is not signed, and it names no e-mail"
+            + " address of the seller, so there was no domain to ask",
+            "nicht signiert — die Datei trägt keine Signatur und nennt keine E-Mail-Adresse des"
+                    + " Verkäufers, also gab es keine Domain zu fragen"),
+
+    /** What stands where the seller's e-mail address belongs cannot be read as one. */
+    SIGNATURE_ADDRESS_UNREADABLE("not-checked — what the invoice gives as the seller's e-mail"
+            + " address (%1$s) cannot be read as one, so its domain was not asked whether it"
+            + " signs every invoice",
+            "nicht geprüft — was die Rechnung als E-Mail-Adresse des Verkäufers angibt (%1$s),"
+                    + " ist nicht als solche lesbar, also wurde ihre Domain nicht gefragt, ob sie"
+                    + " jede Rechnung signiert"),
+
+    /** The DNS gave no answer. */
+    SIGNATURE_NO_ANSWER("not-checked — the DNS gave no answer about %1$s: %2$s",
+            "nicht geprüft — das DNS gab keine Antwort zu %1$s: %2$s"),
+
+    /** A signature of another version. */
+    SIGNATURE_UNKNOWN_VERSION("not-checked — the signature is of version %1$s, which this"
+            + " program does not know",
+            "nicht geprüft — die Signatur hat die Version %1$s, die dieses Programm nicht"
+                    + " kennt"),
+
+    /** A signature of another algorithm. */
+    SIGNATURE_UNKNOWN_ALGORITHM("not-checked — the signature is made with %1$s, which this"
+            + " program does not know",
+            "nicht geprüft — die Signatur ist mit %1$s gemacht, das dieses Programm nicht"
+                    + " kennt"),
+
+    /** Several records about every invoice of a domain. */
+    SIGNATURE_SEVERAL_POLICIES("not-checked — more than one record is published at %1$s,"
+            + " so none of them counts",
+            "nicht geprüft — unter %1$s steht mehr als ein Eintrag, also zählt keiner"),
+
+    /** Such a record that cannot be used. */
+    SIGNATURE_POLICY_UNUSABLE("not-checked — the record at %1$s cannot be used: its member"
+            + " %2$s is not readable",
+            "nicht geprüft — der Eintrag unter %1$s ist unbrauchbar: die Angabe %2$s ist"
+                    + " nicht lesbar"),
+
+    /** More names than a check asks for. */
+    SIGNATURE_TOO_MANY_NAMES("not-checked — a domain of the seller has more parent names"
+            + " than the %1$s a check asks for",
+            "nicht geprüft — eine Domain des Verkäufers hat mehr übergeordnete Namen als die"
+                    + " %1$s, nach denen eine Prüfung fragt"),
+
+    /** The time of the run was up. */
+    SIGNATURE_OUT_OF_TIME("not-checked — the time given to this run was up before the DNS"
+            + " had answered",
+            "nicht geprüft — die Zeit dieses Laufs war um, bevor das DNS geantwortet hatte");
 
     private final String english;
     private final String german;
@@ -479,6 +677,43 @@ enum ReportWord {
             case EXPORT_NOTES -> EXPORT_NOTES;
             case INVOICE_TOO_LARGE -> INVOICE_TOO_LARGE;
             case INVOICE_TOO_LARGE_DOCUMENT -> INVOICE_TOO_LARGE_DOCUMENT;
+            case ROW_SIGNATURE -> ROW_SIGNATURE;
+            case ROW_SIGNED_BY -> ROW_SIGNED_BY;
+            case ROW_SIGNER_NAMED -> ROW_SIGNER_NAMED;
+            case ROW_SELLER_DOMAINS -> ROW_SELLER_DOMAINS;
+            case ROW_SIGNATURE_MEANING -> ROW_SIGNATURE_MEANING;
+            case ROW_SIGNATURE_COVERS -> ROW_SIGNATURE_COVERS;
+            case SIGNATURE_SIGNER -> SIGNATURE_SIGNER;
+            case SIGNATURE_SELLER_NONE -> SIGNATURE_SELLER_NONE;
+            case SIGNATURE_MEANING -> SIGNATURE_MEANING;
+            case SIGNATURE_PAGES -> SIGNATURE_PAGES;
+            case SIGNATURE_FITS -> SIGNATURE_FITS;
+            case SIGNATURE_CHANGED -> SIGNATURE_CHANGED;
+            case SIGNATURE_MALFORMED -> SIGNATURE_MALFORMED;
+            case SIGNATURE_SEVERAL_SIGNATURES -> SIGNATURE_SEVERAL_SIGNATURES;
+            case SIGNATURE_NOT_UTF8 -> SIGNATURE_NOT_UTF8;
+            case SIGNATURE_PROLOG -> SIGNATURE_PROLOG;
+            case SIGNATURE_NO_KEY -> SIGNATURE_NO_KEY;
+            case SIGNATURE_KEY_WITHDRAWN -> SIGNATURE_KEY_WITHDRAWN;
+            case SIGNATURE_KEY_NOT_YET_VALID -> SIGNATURE_KEY_NOT_YET_VALID;
+            case SIGNATURE_KEY_EXPIRED -> SIGNATURE_KEY_EXPIRED;
+            case SIGNATURE_SEVERAL_KEYS -> SIGNATURE_SEVERAL_KEYS;
+            case SIGNATURE_KEY_UNUSABLE -> SIGNATURE_KEY_UNUSABLE;
+            case SIGNATURE_ALL_SIGNED -> SIGNATURE_ALL_SIGNED;
+            case SIGNATURE_ALL_SIGNED_DATED_EARLIER -> SIGNATURE_ALL_SIGNED_DATED_EARLIER;
+            case SIGNATURE_SIGNED_BY_ANOTHER -> SIGNATURE_SIGNED_BY_ANOTHER;
+            case SIGNATURE_NOTHING_PUBLISHED -> SIGNATURE_NOTHING_PUBLISHED;
+            case SIGNATURE_BEFORE_ALL -> SIGNATURE_BEFORE_ALL;
+            case SIGNATURE_NO_SELLER_DOMAIN -> SIGNATURE_NO_SELLER_DOMAIN;
+            case SIGNATURE_ADDRESS_UNREADABLE -> SIGNATURE_ADDRESS_UNREADABLE;
+            case SIGNATURE_NAMES_ANOTHER -> SIGNATURE_NAMES_ANOTHER;
+            case SIGNATURE_NO_ANSWER -> SIGNATURE_NO_ANSWER;
+            case SIGNATURE_UNKNOWN_VERSION -> SIGNATURE_UNKNOWN_VERSION;
+            case SIGNATURE_UNKNOWN_ALGORITHM -> SIGNATURE_UNKNOWN_ALGORITHM;
+            case SIGNATURE_SEVERAL_POLICIES -> SIGNATURE_SEVERAL_POLICIES;
+            case SIGNATURE_POLICY_UNUSABLE -> SIGNATURE_POLICY_UNUSABLE;
+            case SIGNATURE_TOO_MANY_NAMES -> SIGNATURE_TOO_MANY_NAMES;
+            case SIGNATURE_OUT_OF_TIME -> SIGNATURE_OUT_OF_TIME;
         };
     }
 
