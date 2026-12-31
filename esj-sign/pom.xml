@@ -7,7 +7,7 @@
   <parent>
     <groupId>de.bsnsoft.esj</groupId>
     <artifactId>en16931-semantic-json</artifactId>
-    <version>1.5.0</version>
+    <version>1.5.1-SNAPSHOT</version>
   </parent>
 
   <artifactId>esj-sign</artifactId>
@@ -23,11 +23,6 @@
 
   <properties>
     <esj.automatic-module-name>de.bsnsoft.esj.sign</esj.automatic-module-name>
-    <!--
-      The whole module is a preview, which the API check leaves out, and it is not in the
-      release that check compares with: resolving it there would end the build.
-    -->
-    <esj.api-check.skip>true</esj.api-check.skip>
   </properties>
 
   <dependencies>
