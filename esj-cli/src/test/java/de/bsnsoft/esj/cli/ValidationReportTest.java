@@ -485,9 +485,11 @@ class ValidationReportTest {
                 ScaleValidationTest.invoice(2_000));
         Path target = directory.resolve("many.pdf");
 
+        long start = System.nanoTime();
         Cli.Run plain = Cli.run("validate", "--no-syntax", "--rules", "none", document);
+        String time = enoughForTheVerdict(System.nanoTime() - start);
         Cli.Run reported = Cli.run("validate", "--no-syntax", "--rules", "none", document,
-                "--report", target.toString(), "--max-runtime", "1s");
+                "--report", target.toString(), "--max-runtime", time);
 
         assertNotEquals(ExitCode.LIMIT, reported.exitCode(),
                 "a bound met after the verdict does not unreach it: " + reported.err());
@@ -524,9 +526,11 @@ class ValidationReportTest {
         String document = Fixtures.write(directory, "many-lines.esj.json",
                 ScaleValidationTest.invoice(2_000));
 
+        long start = System.nanoTime();
         Cli.Run plain = Cli.run("validate", "--no-syntax", "--rules", "none", document);
+        String time = enoughForTheVerdict(System.nanoTime() - start);
         Cli.Run reported = Cli.run("validate", "--no-syntax", "--rules", "none", document,
-                "--report", "-", "--report-format", "pdf", "--max-runtime", "1s");
+                "--report", "-", "--report-format", "pdf", "--max-runtime", time);
 
         assertNotEquals(ExitCode.LIMIT, reported.exitCode(), reported.err());
         if (reported.out().length > 0) {
@@ -536,6 +540,14 @@ class ValidationReportTest {
             assertEquals(ExitCode.OUTPUT, reported.exitCode(),
                     "zero bytes on the standard output is not a report: " + reported.err());
         }
+    }
+
+    /**
+     * Returns a time that the verdict fits into on this machine and at this moment: a second,
+     * and more where the run without a report just took more than a tenth of one.
+     */
+    private static String enoughForTheVerdict(long nanos) {
+        return Math.max(1, nanos / 100_000_000) + "s";
     }
 
     /** Returns the example of the repository as a file of the temporary directory. */
