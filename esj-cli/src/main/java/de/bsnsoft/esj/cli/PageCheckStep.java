@@ -2,6 +2,7 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.internal.HeapRoom;
 import de.bsnsoft.esj.pdf.MarkedCopy;
 import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckOptions;
@@ -51,8 +52,7 @@ final class PageCheckStep {
     static PageCheckReport run(byte[] pdf, String name, SemanticDocument invoice,
                                PdfLimits limits, Deadline deadline) {
         try {
-            Duration half = deadline.half(name).total();
-            Duration step = half.compareTo(LONGEST) < 0 ? half : LONGEST;
+            Duration step = step(deadline, name);
             PageCheckOptions defaults = PageCheckOptions.defaults().withLimits(limits);
             Duration own = step.dividedBy(2);
             PageCheckOptions options = own.compareTo(defaults.maxDuration()) < 0
@@ -86,7 +86,7 @@ final class PageCheckStep {
     }
 
     /**
-     * Returns the marked copy of the pages.
+     * Returns the marked copy of the pages, within a clock of its own as the comparison is.
      *
      * @param pdf      the bytes of the file
      * @param name     the name of the file in messages of this run
@@ -102,16 +102,66 @@ final class PageCheckStep {
                          PdfLimits limits, Deadline deadline) {
         String refusal = "no marked copy of " + name + " was written: ";
         try {
-            return deadline.within(name + ": drawing the marked copy", () -> {
-                ByteArrayOutputStream copy = new ByteArrayOutputStream(pdf.length);
+            return Deadline.of(step(deadline, name)).within(name, () -> {
+                Kept copy = new Kept(pdf.length);
                 MarkedCopy.write(pdf, report, title, limits, copy);
                 return copy.toByteArray();
             });
-        } catch (CliException | EsjLimitException | PdfException e) {
+        } catch (CliException outOfTime) {
+            throw CliException.output(refusal + "the time a copy may take had gone by",
+                    outOfTime);
+        } catch (EsjLimitException | PdfException e) {
             throw CliException.output(refusal + e.getMessage(), e);
         } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
             throw CliException.output(refusal + "the pages could not be copied", e);
         }
+    }
+
+    /**
+     * The copy in memory, which looks for room there before it takes any: for the buffer, for
+     * a larger one beside it, and for the bytes that are handed over at the end.
+     */
+    private static final class Kept extends ByteArrayOutputStream {
+
+        private final HeapRoom heap;
+
+        private Kept(int length) {
+            this(length, new HeapRoom("a copy of the pages"));
+        }
+
+        private Kept(int length, HeapRoom heap) {
+            super(roomFor(length, heap));
+            this.heap = heap;
+        }
+
+        private static int roomFor(int length, HeapRoom heap) {
+            heap.require(2L * length);
+            return length;
+        }
+
+        @Override
+        public synchronized void write(int value) {
+            grow(1);
+            super.write(value);
+        }
+
+        @Override
+        public synchronized void write(byte[] bytes, int offset, int length) {
+            grow(length);
+            super.write(bytes, offset, length);
+        }
+
+        private void grow(int length) {
+            if (length > buf.length - count) {
+                heap.require(4L * buf.length + 2L * length);
+            }
+        }
+    }
+
+    /** Returns how long a step may take: at most half of what is left, and never long. */
+    private static Duration step(Deadline deadline, String name) {
+        Duration half = deadline.half(name).total();
+        return half.compareTo(LONGEST) < 0 ? half : LONGEST;
     }
 
     private static PageCheckReport notCompared(PageCheck.Reason reason, String detail) {

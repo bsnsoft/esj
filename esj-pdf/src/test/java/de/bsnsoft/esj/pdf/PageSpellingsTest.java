@@ -1,9 +1,12 @@
 package de.bsnsoft.esj.pdf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.SemanticDocument;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -49,12 +52,23 @@ class PageSpellingsTest {
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "11.190,00", "1.190,001", "1.190,01", "119,00", "1.190,10", "1.190", "1190", "1,190",
-        "1.190,00 %", "1190 %", "21.190,00", "1.1.190,00", "1.190,0", "1.190.00", "1,190,00",
-        "1 190 000,00", "2 190,00", "1190 USD", "DE 1190", "1190 Eurocent", "1190 St.",
-        "1.19", "1190,-5", "11 90,00", "1190/2026", "1.190,00,1", "01190,00"})
+        "11.190,00", "1.190,001", "1.190,01", "119,00", "1.190,10", "1.190,00 %", "1190 %",
+        "21.190,00", "1.1.190,00", "1.190,0", "1.190.00", "1,190,00", "1 190 000,00",
+        "2 190,00", "1190 USD", "$ 1190", "\u00a31,190", "1190 Franken", "RE-1190", "1190XX",
+        "1.19", "11 90,00", "1190/2026", "1.190,00,1", "01190,00", "01190", "19.11.1190"})
     void anotherNumberIsNotTheAmount(String printed) {
         missing(printed, GROSS, "1190.00");
+    }
+
+    /** It may be the amount, a quantity or a year, and the page does not say which. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1.190", "1190", "1,190", "1 190", "1'190", "-1190", "DE 1190",
+        "1190 Eurocent", "1190 St.", "Summe 1190"})
+    void aWholeAmountWithoutACurrencyIsNotCompared(String printed) {
+        PageCheck check = PageFiles.check(printed, GROSS, "1190.00");
+        assertEquals(PageCheck.Status.NOT_COMPARED, check.status(), printed);
+        assertEquals(PageCheck.Reason.NO_CURRENCY, check.reason().orElseThrow(), printed);
+        missing(printed, GROSS, "1190.50");
     }
 
     @ParameterizedTest
@@ -70,6 +84,9 @@ class PageSpellingsTest {
             1000000.32 | 1 000 000,32
             1000000.32 | 1'000'000.32
             1000000.32 | 1000000,32
+            100000.00  | 1,00,000.00
+            1234567.89 | 12,34,567.89
+            10000000   | 1,00,00,000 EUR
             -119.00    | 119,00
             119.00     | R-17 119,00
             119.00     | 30.12.26 119,00
@@ -89,6 +106,10 @@ class PageSpellingsTest {
             1000000.32 | 1.000,000.32
             1000000.32 | 1,000.000,32
             1000000.32 | 1 000.000,32
+            100000.00  | 1,00,00.00
+            100000.00  | 100,00,0.00
+            1000000.00 | 100,00,00.00
+            100000.00  | 1,00.000,00
             119.00     | 1 119,00
             119.00     | 12 345 119,00
             119.00     | 1.119,00
@@ -196,6 +217,9 @@ class PageSpellingsTest {
             2026-10-31 | 31. Okt. 2026
             2026-12-24 | 24. Dez 2026
             2026-12-24 | Dec 24, 2026
+            2026-12-24 | 24 of December 2026
+            2026-12-24 | 2026 December 24
+            2026-12-24 | 2026-Dec-24
             """)
     void monthsAreKnownInGermanAndEnglish(String value, String printed) {
         found(printed, DATE, value);
@@ -205,15 +229,38 @@ class PageSpellingsTest {
     @ValueSource(strings = {
         "18.11.2025", "19.12.2025", "19.11.2024", "119.11.2025", "19.11.20251", "19.11.",
         "1.19.11.2025", "19.11.2025.1", "2025-11-191", "19. Oktober 2025", "Dec 19, 2025",
-        "19-11/2025", "19112025", "11.2025", "12025-11-19"})
+        "19-11/2025", "19112025", "11.2025", "12025-11-19", "2025 Oktober 19",
+        "19 Miete November 2025", "19 de octubre", "2025 novembre", "19 November und Dezember 2025"})
     void anotherDateIsNotTheDate(String printed) {
         missing(printed, DATE, "2025-11-19");
     }
 
-    @Test
-    void aMonthInAnotherLanguageIsNotCompared() {
-        PageCheck check = PageFiles.check("19 novembre 2025", DATE, "2025-11-19");
-        assertEquals(PageCheck.Status.NOT_COMPARED, check.status());
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            2025-11-19 | 19 novembre 2025
+            2025-11-19 | Paris, le 19 novembre 2025
+            2016-04-04 | 4 de abril de 2016
+            2016-04-04 | 2016. \u00e1prilis 4.
+            2016-04-04 | 4. dubna 2016
+            2016-04-04 | 4 \u0430\u043f\u0440\u0435\u043b\u044f 2016
+            2016-04-01 | 1er avril 2016
+            2016-04-04 | 2016 m. baland\u017eio 4 d.
+            """)
+    void aMonthInAnotherLanguageIsNotCompared(String value, String printed) {
+        PageFiles page = PageFiles.page();
+        COSDictionary font = PageFiles.helvetica();
+        StringBuilder map = new StringBuilder("begincmap 1 beginbfchar ");
+        for (int i = 0; i < printed.length(); i++) {
+            map.append(String.format("<%02X> <%04X> ", i + 1, (int) printed.charAt(i)));
+        }
+        font.setItem(COSName.TO_UNICODE, page.stream(map + "endbfchar"));
+        StringBuilder codes = new StringBuilder("<");
+        for (int i = 0; i < printed.length(); i++) {
+            codes.append(String.format("%02X", i + 1));
+        }
+        PageCheck check = PageFiles.check(page.font("F2", font).draw(
+                "BT /F2 10 Tf 50 700 Td " + codes + "> Tj ET").save(), DATE, value);
+        assertEquals(PageCheck.Status.NOT_COMPARED, check.status(), printed);
         assertEquals(PageCheck.Reason.UNKNOWN_MONTH, check.reason().orElseThrow());
     }
 
@@ -230,6 +277,10 @@ class PageSpellingsTest {
             2026/17      | Nr. 2026/17
             2026/17      | Nr.:2026/17,
             471102       | #471102
+            471102       | Rechnungs-Nr.471102
+            471102       | 471102/04.04.2016
+            471102       | 471102/4.4.16
+            471102       | 471102/2016-04-04 Seite 1
             """)
     void aNumberIsFound(String value, String printed) {
         found(printed, NUMBER, value);
@@ -248,6 +299,11 @@ class PageSpellingsTest {
             0815         | 20260815
             0815         | 0815a
             0815         | 0815/2
+            0815         | 12.0815
+            0815         | 0815/04.2016
+            0815         | 0815/04.04.20161
+            0815         | 0815/4/4/16
+            0815         | 0815.A
             RE20260815   | RE-2026-0815
             """)
     void anotherNumberIsNotTheNumber(String value, String printed) {
@@ -260,7 +316,8 @@ class PageSpellingsTest {
     @ValueSource(strings = {
         "DE75512108001245126199", "DE75 5121 0800 1245 1261 99", "IBAN:DE75512108001245126199",
         "IBANDE75512108001245126199", "IBAN DE75 5121 0800 1245 1261 99 BIC SOLADEST",
-        "de75 5121 0800 1245 1261 99", "DE75 512108001245126199", "D E 7 5 5121080012451261 9 9"})
+        "de75 5121 0800 1245 1261 99", "DE75 512108001245126199",
+        "IBAN:DE75512108001245126199BIC:SOLADEST", "D E 7 5 5121080012451261 9 9"})
     void anAccountIsFound(String printed) {
         found(printed, IBAN, "DE75512108001245126199");
     }
@@ -275,6 +332,25 @@ class PageSpellingsTest {
         "DE755121080012451261991", "75 5121 0800 1245 1261 99"})
     void anotherAccountIsNotTheAccount(String printed) {
         missing(printed, IBAN, "DE75512108001245126199");
+    }
+
+    /** Thirteen digits of an account are the same digits as a number, an amount or a rate. */
+    @Test
+    void theDigitsOfAnAccountAreNothingElse() {
+        String account = "IBAN DE79 0000 0000 1234 5678 90";
+        for (String printed : new String[] {account, account + " BIC", "de79 0000000012345678 90"}) {
+            missing(printed, NUMBER, "1234567890");
+            missing(printed, NUMBER, "5678");
+            missing(printed, GROSS, "1234");
+            missing(printed, RATE, "90");
+        }
+        // Digits that are no account number are, and so is what stands behind the account.
+        found("DE78 0000 0000 1234 5678 90", NUMBER, "1234567890");
+        found(account + " 1234567890", NUMBER, "1234567890");
+        found(account + " 119,00", GROSS, "119.00");
+        assertEquals(PageCheck.Reason.INVISIBLE, PageFiles.check(PageFiles.page()
+                .text(50, 700, account).draw("BT 3 Tr /F1 10 Tf 50 600 Td (1234567890) Tj ET")
+                .save(), NUMBER, "1234567890").reason().orElseThrow());
     }
 
     @Test
@@ -298,6 +374,16 @@ class PageSpellingsTest {
         assertFolded("1'190", "1\u2019190");
         // The mark of a footnote is no digit of the amount before it.
         assertFolded("119,00\u00b9", "119,00\u00b9");
+    }
+
+    /** Eight characters are more than any ligature. What is longer is not cut but unknown. */
+    @Test
+    void aGlyphSaysNoMoreThanALigature() {
+        assertFolded("abcdefgh", "abcdefgh");
+        assertSame(GlyphText.NONE, GlyphText.of("abcdefghi", true));
+        // One character that folds to eighteen.
+        assertSame(GlyphText.NONE, GlyphText.of("\ufdfa", true));
+        assertSame(GlyphText.NONE, GlyphText.of("\ufdfa".repeat(64), true));
     }
 
     private static void assertFolded(String expected, String text) {

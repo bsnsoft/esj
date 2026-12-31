@@ -70,6 +70,32 @@ final class Output {
         }
     }
 
+    /**
+     * Tells whether two arguments name one place to write to, whether or not a file is there
+     * already, so that a command does not write one of its files over another.
+     *
+     * @param one   the argument of one file
+     * @param other the argument of another
+     * @return whether both name the same place
+     */
+    static boolean samePlace(String one, String other) {
+        if (Input.STDIN_ARGUMENT.equals(one) || Input.STDIN_ARGUMENT.equals(other)) {
+            return false;
+        }
+        return sameFile(one, other) || place(path(one)).equals(place(path(other)));
+    }
+
+    /** Returns where a file would be: its name in the directory that is really meant. */
+    private static Path place(Path path) {
+        Path whole = path.toAbsolutePath().normalize();
+        try {
+            return whole.getParent() == null ? whole
+                    : whole.getParent().toRealPath().resolve(whole.getFileName());
+        } catch (IOException e) {
+            return whole;
+        }
+    }
+
     /** Returns what a caller is told about a write that did not happen. */
     private static String reason(IOException e, String argument) {
         if (e instanceof AccessDeniedException) {

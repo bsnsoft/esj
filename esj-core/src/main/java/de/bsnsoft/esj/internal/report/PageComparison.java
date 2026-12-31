@@ -9,31 +9,36 @@ import java.util.Optional;
  * form a report and the page of {@code esj view} are written from.
  *
  * <p>It stands beside the {@link ValidationOutcome.Block blocks} of a run and is none of
- * them: a block carries findings that weigh for the verdict, and nothing here does.
+ * them: a block carries findings that weigh for the verdict, and nothing here does. What it
+ * found is a finding all the same, and a report lists and counts it as one.
  *
  * @param state    what the comparison came to over every value
  * @param reason   why nothing was compared, for {@link State#NOT_COMPARED}
  * @param currency the currency of the invoice (BT-5), empty where the document names none
  * @param values   what became of each value, in report order
+ * @param findings what a person is told about it, the most important first
  */
 public record PageComparison(State state,
                              Optional<Reason> reason,
                              String currency,
-                             List<Value> values) {
+                             List<Value> values,
+                             List<ValidationOutcome.Finding> findings) {
 
     /**
-     * Copies the values and refuses a missing member.
+     * Copies the lists and refuses a missing member.
      *
      * @param state    what the comparison came to over every value
      * @param reason   why nothing was compared
      * @param currency the currency of the invoice, or an empty text
      * @param values   what became of each value
+     * @param findings what a person is told about it
      */
     public PageComparison {
         Objects.requireNonNull(state, "state");
         Objects.requireNonNull(reason, "reason");
         Objects.requireNonNull(currency, "currency");
         values = List.copyOf(values);
+        findings = List.copyOf(findings);
     }
 
     /**
@@ -110,11 +115,23 @@ public record PageComparison(State state,
         /** The account number of the invoice is no IBAN. */
         NOT_AN_IBAN,
 
+        /** The invoice states something else than a value of this kind. */
+        NOT_A_VALUE,
+
         /** The number of a VAT rate stands on a page without a percent sign beside it. */
         NO_PERCENT_SIGN,
 
+        /** The number of a whole amount stands on a page without a currency beside it. */
+        NO_CURRENCY,
+
         /** A page writes a date with the name of a month this check does not know. */
         UNKNOWN_MONTH,
+
+        /** The value may be part of a picture or a drawing, such as a letterhead. */
+        IN_A_PICTURE,
+
+        /** The file leaves it to the viewer to draw its form fields, or a note on a page. */
+        FORM_FIELDS,
 
         /** The value stands on a page where nobody sees it. */
         INVISIBLE
@@ -128,7 +145,8 @@ public record PageComparison(State state,
      * @param state  whether it is on a page
      * @param reason why it was not compared, or why what is there does not count
      * @param pages  the pages it is on, from 1, ascending and without repetition
-     * @param others for an account that is on no page, the other accounts the pages name
+     * @param others for an account, the other accounts the pages name, whether or not the
+     *               account itself is on one
      */
     public record Value(Kind kind,
                         String value,

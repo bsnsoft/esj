@@ -183,7 +183,8 @@ A PDF is a larger attack surface than an XML document, and the module is written
 * The [esj checks](page-checks.md#limits) read more: the content streams of the pages, their form
   XObjects, the appearances of annotations, and what a font dictionary says about its codes. They
   open the file a second time, after the invoice was read, with a budget and a clock of their own.
-  Whatever a page does to them ends in *not compared*. `--no-page-check` leaves them out.
+  Whatever a page does to them ends in *not compared*: they cannot cost a run its verdict.
+  `--no-page-check` leaves them out.
 * The stream cache lives in memory only. Nothing goes to a temporary directory: a library does
   not get to put somebody's invoice on a disk.
 * ESJ fetches nothing that lies outside the file. It reports a file specification that names a

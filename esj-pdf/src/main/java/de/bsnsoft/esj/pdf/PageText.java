@@ -25,6 +25,13 @@ final class PageText {
     /** The character stands on another line, or somewhere else on this one. */
     static final byte BREAK = 3;
 
+    /**
+     * The most characters of one row. A glyph may say more than one, so the row is bounded
+     * apart from the glyphs of a page; what is beyond is not compared, and the check says
+     * so.
+     */
+    private static final int MAX = 2 * PageGlyphs.MAX;
+
     /** From here on a gap is a space, in the size of the text. Kerning stays below. */
     private static final double SPACE = 0.15;
 
@@ -49,6 +56,7 @@ final class PageText {
     private int[] glyphs = new int[256];
     private byte[] gaps = new byte[256];
     private int length;
+    private boolean cut;
 
     private PageText() {
     }
@@ -150,21 +158,26 @@ final class PageText {
     private void append(PageGlyphs page, int[] order, int size, boolean sorted,
                         PageBudget budget) {
         int before = -1;
-        boolean space = false;
+        int spaces = 0;
         for (int i = 0; i < size; i++) {
             budget.step();
             int glyph = order[i];
             GlyphText text = page.text(glyph);
             if (text.isSpace()) {
-                space = true;
+                spaces++;
                 continue;
             }
             if (sorted && before >= 0 && repeats(page, before, glyph)) {
                 // Bold by drawing the same letter twice, a hair apart.
                 continue;
             }
-            byte gap = before < 0 ? BREAK : gap(page, before, glyph, space);
+            byte gap = before < 0 ? BREAK : gap(page, before, glyph, spaces);
             boolean any = false;
+            budget.characters(text.folded().length);
+            if (length + text.folded().length > MAX) {
+                cut = true;
+                return;
+            }
             for (int character : text.folded()) {
                 if (character == ' ') {
                     gap = (byte) Math.max(gap, NARROW);
@@ -176,7 +189,7 @@ final class PageText {
             }
             if (any) {
                 before = glyph;
-                space = false;
+                spaces = 0;
             }
         }
     }
@@ -191,8 +204,12 @@ final class PageText {
                 other.folded());
     }
 
-    /** Returns what lies between two glyphs that follow one another in a row. */
-    private static byte gap(PageGlyphs page, int before, int glyph, boolean space) {
+    /**
+     * Returns what lies between two glyphs that follow one another in a row.
+     *
+     * @param spaces how many glyphs between them are spaces
+     */
+    private static byte gap(PageGlyphs page, int before, int glyph, int spaces) {
         double acrossX = page.acrossX(before);
         double acrossY = page.acrossY(before);
         double width = Math.hypot(acrossX, acrossY);
@@ -209,21 +226,26 @@ final class PageText {
         double along = (movedX * acrossX + movedY * acrossY) / width;
         double aside = (movedY * acrossX - movedX * acrossY) / width;
         double gap = (along - Math.hypot(page.acrossX(before), page.acrossY(before))) / size;
+        if (gap > 0) {
+            // Letters set apart one and all are no words; a space between them is wider.
+            gap = Math.max(0, gap - (spaces + 1) * page.spacing(before) / size);
+        }
         int turned = Math.floorMod(direction(page, before) - direction(page, glyph), 360);
         if (Math.abs(aside) > size * SAME_LINE || gap < -BACK || turned > 1 && turned < 359) {
             return BREAK;
         }
         if (gap < SPACE) {
-            return space ? NARROW : NONE;
+            return spaces > 0 ? NARROW : NONE;
         }
         return gap <= page.narrow(before) ? NARROW : WIDE;
     }
 
     private void add(int character, int glyph, byte gap) {
         if (length == characters.length) {
-            characters = Arrays.copyOf(characters, length * 2);
-            glyphs = Arrays.copyOf(glyphs, length * 2);
-            gaps = Arrays.copyOf(gaps, length * 2);
+            int grown = Math.min(MAX, length * 2);
+            characters = Arrays.copyOf(characters, grown);
+            glyphs = Arrays.copyOf(glyphs, grown);
+            gaps = Arrays.copyOf(gaps, grown);
         }
         characters[length] = character;
         glyphs[length] = glyph;
@@ -266,6 +288,11 @@ final class PageText {
             from = to;
         }
         return new Unreadable(longest, mixed);
+    }
+
+    /** Tells whether the row ends before the text of the page does. */
+    boolean cut() {
+        return cut;
     }
 
     /** Returns how many characters there are. */

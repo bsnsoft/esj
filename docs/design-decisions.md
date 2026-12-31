@@ -336,7 +336,7 @@ stay two lines, as they do for every other container finding.
 ## The page is asked whether it shows the invoice, and is never read
 
 Until 1.4.0 this project had a rule in one sentence: nothing is extracted from the page. It opened
-a hybrid PDF as a container and looked at no page at all. **Changed on 2026-12-30.** From 1.4.1 the
+a hybrid PDF as a container and looked at no page at all. **Changed on 2026-12-30.** From 1.5.0 the
 esj checks look for the IBAN, the number, the date, the totals and the VAT of the embedded invoice
 in the text of the pages ([`page-checks.md`](page-checks.md)).
 
@@ -356,6 +356,12 @@ reports from a page is another IBAN, and that one proves itself by its length an
 not make it invalid, and a rule of this project is no rule of EN 16931. So verdict, container and
 exit code are the ones the run would have had without the check, also where the check fails or runs
 into a bound.
+
+**Why so often *not compared*.** A warning on an honest invoice teaches its reader to skip the next
+one. An IBAN that is missing beside a picture is therefore not called missing: a letterhead often is
+a picture, and the account stands in it. Amounts, numbers and dates do not stand in a letterhead and
+stay missing. Another IBAN that was read is an observation. It stays a warning, whatever else of the
+file could not be read.
 
 **Why a text reader of its own.** The PDF library brings one. It loads the fonts of a stranger's
 file, looks for missing ones on the system, writes a cache file into the home directory and sorts

@@ -75,7 +75,7 @@ class PageChecksExampleTest {
     void aValueIsFoundInEveryKindOfFont() throws IOException {
         PageCheckReport report = report("fonts");
         assertEquals(PageCheckReport.Status.MATCH, report.status(), report.findings().toString());
-        assertEquals(9, report.values().size());
+        assertEquals(8, report.values().size());
         for (PageCheck value : report.values()) {
             Set<Integer> pages = value.occurrences().stream().map(PageOccurrence::page)
                     .collect(Collectors.toSet());

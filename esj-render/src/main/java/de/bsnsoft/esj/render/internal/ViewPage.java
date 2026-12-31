@@ -125,6 +125,8 @@ public final class ViewPage {
             .values dt { font-size: .8rem; }
             .values dd.on { color: var(--soft); font-size: .85rem; }
             .values .missing dd.on { color: var(--ink); font-weight: 600; }
+            .values dd.also { color: var(--soft); font-size: .8rem; }
+            .values .found dd.also { grid-row: 3; }
             .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
             .report .save { margin: 0 0 1rem; }
             footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
@@ -134,6 +136,15 @@ public final class ViewPage {
             @media (max-width: 64rem) {
               .summary, .pages { grid-template-columns: minmax(0, 1fr); }
               .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
+              .values dl { display: flex; flex-direction: column; max-width: 36rem;
+                           font-size: .85rem; }
+              .values dl .missing { order: -1; }
+              .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
+                                                  align-items: baseline;
+                                                  gap: 0 .6rem; margin: 0; }
+              .values dl div { padding: .1rem 0 .1rem .6rem; }
+              .values dl dd.on { margin-left: auto; font-size: inherit; }
+              .values dl dd.also { flex-basis: 100%; }
             }
             @media (max-width: 40rem) {
               .view { padding: 1rem; }
@@ -365,7 +376,7 @@ public final class ViewPage {
         int errors = 0;
         int warnings = 0;
         int notes = 0;
-        for (ValidationOutcome.Finding finding : outcome.findings()) {
+        for (ValidationOutcome.Finding finding : ReportContent.findings(outcome)) {
             if (finding.severity() == Severity.ERROR) {
                 errors++;
             } else if (finding.severity() == Severity.WARNING) {
@@ -586,6 +597,9 @@ public final class ViewPage {
             out.append("<p><a href=\"").append(href(received))
                     .append("\" target=\"_blank\" rel=\"noopener\">")
                     .append(escape(ViewWord.WITHOUT_MARKS.in(language))).append("</a></p>\n");
+        } else if (content.notMarked) {
+            out.append("<p class=\"note\">").append(escape(ViewWord.NOT_MARKED.in(language)))
+                    .append("</p>\n");
         }
         out.append("</div>\n<div class=\"sheet\">\n");
         frame(content.marked == null ? received : content.marked, label(Tab.PDF), false);
@@ -603,7 +617,11 @@ public final class ViewPage {
                 .append(escape(line.value())).append("</dd><dd class=\"on\">")
                 .append(escape(on.isEmpty() ? line.result()
                         : Character.toUpperCase(on.charAt(0)) + on.substring(1)))
-                .append("</dd></div>\n");
+                .append("</dd>");
+        if (!line.also().isEmpty()) {
+            out.append("<dd class=\"also\">").append(escape(line.also())).append("</dd>");
+        }
+        out.append("</div>\n");
     }
 
     private void frame(String file, String title, boolean sandboxed) {
@@ -1014,6 +1032,7 @@ public final class ViewPage {
         private String received;
         private PageComparison pages;
         private String marked;
+        private boolean notMarked;
         private String notEn16931;
         private SemanticDocument document;
         private Registry registry;
@@ -1064,6 +1083,17 @@ public final class ViewPage {
         public Content pages(PageComparison value, String copy) {
             this.pages = Objects.requireNonNull(value, "value");
             this.marked = copy;
+            return this;
+        }
+
+        /**
+         * Notes that the places could not be marked, so that the page says why the PDF beside
+         * the list of them shows none.
+         *
+         * @return this content
+         */
+        public Content notMarked() {
+            this.notMarked = true;
             return this;
         }
 

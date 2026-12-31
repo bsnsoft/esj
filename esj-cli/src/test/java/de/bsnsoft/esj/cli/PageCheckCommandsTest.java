@@ -3,22 +3,34 @@ package de.bsnsoft.esj.cli;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.EsjWriter;
+import de.bsnsoft.esj.pdf.PageCheckReport;
+import de.bsnsoft.esj.pdf.PageChecks;
 import de.bsnsoft.esj.pdf.PdfContainer;
+import de.bsnsoft.esj.pdf.PdfLimits;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSArray;
+import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDPageContentStream;
+import org.apache.pdfbox.pdmodel.font.PDType1Font;
+import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.state.PDExtendedGraphicsState;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -134,7 +146,6 @@ class PageCheckCommandsTest {
                   total with VAT             119.00: page 1
                   amount due                 119.00: page 1
                   VAT total                  19.00: page 1
-                  VAT amount                 19.00: page 1
                   VAT rate                   19 %: page 1
 
                 Detected syntax:"""), run.text());
@@ -166,7 +177,7 @@ class PageCheckCommandsTest {
                 Container:        OK
                 Invoice:          VALID
                 Pages:            MISMATCH (not on the page: IBAN, total without VAT, total \
-                with VAT, amount due, VAT total, VAT amount)
+                with VAT, amount due, VAT total)
                 """), text);
     }
 
@@ -255,6 +266,92 @@ class PageCheckCommandsTest {
         byte[] before = bytes(same);
         assertRefused("name another file", "validate", same, "--marked", same);
         assertArrayEquals(before, bytes(same));
+        // One name for two files, also where it is written in two ways.
+        String both = path("both.pdf");
+        assertRefused("name one file", "validate", same, "--marked", both, "--report", both);
+        assertRefused("name one file", "validate", same, "--marked", both, "--report",
+                directory.resolve("templates").resolve("..").resolve("both.pdf").toString());
+        assertFalse(Files.exists(Path.of(both)));
+    }
+
+    /** The account of the invoice is there, and so is one it does not name. */
+    @Test
+    void anotherAccountBesideTheRightOneIsALineAndNoWarning() throws IOException {
+        String two = path("two-accounts.pdf");
+        try (PDDocument document = Loader.loadPDF(bytes(same))) {
+            try (PDPageContentStream over = new PDPageContentStream(document,
+                    document.getPage(0), PDPageContentStream.AppendMode.APPEND, true, true)) {
+                over.beginText();
+                over.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 9);
+                over.newLineAtOffset(60, 300);
+                over.showText("IBAN " + BOOKED);
+                over.endText();
+            }
+            document.save(two);
+        }
+        Cli.Run run = Cli.run("validate", two);
+        assertTrue(run.text().contains("  IBAN                       " + SHOWN + ": page 1\n"
+                + "    also on the page: " + BOOKED + "\n  invoice number"), run.text());
+        assertFalse(run.text().contains("PAGE-"), run.text());
+        assertFalse(run.text().contains("MISMATCH"), run.text());
+    }
+
+    // ---- where the copy cannot be made -----------------------------------------------
+
+    /**
+     * Returns the PDF with more objects on its page than a copy holds, in a place that is
+     * needed to draw it: a pattern of dashes that is a hundred and fifty thousand lists.
+     */
+    private static String tooMany() throws IOException {
+        String file = path("too-many.pdf");
+        try (PDDocument document = Loader.loadPDF(bytes(same))) {
+            COSArray dashes = new COSArray();
+            for (int i = 0; i < 150_000; i++) {
+                dashes.add(new COSArray());
+            }
+            COSDictionary state = new COSDictionary();
+            state.setItem(COSName.D, dashes);
+            document.getPage(0).getResources().put(COSName.getPDFName("Dashes"),
+                    new PDExtendedGraphicsState(state));
+            document.save(file);
+        }
+        return file;
+    }
+
+    /** The page, the letter and the verdict are there; only the marks are not. */
+    @Test
+    void aPageThatCannotBeMarkedIsShownAsItCame() throws IOException {
+        String file = tooMany();
+        Path out = directory.resolve("unmarked");
+        Cli.Run run = Cli.run("view", file, "--out", out.toString(), "--lang", "de");
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.err().contains("no marked copy of"), run.err());
+        assertTrue(Files.size(out.resolve("too-many.letter.pdf")) > 0);
+        assertFalse(Files.exists(out.resolve("too-many.marked.pdf")));
+        String page = Files.readString(out.resolve("index.html"));
+        assertTrue(page.contains("<iframe src=\"received/too-many.pdf\" title=\"PDF\">"), page);
+        assertTrue(page.contains("<p class=\"note\">Die Fundstellen ließen sich in diesem PDF"
+                + " nicht markieren; es ist unverändert zu sehen.</p>"), page);
+        assertTrue(page.contains("<dd class=\"on\">Seite 1</dd>"), page);
+
+        Cli.Run validate = Cli.run("validate", file, "--marked", path("too-many-marked.pdf"));
+        assertEquals(ExitCode.OUTPUT, validate.exitCode(), validate.err());
+        assertTrue(validate.text().contains("\nVALID\n"), validate.text());
+    }
+
+    /** The clock of a copy is its own, and half of what the run has left at the most. */
+    @Test
+    void theCopyHasAClockOfItsOwn() {
+        PageCheckReport report = PageChecks.run(bytes(same), EsjReader.strict()
+                .read(bytes(path("small.esj.json"))));
+        CliException late = assertThrows(CliException.class, () -> PageCheckStep.marked(
+                bytes(same), "same.pdf", report, "Copy", PdfLimits.defaults(),
+                Deadline.of(Duration.ofNanos(1000))));
+        assertEquals(ExitCode.OUTPUT, late.exitCode());
+        assertEquals("no marked copy of same.pdf was written: the time a copy may take had gone"
+                + " by", late.getMessage());
+        assertTrue(PageCheckStep.marked(bytes(same), "same.pdf", report, "Copy",
+                PdfLimits.defaults(), Deadline.of(Duration.ofMinutes(1))).length > 0);
     }
 
     private static void assertRefused(String message, String... arguments) {
@@ -292,6 +389,9 @@ class PageCheckCommandsTest {
         assertTrue(german.contains("<tr><td>Rechnungsnummer: RE-2026-0042</td>"
                 + "<td class=\"status\">gefunden</td><td>1</td></tr>"), german);
         assertTrue(german.contains("Nicht auf der PDF-Seite:"), german);
+        assertTrue(german.contains("PAGE-IBAN-OTHER [warning] — page, esj checks</p>\n"
+                + "<p class=\"finding-where\">/BG-16/BG-17/0/BT-84</p>"), german);
+        assertFalse(german.contains("Nichts gefunden"), german);
 
         Cli.run("validate", differs, "--report", html, "--report-lang", "en");
         String english = new String(bytes(html), StandardCharsets.UTF_8);
@@ -306,6 +406,8 @@ class PageCheckCommandsTest {
             assertTrue(text.contains("esj checks"), text);
             assertTrue(text.contains("Gesamtbetrag brutto: 1.190,00 EUR"), text);
             assertTrue(text.contains("gefunden, Seite 1"), text);
+            assertTrue(text.contains("PAGE-VALUE-MISSING [warning]"), text);
+            assertFalse(text.contains("Nichts gefunden"), text);
         }
 
         Cli.run("validate", differs, "--report", html, "--no-page-check");
@@ -332,8 +434,10 @@ class PageCheckCommandsTest {
         assertTrue(page.contains("<p><a href=\"received/differs.pdf\" target=\"_blank\""
                 + " rel=\"noopener\">Ohne Markierungen</a></p>"), page);
         assertTrue(page.contains("<p class=\"mismatch\">Im PDF steht ein anderes Konto. Nicht"
-                + " auf der PDF-Seite: Gesamtbetrag netto, Gesamtbetrag brutto und 3"
+                + " auf der PDF-Seite: Gesamtbetrag netto, Gesamtbetrag brutto und 2"
                 + " weitere.</p>"), page);
+        assertTrue(page.contains("<p class=\"counts\">5 Warnungen</p>"),
+                "what is missing is counted as every other finding is: " + page);
         assertTrue(page.contains("<div class=\"found\"><dt>Rechnungsnummer</dt>"
                 + "<dd>RE-2026-0042</dd><dd class=\"on\">Seite 1</dd></div>"), page);
         assertTrue(page.contains("<div class=\"missing\"><dt>Fälliger Betrag</dt>"

@@ -39,8 +39,8 @@ final class PageLines {
     }
 
     /**
-     * Writes the block: one row per value with the pages it is on, and under a value that is
-     * on none the finding that says so.
+     * Writes the block: one row per value with the pages it is on, under a value that is on
+     * none the finding that says so, and under an account the others the pages name.
      *
      * @param console the streams of the process
      * @param report  what the comparison came to
@@ -55,6 +55,10 @@ final class PageLines {
         }
         for (PageCheck check : report.values()) {
             console.line(label(check.kind().label()) + check.shownValue() + ": " + result(check));
+            if (check.status() != PageCheck.Status.MISSING && !check.otherIbans().isEmpty()) {
+                console.line("    also on the page: "
+                        + String.join(", ", check.shownOtherIbans()));
+            }
             for (PageFinding finding : report.findings()) {
                 if (finding.path().equals(Optional.of(check.path()))) {
                     console.line(finding(finding));

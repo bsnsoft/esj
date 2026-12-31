@@ -321,7 +321,12 @@ final class ReportHtml {
                 .append(escape(ReportWord.PAGES_PAGE.in(language))).append("</th></tr>\n");
         for (ReportContent.PageLine line : ReportContent.pages(pages, language)) {
             out.append("<tr><td>").append(escape(line.label())).append(": ")
-                    .append(escape(line.value())).append("</td><td class=\"status\">")
+                    .append(escape(line.value()));
+            if (!line.also().isEmpty()) {
+                out.append("<br><span class=\"note\">").append(escape(line.also()))
+                        .append("</span>");
+            }
+            out.append("</td><td class=\"status\">")
                     .append(line.mismatch() ? "<b>" : "").append(escape(line.result()))
                     .append(line.mismatch() ? "</b>" : "").append("</td><td>")
                     .append(escape(line.pages())).append("</td></tr>\n");
@@ -332,7 +337,7 @@ final class ReportHtml {
     /** Writes the findings, under the heading of the engine that produced each. */
     private void findings() {
         heading(ReportWord.FINDINGS.in(language));
-        if (outcome.findings().isEmpty()) {
+        if (ReportContent.findings(outcome).isEmpty()) {
             out.append("<p class=\"note\">")
                     .append(escape(ReportWord.NOTHING_FOUND.in(language)))
                     .append("</p>\n</section>\n");
@@ -350,6 +355,10 @@ final class ReportHtml {
                 out.append("<p class=\"note\">").append(escape(note)).append("</p>\n");
             }
         }
+        outcome.pages().filter(pages -> !pages.findings().isEmpty()).ifPresent(pages -> {
+            block(ReportWord.PAGES.in(language));
+            pages.findings().forEach(this::finding);
+        });
         out.append("</section>\n");
     }
 

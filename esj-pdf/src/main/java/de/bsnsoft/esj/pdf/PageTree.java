@@ -172,6 +172,15 @@ final class PageTree {
 
     /** Returns a rectangle with its corners in order, or {@code null} for none. */
     static double[] box(COSArray array) {
+        double[] box = sides(array);
+        return box != null && box[0] < box[2] && box[1] < box[3] ? box : null;
+    }
+
+    /**
+     * Returns the sides of a rectangle that may have no extent, or {@code null} where the
+     * array is not four numbers.
+     */
+    static double[] sides(COSArray array) {
         if (array == null || array.size() < 4) {
             return null;
         }
@@ -183,8 +192,7 @@ final class PageTree {
             }
             sides[i] = number.floatValue();
         }
-        double[] box = {Math.min(sides[0], sides[2]), Math.min(sides[1], sides[3]),
-                Math.max(sides[0], sides[2]), Math.max(sides[1], sides[3])};
-        return box[0] < box[2] && box[1] < box[3] ? box : null;
+        return new double[] {Math.min(sides[0], sides[2]), Math.min(sides[1], sides[3]),
+            Math.max(sides[0], sides[2]), Math.max(sides[1], sides[3])};
     }
 }

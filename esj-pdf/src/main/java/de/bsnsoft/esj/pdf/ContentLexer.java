@@ -43,10 +43,15 @@ final class ContentLexer {
     /** How many bytes behind an {@code EI} have to look like a content stream. */
     private static final int LOOK_BEHIND_IMAGE = 12;
 
+    /** How many bytes are read between two looks at the clock. */
+    private static final int BYTES_PER_LOOK = 64 * 1024;
+
     private final byte[] data;
     private final int end;
     private final Bytes strings;
+    private final PageBudget budget;
     private int position;
+    private int looked;
     private double number;
     private int nameStart;
     private int nameEnd;
@@ -58,15 +63,27 @@ final class ContentLexer {
      *
      * @param data    the decoded stream
      * @param strings where the content of strings goes; the caller empties it
+     * @param budget  the budget of the check, whose clock runs while a token is read: one
+     *                may be as long as the stream
      */
-    ContentLexer(byte[] data, Bytes strings) {
+    ContentLexer(byte[] data, Bytes strings, PageBudget budget) {
         this.data = data;
         this.end = data.length;
         this.strings = strings;
+        this.budget = budget;
     }
 
     /** Returns the next token. */
     Token next() {
+        Token token = token();
+        if (position - looked >= BYTES_PER_LOOK || token == Token.END) {
+            looked = position;
+            budget.look();
+        }
+        return token;
+    }
+
+    private Token token() {
         skipSpace();
         if (position >= end) {
             return Token.END;
@@ -396,6 +413,11 @@ final class ContentLexer {
 
         void clear() {
             size = 0;
+        }
+
+        /** Drops what lies behind a number of bytes. */
+        void cut(int to) {
+            size = Math.min(size, to);
         }
     }
 }

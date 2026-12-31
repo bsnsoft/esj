@@ -713,7 +713,70 @@ class ReportRendererTest {
         ValidationOutcome outcome = Outcomes.pdf();
         return new ValidationOutcome(outcome.identity(), outcome.blocks(), outcome.verdict(),
                 outcome.detail(), outcome.subjects(), outcome.provenance(),
-                Optional.of(new PageComparison(state, reason, "EUR", List.of(values))));
+                Optional.of(new PageComparison(state, reason, "EUR", List.of(values),
+                        List.of())));
+    }
+
+    /**
+     * What is missing on the pages is a finding like any other, with its code and its level,
+     * and a report that has one does not say that nothing was found.
+     */
+    @Test
+    void theFindingsOfThePagesStandAmongTheFindings() {
+        ValidationOutcome valid = Outcomes.valid();
+        assertTrue(valid.findings().isEmpty());
+        ValidationOutcome outcome = new ValidationOutcome(valid.identity(), valid.blocks(),
+                valid.verdict(), valid.detail(), valid.subjects(), valid.provenance(),
+                Optional.of(new PageComparison(PageComparison.State.MISMATCH, Optional.empty(),
+                        "EUR", List.of(value(PageComparison.Kind.GROSS_TOTAL, "1190.00",
+                                PageComparison.State.MISMATCH, List.of(), List.of())),
+                        List.of(new ValidationOutcome.Finding("page", "PAGE-VALUE-MISSING",
+                                Severity.WARNING, "esj checks", Optional.empty(),
+                                List.of("/BG-22/BT-112"), "the total with VAT 1190.00 is not"
+                                        + " in the text of the pages")))));
+        String page = renderer.html(outcome, null, ReportOptions.defaults());
+        String pdf = Pdf.text(renderer.pdf(outcome, null, ReportOptions.defaults()));
+
+        assertFalse(page.contains(ReportWord.NOTHING_FOUND.in(RenderLanguage.GERMAN)), page);
+        assertTrue(page.contains("<h3>esj checks</h3>\n<article class=\"finding finding-warning"
+                + "\">\n<p class=\"finding-head\">PAGE-VALUE-MISSING [warning] — page, esj"
+                + " checks</p>\n<p class=\"finding-where\">/BG-22/BT-112</p>\n"
+                + "<p class=\"finding-message\">the total with VAT 1190.00 is not in the text of"
+                + " the pages</p>"), page);
+        assertFalse(Pdf.shows(pdf, ReportWord.NOTHING_FOUND.in(RenderLanguage.GERMAN)), pdf);
+        for (String text : List.of("PAGE-VALUE-MISSING [warning] — page, esj checks",
+                "/BG-22/BT-112", "the total with VAT 1190.00 is not in the text of the pages")) {
+            assertTrue(Pdf.shows(pdf, text), text + " in " + pdf);
+        }
+        assertTrue(page.contains("verdict-VALID"), "the verdict stays: " + page);
+    }
+
+    /** Whoever pays by the page sees both accounts, so the report names the other one. */
+    @Test
+    void anAccountBesideTheRightOneIsNamedUnderIt() {
+        ValidationOutcome outcome = compared(PageComparison.State.MATCH, Optional.empty(),
+                value(PageComparison.Kind.IBAN, "DE79000000001234567890",
+                        PageComparison.State.MATCH, List.of(1),
+                        List.of("DE89370400440532013000")));
+        String page = renderer.html(outcome, null, ReportOptions.defaults());
+        assertTrue(page.contains("<tr><td>IBAN: DE79 0000 0000 1234 5678 90<br><span"
+                + " class=\"note\">außerdem auf der Seite: DE89 3704 0044 0532 0130 00</span>"
+                + "</td><td class=\"status\">gefunden</td><td>1</td></tr>"), page);
+        String pdf = Pdf.text(renderer.pdf(outcome, null, ReportOptions.defaults()));
+        assertTrue(Pdf.shows(pdf, "außerdem auf der Seite: DE89 3704 0044 0532 0130 00"), pdf);
+    }
+
+    /** Every reason has words in both languages, and none of them is empty. */
+    @Test
+    void everyReasonIsSaidInWords() {
+        for (PageComparison.Reason reason : PageComparison.Reason.values()) {
+            for (RenderLanguage language : RenderLanguage.values()) {
+                PageComparison pages = new PageComparison(PageComparison.State.NOT_COMPARED,
+                        Optional.of(reason), "EUR", List.of(), List.of());
+                assertTrue(ReportContent.notCompared(pages, language).orElseThrow().length() > 20,
+                        reason + " in " + language);
+            }
+        }
     }
 
     private static PageComparison.Value value(PageComparison.Kind kind, String value,

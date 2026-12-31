@@ -4,15 +4,16 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A change to the format itself is
 named here under *Format*.
 
-## [1.4.1] — unreleased
+## [1.5.0] — unreleased
 
 ### Added
 
 - **The esj checks: does the page of a hybrid PDF show what its XML says?** `esj validate` looks for
   the IBAN, the invoice number, the date, the totals and the VAT of the embedded invoice in the text
   of the pages and says on which page each one is. Where the pages name another account, it says so
-  with that IBAN. A mismatch is a warning; verdict, container and exit code stay what they were.
-  `--output json` has it as `checks` with the place of every value, `--report` as a section, and
+  with that IBAN. A mismatch is a warning; verdict, container and exit code stay what they were, and
+  what the pages do not let it say it calls *not compared*. `--output json` has it as `checks` with
+  the place of every value, `--report` as a section and among the findings, and
   `--marked <file.pdf>` writes a copy of the pages with a green box around every value found.
   `esj view` shows that copy with the list beside it, `esj embed` warns before the invoice goes out,
   `esj serve` and `esj mcp` carry it in `validate`. `--no-page-check` leaves it out

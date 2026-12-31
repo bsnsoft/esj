@@ -15,19 +15,27 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSBase;
+import org.apache.pdfbox.cos.COSBoolean;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSFloat;
 import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSObject;
 import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -158,6 +166,301 @@ class MarkedCopyTest {
             // What the two fields showed, and the boxes around the number and the amount.
             assertEquals(List.of("Stamp", "Stamp", "Square", "Square"), shown);
         }
+    }
+
+    /**
+     * Returns a page with every kind of object a page may refer to: fonts of three kinds,
+     * pictures with masks and tables of colours, a pattern, two gradients, a state with a
+     * soft mask and a form that is a group.
+     */
+    private static PageFiles richPage() {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17 119,00 EUR");
+        COSDictionary function = dictionary("FunctionType", COSInteger.get(2),
+                "Domain", PageFiles.box(0, 1), "C0", PageFiles.box(1, 0.2, 0),
+                "C1", PageFiles.box(0, 0.3, 1), "N", COSInteger.ONE);
+        COSStream table = page.stream("{ 0.5 mul dup dup }");
+        fill(table, "FunctionType", COSInteger.get(4), "Domain", PageFiles.box(0, 1), "Range",
+                PageFiles.box(0, 1, 0, 1, 0, 1));
+        COSArray spot = array(COSName.getPDFName("Separation"), COSName.getPDFName("Spot"),
+                COSName.DEVICERGB, new COSObject(table));
+        page.resource(COSName.COLORSPACE, "Spot", spot);
+        page.draw("/Spot cs 0.9 scn 50 600 60 60 re f 0 g");
+        COSArray indexed = array(COSName.getPDFName("Indexed"), COSName.DEVICERGB,
+                COSInteger.ONE, new COSObject(page.stream("\u00ff\u0000\u0000\u0000\u0000\u00ff")));
+        COSStream mask = image(page, "\u0040\u00ff", 2, 8, COSName.DEVICEGRAY);
+        COSStream picture = image(page, "\u0040", 2, 1, indexed);
+        picture.setItem(COSName.SMASK, new COSObject(mask));
+        page.resource(COSName.XOBJECT, "Pic", new COSObject(picture));
+        page.draw("q 60 0 0 60 150 600 cm /Pic Do Q");
+        COSStream filtered = image(page, "", 2, 8, COSName.DEVICEGRAY);
+        filtered = predicted(page, filtered);
+        page.resource(COSName.XOBJECT, "Filtered", new COSObject(filtered));
+        page.draw("q 60 0 0 60 250 600 cm /Filtered Do Q");
+        page.resource(COSName.SHADING, "Fade", dictionary("ShadingType", COSInteger.get(2),
+                "ColorSpace", COSName.DEVICERGB, "Coords", PageFiles.box(50, 0, 110, 0),
+                "Function", new COSObject(function), "Extend", array(COSBoolean.TRUE,
+                        COSBoolean.TRUE)));
+        page.draw("q 50 500 60 60 re W n /Fade sh Q");
+        COSStream tile = page.stream("0 0.6 0 rg 0 0 3 3 re f");
+        fill(tile, "PatternType", COSInteger.ONE, "PaintType", COSInteger.ONE, "TilingType",
+                COSInteger.ONE, "BBox", PageFiles.box(0, 0, 6, 6), "XStep", COSInteger.get(6),
+                "YStep", COSInteger.get(6), "Resources", new COSDictionary());
+        page.resource(COSName.PATTERN, "Tile", new COSObject(tile));
+        page.draw("/Pattern cs /Tile scn 150 500 60 60 re f 0 g");
+        COSDictionary fade = dictionary("PatternType", COSInteger.get(2), "Shading",
+                dictionary("ShadingType", COSInteger.get(3), "ColorSpace", COSName.DEVICERGB,
+                        "Coords", PageFiles.box(280, 530, 0, 280, 530, 30), "Function",
+                        new COSObject(function)));
+        page.resource(COSName.PATTERN, "Fade", fade);
+        page.draw("/Pattern cs /Fade scn 250 500 60 60 re f 0 g");
+        COSStream veil = page.form("1 g 50 400 30 60 re f 0.4 g 80 400 30 60 re f");
+        veil.setItem(COSName.GROUP, dictionary("S", COSName.getPDFName("Transparency"), "CS",
+                COSName.DEVICEGRAY));
+        page.resource(COSName.EXT_G_STATE, "Veil", dictionary("SMask", dictionary("S",
+                COSName.getPDFName("Luminosity"), "G", new COSObject(veil)), "ca",
+                new COSFloat(0.8f), "BM", COSName.getPDFName("Multiply")));
+        page.draw("q /Veil gs 0.8 0 0.2 rg 50 400 60 60 re f Q");
+        COSStream group = page.form("0 0 1 rg 150 400 40 60 re f 1 0 0 rg 170 400 40 60 re f");
+        group.setItem(COSName.GROUP, dictionary("S", COSName.getPDFName("Transparency"), "I",
+                COSBoolean.TRUE, "K", COSBoolean.TRUE));
+        page.resource(COSName.EXT_G_STATE, "Half", dictionary("ca", new COSFloat(0.5f)));
+        page.resource(COSName.XOBJECT, "Group", new COSObject(group));
+        page.draw("q /Half gs /Group Do Q");
+        COSDictionary drawings = PageFiles.helvetica();
+        fill(drawings, "Subtype", COSName.getPDFName("Type3"), "FontMatrix",
+                PageFiles.box(0.001, 0, 0, 0.001, 0, 0), "FontBBox",
+                PageFiles.box(0, 0, 700, 700), "FirstChar", COSInteger.get(65), "LastChar",
+                COSInteger.get(65), "Widths", array(COSInteger.get(700)), "CharProcs",
+                page.drawings("700 0 0 0 700 700 d1 0 0 700 700 re f", "A"), "Encoding",
+                dictionary("Type", COSName.ENCODING, "Differences",
+                        array(COSInteger.get(65), COSName.getPDFName("A"))));
+        page.font("Drawn", drawings);
+        page.draw("BT /Drawn 40 Tf 250 400 Td (AA) Tj ET");
+        COSDictionary mapped = PageFiles.helvetica();
+        mapped.setItem(COSName.TO_UNICODE, page.stream("begincmap endcmap"));
+        mapped.setItem(COSName.FONT_DESC, dictionary("Type", COSName.FONT_DESC, "FontName",
+                COSName.getPDFName("Helvetica"), "Flags", COSInteger.get(32), "FontBBox",
+                PageFiles.box(-100, -200, 1000, 900), "Style", dictionary("Panose",
+                        new COSString("abc"))));
+        page.font("Mapped", mapped);
+        return page.draw("BT /Mapped 20 Tf 50 340 Td (Mapped) Tj ET");
+    }
+
+    private static COSStream predicted(PageFiles page, COSStream like) {
+        // Two rows of a picture whose second is written as the difference to the first.
+        COSStream stream = page.stream("\u0002\u0010\u0080\u0002\u0060\u0020");
+        like.entrySet().stream().filter(entry -> !COSName.LENGTH.equals(entry.getKey()))
+                .forEach(entry -> stream.setItem(entry.getKey(), entry.getValue()));
+        stream.setItem(COSName.DECODE_PARMS, dictionary("Predictor", COSInteger.get(12),
+                "Columns", COSInteger.TWO));
+        return stream;
+    }
+
+    private static COSStream image(PageFiles page, String samples, int side, int bits,
+                                   COSBase colours) {
+        COSStream image = page.stream(samples);
+        fill(image, "Type", COSName.XOBJECT, "Subtype", COSName.IMAGE, "Width",
+                COSInteger.get(side), "Height", COSInteger.get(samples.length() == 2 ? 1
+                        : samples.length() == 1 ? 1 : 2), "BitsPerComponent",
+                COSInteger.get(bits), "ColorSpace", colours);
+        return image;
+    }
+
+    private static COSArray array(COSBase... items) {
+        COSArray array = new COSArray();
+        for (COSBase item : items) {
+            array.add(item);
+        }
+        return array;
+    }
+
+    private static COSDictionary dictionary(Object... entries) {
+        return fill(new COSDictionary(), entries);
+    }
+
+    private static COSDictionary fill(COSDictionary dictionary, Object... entries) {
+        for (int i = 0; i < entries.length; i += 2) {
+            dictionary.setItem(COSName.getPDFName((String) entries[i]), (COSBase) entries[i + 1]);
+        }
+        return dictionary;
+    }
+
+    /** Calls something for every dictionary the page refers to, the page first. */
+    private static void everywhere(COSBase base, Set<COSBase> seen,
+                                   Consumer<COSDictionary> visitor) {
+        COSBase object = base instanceof COSObject reference ? reference.getObject() : base;
+        if (object == null || !seen.add(object)) {
+            return;
+        }
+        if (object instanceof COSArray array) {
+            for (int i = 0; i < array.size(); i++) {
+                everywhere(array.get(i), seen, visitor);
+            }
+        } else if (object instanceof COSDictionary dictionary) {
+            for (COSName key : List.copyOf(dictionary.keySet())) {
+                if (!COSName.PARENT.equals(key)) {
+                    everywhere(dictionary.getItem(key), seen, visitor);
+                }
+            }
+            visitor.accept(dictionary);
+        }
+    }
+
+    /** The boxes aside, the copy of a page is the page, dot by dot. */
+    @Test
+    void theCopyShowsWhatTheFileShows() throws IOException {
+        byte[] pdf = richPage().save();
+        BufferedImage file = render(pdf);
+        BufferedImage copy = render(marked(pdf));
+        int coloured = 0;
+        // The two values stand above the rest, and only their boxes may differ.
+        for (int y = 2 * (842 - 680); y < file.getHeight(); y++) {
+            for (int x = 0; x < file.getWidth(); x++) {
+                assertEquals(file.getRGB(x, y), copy.getRGB(x, y), x + "," + y);
+                coloured += file.getRGB(x, y) != -1 ? 1 : 0;
+            }
+        }
+        assertTrue(coloured > 9 * 100 * 100, "nine squares are drawn, dots: " + coloured);
+    }
+
+    /**
+     * Every object of the page refers to an attachment, under a key nobody has heard of and
+     * once more below something that calls itself a part of the document.
+     */
+    @Test
+    void whatIsNotNeededToShowThePageIsNotInTheCopy() throws IOException {
+        BufferedImage plain = render(richPage().save());
+        for (String disguise : List.of("Catalog", "Pages", "Page", "Annot", "Font")) {
+            // The second page only ends the first, whose content is written then.
+            PageFiles page = richPage().next();
+            COSStream secret = page.stream("SECRET attachment");
+            secret.setItem(COSName.TYPE, COSName.getPDFName("EmbeddedFile"));
+            COSObject reference = new COSObject(secret);
+            COSDictionary source = page.document().getPage(0).getCOSObject();
+            COSDictionary descriptions = source.getCOSDictionary(COSName.RESOURCES)
+                    .getCOSDictionary(COSName.FONT).getCOSDictionary(COSName.getPDFName("Drawn"))
+                    .getCOSDictionary(COSName.CHAR_PROCS);
+            int[] places = new int[1];
+            everywhere(source, Collections.newSetFromMap(new IdentityHashMap<>()), object -> {
+                // Below this one a stream is what a letter looks like, and nothing else.
+                if (object != descriptions) {
+                    places[0]++;
+                    fill(object, "Hidden", reference, "Wrapped", dictionary("Type",
+                            COSName.getPDFName(disguise), "Kids", array(reference), "Parent",
+                            dictionary("EF", dictionary("F", reference)), "Note",
+                            new COSString("SECRET note")));
+                }
+            });
+            assertTrue(places[0] > 30, "objects of the page: " + places[0]);
+            byte[] pdf = page.save();
+            assertTrue(everything(pdf).contains("SECRET"));
+            byte[] copy = marked(pdf);
+            String all = everything(copy);
+            assertFalse(all.contains("SECRET"), disguise);
+            assertFalse(all.contains("EmbeddedFile"), disguise);
+            BufferedImage shown = render(copy);
+            assertEquals(plain.getRGB(110, 440), shown.getRGB(110, 440));
+            assertTrue(same(plain, shown), disguise);
+        }
+    }
+
+    /** The content of a page is its content, whatever it says it is. */
+    @Test
+    void aPageShowsAllOfItsContent() throws IOException {
+        for (String type : List.of("Metadata", "EmbeddedFile", "Filespec", "Action")) {
+            PageFiles page = PageFiles.page().text(50, 700, "R-17 119,00").next();
+            COSStream over = page.stream("0 0 1 rg 100 100 300 300 re f");
+            over.setItem(COSName.TYPE, COSName.getPDFName(type));
+            COSDictionary source = page.document().getPage(0).getCOSObject();
+            source.setItem(COSName.CONTENTS, array(source.getItem(COSName.CONTENTS),
+                    new COSObject(over)));
+            byte[] pdf = page.save();
+            assertTrue(same(render(pdf), render(marked(pdf))), type);
+        }
+    }
+
+    /** Tells whether two pages look alike below the line of the values. */
+    private static boolean same(BufferedImage one, BufferedImage other) {
+        for (int y = 2 * (842 - 680); y < one.getHeight(); y++) {
+            for (int x = 0; x < one.getWidth(); x++) {
+                if (one.getRGB(x, y) != other.getRGB(x, y)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** What stands once in the file above all its pages stands once in the copy. */
+    @Test
+    void resourcesOfManyPagesAreWrittenOnce() throws IOException {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17 119,00");
+        for (int i = 0; i < 300; i++) {
+            page.next();
+        }
+        COSDictionary root = page.document().getDocumentCatalog().getCOSObject()
+                .getCOSDictionary(COSName.PAGES);
+        COSArray widths = new COSArray();
+        for (int i = 0; i < 4000; i++) {
+            widths.add(new COSFloat((i * 7919 % 10_007) / 10f));
+        }
+        COSDictionary font = fill(PageFiles.helvetica(), "Widths", widths);
+        COSDictionary resources = dictionary("Font", dictionary("F1", font));
+        for (COSDictionary direct : List.of(font, resources,
+                resources.getCOSDictionary(COSName.FONT))) {
+            direct.setDirect(true);
+        }
+        root.setItem(COSName.RESOURCES, resources);
+        for (PDPage one : page.document().getPages()) {
+            one.getCOSObject().removeItem(COSName.RESOURCES);
+        }
+        byte[] pdf = page.save();
+        byte[] copy = marked(pdf);
+        assertTrue(copy.length < 2 * pdf.length, copy.length + " of " + pdf.length);
+        try (PDDocument document = Loader.loadPDF(copy)) {
+            assertEquals(301, document.getNumberOfPages());
+            assertNotNull(document.getPage(300).getResources().getFont(COSName.getPDFName("F1")));
+        }
+    }
+
+    @Test
+    void aCopyStopsWhereItGetsTooLong() throws IOException {
+        PageBudget clock = new PageBudget(PageCheckOptions.defaults());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        MarkedCopy.Bounded bounded = new MarkedCopy.Bounded(out, clock, 10);
+        bounded.write(new byte[9]);
+        bounded.write(1);
+        EsjLimitException stopped = assertThrows(EsjLimitException.class,
+                () -> bounded.write(1));
+        assertEquals(10, stopped.bound().orElseThrow().value());
+        assertEquals(10, out.size());
+        PageBudget over = new PageBudget(PageCheckOptions.defaults()
+                .withMaxDuration(Duration.ofMillis(1)));
+        MarkedCopy.Bounded late = new MarkedCopy.Bounded(OutputStream.nullOutputStream(), over,
+                Long.MAX_VALUE);
+        assertTimeout(Duration.ofSeconds(5), () -> assertThrows(PageBudget.Reached.class, () -> {
+            while (true) {
+                late.write(1);
+            }
+        }));
+    }
+
+    /** Every page lists the same hundred stamps, so a small file asks for many objects. */
+    @Test
+    void annotationsSharedByManyPagesAreCounted() {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17");
+        for (int i = 0; i < 100; i++) {
+            page.annotation("Stamp", 50, 500, "X", 4);
+        }
+        COSObject shared = new COSObject(page.document().getPage(0).getCOSObject()
+                .getCOSArray(COSName.ANNOTS));
+        for (int i = 0; i < 1500; i++) {
+            page.next().entry(COSName.ANNOTS, shared);
+        }
+        byte[] pdf = page.save();
+        PageCheckReport report = PageChecks.run(pdf, INVOICE);
+        assertThrows(EsjLimitException.class,
+                () -> MarkedCopy.write(pdf, report, new ByteArrayOutputStream()));
     }
 
     private static COSDictionary resources() {
@@ -310,6 +613,23 @@ class MarkedCopyTest {
                 new ByteArrayOutputStream()));
     }
 
+    /** A copy without the words of a field shows another page, so there is none. */
+    @Test
+    void aFieldTheFileDoesNotDrawLeavesNoCopy() {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17").annotation("Widget", 50, 500,
+                "119,00", 4);
+        COSDictionary field = (COSDictionary) page.document().getPage(0).getCOSObject()
+                .getCOSArray(COSName.ANNOTS).getObject(0);
+        fill(field, "FT", COSName.getPDFName("Tx"), "V", new COSString("119,00"));
+        field.removeItem(COSName.AP);
+        byte[] pdf = page.save();
+        PageCheckReport report = PageChecks.run(pdf, INVOICE);
+        PdfFormatException refused = assertThrows(PdfFormatException.class,
+                () -> MarkedCopy.write(pdf, report, new ByteArrayOutputStream()));
+        assertTrue(refused.getMessage().startsWith("page 1 has form fields or notes"),
+                refused.getMessage());
+    }
+
     @Test
     void aFileOfObjectsWithoutEndIsRefusedInTime() {
         PageFiles page = PageFiles.page().text(50, 700, "R-17");
@@ -318,7 +638,7 @@ class MarkedCopyTest {
             list.add(new COSArray());
         }
         COSDictionary state = new COSDictionary();
-        state.setItem(COSName.getPDFName("Any"), list);
+        state.setItem(COSName.D, list);
         byte[] pdf = page.resource(COSName.EXT_G_STATE, "G", state).save();
         PageCheckReport report = PageChecks.run(pdf, INVOICE);
         assertEquals(PageCheck.Status.FOUND, report.values().get(0).status());

@@ -281,7 +281,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
 
     /**
      * Refuses a {@code --marked} that names no place for the copy: the standard output,
-     * which the verdict has, the invoice itself, and a run that looks for nothing to mark.
+     * which the verdict has, the invoice itself, the report this run writes as well, and a
+     * run that looks for nothing to mark.
      */
     private void refuseMarked() {
         if (marked == null) {
@@ -298,6 +299,10 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         if (Output.sameFile(file, marked)) {
             throw CliException.input("--marked would replace " + file + " with a copy that"
                     + " carries no invoice; name another file");
+        }
+        if (report != null && Output.samePlace(report, marked)) {
+            throw CliException.input("--report and --marked name one file, " + marked
+                    + "; give each a name of its own");
         }
     }
 

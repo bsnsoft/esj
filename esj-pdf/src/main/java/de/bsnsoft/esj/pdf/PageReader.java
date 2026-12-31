@@ -5,6 +5,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSNumber;
 import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.cos.COSString;
 
 /**
  * Reads which glyphs a page shows, and where.
@@ -32,9 +34,13 @@ import org.apache.pdfbox.cos.COSStream;
  * {@link PageBudget}.
  *
  * <p>Glyphs a person does not see are kept apart: text drawn without ink, outside the part
- * of the page a viewer shows, smaller than a point, fully transparent, or on a layer that
- * is switched off. Text in the colour of its background, under a picture or behind a
- * clipping path is taken for visible.
+ * of the page a viewer shows or outside the box of its form, lower or narrower than a point,
+ * fully transparent, or on a layer that is switched off. Text in the colour of its
+ * background, under a picture or behind a clipping path is taken for visible.
+ *
+ * <p>What a page shows besides text is not read either, and is noted: pictures and how much
+ * of the page they take, and how many lines and curves are drawn, because letters may be
+ * drawn as outlines.
  */
 final class PageReader {
 
@@ -46,6 +52,12 @@ final class PageReader {
 
     /** How many operands one operator may have. */
     private static final int MAX_OPERANDS = 65_536;
+
+    /**
+     * How many bytes of strings one operator may have. A page has fewer glyphs, whatever
+     * font they are written in.
+     */
+    private static final int MAX_STRINGS = 1024 * 1024;
 
     /** How many annotations of one page are looked at. */
     private static final int MAX_ANNOTATIONS = 1000;
@@ -59,8 +71,20 @@ final class PageReader {
     /** How many decoded bytes of forms are kept, for the letterhead on every page. */
     private static final int MAX_KEPT = 2 * 1024 * 1024;
 
-    /** The smallest text a person sees, in points. */
+    /** The smallest text a person sees, in points: this high, and its letters this wide. */
     private static final double SMALLEST = 1;
+
+    /**
+     * How many lines and curves a page may carry before they may be writing: the frame of a
+     * table and the marks for folding are fewer, and letters drawn as outlines are more.
+     */
+    private static final int MANY_SEGMENTS = 200;
+
+    /** The visible characters below which a page under a picture is a picture. */
+    private static final int FEW_CHARACTERS = 200;
+
+    /** How many fields of a form may lie above one another. */
+    private static final int MAX_PARENTS = 16;
 
     /** Farther out than this, a number is no place on a page. */
     private static final double FAR = 1e6;
@@ -74,10 +98,18 @@ final class PageReader {
 
     private static final COSName PROPERTIES = COSName.PROPERTIES;
     private static final COSName POPUP = COSName.getPDFName("Popup");
+    private static final COSName FREE_TEXT = COSName.getPDFName("FreeText");
+    private static final COSName TEXT_FIELD = COSName.getPDFName("Tx");
+    private static final COSName CHOICE_FIELD = COSName.getPDFName("Ch");
+
+    /** The inside of a form whose box has no extent: no place is in it. */
+    private static final double[] NOWHERE = {0, 0, -1, -1};
 
     private final PageStreams streams;
     private final PageBudget budget;
     private final PageLayers layers;
+    private final boolean redrawsFields;
+    private final Map<COSDictionary, Map<String, COSName>> keys = new IdentityHashMap<>();
     private final PageFont.Entries entries = new PageFont.Entries(MAX_FONT_ENTRIES);
     private final Map<COSDictionary, PageFont> fonts = new IdentityHashMap<>();
     private final Map<COSStream, AttachmentContent> kept = new IdentityHashMap<>();
@@ -101,13 +133,29 @@ final class PageReader {
 
     private PageTree.Page page;
     private PageGlyphs glyphs;
-    private boolean seen;
-    private boolean drawn;
+    /** The part of the page the text has to be in to be seen, as its four sides. */
+    private double[] clip;
+    private int seen;
+    private int unseen;
+    private int segments;
+    private int pending;
+    private double pictured;
+    private boolean fields;
     private boolean cutOff;
 
-    PageReader(PageStreams streams, PageLayers layers, PageBudget budget) {
+    /**
+     * Creates a reader.
+     *
+     * @param streams       decodes what the pages consist of
+     * @param layers        the layers of the document
+     * @param redrawsFields whether the file asks a viewer to draw the form fields itself
+     * @param budget        the budget of the check
+     */
+    PageReader(PageStreams streams, PageLayers layers, boolean redrawsFields,
+               PageBudget budget) {
         this.streams = streams;
         this.layers = layers;
+        this.redrawsFields = redrawsFields;
         this.budget = budget;
     }
 
@@ -140,10 +188,15 @@ final class PageReader {
      * What came of reading one page.
      *
      * @param hasText  whether a person sees text on it
-     * @param drawn    whether it shows anything besides text: a picture, a line, an area
+     * @param drawn    whether it shows what may be writing and is no text: a picture, or as
+     *                 many lines and curves as outlines of letters have
+     * @param picture  whether it is a picture: one lies over half of it, and what a person
+     *                 sees as text beside it is a stamp or less than what is hidden behind
+     * @param fields   whether it carries form fields or notes whose text a viewer draws
      * @param complete whether all of it was read
      */
-    record Outcome(boolean hasText, boolean drawn, boolean complete) {
+    record Outcome(boolean hasText, boolean drawn, boolean picture, boolean fields,
+                   boolean complete) {
     }
 
     /**
@@ -157,8 +210,12 @@ final class PageReader {
         page = next;
         glyphs = into;
         glyphs.clear();
-        seen = false;
-        drawn = false;
+        clip = next.crop();
+        seen = 0;
+        unseen = 0;
+        segments = 0;
+        pictured = 0;
+        fields = false;
         cutOff = false;
         marked = 0;
         hiddenFrom = 0;
@@ -167,7 +224,11 @@ final class PageReader {
         begin(IDENTITY);
         contents(next.dictionary().getDictionaryObject(COSName.CONTENTS), next.resources());
         annotations(next.dictionary().getCOSArray(COSName.ANNOTS));
-        return new Outcome(seen, drawn, !cutOff);
+        double[] crop = next.crop();
+        double paper = (crop[2] - crop[0]) * (crop[3] - crop[1]);
+        return new Outcome(seen > 0, pictured > 0 || segments > MANY_SEGMENTS,
+                pictured >= paper / 2 && (seen < unseen || seen < FEW_CHARACTERS), fields,
+                !cutOff);
     }
 
     /** Puts the graphics state back to what it is at the beginning of a page. */
@@ -178,6 +239,7 @@ final class PageReader {
         text = IDENTITY.clone();
         line = IDENTITY.clone();
         operands = 0;
+        pending = 0;
         strings.clear();
         names.clear();
     }
@@ -215,7 +277,7 @@ final class PageReader {
             }
         }
         cutOff |= content.truncated();
-        ContentLexer lexer = new ContentLexer(content.array(), strings);
+        ContentLexer lexer = new ContentLexer(content.array(), strings, budget);
         for (Token token = lexer.next(); token != Token.END; token = lexer.next()) {
             budget.step();
             switch (token) {
@@ -245,7 +307,8 @@ final class PageReader {
     }
 
     private void operand(byte kind, double number) {
-        if (operands == MAX_OPERANDS) {
+        if (operands == MAX_OPERANDS || strings.size() > MAX_STRINGS) {
+            strings.cut(operands == 0 ? 0 : stringEnds[operands - 1]);
             cutOff = true;
             return;
         }
@@ -291,10 +354,16 @@ final class PageReader {
     private static final int MARK = ContentLexer.packed("BMC");
     private static final int MARK_WITH = ContentLexer.packed("BDC");
     private static final int END_MARK = ContentLexer.packed("EMC");
+    private static final int LINE = ContentLexer.packed("l");
+    private static final int CURVE = ContentLexer.packed("c");
+    private static final int CURVE_FROM = ContentLexer.packed("v");
+    private static final int CURVE_TO = ContentLexer.packed("y");
+    private static final int RECTANGLE = ContentLexer.packed("re");
+    private static final int NO_PAINT = ContentLexer.packed("n");
     private static final int[] PAINT = {ContentLexer.packed("f"), ContentLexer.packed("F"),
             ContentLexer.packed("f*"), ContentLexer.packed("B"), ContentLexer.packed("B*"),
             ContentLexer.packed("b"), ContentLexer.packed("b*"), ContentLexer.packed("S"),
-            ContentLexer.packed("s"), ContentLexer.packed("sh")};
+            ContentLexer.packed("s")};
 
     private void operator(int operator, ContentLexer lexer, COSDictionary resources) {
         if (operator == SHOW) {
@@ -356,7 +425,7 @@ final class PageReader {
             draw(resource(resources, COSName.XOBJECT, last(names)), resources);
         } else if (operator == IMAGE) {
             lexer.skipImageData();
-            drawn = true;
+            picture();
         } else if (operator == MARK) {
             marked++;
         } else if (operator == MARK_WITH) {
@@ -372,10 +441,38 @@ final class PageReader {
                 }
                 marked--;
             }
-        } else if (!drawn) {
+        } else if (operator == LINE || operator == CURVE || operator == CURVE_FROM
+                || operator == CURVE_TO || operator == RECTANGLE) {
+            pending++;
+        } else if (operator == NO_PAINT) {
+            pending = 0;
+        } else if (pending > 0) {
             for (int paint : PAINT) {
-                drawn |= operator == paint;
+                if (operator == paint) {
+                    segments += hidden() ? 0 : pending;
+                    pending = 0;
+                }
             }
+        }
+    }
+
+    /** Tells whether what is drawn now lies on a layer nobody sees. */
+    private boolean hidden() {
+        return hidden > 0 || hiddenFrom > 0;
+    }
+
+    /**
+     * Notes a picture. What it shows is not looked at, and how much of the page it takes is:
+     * the unit square under the matrix, as far as it is on the page.
+     */
+    private void picture() {
+        double[] matrix = state.matrix;
+        double[] sides = intersection(bounds(new double[] {0, 0, 1, 1}, matrix), clip);
+        double shown = Math.max(0, sides[2] - sides[0]) * Math.max(0, sides[3] - sides[1]);
+        double area = Math.min(shown,
+                Math.abs(matrix[0] * matrix[3] - matrix[1] * matrix[2]));
+        if (!hidden() && state.fill > 0 && area > 0) {
+            pictured += area;
         }
     }
 
@@ -419,8 +516,7 @@ final class PageReader {
             return;
         }
         if (!COSName.FORM.equals(stream.getCOSName(COSName.SUBTYPE))) {
-            // A picture. What it shows is not looked at, and that it shows something is.
-            drawn = true;
+            picture();
             return;
         }
         boolean hide = layers.hidden(stream.getDictionaryObject(COSName.OC))
@@ -443,10 +539,12 @@ final class PageReader {
         Deque<State> outerSaved = saved;
         double[] outerText = text;
         double[] outerLine = line;
+        double[] outerClip = clip;
         int outerMarked = marked;
         int outerHiddenFrom = hiddenFrom;
         state = outer.copy();
         state.matrix = matrix;
+        clip = inside(form, matrix);
         if (form.getCOSDictionary(COSName.GROUP) != null) {
             state.fill = 1;
             state.stroke = 1;
@@ -467,8 +565,42 @@ final class PageReader {
         saved = outerSaved;
         text = outerText;
         line = outerLine;
+        clip = outerClip;
         marked = outerMarked;
         hiddenFrom = outerHiddenFrom;
+    }
+
+    /** Returns the part of the page a form can draw on: the inside of its box. */
+    private double[] inside(COSStream form, double[] matrix) {
+        COSArray stated = form.getCOSArray(COSName.BBOX);
+        double[] box = PageTree.box(stated);
+        if (box == null) {
+            // Four numbers without an extent leave nothing, and no box leaves everything.
+            return PageTree.sides(stated) == null ? clip : NOWHERE;
+        }
+        return intersection(bounds(box, matrix), clip);
+    }
+
+    /** Returns the sides of the upright rectangle around a box under a matrix. */
+    private static double[] bounds(double[] box, double[] matrix) {
+        double[] sides = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (int corner = 0; corner < 4; corner++) {
+            double x = box[(corner & 1) == 0 ? 0 : 2];
+            double y = box[(corner & 2) == 0 ? 1 : 3];
+            double movedX = x * matrix[0] + y * matrix[2] + matrix[4];
+            double movedY = x * matrix[1] + y * matrix[3] + matrix[5];
+            sides[0] = Math.min(sides[0], movedX);
+            sides[1] = Math.min(sides[1], movedY);
+            sides[2] = Math.max(sides[2], movedX);
+            sides[3] = Math.max(sides[3], movedY);
+        }
+        return sides;
+    }
+
+    private static double[] intersection(double[] one, double[] other) {
+        return new double[] {Math.max(one[0], other[0]), Math.max(one[1], other[1]),
+            Math.min(one[2], other[2]), Math.min(one[3], other[3])};
     }
 
     /**
@@ -484,6 +616,7 @@ final class PageReader {
             budget.operator();
             if (annotations.getObject(i) instanceof COSDictionary annotation) {
                 COSStream appearance = appearance(annotation);
+                fields |= leftToViewer(annotation, appearance != null, redrawsFields);
                 double[] place = appearance == null ? null
                         : placed(annotation, appearance);
                 if (place != null) {
@@ -495,10 +628,49 @@ final class PageReader {
         }
     }
 
+    /**
+     * Tells whether a viewer draws the words of an annotation where the file does not: the
+     * text of a note written on the page, and the value of a form field, which may stand in a
+     * field above it (PDF 32000-1, 12.7.3).
+     *
+     * @param drawn   whether the file has an appearance for it
+     * @param redraws whether the file asks the viewer to draw every field anew
+     */
+    static boolean leftToViewer(COSDictionary annotation, boolean drawn, boolean redraws) {
+        COSName subtype = annotation.getCOSName(COSName.SUBTYPE);
+        if (isHidden(annotation)) {
+            return false;
+        }
+        if (FREE_TEXT.equals(subtype)) {
+            return !drawn && isText(annotation.getDictionaryObject(COSName.CONTENTS));
+        }
+        if (!COSName.WIDGET.equals(subtype) || drawn && !redraws) {
+            return false;
+        }
+        COSBase value = null;
+        COSName type = null;
+        COSDictionary field = annotation;
+        for (int i = 0; i < MAX_PARENTS && field != null; i++) {
+            value = value == null ? field.getDictionaryObject(COSName.V) : value;
+            type = type == null ? field.getCOSName(COSName.FT) : type;
+            field = field.getCOSDictionary(COSName.PARENT);
+        }
+        return (TEXT_FIELD.equals(type) || CHOICE_FIELD.equals(type))
+                && (value instanceof COSArray || isText(value));
+    }
+
+    private static boolean isText(COSBase value) {
+        return value instanceof COSStream
+                || value instanceof COSString text && !text.getString().isBlank();
+    }
+
+    private static boolean isHidden(COSDictionary annotation) {
+        return (annotation.getInt(COSName.F, 0) & ANNOTATION_HIDDEN) != 0;
+    }
+
     /** Returns what an annotation looks like on the page, {@code null} for nothing. */
     static COSStream appearance(COSDictionary annotation) {
-        if ((annotation.getInt(COSName.F, 0) & ANNOTATION_HIDDEN) != 0
-                || POPUP.equals(annotation.getCOSName(COSName.SUBTYPE))) {
+        if (isHidden(annotation) || POPUP.equals(annotation.getCOSName(COSName.SUBTYPE))) {
             return null;
         }
         COSDictionary appearances = annotation.getCOSDictionary(COSName.AP);
@@ -524,29 +696,16 @@ final class PageReader {
             return null;
         }
         double[] matrix = matrix(appearance.getCOSArray(COSName.MATRIX));
-        double left = Double.POSITIVE_INFINITY;
-        double bottom = Double.POSITIVE_INFINITY;
-        double right = Double.NEGATIVE_INFINITY;
-        double top = Double.NEGATIVE_INFINITY;
-        for (int corner = 0; corner < 4; corner++) {
-            double x = box[(corner & 1) == 0 ? 0 : 2];
-            double y = box[(corner & 2) == 0 ? 1 : 3];
-            double movedX = x * matrix[0] + y * matrix[2] + matrix[4];
-            double movedY = x * matrix[1] + y * matrix[3] + matrix[5];
-            left = Math.min(left, movedX);
-            right = Math.max(right, movedX);
-            bottom = Math.min(bottom, movedY);
-            top = Math.max(top, movedY);
-        }
-        double width = right - left;
-        double height = top - bottom;
+        double[] sides = bounds(box, matrix);
+        double width = sides[2] - sides[0];
+        double height = sides[3] - sides[1];
         if (!(width > 0) || !(height > 0)) {
             return null;
         }
         double across = (rectangle[2] - rectangle[0]) / width;
         double up = (rectangle[3] - rectangle[1]) / height;
         return multiply(matrix, new double[] {across, 0, 0, up,
-                rectangle[0] - left * across, rectangle[1] - bottom * up});
+                rectangle[0] - sides[0] * across, rectangle[1] - sides[1] * up});
     }
 
     // ---- text ----------------------------------------------------------------------------
@@ -560,6 +719,7 @@ final class PageReader {
     private void show() {
         int from = 0;
         double scale = state.size * state.stretch / 1000;
+        double tracking = tracking() * scale;
         boolean vertical = state.font != null && state.font.vertical();
         for (int i = 0; i < operands; i++) {
             if (kinds[i] == NUMBER) {
@@ -569,21 +729,74 @@ final class PageReader {
                     forward(-numbers[i] * scale, 0);
                 }
             } else {
-                show(from, stringEnds[i]);
+                show(from, stringEnds[i], tracking);
                 from = stringEnds[i];
             }
         }
     }
 
-    private void show(int from, int to) {
+    /**
+     * Returns by how much the adjustments of an array set every letter apart, in thousandths
+     * of the size, and {@code 0} where they do not. A program that has no letter-spacing of
+     * its own writes a string for each letter and the same number between them. Where it
+     * leaves more, a word ends.
+     */
+    private double tracking() {
+        if (operands < 5 || state.font == null) {
+            return 0;
+        }
+        double least = Double.POSITIVE_INFINITY;
+        double gap = 0;
+        int gaps = 0;
+        int from = 0;
+        for (int i = 0; i < operands; i++) {
+            if (kinds[i] == NUMBER) {
+                gap -= numbers[i];
+                continue;
+            }
+            int to = stringEnds[i];
+            if (to == from || state.font.codeLength(strings, from, to) != to - from) {
+                return 0;
+            }
+            if (from > 0) {
+                gaps++;
+                least = Math.min(least, gap);
+            }
+            // The slot of a string holds no number, so it can hold the gap before it.
+            numbers[i] = gap;
+            gap = 0;
+            from = to;
+        }
+        if (gaps < 2 || !(least > 0)) {
+            return 0;
+        }
+        int alike = 0;
+        for (int i = 0, begin = 0; i < operands; i++) {
+            if (kinds[i] == STRING) {
+                alike += begin > 0 && numbers[i] <= least * 1.1 + 10 ? 1 : 0;
+                begin = stringEnds[i];
+            }
+        }
+        return alike * 2 >= gaps ? least : 0;
+    }
+
+    /**
+     * Shows a string.
+     *
+     * @param tracking how far its last letter is set apart from the next string because all
+     *                 letters are
+     */
+    private void show(int from, int to, double tracking) {
         PageFont font = state.font;
         double[] matrix = multiply(text, state.matrix);
         double size = state.size;
         double unit = font == null ? 1 : font.unit();
         double upX = size * unit * matrix[2];
         double upY = size * unit * matrix[3];
-        boolean inked = inked() && hidden == 0 && hiddenFrom == 0
-                && Math.hypot(upX, upY) >= SMALLEST;
+        double along = Math.hypot(matrix[0], matrix[1]);
+        boolean inked = inked() && !hidden() && Math.hypot(upX, upY) >= SMALLEST
+                && Math.abs(size * unit * state.stretch) * along >= SMALLEST;
+        double apart = Math.max(0, state.characterSpace * state.stretch + tracking) * along;
         double x = matrix[4] + state.rise * matrix[2];
         double y = matrix[5] + state.rise * matrix[3];
         double movedAcross = 0;
@@ -600,6 +813,7 @@ final class PageReader {
             double width = font == null ? 0.5 : font.width(code);
             double space = state.characterSpace
                     + (length == 1 && code == 32 ? state.wordSpace : 0);
+            boolean shows = inked && (font == null || font.draws(code));
             double across;
             double up;
             double ink;
@@ -608,7 +822,7 @@ final class PageReader {
                 up = space - size;
                 ink = -size;
                 add(glyph, x + movedUp * matrix[2], y + movedUp * matrix[3],
-                        ink * matrix[2], ink * matrix[3], upX, upY, inked, font);
+                        ink * matrix[2], ink * matrix[3], upX, upY, 0, shows, font);
             } else {
                 ink = width * size * state.stretch;
                 across = (width * size + space) * state.stretch;
@@ -617,7 +831,7 @@ final class PageReader {
                     font.met(glyph, (float) width);
                 }
                 add(glyph, x + movedAcross * matrix[0], y + movedAcross * matrix[1],
-                        ink * matrix[0], ink * matrix[1], upX, upY, inked, font);
+                        ink * matrix[0], ink * matrix[1], upX, upY, apart, shows, font);
             }
             movedAcross += across;
             movedUp += up;
@@ -626,22 +840,24 @@ final class PageReader {
     }
 
     private void add(GlyphText glyph, double x, double y, double acrossX, double acrossY,
-                     double upX, double upY, boolean inked, PageFont font) {
+                     double upX, double upY, double apart, boolean shows, PageFont font) {
         if (!(Math.abs(x) < FAR && Math.abs(y) < FAR && Math.abs(acrossX) < FAR
                 && Math.abs(acrossY) < FAR && Math.abs(upX) < FAR && Math.abs(upY) < FAR)) {
             // Also what is no number at all: such a glyph is nowhere.
             return;
         }
-        double[] crop = page.crop();
         double middleX = x + acrossX / 2 + upX * 0.3;
         double middleY = y + acrossY / 2 + upY * 0.3;
-        boolean visible = inked && middleX >= crop[0] && middleX <= crop[2]
-                && middleY >= crop[1] && middleY <= crop[3];
+        boolean visible = shows && middleX >= clip[0] && middleX <= clip[2]
+                && middleY >= clip[1] && middleY <= clip[3];
         if (!glyphs.add(glyph, x, y, acrossX, acrossY, upX, upY,
-                font == null ? 0.5f : font.narrowGap(), visible)) {
+                font == null ? 0.5f : font.narrowGap(), Math.min(FAR, apart), visible)) {
             cutOff = true;
         }
-        seen |= visible && glyph.folded().length > 0 && !glyph.isSpace();
+        if (glyph.folded().length > 0 && !glyph.isSpace()) {
+            seen += visible ? 1 : 0;
+            unseen += visible ? 0 : 1;
+        }
     }
 
     /** Tells whether the text state puts anything on the page. */
@@ -665,9 +881,27 @@ final class PageReader {
         return names.isEmpty() ? "" : names.get(names.size() - 1);
     }
 
-    private static COSBase resource(COSDictionary resources, COSName kind, String name) {
+    /**
+     * Returns the resource the content calls by a name. The names of the content are looked
+     * up among those the resources have, and never made into names of the library, which
+     * keeps every one it was ever asked for.
+     */
+    private COSBase resource(COSDictionary resources, COSName kind, String name) {
         COSDictionary all = resources == null ? null : resources.getCOSDictionary(kind);
-        return all == null ? null : all.getDictionaryObject(COSName.getPDFName(name));
+        if (all == null) {
+            return null;
+        }
+        Map<String, COSName> known = keys.get(all);
+        if (known == null) {
+            known = new HashMap<>();
+            for (COSName key : all.keySet()) {
+                budget.step();
+                known.put(key.getName(), key);
+            }
+            keys.put(all, known);
+        }
+        COSName key = known.get(name);
+        return key == null ? null : all.getDictionaryObject(key);
     }
 
     private PageFont font(COSBase base) {

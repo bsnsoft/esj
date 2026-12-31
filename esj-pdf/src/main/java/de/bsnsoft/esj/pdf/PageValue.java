@@ -23,8 +23,18 @@ final class PageValue {
     /** How many values of one invoice are looked for; it has a dozen. */
     static final int MAX_VALUES = 200;
 
+    /** How much of what the invoice states a report shows. */
+    private static final int LONGEST_SHOWN = 200;
+
     /** The longest invoice number that is looked for. */
     private static final int LONGEST_NUMBER = 100;
+
+    /**
+     * How many digits an amount has at most, before its decimal sign and behind it. A number
+     * in the notation with an exponent can state a million of them in ten characters.
+     */
+    private static final int MOST_DIGITS = 30;
+    private static final int MOST_DECIMALS = 10;
 
     private final PageCheck.Kind kind;
     private final SemanticPath path;
@@ -46,7 +56,9 @@ final class PageValue {
     private PageValue(PageCheck.Kind kind, SemanticPath path, String value) {
         this.kind = kind;
         this.path = path;
-        this.value = value;
+        this.value = value.length() <= LONGEST_SHOWN ? value
+                : value.substring(0, Character.isHighSurrogate(value.charAt(LONGEST_SHOWN - 2))
+                        ? LONGEST_SHOWN - 2 : LONGEST_SHOWN - 1) + '\u2026';
     }
 
     /** The values of an invoice, and what else of it the comparison needs to know. */
@@ -58,7 +70,8 @@ final class PageValue {
      * Collects the values a page check looks for, in the order a report shows them.
      *
      * <p>A zero is not looked for: a page that has nothing to say about VAT says nothing,
-     * and that is no difference.
+     * and that is no difference. Where the invoice has one VAT breakdown and its amount is
+     * the total, the total stands for both, because a page writes it once.
      */
     static All of(SemanticDocument invoice) {
         List<List<PageValue>> byKind = new ArrayList<>();
@@ -67,6 +80,7 @@ final class PageValue {
         }
         Set<String> known = new HashSet<>();
         String currency = "";
+        int breakdowns = 0;
         boolean complete = true;
         for (Map.Entry<SemanticPath, SemanticValue> entry : invoice.values().entrySet()) {
             SemanticPath path = entry.getKey();
@@ -77,6 +91,7 @@ final class PageValue {
                 continue;
             }
             String content = entry.getValue().content().strip();
+            breakdowns += kind == PageCheck.Kind.VAT_AMOUNT ? 1 : 0;
             if ("BT-5".equals(term)) {
                 currency = content.toUpperCase(Locale.ROOT);
             } else if ("BT-91".equals(term) || "BT-84".equals(term)) {
@@ -95,6 +110,13 @@ final class PageValue {
                     complete = false;
                 }
             }
+        }
+        List<PageValue> amounts = byKind.get(PageCheck.Kind.VAT_AMOUNT.ordinal());
+        List<PageValue> totals = byKind.get(PageCheck.Kind.VAT_TOTAL.ordinal());
+        if (breakdowns == 1 && amounts.size() == 1 && totals.size() == 1
+                && amounts.get(0).amount != null
+                && amounts.get(0).amount.equals(totals.get(0).amount)) {
+            amounts.clear();
         }
         return new All(byKind.stream().flatMap(List::stream).toList(), currency, known,
                 complete);
@@ -115,39 +137,57 @@ final class PageValue {
         };
     }
 
+    /** Returns the value to look for, {@code null} for a zero. */
     private static PageValue of(PageCheck.Kind kind, SemanticPath path, String content) {
         PageValue value = new PageValue(kind, path, content);
         switch (kind) {
             case IBAN -> value.iban = Ibans.of(content);
             case INVOICE_NUMBER -> {
-                value.number = GlyphText.compact(content);
-                if (value.number.length == 0 || value.number.length > LONGEST_NUMBER) {
-                    return null;
-                }
+                int[] number = content.length() > 2 * LONGEST_NUMBER ? new int[0]
+                        : GlyphText.compact(content);
+                value.number = number.length == 0 || number.length > LONGEST_NUMBER ? null
+                        : number;
             }
             case INVOICE_DATE -> {
                 try {
                     value.date = LocalDate.parse(content);
                 } catch (DateTimeException e) {
                     // No date, so none to look for: the structural layers say so.
-                    return null;
+                    value.date = null;
                 }
             }
             default -> {
-                try {
-                    if (content.length() > 40) {
-                        return null;
-                    }
-                    value.amount = new BigDecimal(content).abs().stripTrailingZeros();
-                } catch (NumberFormatException e) {
+                BigDecimal amount = decimal(content);
+                if (amount != null && amount.signum() == 0) {
                     return null;
                 }
-                if (value.amount.signum() == 0) {
-                    return null;
-                }
+                value.amount = amount;
             }
         }
         return value;
+    }
+
+    /** Returns an amount without its sign, {@code null} for what no page writes out. */
+    private static BigDecimal decimal(String content) {
+        if (content.length() > MOST_DIGITS + MOST_DECIMALS) {
+            return null;
+        }
+        try {
+            BigDecimal amount = new BigDecimal(content).abs();
+            if (amount.signum() == 0) {
+                return BigDecimal.ZERO;
+            }
+            amount = amount.stripTrailingZeros();
+            long digits = (long) amount.precision() - amount.scale();
+            return digits > MOST_DIGITS || amount.scale() > MOST_DECIMALS ? null : amount;
+        } catch (ArithmeticException | NumberFormatException e) {
+            return null;
+        }
+    }
+
+    /** Tells whether the invoice states something a page can be asked for. */
+    boolean isComparable() {
+        return iban != null || number != null || date != null || amount != null;
     }
 
     PageCheck.Kind kind() {
@@ -205,7 +245,11 @@ final class PageValue {
         invisible = true;
     }
 
-    /** Notes that something stands on a page that may be the value and cannot be told. */
+    /**
+     * Notes that something stands on a page that may be the value and cannot be told: a rate
+     * without its percent sign, a whole amount without a currency, a day and a year with a
+     * month nobody knows here.
+     */
     void nearly() {
         nearly = true;
     }
@@ -232,28 +276,38 @@ final class PageValue {
      *
      * @param blind why a value that was not found is not missing, or {@code null} where all
      *              text of the pages was read
+     * @param drawn whether the pages show pictures or drawings, in which a letterhead may
+     *              carry the account number
      */
-    PageCheck result(PageCheck.Reason blind) {
+    PageCheck result(PageCheck.Reason blind, boolean drawn) {
         PageCheck.Status status = PageCheck.Status.FOUND;
         PageCheck.Reason reason = null;
         if (!found()) {
-            status = PageCheck.Status.NOT_COMPARED;
-            if (kind == PageCheck.Kind.IBAN && iban == null) {
-                reason = PageCheck.Reason.NOT_AN_IBAN;
-            } else if (blind != null) {
-                reason = blind;
-            } else if (nearly) {
-                reason = kind == PageCheck.Kind.VAT_RATE ? PageCheck.Reason.NO_PERCENT_SIGN
-                        : PageCheck.Reason.UNKNOWN_MONTH;
-            } else {
-                status = PageCheck.Status.MISSING;
-                reason = invisible ? PageCheck.Reason.INVISIBLE : null;
+            reason = !isComparable() ? kind == PageCheck.Kind.IBAN
+                    ? PageCheck.Reason.NOT_AN_IBAN : PageCheck.Reason.NOT_A_VALUE
+                    // Another account was read. What was not read does not take that back.
+                    : !otherIbans.isEmpty() ? null
+                    : blind != null ? blind
+                    : nearly ? ambiguous()
+                    : drawn && kind == PageCheck.Kind.IBAN && !invisible
+                            ? PageCheck.Reason.IN_A_PICTURE : null;
+            status = reason == null ? PageCheck.Status.MISSING : PageCheck.Status.NOT_COMPARED;
+            if (reason == null && invisible) {
+                reason = PageCheck.Reason.INVISIBLE;
             }
         }
         List<PageOccurrence> inOrder = new ArrayList<>(occurrences);
         inOrder.sort((one, other) -> Integer.compare(one.page(), other.page()));
         return new PageCheck(kind, path, value, status, Optional.ofNullable(reason),
-                count, inOrder,
-                found() || iban == null ? List.of() : List.copyOf(otherIbans));
+                count, inOrder, List.copyOf(otherIbans));
+    }
+
+    /** Returns why a number or a date of the page may be the value and is not taken for it. */
+    private PageCheck.Reason ambiguous() {
+        return switch (kind) {
+            case VAT_RATE -> PageCheck.Reason.NO_PERCENT_SIGN;
+            case INVOICE_DATE -> PageCheck.Reason.UNKNOWN_MONTH;
+            default -> PageCheck.Reason.NO_CURRENCY;
+        };
     }
 }

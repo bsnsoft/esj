@@ -425,9 +425,23 @@ final class ReportContent {
                     shown(value, pages.currency(), language), result(value, language),
                     value.pages().stream().map(String::valueOf)
                             .collect(Collectors.joining(", ")),
-                    value.state()));
+                    value.state(), also(value, language)));
         }
         return List.copyOf(lines);
+    }
+
+    /**
+     * Returns every finding of a run: those the verdict weighs, and those of the comparison
+     * with the pages, which it does not. A reader is told of both, so a report that has
+     * either does not say that nothing was found.
+     *
+     * @param outcome what the run came to
+     * @return the findings, those of the pages last
+     */
+    static List<ValidationOutcome.Finding> findings(ValidationOutcome outcome) {
+        List<ValidationOutcome.Finding> findings = new ArrayList<>(outcome.findings());
+        outcome.pages().ifPresent(pages -> findings.addAll(pages.findings()));
+        return findings;
     }
 
     /**
@@ -472,8 +486,12 @@ final class ReportContent {
             case FAILED -> ReportWord.PAGES_FAILED;
             case NO_VALUES -> ReportWord.PAGES_NO_VALUES;
             case NOT_AN_IBAN -> ReportWord.PAGES_NOT_AN_IBAN;
+            case NOT_A_VALUE -> ReportWord.PAGES_NOT_A_VALUE;
             case NO_PERCENT_SIGN -> ReportWord.PAGES_NO_PERCENT;
+            case NO_CURRENCY -> ReportWord.PAGES_NO_CURRENCY;
             case UNKNOWN_MONTH -> ReportWord.PAGES_MONTH;
+            case IN_A_PICTURE -> ReportWord.PAGES_PICTURE;
+            case FORM_FIELDS -> ReportWord.PAGES_FIELDS;
             case INVISIBLE -> ReportWord.PAGES_INVISIBLE;
         };
     }
@@ -502,11 +520,20 @@ final class ReportContent {
                     ? ReportWord.PAGES_MISSING.in(language) + value.reason()
                             .map(why -> ": " + reason(why).in(language)).orElse("")
                     : (value.others().size() == 1 ? ReportWord.PAGES_OTHER_IBAN
-                            : ReportWord.PAGES_OTHER_IBANS).in(language, List.of(
-                                    value.others().stream().map(ReportContent::plain)
-                                            .map(LetterLayout::grouped)
-                                            .collect(Collectors.joining(", "))));
+                            : ReportWord.PAGES_OTHER_IBANS).in(language,
+                                    List.of(others(value)));
         };
+    }
+
+    private static String others(PageComparison.Value value) {
+        return value.others().stream().map(ReportContent::plain).map(LetterLayout::grouped)
+                .collect(Collectors.joining(", "));
+    }
+
+    /** Returns the accounts beside the right one; those in its place the result names. */
+    private static String also(PageComparison.Value value, RenderLanguage language) {
+        return value.others().isEmpty() || value.state() == PageComparison.State.MISMATCH ? ""
+                : ReportWord.PAGES_ALSO.in(language, List.of(others(value)));
     }
 
     /**
@@ -632,9 +659,10 @@ final class ReportContent {
      * @param result what became of it
      * @param pages  the pages it is on, separated by commas, empty for none
      * @param state  whether it is on a page, for the form that marks a mismatch
+     * @param also   what else a reader is told about it, empty for nothing
      */
     record PageLine(String label, String value, String result, String pages,
-                    PageComparison.State state) {
+                    PageComparison.State state, String also) {
 
         /** Tells whether the line has to catch the eye. */
         boolean mismatch() {

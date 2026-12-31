@@ -3,6 +3,7 @@ package de.bsnsoft.esj.pdf;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.SemanticDocument;
@@ -51,7 +52,7 @@ class PageChecksTest {
         assertEquals(1, report.pages());
         assertEquals(1, report.pagesRead());
         assertEquals(List.of("iban", "invoice-number", "invoice-date", "net-total",
-                "gross-total", "amount-due", "vat-total", "vat-amount", "vat-rate"),
+                "gross-total", "amount-due", "vat-total", "vat-rate"),
                 report.values().stream().map(value -> value.kind().id()).toList());
         PageCheck iban = report.values().get(0);
         assertEquals("DE75 5121 0800 1245 1261 99", iban.occurrences().get(0).text());
@@ -87,13 +88,38 @@ class PageChecksTest {
                 report.findings().get(0).message());
     }
 
+    /** Whoever pays by the page has to choose between the two, so both are named. */
     @Test
-    void aSecondAccountBesideTheRightOneIsNotMentioned() {
+    void aSecondAccountBesideTheRightOneIsNamedAndNoFinding() {
         byte[] pdf = PageFiles.page().text(50, 700, "DE89 3704 0044 0532 0130 00")
                 .text(50, 680, "DE75 5121 0800 1245 1261 99").save();
         PageCheckReport report = PageChecks.run(pdf, PageFiles.invoice(IBAN, GOOD));
         assertEquals(PageCheckReport.Status.MATCH, report.status());
-        assertTrue(report.values().get(0).otherIbans().isEmpty());
+        assertEquals(PageCheck.Status.FOUND, report.values().get(0).status());
+        assertEquals(List.of(OTHER), report.values().get(0).otherIbans());
+        assertTrue(report.findings().isEmpty());
+    }
+
+    /** What was read is an observation, whatever else could not be read. */
+    @Test
+    void anotherAccountCountsAlsoWhereAPageWasNotRead() {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17 119,00 IBAN: " + OTHER)
+                .next().picture(0, 0, 595, 842).next().picture(0, 0, 595, 842).save();
+        PageCheckReport report = PageChecks.run(pdf,
+                PageFiles.invoice("/BT-1", "R-17", IBAN, GOOD, GROSS, "1190.00"));
+        assertEquals(PageCheckReport.Status.MISMATCH, report.status());
+        PageCheck iban = report.values().get(0);
+        assertEquals(PageCheck.Status.MISSING, iban.status());
+        assertEquals(List.of(OTHER), iban.otherIbans());
+        assertEquals(List.of("WARNING PAGE-IBAN-OTHER: the IBAN of the invoice, DE75 5121 0800"
+                + " 1245 1261 99, is not in the text of the pages; the pages name another"
+                + " account, DE89 3704 0044 0532 0130 00; pages 2 and 3 show something and carry"
+                + " no text",
+                "INFO PAGE-NOT-COMPARED: some values were not compared with the pages: pages 2 and"
+                        + " 3 show something and carry no text"),
+                report.findings().stream().map(PageFinding::toString).toList());
+        // The amount may stand in the pictures, and no other amount is held against it.
+        assertEquals(PageCheck.Reason.NO_TEXT, report.values().get(2).reason().orElseThrow());
     }
 
     @Test
@@ -167,6 +193,33 @@ class PageChecksTest {
             x += c == ',' ? 2.78 : 5.56;
         }
         assertEquals(PageCheck.Status.FOUND, PageFiles.check(page.save(), GROSS, "119.00")
+                .status());
+    }
+
+    /** Letters set apart are one word, by whichever of the two ways a program has for it. */
+    @ParameterizedTest
+    @ValueSource(strings = {
+        "3 Tc (R-17 vom 30.12.2026 119,00) Tj",
+        "3 Tc (R-) Tj (17 vom 30.12.2026) Tj 200 0 Td (119,00) Tj",
+        "3 Tc [(R-17 v) 20 (om 30.12.2026) -900 (119,00)] TJ",
+        "50 Tz 6 Tc (R-17 vom 30.12.2026 119,00) Tj",
+        "[(R) -300 (-) -300 (1) -300 (7) -300 ( ) -300 (3) -300 (0) -300 (.) -300 (1) -300 (2)"
+                + " -300 (.) -300 (2) -300 (0) -300 (2) -300 (6)] TJ 0 -20 Td"
+                + " [(1) -301 (1) -299 (9) -300 (,) -300 (0) -300 (0)] TJ",
+        "[(R) -300 (-) -300 (1) -300 (7) -900 (3) -300 (0) -300 (.) -300 (1) -300 (2) -300 (.)"
+                + " -300 (2) -300 (0) -300 (2) -300 (6) -900 (1) -300 (1) -300 (9) -300 (,)"
+                + " -300 (0) -300 (0)] TJ"})
+    void lettersSetApartAreNoWords(String shown) {
+        PageCheckReport report = PageChecks.run(PageFiles.page()
+                .draw("BT /F1 10 Tf 50 700 Td " + shown + " ET").save(),
+                PageFiles.invoice("/BT-1", "R-17", "/BT-2", "2026-12-30", GROSS, "119.00"));
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), report::toString);
+        // And a space between two numbers stays one.
+        assertEquals(PageCheck.Status.MISSING, PageFiles.check(PageFiles.page()
+                .draw("BT /F1 10 Tf 3 Tc 50 700 Td (1 119,00) Tj ET").save(), GROSS, "119.00")
+                .status());
+        assertEquals(PageCheck.Status.FOUND, PageFiles.check(PageFiles.page()
+                .draw("BT /F1 10 Tf 3 Tc 50 700 Td (1 119,00) Tj ET").save(), GROSS, "1119.00")
                 .status());
     }
 
@@ -275,9 +328,16 @@ class PageChecksTest {
         "BT /F1 10 Tf 700 700 Td (119,00) Tj ET",
         "BT /F1 10 Tf 50 -700 Td (119,00) Tj ET",
         "/Clear gs BT /F1 10 Tf 50 700 Td (119,00) Tj ET",
-        "/OC /Hidden BDC BT /F1 10 Tf 50 700 Td (119,00) Tj ET EMC"})
+        "/OC /Hidden BDC BT /F1 10 Tf 50 700 Td (119,00) Tj ET EMC",
+        "BT /F1 10 Tf 0 Tz 50 700 Td (119,00) Tj ET",
+        "BT /F1 10 Tf 5 Tz 50 700 Td (119,00) Tj ET",
+        "q 0.09 0 0 1 0 0 cm BT /F1 10 Tf 500 700 Td (119,00) Tj ET Q",
+        "/Cut Do", "/Nothing Do", "/Outer Do", "q 1 0 0 1 0 200 cm /Whole Do Q",
+        "BT /F3 10 Tf 50 700 Td (119,00) Tj ET"})
     void textNobodySeesDoesNotCount(String drawn) {
         PageFiles page = PageFiles.page().text(50, 750, "Rechnung").draw(drawn);
+        forms(page);
+        page.font("F3", drawings(page, "space"));
         COSDictionary clear = new COSDictionary();
         clear.setItem(COSName.CA_NS, new COSFloat(0));
         page.resource(COSName.EXT_G_STATE, "Clear", clear);
@@ -293,9 +353,15 @@ class PageChecksTest {
         "BT 2 Tr /F1 10 Tf 50 700 Td (119,00) Tj ET",
         "/OC /Shown BDC BT /F1 10 Tf 50 700 Td (119,00) Tj ET EMC",
         "/OC /Hidden BDC /Span <</MCID 0>> BDC EMC EMC BT /F1 10 Tf 50 700 Td (119,00) Tj ET",
-        "q /Clear gs Q BT /F1 10 Tf 50 700 Td (119,00) Tj ET"})
+        "q /Clear gs Q BT /F1 10 Tf 50 700 Td (119,00) Tj ET",
+        "BT /F1 10 Tf 10 Tz 50 700 Td (119,00) Tj ET",
+        "BT /F1 1 Tf 50 700 Td (119,00) Tj ET",
+        "/Whole Do", "q 1 0 0 1 0 -650 cm /Whole Do Q", "q 0 1 -1 0 770 0 cm /Whole Do Q",
+        "BT /F3 10 Tf 50 700 Td (119,00) Tj ET"})
     void textSomebodySeesDoes(String drawn) {
         PageFiles page = PageFiles.page().draw(drawn);
+        forms(page);
+        page.font("F3", drawings(page, "one", "nine", "comma", "zero"));
         COSDictionary clear = new COSDictionary();
         clear.setItem(COSName.CA_NS, new COSFloat(0));
         page.resource(COSName.EXT_G_STATE, "Clear", clear);
@@ -303,6 +369,38 @@ class PageChecksTest {
         layer(page, "Shown", false);
         assertEquals(PageCheck.Status.FOUND, PageFiles.check(page.save(), GROSS, "119.00")
                 .status());
+    }
+
+    /** Adds forms that draw the same line and differ in the box they are cut off by. */
+    private static void forms(PageFiles page) {
+        form(page, "Whole", "BT /F1 10 Tf 50 700 Td (119,00) Tj ET", 690, 720);
+        form(page, "Cut", "BT /F1 10 Tf 50 700 Td (119,00) Tj ET", 0, 690);
+        form(page, "Nothing", "BT /F1 10 Tf 50 700 Td (119,00) Tj ET", 0, 0);
+        form(page, "Outer", "/Whole Do", 0, 100);
+    }
+
+    private static void form(PageFiles page, String name, String operators, double bottom,
+                             double top) {
+        COSStream form = page.form(operators);
+        form.setItem(COSName.BBOX, PageFiles.box(0, bottom, 595, top));
+        page.resource(COSName.XOBJECT, name, form);
+    }
+
+    private static COSDictionary drawings(PageFiles page, String... names) {
+        COSDictionary font = new COSDictionary();
+        font.setItem(COSName.TYPE, COSName.FONT);
+        font.setItem(COSName.SUBTYPE, COSName.getPDFName("Type3"));
+        font.setItem(COSName.FONT_MATRIX, PageFiles.box(0.001, 0, 0, 0.001, 0, 0));
+        font.setItem(COSName.FONT_BBOX, PageFiles.box(0, 0, 0, 0));
+        font.setItem(COSName.FIRST_CHAR, COSInteger.get(32));
+        COSArray widths = new COSArray();
+        for (int i = 32; i < 127; i++) {
+            widths.add(COSInteger.get(500));
+        }
+        font.setItem(COSName.WIDTHS, widths);
+        font.setItem(COSName.ENCODING, COSName.WIN_ANSI_ENCODING);
+        font.setItem(COSName.CHAR_PROCS, page.drawings("0 0 400 700 re f", names));
+        return font;
     }
 
     private static void layer(PageFiles page, String name, boolean off) {
@@ -369,6 +467,143 @@ class PageChecksTest {
                 report.findings().stream().map(PageFinding::toString).toList());
     }
 
+    /** A fold mark, the frame of a table and a coloured band are no writing. */
+    @Test
+    void linesAndAreasAreNoContent() {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17").next()
+                .draw("0 561 m 20 561 l S 0 0 595 40 re f /None sh 100 100 200 200 re W n")
+                .lines(190);
+        PageCheckReport report = PageChecks.run(page.save(),
+                PageFiles.invoice("/BT-1", "R-17", GROSS, "119.00"));
+        assertEquals(PageCheckReport.Status.MISMATCH, report.status());
+        assertEquals(PageCheck.Status.MISSING, report.values().get(1).status());
+        // Paths that are never painted, and those on a layer that is switched off.
+        String unpainted = "0 0 m 9 9 l n ".repeat(300);
+        page = PageFiles.page().text(50, 700, "R-17").next().draw(unpainted)
+                .draw("/OC /Hidden BDC").lines(300).picture(0, 0, 595, 842).draw("EMC");
+        layer(page, "Hidden", true);
+        assertEquals(PageCheckReport.Status.MISMATCH, PageChecks.run(page.save(),
+                PageFiles.invoice("/BT-1", "R-17", GROSS, "119.00")).status());
+    }
+
+    /**
+     * A letterhead that is a picture often carries the account. The amounts and the number
+     * are not part of a letterhead, and stay missing beside one.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void anAccountMayStandInTheLetterhead(boolean picture) {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17");
+        if (picture) {
+            page.picture(50, 780, 100, 30);
+        } else {
+            page.lines(201);
+        }
+        PageCheckReport report = PageChecks.run(page.save(), PageFiles.invoice("/BT-1", "R-18",
+                IBAN, GOOD, GROSS, "119.00", "/BT-2", "2026-12-30"));
+        PageCheck iban = report.values().get(0);
+        assertEquals(PageCheck.Status.NOT_COMPARED, iban.status());
+        assertEquals(PageCheck.Reason.IN_A_PICTURE, iban.reason().orElseThrow());
+        assertEquals(3, report.values(PageCheck.Status.MISSING).size());
+        assertEquals(PageCheckReport.Status.MISMATCH, report.status());
+        assertEquals(3, report.findings().size());
+    }
+
+    @Test
+    void anAccountWithoutAnyPictureBesideItIsMissing() {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17").lines(200).save();
+        assertEquals(PageCheck.Status.MISSING, PageFiles.check(pdf, IBAN, GOOD).status());
+        // It is in the file, and where nobody sees it.
+        PageCheck hidden = PageFiles.check(PageFiles.page().text(50, 700, "R-17")
+                .picture(50, 780, 100, 30)
+                .draw("BT 3 Tr /F1 10 Tf 50 600 Td (" + GOOD + ") Tj ET").save(), IBAN, GOOD);
+        assertEquals(PageCheck.Status.MISSING, hidden.status());
+        assertEquals(PageCheck.Reason.INVISIBLE, hidden.reason().orElseThrow());
+    }
+
+    /** A scan with its recognized text behind it, and a stamp on top. */
+    @Test
+    void aPageThatIsAPictureIsNotCompared() {
+        PageFiles scan = PageFiles.page().picture(0, 421, 595, 421).text(50, 100, "PAID")
+                .draw("BT 3 Tr /F1 10 Tf 50 700 Td (R-17 1!9,00 and more) Tj ET");
+        PageCheckReport report = PageChecks.run(scan.save(),
+                PageFiles.invoice("/BT-1", "R-17", GROSS, "119.00"));
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
+        assertEquals(PageCheck.Reason.IN_A_PICTURE, report.reason().orElseThrow());
+        assertEquals("page 1 is a picture, and what it shows is not read",
+                report.detail().orElseThrow());
+        // Two strips of one scan; less than half of the page; text enough beside the paper.
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, PageChecks.run(PageFiles.page()
+                .picture(0, 0, 595, 250).picture(0, 300, 595, 250).text(50, 600, "PAID").save(),
+                PageFiles.invoice(GROSS, "119.00")).status());
+        assertEquals(PageCheckReport.Status.MISMATCH, PageChecks.run(PageFiles.page()
+                .picture(0, 0, 595, 400).text(50, 600, "PAID").save(),
+                PageFiles.invoice(GROSS, "119.00")).status());
+        PageFiles paper = PageFiles.page().picture(0, 0, 595, 842);
+        for (int line = 0; line < 20; line++) {
+            paper.text(50, 700 - 20 * line, "Leistung im Dezember");
+        }
+        assertEquals(PageCheckReport.Status.MISMATCH, PageChecks.run(paper.save(),
+                PageFiles.invoice(GROSS, "119.00")).status());
+    }
+
+    /** What stands in such a field the file does not draw, and a viewer does. */
+    @Test
+    void formFieldsWithoutAnAppearanceAreNotCompared() {
+        PageCheckReport report = PageChecks.run(field("Tx", 4, false, "119,00"),
+                PageFiles.invoice("/BT-1", "R-17", GROSS, "119.00"));
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
+        assertEquals(PageCheck.Status.FOUND, report.values().get(0).status());
+        assertEquals(PageCheck.Reason.FORM_FIELDS, report.reason().orElseThrow());
+        assertEquals("page 1 has form fields or notes that a viewer draws, not the file",
+                report.detail().orElseThrow());
+        for (byte[] pdf : List.of(field("Tx", 4, false, " "), field("Tx", 6, false, "119,00"),
+                field("Btn", 4, false, "119,00"), field("Tx", 4, true, "118,00"))) {
+            assertEquals(PageCheck.Status.MISSING,
+                    PageFiles.check(pdf, GROSS, "119.00").status());
+        }
+        // A note on the page, whose words stand beside it in the file.
+        PageFiles note = PageFiles.page().annotation("FreeText", 50, 500, "X", 4);
+        COSDictionary written = (COSDictionary) note.document().getPage(0).getCOSObject()
+                .getCOSArray(COSName.ANNOTS).getObject(0);
+        written.removeItem(COSName.AP);
+        written.setString(COSName.CONTENTS, "119,00");
+        assertEquals(PageCheck.Reason.FORM_FIELDS, PageFiles.check(note.save(), GROSS, "119.00")
+                .reason().orElseThrow());
+        // An appearance the viewer is told to draw anew.
+        PageFiles page = PageFiles.page();
+        page.document().getDocumentCatalog().getCOSObject().setItem(COSName.ACRO_FORM,
+                needAppearances());
+        assertEquals(PageCheck.Reason.FORM_FIELDS, PageFiles.check(
+                field(page, "Tx", 4, true, "118,00"), GROSS, "119.00").reason().orElseThrow());
+    }
+
+    private static COSDictionary needAppearances() {
+        COSDictionary form = new COSDictionary();
+        form.setBoolean(COSName.NEED_APPEARANCES, true);
+        return form;
+    }
+
+    private static byte[] field(String type, int flags, boolean drawn, String value) {
+        return field(PageFiles.page(), type, flags, drawn, value);
+    }
+
+    /** Returns a page with a field whose type and value stand in the field above it. */
+    private static byte[] field(PageFiles page, String type, int flags, boolean drawn,
+                                String value) {
+        page.text(50, 700, "R-17").annotation("Widget", 50, 500, value, flags);
+        COSDictionary widget = (COSDictionary) page.document().getPage(0).getCOSObject()
+                .getCOSArray(COSName.ANNOTS).getObject(0);
+        if (!drawn) {
+            widget.removeItem(COSName.AP);
+        }
+        COSDictionary field = new COSDictionary();
+        field.setItem(COSName.FT, COSName.getPDFName(type));
+        field.setString(COSName.V, value);
+        widget.setItem(COSName.PARENT, field);
+        return page.save();
+    }
+
     @Test
     void anEmptyPageHidesNothing() {
         byte[] pdf = PageFiles.page().text(50, 700, "R-17").next().save();
@@ -379,7 +614,7 @@ class PageChecksTest {
 
     @Test
     void whatWasFoundCountsBesideWhatWasNotCompared() {
-        PageFiles page = PageFiles.page().text(50, 700, "R-17").next().draw("0 0 500 500 re f");
+        PageFiles page = PageFiles.page().text(50, 700, "R-17").next().lines(201);
         PageCheckReport report = PageChecks.run(page.save(),
                 PageFiles.invoice("/BT-1", "R-17", GROSS, "119.00"));
         assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
@@ -430,6 +665,87 @@ class PageChecksTest {
         PageCheck check = PageFiles.check(page.save(), GROSS, "119.00");
         assertEquals(50, check.count());
         assertEquals(20, check.occurrences().size());
+    }
+
+    /** One is what a broken line leaves in a number. A row of them is something else. */
+    @Test
+    void oneSoftHyphenMayStandInANumber() {
+        assertEquals(PageCheck.Status.FOUND, softly("4\u00ad711").status());
+        assertEquals(PageCheck.Status.MISSING, softly("4\u00ad\u00ad711").status());
+    }
+
+    private static PageCheck softly(String printed) {
+        PageFiles page = PageFiles.page();
+        COSDictionary font = PageFiles.helvetica();
+        font.setItem(COSName.TO_UNICODE,
+                page.stream("begincmap 1 beginbfchar <2D> <00AD> endbfchar"));
+        return PageFiles.check(page.font("F2", font).draw("BT /F2 10 Tf 50 700 Td ("
+                + printed.replace('\u00ad', '-') + ") Tj ET").save(), "/BT-1", "4711");
+    }
+
+    @Test
+    void aPlaceHasNoMoreBoxesThanAnAccountNumberHasDigits() {
+        String number = "R" + "-".repeat(90) + "7";
+        StringBuilder drawn = new StringBuilder("BT /F1 4 Tf 10 700 Td (R-) Tj ");
+        for (char c : number.substring(2).toCharArray()) {
+            drawn.append("6 0 Td (").append(c).append(") Tj ");
+        }
+        PageCheck check = PageFiles.check(PageFiles.page().draw(drawn.append("ET").toString())
+                .save(), "/BT-1", number);
+        PageOccurrence place = check.occurrences().get(0);
+        assertEquals(40, place.boxes().size());
+        assertEquals(160, place.text().length(), place.text());
+    }
+
+    /** Ten characters that stand for a number of a gigabyte. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1E999999999", "1E-999999999", "-1E2147483647", "1E+31",
+        "0.00000000001", "119,00", "one", "9999999999999999999999999999999999"})
+    void whatNoPageWritesOutIsNotCompared(String amount) {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17 119,00 EUR").save();
+        PageCheckReport report = assertTimeout(Duration.ofSeconds(5), () -> PageChecks.run(pdf,
+                PageFiles.invoice("/BT-1", "R-17", GROSS, amount, "/BG-23/0/BT-119", amount)));
+        assertEquals(PageCheck.Status.FOUND, report.values().get(0).status());
+        for (PageCheck check : report.values().subList(1, 3)) {
+            assertEquals(PageCheck.Status.NOT_COMPARED, check.status());
+            assertEquals(PageCheck.Reason.NOT_A_VALUE, check.reason().orElseThrow());
+            assertEquals(amount, check.value());
+        }
+        assertEquals(PageCheck.Status.FOUND, PageFiles.check("1.190,00", GROSS, "1.19E3")
+                .status());
+        assertTrue(PageChecks.run(pdf, PageFiles.invoice(GROSS, "0E999999999")).values()
+                .isEmpty());
+    }
+
+    @Test
+    void aValueLongerThanALineIsCut() {
+        String endless = "R-17 ".repeat(100_000);
+        PageCheck check = PageFiles.check("R-17", "/BT-1", endless);
+        assertEquals(PageCheck.Reason.NOT_A_VALUE, check.reason().orElseThrow());
+        assertEquals(200, check.value().length());
+    }
+
+    /** With one breakdown the page writes the tax once, and so does the list. */
+    @Test
+    void theTaxOfTheOneRateIsTheTotal() {
+        assertEquals(List.of("vat-total"), taxes("19.00", "19.00"));
+        assertEquals(List.of("vat-total", "vat-amount"), taxes("19.00", "18.99"));
+        assertEquals(List.of("vat-total", "vat-amount"), taxes("19.00", "19.00", "0.00"));
+        assertEquals(List.of("vat-total", "vat-amount", "vat-amount"),
+                taxes("26.00", "19.00", "7.00"));
+        assertEquals(List.of("vat-amount"), PageChecks.run(PageFiles.page().save(),
+                PageFiles.invoice("/BG-23/0/BT-117", "19.00")).values().stream()
+                .map(value -> value.kind().id()).toList());
+    }
+
+    private static List<String> taxes(String total, String... amounts) {
+        SemanticDocument.Builder invoice = SemanticDocument.builder().put("/BT-5", "EUR")
+                .put("/BG-22/BT-110", total);
+        for (int i = 0; i < amounts.length; i++) {
+            invoice.put("/BG-23/" + i + "/BT-117", amounts[i]);
+        }
+        return PageChecks.run(PageFiles.page().text(50, 700, "19,00").save(), invoice.build())
+                .values().stream().map(value -> value.kind().id()).toList();
     }
 
     @Test

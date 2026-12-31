@@ -4,7 +4,9 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -25,8 +27,14 @@ final class PageMatcher {
     /** The longest number that is taken for an amount. */
     private static final int LONGEST_AMOUNT = 24;
 
-    /** The longest text that is quoted from a page. */
+    /** The longest text that is quoted from a page, with its spaces. */
     private static final int LONGEST_QUOTE = 160;
+
+    /** The most boxes of one place: an account number with a box for every digit has 34. */
+    private static final int MOST_BOXES = 40;
+
+    /** How many words may stand between the day and the year of a date. */
+    private static final int MOST_WORDS = 4;
 
     /** The signs of a currency, and the words for it, apart from its code. */
     private static final Map<String, String> SIGNS = Map.ofEntries(
@@ -48,6 +56,9 @@ final class PageMatcher {
     private static final Set<String> THOUSANDTHS =
             Set.of("BHD", "IQD", "JOD", "KWD", "LYD", "OMR", "TND");
 
+    /** The codes and the names of currencies that are known here, in small letters. */
+    private static final Set<String> CURRENCIES = currencies();
+
     private static final Map<String, Integer> MONTHS = months();
 
     private final List<PageValue> all;
@@ -66,6 +77,8 @@ final class PageMatcher {
     private boolean visible;
     private int unreadable;
     private boolean mixed;
+    /** Where the account number ends that the characters being looked at belong to. */
+    private int accountEnd;
 
     PageMatcher(PageValue.All values, int maxOccurrences, PageBudget budget) {
         this.all = values.values();
@@ -74,12 +87,11 @@ final class PageMatcher {
         this.maxOccurrences = maxOccurrences;
         this.budget = budget;
         for (PageValue value : all) {
+            if (!value.isComparable()) {
+                continue;
+            }
             switch (value.kind()) {
-                case IBAN -> {
-                    if (value.iban() != null) {
-                        ibans.add(value);
-                    }
-                }
+                case IBAN -> ibans.add(value);
                 case INVOICE_NUMBER -> numbers.add(value);
                 case INVOICE_DATE -> dates.add(value);
                 case VAT_RATE -> rates.computeIfAbsent(plain(value.amount()),
@@ -99,23 +111,25 @@ final class PageMatcher {
      *
      * @param read   the glyphs of the page
      * @param number the number of the page, counted from one
+     * @return whether all text of the page was looked at
      */
-    void compare(PageGlyphs read, int number) {
+    boolean compare(PageGlyphs read, int number) {
         glyphs = read;
         page = number;
         all.forEach(PageValue::nextPage);
         visible = true;
-        PageText drawn = PageText.drawn(read, true, budget);
-        PageText.Unreadable blind = drawn.unreadable(read);
+        PageText row = PageText.drawn(read, true, budget);
+        PageText.Unreadable blind = row.unreadable(read);
         unreadable = Math.max(unreadable, blind.longest());
         mixed |= blind.mixed();
-        scan(drawn);
-        scan(PageText.read(read, budget));
-        PageText unseen = PageText.drawn(read, false, budget);
-        if (unseen.length() > 0) {
-            visible = false;
-            scan(unseen);
-        }
+        scan(row);
+        boolean complete = !row.cut();
+        row = PageText.read(read, budget);
+        scan(row);
+        complete &= !row.cut();
+        visible = false;
+        scan(PageText.drawn(read, false, budget));
+        return complete;
     }
 
     /** Tells whether a value may stand in text whose fonts do not say what they draw. */
@@ -124,9 +138,18 @@ final class PageMatcher {
     }
 
     private void scan(PageText text) {
+        accountEnd = 0;
         for (int i = 0; i < text.length(); i++) {
             budget.step();
             boolean apart = text.gap(i) != PageText.NONE;
+            account(text, i);
+            if (i < accountEnd) {
+                // The digits of an account number are no amount and no date.
+                for (PageValue value : numbers) {
+                    invoiceNumber(text, i, value);
+                }
+                continue;
+            }
             if (text.digit(i) && (apart || !text.digit(i - 1))) {
                 number(text, i);
                 dates(text, i);
@@ -134,7 +157,6 @@ final class PageMatcher {
                     && (apart || !Character.isLetter(text.at(i - 1)))) {
                 dates(text, i);
             }
-            account(text, i);
             for (PageValue value : numbers) {
                 invoiceNumber(text, i, value);
             }
@@ -161,11 +183,15 @@ final class PageMatcher {
                     && capital(text.at(from + matched)) == iban.charAt(matched)) {
                 matched++;
             }
-            if (matched == iban.length() && !goesOn(text, from + matched)) {
-                found(value, text, from, from + matched - 1);
+            int next = from + matched;
+            if (matched == iban.length()
+                    && !(text.digit(next) && text.gap(next) == PageText.NONE)) {
+                // A letter behind the last digit belongs to the next word: "...99BIC".
+                accountEnd = Math.max(accountEnd, next);
+                found(value, text, from, next - 1);
             }
         }
-        int length = visible ? Ibans.length(first, second) : 0;
+        int length = Ibans.length(first, second);
         if (length == 0 || !beginsAccount(text, from) || goesOn(text, from + length)) {
             return;
         }
@@ -179,8 +205,11 @@ final class PageMatcher {
             number.append((char) c);
         }
         String other = number.toString();
-        if (!knownIbans.contains(other) && Ibans.valid(other)) {
-            ibans.forEach(value -> value.other(other));
+        if (Ibans.valid(other)) {
+            accountEnd = Math.max(accountEnd, from + length);
+            if (visible && !knownIbans.contains(other)) {
+                ibans.forEach(value -> value.other(other));
+            }
         }
     }
 
@@ -205,7 +234,8 @@ final class PageMatcher {
 
     /**
      * Compares the invoice number: every character, whatever spaces the page puts between
-     * them. A number that goes on is another number, and so is one that began earlier.
+     * them. A number that goes on is another number, and so is one that began earlier. The
+     * digits of an account number are no invoice number, however alike they are.
      */
     private void invoiceNumber(PageText text, int from, PageValue value) {
         int[] number = value.number();
@@ -215,7 +245,8 @@ final class PageMatcher {
         int at = from;
         for (int i = 0; i < number.length; i++, at++) {
             budget.step();
-            while (text.at(at) == GlyphText.SOFT_HYPHEN && number[i] != '-') {
+            if (text.at(at) == GlyphText.SOFT_HYPHEN && number[i] != '-') {
+                // One, where a line was broken. A row of them is no way to write a number.
                 at++;
             }
             if (i > 0 && text.gap(at) > PageText.NARROW
@@ -229,14 +260,16 @@ final class PageMatcher {
                 return;
             }
         }
-        if (!joined(text, from - 1, from, -1) && !joined(text, at, at, 1)) {
+        if (at > accountEnd && !joined(text, from - 1, from, -1) && !joined(text, at, at, 1)) {
             found(value, text, from, at - 1);
         }
     }
 
     /**
      * Tells whether a number goes on past one of its ends: a letter or a digit follows
-     * without a space, or a sign that joins the parts of a number and then one.
+     * without a space, or a sign that joins the parts of a number and then one. The dot of
+     * an abbreviation joins nothing, as in {@code Nr.4711}, and neither does the slash
+     * before a date, as in {@code 4711/04.04.2016}.
      *
      * @param next where the character beyond the end is
      * @param gap  the position whose gap lies between the two
@@ -251,10 +284,40 @@ final class PageMatcher {
         }
         int c = text.at(next);
         int beyond = next + step;
+        if (step < 0 && c == '.' && !text.digit(beyond)
+                || step > 0 && c == '/' && isDate(text, beyond)) {
+            return false;
+        }
         return (c == '-' || c == '/' || c == '_' || c == '.')
                 && beyond >= 0 && beyond < text.length()
                 && text.gap(step > 0 ? beyond : next) == PageText.NONE
                 && text.letterOrDigit(beyond);
+    }
+
+    /** Tells whether a date in digits begins here, written without a space. */
+    private static boolean isDate(PageText text, int from) {
+        int at = from;
+        int sign = 0;
+        int longest = 0;
+        for (int part = 0; part < 3; part++) {
+            int end = digits(text, at, 4);
+            int length = end - at;
+            if (length == 0 || length == 3 || text.gap(at) != PageText.NONE
+                    || part == 1 && length > 2) {
+                return false;
+            }
+            longest = Math.max(longest, length);
+            if (part < 2) {
+                if (!isDateSign(text.at(end)) || text.gap(end) != PageText.NONE
+                        || part == 1 && text.at(end) != sign) {
+                    return false;
+                }
+                sign = text.at(end);
+                end++;
+            }
+            at = end;
+        }
+        return (longest == 4 || sign == '.') && !goesOn(text, at);
     }
 
     // ---- amounts and rates ---------------------------------------------------------------
@@ -292,7 +355,7 @@ final class PageMatcher {
                 }
             }
         }
-        if (percent || endsGroups(text, from, end)) {
+        if (percent || from != accountEnd && endsGroups(text, from, end)) {
             return;
         }
         List<Written> readings = readings(text, from, end);
@@ -309,6 +372,9 @@ final class PageMatcher {
                 int to = amountEnd(text, from, written, value);
                 if (to > 0) {
                     found(value, text, from, to - 1);
+                } else if (visible && mayBeAmount(text, from, written)) {
+                    // It may be the amount, and it may be a quantity or a year.
+                    value.nearly();
                 }
             }
         }
@@ -372,20 +438,22 @@ final class PageMatcher {
         return readings;
     }
 
-    /** Tells whether the first groups are thousands, set apart by one and the same sign. */
+    /**
+     * Tells whether the first groups are set apart as thousands are, by one and the same
+     * sign: groups of three, or groups of two before the last one of three, which is how
+     * India writes {@code 1,00,000}.
+     */
     private static boolean grouped(int[] lengths, int[] signs, int count) {
-        if (count == 0) {
-            return true;
-        }
-        if (lengths[0] > 3) {
-            return false;
-        }
+        boolean threes = lengths[0] <= 3;
+        boolean twos = lengths[0] <= 2;
         for (int i = 1; i <= count; i++) {
-            if (lengths[i] != 3 || signs[i - 1] != signs[0]) {
+            if (signs[i - 1] != signs[0]) {
                 return false;
             }
+            threes &= lengths[i] == 3;
+            twos &= lengths[i] == (i == count ? 3 : 2);
         }
-        return true;
+        return count == 0 || threes || twos;
     }
 
     /**
@@ -503,62 +571,85 @@ final class PageMatcher {
             }
             return text.digit(end) && text.gap(end) == PageText.NONE ? 0 : end;
         }
-        int begin = from;
-        if ((text.at(begin - 1) == '-' || text.at(begin - 1) == '+')
-                && text.gap(begin) <= PageText.NARROW) {
-            begin--;
-        }
-        return currencyBefore(text, begin) || currencyBehind(text, next) ? next : 0;
+        int begin = unsigned(text, from);
+        return isCurrency(wordBefore(text, begin)) || isCurrency(wordBehind(text, next))
+                ? next : 0;
     }
 
-    private boolean currencyBefore(PageText text, int at) {
-        if (at == 0 || text.gap(at) > PageText.NARROW || currency.isEmpty()) {
-            return false;
+    /** Returns where a number begins with its sign, if it has one. */
+    private static int unsigned(PageText text, int from) {
+        return (text.at(from - 1) == '-' || text.at(from - 1) == '+')
+                && text.gap(from) <= PageText.NARROW ? from - 1 : from;
+    }
+
+    /**
+     * Tells whether a whole number that has no currency beside it may be the amount for all
+     * that. Digits that are part of a code are not, and neither are those of an amount in
+     * another currency.
+     */
+    private boolean mayBeAmount(PageText text, int from, Written written) {
+        return written.decimals().isEmpty() && written.whole().charAt(0) != '0'
+                && !joined(text, from - 1, from, -1)
+                && !joined(text, written.end(), written.end(), 1)
+                && !isAnyCurrency(wordBefore(text, unsigned(text, from)))
+                && !isAnyCurrency(wordBehind(text, written.end()));
+    }
+
+    /** Returns the word or the currency sign right before a position, in small letters. */
+    private static String wordBefore(PageText text, int at) {
+        if (at == 0 || text.gap(at) > PageText.NARROW) {
+            return "";
         }
-        int last = at - 1;
-        if (isCurrencySign(text.at(last))) {
-            return true;
+        int end = at;
+        if (text.at(end - 1) == '.' && text.gap(end - 1) == PageText.NONE) {
+            end--;
         }
-        if (text.at(last) == '.' && text.gap(last) == PageText.NONE) {
-            last--;
-        }
-        int first = last;
-        while (first > 0 && last - first < 8 && Character.isLetter(text.at(first - 1))
-                && text.gap(first) == PageText.NONE) {
+        int first = end;
+        while (first > 0 && end - first < 8 && Character.isLetter(text.at(first - 1))
+                && (first == end || text.gap(first) == PageText.NONE)) {
             first--;
         }
-        return Character.isLetter(text.at(last)) && isCurrencyWord(text, first, last + 1);
+        return first == end && isSymbol(text.at(at - 1))
+                ? Character.toString(text.at(at - 1)) : lower(text, first, end);
     }
 
-    private boolean currencyBehind(PageText text, int at) {
-        if (at >= text.length() || text.gap(at) > PageText.NARROW || currency.isEmpty()) {
-            return false;
+    /** Returns the word or the currency sign right behind a number, in small letters. */
+    private static String wordBehind(PageText text, int at) {
+        if (at >= text.length() || text.gap(at) > PageText.NARROW) {
+            return "";
         }
-        if (isCurrencySign(text.at(at))) {
-            return true;
+        if (isSymbol(text.at(at))) {
+            return Character.toString(text.at(at));
         }
         int end = at;
         while (end - at < 8 && Character.isLetter(text.at(end))
                 && (end == at || text.gap(end) == PageText.NONE)) {
             end++;
         }
-        return end > at && isCurrencyWord(text, at, end);
+        return lower(text, at, end);
     }
 
-    private boolean isCurrencySign(int c) {
-        String sign = SIGNS.get(currency);
-        return sign != null && sign.charAt(0) == c;
+    private static boolean isSymbol(int c) {
+        return Character.getType(c) == Character.CURRENCY_SYMBOL;
     }
 
-    private boolean isCurrencyWord(PageText text, int from, int to) {
+    private static String lower(PageText text, int from, int to) {
         StringBuilder word = new StringBuilder(to - from);
         for (int i = from; i < to; i++) {
             word.appendCodePoint(Character.toLowerCase(text.at(i)));
         }
-        String lower = word.toString();
-        return lower.length() == currency.length()
-                && lower.regionMatches(true, 0, currency, 0, currency.length())
-                || WORDS.getOrDefault(currency, Set.of()).contains(lower);
+        return word.toString();
+    }
+
+    /** Tells whether a word is the currency of the invoice: its sign, its code, its name. */
+    private boolean isCurrency(String word) {
+        return !word.isEmpty() && (word.equals(SIGNS.get(currency))
+                || word.equalsIgnoreCase(currency)
+                || WORDS.getOrDefault(currency, Set.of()).contains(word));
+    }
+
+    private static boolean isAnyCurrency(String word) {
+        return !word.isEmpty() && (isSymbol(word.codePointAt(0)) || CURRENCIES.contains(word));
     }
 
     private static boolean percent(PageText text, int at) {
@@ -585,7 +676,7 @@ final class PageMatcher {
             }
             end = numeric(text, from, date);
             if (end == 0) {
-                end = dayFirst(text, from, value);
+                end = inWords(text, from, value);
             }
         } else {
             end = monthFirst(text, from, date);
@@ -633,33 +724,43 @@ final class PageMatcher {
                 || yearFirst && b == month && c == day ? thirdEnd : 0;
     }
 
-    /** The day, the month as a word and the year: 19. November 2025, 19-Nov-25. */
-    private int dayFirst(PageText text, int from, PageValue value) {
+    /**
+     * The day, the month as a word and the year, or the other way round: {@code 19. November
+     * 2025}, {@code 19-Nov-25}, {@code 4 de abril de 2016}, {@code 2016. \u00E1prilis 4.}.
+     * One word of three letters or more is the month, and shorter ones may stand beside it.
+     * Where the month is not known here, the page may show the date in a language this check
+     * does not know, and that is noted.
+     */
+    private int inWords(PageText text, int from, PageValue value) {
         LocalDate date = value.date();
-        int at = digits(text, from, 2);
-        if (value(text, from, at) != date.getDayOfMonth() || text.digit(at)
-                && text.gap(at) == PageText.NONE) {
+        int at = digits(text, from, 4);
+        boolean yearFirst = at - from == 4;
+        if (value(text, from, at) != (yearFirst ? date.getYear() : date.getDayOfMonth())) {
             return 0;
         }
-        at = ordinal(text, at);
-        at = signs(text, at);
-        int end = word(text, at);
-        if (end - at < 3 || text.gap(at) > PageText.NARROW) {
-            return 0;
-        }
-        Integer month = MONTHS.get(letters(text, at, end));
-        int year = signs(text, end);
-        int yearEnd = year(text, year, date);
-        if (yearEnd == 0) {
-            return 0;
-        }
-        if (month == null) {
-            if (visible) {
-                value.nearly();
+        at = signs(text, ordinal(text, at));
+        String month = null;
+        for (int words = 0; words < MOST_WORDS && text.gap(at) <= PageText.NARROW; words++) {
+            int end = word(text, at);
+            if (end - at >= 3) {
+                if (month != null) {
+                    return 0;
+                }
+                month = letters(text, at, end);
             }
+            at = signs(text, end);
+        }
+        int end = yearFirst ? digits(text, at, 2) : year(text, at, date);
+        if (month == null || end <= at || text.gap(at) > PageText.NARROW
+                || yearFirst && (value(text, at, end) != date.getDayOfMonth()
+                        || text.digit(end) && text.gap(end) == PageText.NONE)) {
             return 0;
         }
-        return month == date.getMonthValue() ? yearEnd : 0;
+        Integer known = MONTHS.get(month);
+        if (known == null && visible) {
+            value.nearly();
+        }
+        return known != null && known == date.getMonthValue() ? end : 0;
     }
 
     /** The month as a word, the day and the year: Nov 19, 2025. */
@@ -754,6 +855,15 @@ final class PageMatcher {
         return letters.toString();
     }
 
+    private static Set<String> currencies() {
+        Set<String> all = new HashSet<>();
+        SIGNS.keySet().forEach(code -> all.add(code.toLowerCase(Locale.ROOT)));
+        WORDS.keySet().forEach(code -> all.add(code.toLowerCase(Locale.ROOT)));
+        THOUSANDTHS.forEach(code -> all.add(code.toLowerCase(Locale.ROOT)));
+        WORDS.values().forEach(all::addAll);
+        return Set.copyOf(all);
+    }
+
     private static Map<String, Integer> months() {
         String[] names = {
             "januar january jan janner", "februar february feb febr", "marz maerz march mar mrz",
@@ -787,6 +897,7 @@ final class PageMatcher {
         double[] box = null;
         int before = -1;
         for (int i = from; i <= to; i++) {
+            budget.step();
             int glyph = text.glyph(i);
             if (glyph == before) {
                 continue;
@@ -798,11 +909,10 @@ final class PageMatcher {
                     Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
             }
             glyphs.extend(box, glyph);
-            if (gap != PageText.NONE) {
-                printed.append(' ');
-            }
-            if (printed.length() < LONGEST_QUOTE) {
-                printed.append(glyphs.text(glyph).printed().strip());
+            String more = (gap == PageText.NONE ? "" : " ")
+                    + glyphs.text(glyph).printed().strip();
+            if (printed.length() + more.length() <= LONGEST_QUOTE) {
+                printed.append(more);
             }
             before = glyph;
         }
@@ -811,7 +921,7 @@ final class PageMatcher {
     }
 
     private static void close(List<PageBox> boxes, double[] box) {
-        if (box != null) {
+        if (box != null && boxes.size() < MOST_BOXES) {
             boxes.add(new PageBox(rounded(box[0]), rounded(box[1]), rounded(box[2]),
                     rounded(box[3])));
         }

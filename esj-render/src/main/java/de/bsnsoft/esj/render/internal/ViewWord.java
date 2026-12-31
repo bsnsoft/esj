@@ -31,6 +31,11 @@ enum ViewWord {
     /** The one link of the PDF tab: the file as it came, where the tab shows the marked copy. */
     WITHOUT_MARKS("Without marks", "Ohne Markierungen"),
 
+    /** In the place of that link: why the PDF beside the list carries no marks. */
+    NOT_MARKED("The places could not be marked in this PDF; it is shown as it came.",
+            "Die Fundstellen ließen sich in diesem PDF nicht markieren; es ist unverändert zu"
+                    + " sehen."),
+
     /** The title of the marked copy, which a browser shows over it. */
     MARKED_TITLE("Marked copy, not the invoice", "Markierte Kopie, nicht die Rechnung"),
 

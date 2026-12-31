@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.pdf;
 
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.internal.HeapRoom;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -48,8 +49,16 @@ import java.util.List;
  */
 final class DecodeBudget {
 
+    /**
+     * How many bytes of the heap the library's objects take for one byte of the file, at
+     * most. Arrays in arrays are the worst: two brackets make 136 bytes of objects, and more
+     * in the native executable, whose references are twice as long.
+     */
+    private static final long MOST_PER_BYTE = 160;
+
     private final long limit;
     private final long objectLimit;
+    private final HeapRoom heap;
     private final List<Object> suspended = new ArrayList<>(2);
     private Object copied;
     private long copiable;
@@ -64,8 +73,40 @@ final class DecodeBudget {
      *                    together
      */
     DecodeBudget(long limit, long objectLimit) {
+        this(limit, objectLimit, null);
+    }
+
+    /**
+     * Creates a budget for a step the run can do without, which looks at the heap as well.
+     *
+     * @param limit       how many decoded bytes one container may produce
+     * @param objectLimit how many objects the object streams of one container may declare
+     *                    together
+     * @param heap        what looks for room for the objects the library builds, or
+     *                    {@code null} for none
+     */
+    DecodeBudget(long limit, long objectLimit, HeapRoom heap) {
         this.limit = limit;
         this.objectLimit = objectLimit;
+        this.heap = heap;
+    }
+
+    /** Tells whether the heap is looked at before the library builds objects. */
+    boolean watchesHeap() {
+        return heap != null;
+    }
+
+    /**
+     * Makes sure that there is room for the objects the library is about to build, where
+     * the heap is looked at.
+     *
+     * @param bytes how many bytes of the file it builds them from
+     * @throws EsjLimitException if there is none
+     */
+    void room(long bytes) {
+        if (heap != null) {
+            heap.require(bytes * MOST_PER_BYTE);
+        }
     }
 
     /** Returns how many decoded bytes are still within the bound. */

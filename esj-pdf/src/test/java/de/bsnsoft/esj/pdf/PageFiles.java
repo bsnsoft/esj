@@ -5,6 +5,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -77,7 +78,7 @@ final class PageFiles implements AutoCloseable {
         return this;
     }
 
-    PageFiles font(String name, COSDictionary font) {
+    PageFiles font(String name, COSBase font) {
         return resource(COSName.FONT, name, font);
     }
 
@@ -136,6 +137,77 @@ final class PageFiles implements AutoCloseable {
         return stream(text.getBytes(StandardCharsets.ISO_8859_1));
     }
 
+    /**
+     * Writes a file by hand whose one page says {@code R-17} and whose resources carry an
+     * array nobody draws. A library that built the file from objects would need them all.
+     *
+     * @param items  what stands in the array
+     * @param packed whether the resources lie in an object stream, deflated
+     */
+    static byte[] withResources(byte[] items, boolean packed) {
+        byte[] content = line(50, 700, 10, "R-17").getBytes(StandardCharsets.US_ASCII);
+        ByteArrayOutputStream resources = new ByteArrayOutputStream();
+        ascii(resources, "<< /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica"
+                + " /Encoding /WinAnsiEncoding >> >> /X [");
+        resources.writeBytes(items);
+        ascii(resources, "] >>");
+        ByteArrayOutputStream file = new ByteArrayOutputStream();
+        List<Integer> offsets = new ArrayList<>();
+        ascii(file, "%PDF-1.7\n");
+        object(file, offsets, "<< /Type /Catalog /Pages 2 0 R >>", null);
+        object(file, offsets, "<< /Type /Pages /Kids [3 0 R] /Count 1 >>", null);
+        object(file, offsets, "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842]"
+                + " /Resources 5 0 R /Contents 4 0 R >>", null);
+        object(file, offsets, "<< /Length " + content.length + " >>", content);
+        if (packed) {
+            byte[] objects = Pdfs.deflated(("5 0 " + resources.toString(
+                    StandardCharsets.ISO_8859_1)).getBytes(StandardCharsets.ISO_8859_1));
+            offsets.add(0);
+            object(file, offsets, "<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length "
+                    + objects.length + " >>", objects);
+        } else {
+            object(file, offsets, resources.toString(StandardCharsets.ISO_8859_1), null);
+        }
+        int table = file.size();
+        int size = offsets.size() + 1;
+        if (packed) {
+            ByteBuffer rows = ByteBuffer.allocate((size + 1) * 7);
+            rows.put(new byte[7]);
+            for (int offset : offsets) {
+                // The object at no offset is the first of the object stream behind it.
+                rows.put((byte) (offset == 0 ? 2 : 1)).putInt(offset == 0 ? 6 : offset)
+                        .putShort((short) 0);
+            }
+            rows.put((byte) 1).putInt(table).putShort((short) 0);
+            object(file, offsets, "<< /Type /XRef /Size " + (size + 1) + " /Root 1 0 R"
+                    + " /W [1 4 2] /Length " + rows.capacity() + " >>", rows.array());
+        } else {
+            ascii(file, "xref\n0 " + size + "\n0000000000 65535 f \n");
+            offsets.forEach(offset -> ascii(file,
+                    String.format(Locale.ROOT, "%010d 00000 n \n", offset)));
+            ascii(file, "trailer\n<< /Size " + size + " /Root 1 0 R >>\n");
+        }
+        ascii(file, "startxref\n" + table + "\n%%EOF\n");
+        return file.toByteArray();
+    }
+
+    /** Writes the next object of a file, with the bytes of its stream if it is one. */
+    private static void object(ByteArrayOutputStream file, List<Integer> offsets,
+                               String written, byte[] stream) {
+        offsets.add(file.size());
+        ascii(file, offsets.size() + " 0 obj\n" + written);
+        if (stream != null) {
+            ascii(file, "\nstream\n");
+            file.writeBytes(stream);
+            ascii(file, "\nendstream");
+        }
+        ascii(file, "\nendobj\n");
+    }
+
+    private static void ascii(ByteArrayOutputStream file, String text) {
+        file.writeBytes(text.getBytes(StandardCharsets.ISO_8859_1));
+    }
+
     /** Returns a stream with bytes that are deflated already. */
     COSStream deflated(byte[] raw) {
         COSStream stream = document.getDocument().createCOSStream();
@@ -155,6 +227,42 @@ final class PageFiles implements AutoCloseable {
         form.setItem(COSName.SUBTYPE, COSName.FORM);
         form.setItem(COSName.BBOX, box(0, 0, 595, 842));
         return form;
+    }
+
+    /** Returns the descriptions of the glyphs of a font of drawings, all alike. */
+    COSDictionary drawings(String operators, String... names) {
+        COSDictionary drawings = new COSDictionary();
+        for (String name : names) {
+            drawings.setItem(COSName.getPDFName(name), stream(operators));
+        }
+        return drawings;
+    }
+
+    /** Puts a picture of one grey dot under a name. */
+    PageFiles picture(String name) {
+        COSStream picture = stream(new byte[] {(byte) 0x80});
+        picture.setItem(COSName.TYPE, COSName.XOBJECT);
+        picture.setItem(COSName.SUBTYPE, COSName.IMAGE);
+        picture.setItem(COSName.WIDTH, COSInteger.ONE);
+        picture.setItem(COSName.HEIGHT, COSInteger.ONE);
+        picture.setItem(COSName.BITS_PER_COMPONENT, COSInteger.get(8));
+        picture.setItem(COSName.COLORSPACE, COSName.DEVICEGRAY);
+        return resource(COSName.XOBJECT, name, picture);
+    }
+
+    /** Draws a picture over a part of the page. */
+    PageFiles picture(double x, double y, double width, double height) {
+        return picture("Picture").draw(String.format(Locale.ROOT,
+                "q %.2f 0 0 %.2f %.2f %.2f cm /Picture Do Q", width, height, x, y));
+    }
+
+    /** Draws lines, as many as there are asked for, in the lower right corner. */
+    PageFiles lines(int count) {
+        StringBuilder lines = new StringBuilder("0.1 w 500 20 m ");
+        for (int i = 0; i < count; i++) {
+            lines.append(500 + i % 40).append(' ').append(20 + i % 7).append(" l ");
+        }
+        return draw(lines.append('S').toString());
     }
 
     /** Adds an annotation that shows a line of text at the lower left of its rectangle. */

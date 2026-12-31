@@ -209,12 +209,16 @@ final class ReportLayout {
             String on = line.onPages(language);
             pair(line.label() + ": " + line.value(),
                     line.result() + (on.isEmpty() ? "" : ", " + on), CHECK_SHARE);
+            if (!line.also().isEmpty()) {
+                sheet.block(line.also(), sheet.left(), sheet.width(),
+                        sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
+            }
         }
     }
 
     private void findings() {
         heading(ReportWord.FINDINGS.in(language));
-        if (outcome.findings().isEmpty()) {
+        if (ReportContent.findings(outcome).isEmpty()) {
             sheet.block(ReportWord.NOTHING_FOUND.in(language), sheet.left(), sheet.width(),
                     sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
             return;
@@ -223,10 +227,7 @@ final class ReportLayout {
             if (block.findings().isEmpty()) {
                 continue;
             }
-            sheet.down(4f);
-            sheet.require(Sheet.lineHeight(FIELD_SIZE) * 3);
-            sheet.block(ReportContent.heading(block.kind(), language), sheet.left(),
-                    sheet.width(), sheet.fonts().bold(), FIELD_SIZE, sheet.palette().text());
+            engine(ReportContent.heading(block.kind(), language));
             for (ValidationOutcome.Finding finding : ReportContent.findings(block)) {
                 finding(finding);
             }
@@ -236,6 +237,18 @@ final class ReportLayout {
                         FIELD_SIZE, sheet.palette().muted());
             }
         }
+        outcome.pages().filter(pages -> !pages.findings().isEmpty()).ifPresent(pages -> {
+            engine(ReportWord.PAGES.in(language));
+            pages.findings().forEach(this::finding);
+        });
+    }
+
+    /** Writes the name of an engine over its findings. */
+    private void engine(String name) {
+        sheet.down(4f);
+        sheet.require(Sheet.lineHeight(FIELD_SIZE) * 3);
+        sheet.block(name, sheet.left(), sheet.width(), sheet.fonts().bold(), FIELD_SIZE,
+                sheet.palette().text());
     }
 
     private void finding(ValidationOutcome.Finding finding) {

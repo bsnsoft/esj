@@ -13,7 +13,7 @@ import java.util.regex.Pattern;
  *
  * @param kind        what the value is
  * @param path        where the invoice states it
- * @param value       the value as the invoice writes it
+ * @param value       the value as the invoice writes it, cut where it is longer than a line
  * @param status      whether the pages show it
  * @param reason      why it was not compared, or why it counts as missing although the
  *                    pages carry it; empty for a value that was found
@@ -21,8 +21,9 @@ import java.util.regex.Pattern;
  *                    {@link PageCheckReport#MAX_COUNT}
  * @param occurrences where, in the order of the pages: the first places, at most
  *                    {@link PageCheckOptions#maxOccurrences()} of them
- * @param otherIbans  for an account number the pages do not show, the account numbers they
- *                    show instead: valid ones the invoice does not name anywhere
+ * @param otherIbans  for an account number, the other account numbers the pages show: valid
+ *                    ones the invoice does not name anywhere, whether or not its own is
+ *                    there
  */
 @Preview
 public record PageCheck(Kind kind,
@@ -50,7 +51,7 @@ public record PageCheck(Kind kind,
      * @param reason      why it was not compared or counts as missing
      * @param count       how often the pages show it
      * @param occurrences where the pages show it
-     * @param otherIbans  the account numbers the pages show instead
+     * @param otherIbans  the other account numbers the pages show
      * @throws NullPointerException if a member is {@code null}
      */
     public PageCheck {
@@ -80,6 +81,15 @@ public record PageCheck(Kind kind,
             case VAT_RATE -> plain(value) + " %";
             case INVOICE_NUMBER, INVOICE_DATE -> plain(value);
         };
+    }
+
+    /**
+     * Returns the other account numbers as a line may carry them, in groups of four.
+     *
+     * @return the numbers, in the order the pages show them
+     */
+    public List<String> shownOtherIbans() {
+        return otherIbans.stream().map(Ibans::blocks).toList();
     }
 
     private static String twoDecimals(String decimal) {
@@ -182,13 +192,25 @@ public record PageCheck(Kind kind,
         NO_VALUES("no-values", "the invoice states no value to look for"),
         /** The payment account is no IBAN whose digits check. */
         NOT_AN_IBAN("not-an-iban", "it is no IBAN"),
+        /** The invoice states something else than a value of this kind. */
+        NOT_A_VALUE("not-a-value", "the invoice states no value of this kind that a page"
+                + " could show"),
         /** The number of a VAT rate stands on a page without a percent sign beside it. */
         NO_PERCENT_SIGN("no-percent-sign",
                 "the number stands on a page without a percent sign beside it"),
+        /** The number of a whole amount stands on a page without a currency beside it. */
+        NO_CURRENCY("no-currency",
+                "the number stands on a page without a currency beside it"),
         /** The day and the year stand on a page with a month in a word that is not known. */
         UNKNOWN_MONTH("unknown-month",
                 "the day and the year stand on a page with a month in a language this check"
                         + " does not know"),
+        /** The value may be part of a picture or a drawing, such as a letterhead. */
+        IN_A_PICTURE("in-a-picture",
+                "the pages have pictures, and what they show is not read"),
+        /** The file leaves it to the viewer to draw its form fields, or a note on a page. */
+        FORM_FIELDS("form-fields",
+                "the pages have form fields or notes that a viewer draws, not the file"),
         /** The value is in the file and no reader of the page sees it. */
         INVISIBLE("invisible", "it stands in text of the page that nobody sees");
 

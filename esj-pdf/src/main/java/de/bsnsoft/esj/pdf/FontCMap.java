@@ -16,8 +16,12 @@ final class FontCMap {
     /** The most ranges of code lengths one map states; a real one states one or two. */
     private static final int MAX_CODE_SPACES = 32;
 
-    /** The longest text one code leads to. A ligature is two or three characters. */
-    private static final int MAX_TEXT = 64;
+    /**
+     * The longest text one code leads to, as the map writes it: room for a ligature whose
+     * letters carry their accents apart. What is longer is kept as one character that says
+     * nothing, see {@link GlyphText#LONGEST}.
+     */
+    private static final int MAX_TEXT = 16;
 
     /** The bits that hold the length of a text beside its position in the pool. */
     private static final int LENGTH_BITS = 8;
@@ -45,7 +49,7 @@ final class FontCMap {
     static FontCMap parse(byte[] data, int maxEntries, PageBudget budget) {
         FontCMap map = new FontCMap();
         ContentLexer.Bytes strings = new ContentLexer.Bytes();
-        ContentLexer lexer = new ContentLexer(data, strings);
+        ContentLexer lexer = new ContentLexer(data, strings, budget);
         for (Token token = lexer.next(); token != Token.END; token = lexer.next()) {
             budget.step();
             strings.clear();
@@ -100,7 +104,11 @@ final class FontCMap {
             return text;
         }
         // The last character of the text counts on through the range.
-        int last = text.codePointBefore(text.length()) + further;
+        int last = text.codePointBefore(text.length());
+        if (last == GlyphText.UNKNOWN) {
+            return text;
+        }
+        last += further;
         if (!Character.isValidCodePoint(last)) {
             return null;
         }
@@ -197,7 +205,7 @@ final class FontCMap {
                         + maxEntries + " entries in their maps");
             }
             if (text && token == Token.STRING) {
-                texts.add(from, to, keep(strings));
+                texts.add(from, to, keep(strings, budget));
             } else if (text && token == Token.ARRAY_OPEN) {
                 list(lexer, strings, from, to, maxEntries, budget);
             } else if (!text && token == Token.NUMBER) {
@@ -221,15 +229,20 @@ final class FontCMap {
             }
             if (token == Token.STRING && Integer.compareUnsigned(code, to) <= 0
                     && size() < maxEntries) {
-                texts.add(code, code, keep(strings));
+                texts.add(code, code, keep(strings, budget));
                 code++;
             }
         }
     }
 
     /** Keeps a text and returns where it is and how long. */
-    private int keep(ContentLexer.Bytes utf16) {
-        int length = Math.min(MAX_TEXT, utf16.size() / 2);
+    private int keep(ContentLexer.Bytes utf16, PageBudget budget) {
+        int length = utf16.size() / 2;
+        boolean unreadable = length > MAX_TEXT;
+        if (unreadable) {
+            length = 1;
+        }
+        budget.characters(length);
         int start = pooled;
         while (pooled + Math.max(1, length) > pool.length) {
             pool = Arrays.copyOf(pool, pool.length * 2);
@@ -237,6 +250,10 @@ final class FontCMap {
         if (utf16.size() == 1) {
             // One byte where two belong: a producer that wrote a character code.
             pool[pooled++] = (char) utf16.at(0);
+            return start << LENGTH_BITS | 1;
+        }
+        if (unreadable) {
+            pool[pooled++] = GlyphText.UNKNOWN;
             return start << LENGTH_BITS | 1;
         }
         for (int i = 0; i < length; i++) {

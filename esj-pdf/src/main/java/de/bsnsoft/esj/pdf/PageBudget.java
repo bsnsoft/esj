@@ -46,10 +46,30 @@ final class PageBudget {
     /** Counts one glyph, seen or not. */
     void glyph() {
         if (++glyphs > maxGlyphs) {
-            throw new Reached("the pages carry more than " + number(maxGlyphs)
-                    + " characters");
+            throw tooManyGlyphs();
         }
         step();
+    }
+
+    /**
+     * Counts what one glyph or one entry of a font says beyond its first character. A map
+     * of a font may lead from one code to several, so the glyphs alone are no measure of
+     * the text.
+     *
+     * @param characters how many characters it says, the first included
+     */
+    void characters(int characters) {
+        if (characters > 1) {
+            glyphs += characters - 1;
+            if (glyphs > maxGlyphs) {
+                throw tooManyGlyphs();
+            }
+        }
+    }
+
+    private Reached tooManyGlyphs() {
+        return new Reached("the pages carry more than " + number(maxGlyphs)
+                + " characters");
     }
 
     /** Counts decoded bytes of a content stream or of a map of a font. */
@@ -75,8 +95,11 @@ final class PageBudget {
         }
     }
 
-    /** Looks at the clock. */
+    /** Looks at the clock, and at whether anybody still waits for the answer. */
     void look() {
+        if (Thread.currentThread().isInterrupted()) {
+            throw new Reached("the thread of the check was interrupted");
+        }
         if (System.nanoTime() - deadline > 0) {
             throw new Reached("the check took longer than " + number(maxMillis)
                     + " milliseconds");

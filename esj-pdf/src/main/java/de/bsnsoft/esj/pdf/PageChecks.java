@@ -3,13 +3,16 @@ package de.bsnsoft.esj.pdf;
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.internal.HeapRoom;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import org.apache.pdfbox.cos.COSDictionary;
+import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 
@@ -24,8 +27,8 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * <p><strong>It takes no value from the page.</strong> The values come out of the invoice,
  * and the page is asked whether it shows them. There is no optical character recognition
  * here, no analysis of the layout and no guess at what a number on a page means. The one
- * thing that is reported from a page is another account number, where the one of the invoice
- * is not there.
+ * thing that is reported from a page is another account number, because it is what somebody
+ * who pays by the page would pay to.
  *
  * <p>The check finds mistakes: a page made from other data than the XML, an old account in a
  * letterhead, a total that was corrected in one of the two. It is no protection against
@@ -35,8 +38,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * <p><strong>It never fails and never decides.</strong> The file is opened once more for the
  * check, with a budget of its own, so nothing the check does reaches the container the
  * invoice was read from. A page that cannot be read, a bound that is reached and an error of
- * the library all end in a report whose values are not compared. {@link PageCheckOptions}
- * has the bounds.
+ * the library all end in a report whose values are not compared, and so does a file whose
+ * objects take more memory than the process has left. {@link PageCheckOptions} has the
+ * bounds.
  */
 @Preview
 public final class PageChecks {
@@ -68,55 +72,89 @@ public final class PageChecks {
      */
     public static PageCheckReport run(byte[] pdf, SemanticDocument invoice,
                                       PageCheckOptions options) {
+        return run(pdf, invoice, options, new HeapRoom("reading the pages"));
+    }
+
+    /** Compares the pages with an invoice, as far as there is room on the heap for it. */
+    static PageCheckReport run(byte[] pdf, SemanticDocument invoice, PageCheckOptions options,
+                               HeapRoom heap) {
         Objects.requireNonNull(pdf, "pdf");
         Objects.requireNonNull(invoice, "invoice");
         Objects.requireNonNull(options, "options");
-        PageValue.All values = PageValue.of(invoice);
-        Run run = new Run(values, options);
-        if (values.values().stream().anyMatch(PageChecks::isComparable)) {
-            run.read(pdf);
-        } else {
-            run.blind(PageCheck.Reason.NO_VALUES, null);
-        }
+        Run run = new Run(options, heap);
+        run.compare(pdf, invoice);
         return run.report();
-    }
-
-    private static boolean isComparable(PageValue value) {
-        return value.kind() != PageCheck.Kind.IBAN || value.iban() != null;
     }
 
     /** One check while it runs. */
     private static final class Run {
 
-        private final PageValue.All values;
+        /** How many pages a sentence names one by one. */
+        private static final int MOST_NAMED = 5;
+
         private final PageCheckOptions options;
         private final PageBudget budget;
-        private final PageMatcher matcher;
+        private final HeapRoom heap;
+        private PageValue.All values = new PageValue.All(List.of(), "", Set.of(), true);
+        private PageMatcher matcher;
         private PageCheck.Reason reason;
         private String detail;
+        /** The pages the reason is about, where it is about some of them. */
+        private final List<Integer> concerned = new ArrayList<>();
         private boolean text;
+        private boolean drawn;
         private int pages;
         private int pagesRead;
 
-        Run(PageValue.All values, PageCheckOptions options) {
-            this.values = values;
+        Run(PageCheckOptions options, HeapRoom heap) {
             this.options = options;
+            this.heap = heap;
             this.budget = new PageBudget(options);
-            this.matcher = new PageMatcher(values, options.maxOccurrences(), budget);
         }
 
         /**
          * Notes why a value that is not found may be there all the same. The first reason
          * stays: it is what stopped the reading, and the others follow from it.
          */
-        void blind(PageCheck.Reason why, String what) {
+        private void blind(PageCheck.Reason why, String what) {
             if (reason == null) {
                 reason = why;
                 detail = what;
             }
         }
 
-        void read(byte[] pdf) {
+        /** Notes the same of one page; pages with the same reason are named together. */
+        private void blind(PageCheck.Reason why, int page) {
+            if (reason == null) {
+                reason = why;
+            }
+            if (reason == why && detail == null) {
+                concerned.add(page);
+            }
+        }
+
+        /**
+         * Does the whole of the work, and ends in a report whatever happens. What a damaged
+         * or a hostile file makes the library do is no statement about the invoice, and
+         * nobody waits for it to be one.
+         */
+        void compare(byte[] pdf, SemanticDocument invoice) {
+            try {
+                values = PageValue.of(invoice);
+                matcher = new PageMatcher(values, options.maxOccurrences(), budget);
+                if (values.values().stream().anyMatch(PageValue::isComparable)) {
+                    read(pdf);
+                } else {
+                    blind(PageCheck.Reason.NO_VALUES, null);
+                }
+            } catch (PageBudget.Reached | EsjLimitException e) {
+                blind(PageCheck.Reason.BOUND, e.getMessage());
+            } catch (IOException | RuntimeException | StackOverflowError e) {
+                blind(PageCheck.Reason.FAILED, null);
+            }
+        }
+
+        private void read(byte[] pdf) throws IOException {
             PdfLimits limits = options.limits();
             if (pdf.length > limits.maxPdfBytes()) {
                 blind(PageCheck.Reason.BOUND, "the file is longer than "
@@ -124,16 +162,10 @@ public final class PageChecks {
                 return;
             }
             DecodeBudget decode = new DecodeBudget(limits.maxDecodedBytes(),
-                    limits.maxObjectStreamObjects());
+                    limits.maxObjectStreamObjects(), heap);
             try (PDDocument document = BoundedPdfParser.load(new RandomAccessReadBuffer(pdf),
                     decode)) {
                 read(document, decode);
-            } catch (PageBudget.Reached | EsjLimitException e) {
-                blind(PageCheck.Reason.BOUND, e.getMessage());
-            } catch (IOException | RuntimeException | StackOverflowError e) {
-                // Whatever a damaged or a hostile file makes the library do, it is no
-                // statement about the invoice, and nobody waits for it to be one.
-                blind(PageCheck.Reason.FAILED, null);
             }
         }
 
@@ -142,8 +174,10 @@ public final class PageChecks {
             PageTree tree = PageTree.of(catalog, options.maxPages(),
                     options.limits().maxObjectStreamObjects(), budget);
             pages = tree.count();
+            COSDictionary form = catalog.getCOSDictionary(COSName.ACRO_FORM);
             PageReader reader = new PageReader(new PageStreams(decode, budget),
-                    PageLayers.of(catalog), budget);
+                    PageLayers.of(catalog),
+                    form != null && form.getBoolean(COSName.NEED_APPEARANCES, false), budget);
             PageGlyphs glyphs = new PageGlyphs();
             // From both ends towards the middle: the number stands on the first page and
             // the totals on one of the last, whatever bound is reached between them.
@@ -164,29 +198,60 @@ public final class PageChecks {
         }
 
         private void read(PageTree.Page page, PageReader reader, PageGlyphs glyphs) {
+            int number = page.number();
+            heap.require(0);
             try {
                 PageReader.Outcome outcome = reader.read(page, glyphs);
-                matcher.compare(glyphs, page.number());
+                boolean complete = matcher.compare(glyphs, number) && outcome.complete();
                 pagesRead++;
                 text |= outcome.hasText();
-                if (!outcome.complete()) {
-                    blind(PageCheck.Reason.BOUND, "page " + page.number()
-                            + " was not read in full");
+                drawn |= outcome.drawn();
+                if (!complete) {
+                    blind(PageCheck.Reason.BOUND, number);
                 } else if (!outcome.hasText() && outcome.drawn()) {
-                    blind(PageCheck.Reason.NO_TEXT, "page " + page.number()
-                            + " shows something and carries no text");
+                    blind(PageCheck.Reason.NO_TEXT, number);
+                } else if (outcome.picture()) {
+                    blind(PageCheck.Reason.IN_A_PICTURE, number);
+                } else if (outcome.fields()) {
+                    blind(PageCheck.Reason.FORM_FIELDS, number);
                 }
             } catch (PageBudget.Reached e) {
                 // What was read of the page counts, as far as the budget lets it be compared.
                 blind(PageCheck.Reason.BOUND, e.getMessage());
-                matcher.compare(glyphs, page.number());
+                matcher.compare(glyphs, number);
                 throw e;
             } catch (EsjLimitException e) {
                 throw e;
             } catch (RuntimeException | StackOverflowError e) {
-                blind(PageCheck.Reason.FAILED, "page " + page.number()
-                        + " could not be read");
+                blind(PageCheck.Reason.FAILED, number);
             }
+        }
+
+        /** Returns the reason in the words of this one file, {@code null} for none. */
+        private String detail() {
+            if (detail != null || concerned.isEmpty()) {
+                return detail;
+            }
+            List<Integer> numbers = concerned.stream().sorted().toList();
+            boolean one = numbers.size() == 1;
+            StringBuilder what = new StringBuilder(one ? "page " : "pages ");
+            for (int i = 0; i < Math.min(MOST_NAMED, numbers.size()); i++) {
+                what.append(i == 0 ? "" : i + 1 == numbers.size() ? " and " : ", ")
+                        .append(numbers.get(i));
+            }
+            if (numbers.size() > MOST_NAMED) {
+                what.append(" and ").append(numbers.size() - MOST_NAMED).append(" more");
+            }
+            return what.append(switch (reason) {
+                case NO_TEXT -> one ? " shows something and carries no text"
+                        : " show something and carry no text";
+                case IN_A_PICTURE -> one ? " is a picture, and what it shows is not read"
+                        : " are pictures, and what they show is not read";
+                case FORM_FIELDS -> (one ? " has" : " have")
+                        + " form fields or notes that a viewer draws, not the file";
+                case FAILED -> " could not be read";
+                default -> (one ? " was" : " were") + " not read in full";
+            }).toString();
         }
 
         // ---- the report ------------------------------------------------------------------
@@ -196,15 +261,16 @@ public final class PageChecks {
                 blind(PageCheck.Reason.BOUND, "the invoice states more than "
                         + values.values().size() + " values to look for");
             }
+            String detail = detail();
             List<PageCheck> checks = new ArrayList<>(values.values().size());
             PageCheck.Reason met = null;
             boolean found = false;
             boolean missing = false;
             for (PageValue value : values.values()) {
                 PageCheck.Reason why = reason != null ? reason
-                        : isComparable(value) && matcher.mayHide(value)
+                        : value.isComparable() && matcher.mayHide(value)
                                 ? PageCheck.Reason.UNREADABLE_TEXT : null;
-                PageCheck check = value.result(why);
+                PageCheck check = value.result(why, drawn);
                 checks.add(check);
                 found |= check.status() == PageCheck.Status.FOUND;
                 missing |= check.status() == PageCheck.Status.MISSING;
@@ -224,16 +290,17 @@ public final class PageChecks {
             Optional<String> what = met == reason ? Optional.ofNullable(detail)
                     : Optional.empty();
             return new PageCheckReport(status, why, what, pages, pagesRead, checks,
-                    findings(checks, why, what));
+                    findings(checks, why, what, Optional.ofNullable(detail)));
         }
 
         private static List<PageFinding> findings(List<PageCheck> checks,
                                                   Optional<PageCheck.Reason> reason,
-                                                  Optional<String> detail) {
+                                                  Optional<String> detail,
+                                                  Optional<String> unread) {
             List<PageFinding> findings = new ArrayList<>();
             for (PageCheck check : checks) {
                 if (check.status() == PageCheck.Status.MISSING) {
-                    findings.add(missing(check));
+                    findings.add(missing(check, unread));
                 }
             }
             reason.ifPresent(why -> findings.add(new PageFinding(PageFinding.NOT_COMPARED,
@@ -246,7 +313,13 @@ public final class PageChecks {
             return findings;
         }
 
-        private static PageFinding missing(PageCheck check) {
+        /**
+         * Returns the finding for a value that is not on the pages.
+         *
+         * @param unread what of the pages was not read, for the one value that is missing
+         *               although something was not: an account number beside another one
+         */
+        private static PageFinding missing(PageCheck check, Optional<String> unread) {
             boolean iban = check.kind() == PageCheck.Kind.IBAN;
             StringBuilder message = new StringBuilder("the ").append(check.kind().label())
                     .append(iban ? " of the invoice, " : " ").append(check.shownValue())
@@ -258,6 +331,7 @@ public final class PageChecks {
                     message.append(i == 0 ? "" : ", ")
                             .append(Ibans.blocks(check.otherIbans().get(i)));
                 }
+                unread.ifPresent(what -> message.append("; ").append(what));
             } else if (check.reason().isPresent()) {
                 message.append(": ").append(check.reason().get().description());
             }

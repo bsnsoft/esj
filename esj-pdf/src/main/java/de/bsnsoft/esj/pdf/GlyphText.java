@@ -29,6 +29,13 @@ record GlyphText(String printed, int[] folded, boolean certain) {
      */
     static final int SOFT_HYPHEN = 0xAD;
 
+    /**
+     * The most characters one glyph says, folded. A ligature is three; what is longer is
+     * no text of a glyph, and since nobody knows what it draws, it is text that cannot be
+     * read and not the beginning of one that can.
+     */
+    static final int LONGEST = 8;
+
     /** The first code point of the block symbol fonts put their codes into. */
     private static final int SYMBOL_BASE = 0xF000;
 
@@ -48,7 +55,8 @@ record GlyphText(String printed, int[] folded, boolean certain) {
      *
      * @param text    what the font maps it to, or {@code null}
      * @param certain whether the font says so
-     * @return the text, {@link #NONE} where the mapping leads to no character
+     * @return the text, {@link #NONE} where the mapping leads to no character or to more
+     *         than one glyph says
      */
     static GlyphText of(String text, boolean certain) {
         if (text == null) {
@@ -60,8 +68,13 @@ record GlyphText(String printed, int[] folded, boolean certain) {
         if (certain && text.length() == 1 && text.charAt(0) < ASCII.length) {
             return ASCII[text.charAt(0)];
         }
+        return folded(text, certain, LONGEST);
+    }
+
+    /** Folds a text of any length, as long as it does not come to more than a bound. */
+    private static GlyphText folded(String text, boolean certain, int most) {
         boolean known = certain;
-        int[] folded = new int[text.length() * 2];
+        int[] folded = new int[Math.min(text.length(), most) + 32];
         int size = 0;
         for (int i = 0; i < text.length(); ) {
             int c = text.codePointAt(i);
@@ -80,13 +93,17 @@ record GlyphText(String printed, int[] folded, boolean certain) {
                 folded = Arrays.copyOf(folded, folded.length * 2 + 32);
             }
             size = fold(c, folded, size);
+            if (size > most) {
+                return NONE;
+            }
         }
         return new GlyphText(text, Arrays.copyOf(folded, size), known);
     }
 
     /** Returns the folded code points of a text without its spaces. */
     static int[] compact(String text) {
-        int[] folded = of(text, true).folded();
+        int[] folded = text.isEmpty() ? new int[0]
+                : folded(text, true, Integer.MAX_VALUE).folded();
         int size = 0;
         int[] compact = new int[folded.length];
         for (int c : folded) {

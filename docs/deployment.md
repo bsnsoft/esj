@@ -241,7 +241,9 @@ the bound is read and judged, measured on the machine of
 **These figures are measured on documents, not on adversaries.** The bounds count bytes and
 streams, not the objects the library builds out of them. A file inside the byte bound that spends
 its bytes on objects can cost more than the table says. The answer to that is the memory limit this
-page is about: it ends the process with exit code 3 and no verdict.
+page is about: it ends the process with exit code 3 and no verdict. The [esj checks](page-checks.md)
+and the marked copy are no part of that. They open the file once more, look for room on the heap first,
+and leave off where there is none.
 
 **Size a container on the last column, not on `-Xmx`.** The flag bounds the Java heap. The input,
 the library's buffers, the class metadata and the runtime itself stand outside it. At `-Xmx640m`

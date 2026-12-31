@@ -33,10 +33,12 @@ tab. The verdict judges the data of the electronic invoice, not the pages of a P
 **Whether the pages show that data** is what the list *esj checks* beside the PDF says: the IBAN, the
 number, the date, the totals and the VAT, each with its page or *nicht auf der Seite* / *not on the
 page* ([`page-checks.md`](page-checks.md)). Where a value is missing, the header says so under the
-result; where the PDF names another account, it says that first. The marked PDF is a copy without
+result; where the PDF names another account, it says that first. An account beside the right one stands
+in the list, under the IBAN. The marked PDF is a copy without
 the invoice, titled *Markierte Kopie, nicht die Rechnung* / *Marked copy, not the invoice*. The link
 *Ohne Markierungen* / *Without marks* opens the file as it came. ESJ shows that file itself where it
-found nothing to mark, where it cannot copy the pages, and with `--no-page-check`.
+found nothing to mark, with `--no-page-check`, and where it cannot copy the pages; then a line under
+the list says so.
 
 The page runs no script and fetches nothing. The tabs are radio buttons styled by CSS, and every
 reference names a file of its directory. A content security policy (`script-src 'none';

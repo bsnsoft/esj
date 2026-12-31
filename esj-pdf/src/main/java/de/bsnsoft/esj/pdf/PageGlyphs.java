@@ -25,6 +25,7 @@ final class PageGlyphs {
     /** Six numbers a glyph: where it begins, how far it goes on, and its size upwards. */
     private float[] places = new float[512 * PLACE];
     private float[] narrow = new float[512];
+    private float[] spacing = new float[512];
     private boolean[] visible = new boolean[512];
     private int size;
 
@@ -46,11 +47,12 @@ final class PageGlyphs {
      * @param upX       its size, in the direction its letters stand
      * @param upY       the other half of that
      * @param narrowGap the widest gap behind it that is a space, in its size
+     * @param apart     how far the letters are set apart, in the units of the page
      * @param seen      whether a person sees it
      * @return whether there was room
      */
     boolean add(GlyphText text, double x, double y, double acrossX, double acrossY, double upX,
-                double upY, float narrowGap, boolean seen) {
+                double upY, float narrowGap, double apart, boolean seen) {
         if (size == MAX) {
             return false;
         }
@@ -59,6 +61,7 @@ final class PageGlyphs {
             texts = Arrays.copyOf(texts, grown);
             places = Arrays.copyOf(places, grown * PLACE);
             narrow = Arrays.copyOf(narrow, grown);
+            spacing = Arrays.copyOf(spacing, grown);
             visible = Arrays.copyOf(visible, grown);
         }
         texts[size] = text;
@@ -70,6 +73,7 @@ final class PageGlyphs {
         places[at + 4] = (float) upX;
         places[at + 5] = (float) upY;
         narrow[size] = narrowGap;
+        spacing[size] = (float) apart;
         visible[size] = seen;
         size++;
         return true;
@@ -105,6 +109,11 @@ final class PageGlyphs {
 
     float narrow(int glyph) {
         return narrow[glyph];
+    }
+
+    /** Returns how far a glyph and the next are set apart where all letters are. */
+    float spacing(int glyph) {
+        return spacing[glyph];
     }
 
     /** Returns the size of the text a glyph is set in. */

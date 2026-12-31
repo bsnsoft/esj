@@ -3,18 +3,16 @@ package de.bsnsoft.esj.pdf;
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.EsjLimitException.Bound;
 import de.bsnsoft.esj.Preview;
+import de.bsnsoft.esj.internal.HeapRoom;
+import de.bsnsoft.esj.pdf.ShownObjects.Kind;
+import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
-import java.util.ArrayDeque;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.Deque;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -26,9 +24,8 @@ import org.apache.pdfbox.cos.COSBase;
 import org.apache.pdfbox.cos.COSBoolean;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSFloat;
-import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
-import org.apache.pdfbox.cos.COSObject;
+import org.apache.pdfbox.cos.COSNumber;
 import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.cos.COSString;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
@@ -46,7 +43,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * <p>The content of the pages is not touched. A box is an annotation of its own beside it,
  * which is right on a page that is turned or cut, and does not depend on how the content
  * leaves the graphics state behind. What the annotations of the file show — a stamp, the
- * text of a form field — stays as a picture of itself.
+ * text of a form field — stays as a picture of itself; where the file leaves it to the viewer
+ * to draw them, no copy is written, because it would show less than the file. Of the objects the pages refer to the
+ * copy holds the entries a viewer needs to draw them, and drops every other one.
  *
  * <p>The same file and the same report give the same bytes.
  */
@@ -73,8 +72,20 @@ public final class MarkedCopy {
      */
     private static final int MAX_OBJECTS = 100_000;
 
-    /** How long the pages may take until they are ready to be written. */
-    private static final Duration MAX_DURATION = Duration.ofSeconds(20);
+    /** How long the copy may take from the opened file to its last byte. */
+    private static final Duration MAX_DURATION = Duration.ofSeconds(10);
+
+    /**
+     * What a copy may have beyond twice the length of the file: room for the boxes, and for
+     * a small file whose objects take more space apart than packed together.
+     */
+    private static final long SLACK = 16L * 1024 * 1024;
+
+    /** What an object of the copy takes on the heap at most, made and written. */
+    private static final long WRITTEN = 2048;
+
+    /** How many objects are made between two looks at the heap. */
+    private static final int MADE_PER_LOOK = 1000;
 
     /** A fixed number in the place of the time the library would take. */
     private static final long FIXED_DOCUMENT_ID = 0L;
@@ -84,37 +95,12 @@ public final class MarkedCopy {
     private static final int READ_ONLY = 64;
     private static final int LOCKED = 128;
 
-    private static final COSName LAYER = COSName.getPDFName("OCG");
-    private static final COSName LAYERS = COSName.getPDFName("OCMD");
     private static final COSName LAYER_LIST = COSName.getPDFName("OCGs");
-    private static final COSName EMBEDDED_FILE = COSName.getPDFName("EmbeddedFile");
+    private static final COSName BASE_STATE = COSName.getPDFName("BaseState");
     private static final COSName STAMP = COSName.getPDFName("Stamp");
     private static final COSName SQUARE = COSName.getPDFName("Square");
-    private static final COSName CHAR_PROCS = COSName.CHAR_PROCS;
     private static final COSName USER_UNIT = COSName.getPDFName("UserUnit");
     private static final COSName DISPLAY_TITLE = COSName.getPDFName("DisplayDocTitle");
-
-    /** The dictionaries of the resources, whose keys are names the content chose. */
-    private static final Set<COSName> RESOURCE_KINDS = Set.of(COSName.FONT, COSName.XOBJECT,
-            COSName.EXT_G_STATE, COSName.COLORSPACE, COSName.PATTERN, COSName.SHADING,
-            COSName.PROPERTIES);
-
-    /**
-     * What a dictionary of a page, a font or a picture may refer to that is not needed to
-     * show it: files, descriptions, the logical structure, what lies outside the file.
-     */
-    private static final Set<COSName> LEFT_OUT = Set.of(COSName.getPDFName("AF"),
-            COSName.AA, COSName.METADATA, COSName.getPDFName("PieceInfo"),
-            COSName.getPDFName("OPI"), COSName.getPDFName("Ref"),
-            COSName.getPDFName("Alternates"), COSName.STRUCT_PARENT, COSName.STRUCT_PARENTS,
-            COSName.getPDFName("Measure"), COSName.getPDFName("PtData"), COSName.EF);
-
-    /** The kinds of object no page needs, wherever a dictionary refers to one. */
-    private static final Set<COSName> KINDS_LEFT_OUT = Set.of(EMBEDDED_FILE,
-            COSName.getPDFName("Filespec"), COSName.getPDFName("F"),
-            COSName.getPDFName("Action"), COSName.getPDFName("Sig"), COSName.ANNOT,
-            COSName.PAGE, COSName.PAGES, COSName.CATALOG, COSName.METADATA,
-            COSName.getPDFName("StructElem"), COSName.getPDFName("StructTreeRoot"));
 
     private MarkedCopy() {
         throw new AssertionError("no instances");
@@ -162,13 +148,19 @@ public final class MarkedCopy {
                     + " reader opens a PDF of at most " + limits.maxPdfBytes(),
                     new Bound("maxPdfBytes", limits.maxPdfBytes(), "bytes"));
         }
+        HeapRoom heap = new HeapRoom("a copy of the pages");
         DecodeBudget budget = new DecodeBudget(limits.maxDecodedBytes(),
-                limits.maxObjectStreamObjects());
+                limits.maxObjectStreamObjects(), heap);
+        PageBudget clock = new PageBudget(PageCheckOptions.defaults()
+                .withMaxDuration(MAX_DURATION));
         try (PDDocument document = open(pdf, budget)) {
             // The document was opened for this copy and is turned into it, so the streams go
             // from the file to the copy without lying in memory in between.
-            new Copy(document).build(boxes(report), title, digest(pdf, report));
-            ContainerWriter.save(document, budget, pdf.length, out);
+            Copy copy = new Copy(document, clock, heap);
+            copy.build(boxes(report), title, digest(pdf, report));
+            heap.require(copy.size() * WRITTEN);
+            ContainerWriter.save(document, budget, pdf.length,
+                    new Bounded(out, clock, 2L * pdf.length + SLACK));
         } catch (PageBudget.Reached e) {
             throw new EsjLimitException("the pages of the file could not be copied: "
                     + e.getMessage());
@@ -226,11 +218,33 @@ public final class MarkedCopy {
 
         private final PDDocument document;
         private final PageBudget budget;
+        private final HeapRoom heap;
+        private final ShownObjects shown;
+        private int made;
 
-        Copy(PDDocument document) {
+        Copy(PDDocument document, PageBudget budget, HeapRoom heap) {
             this.document = document;
-            this.budget = new PageBudget(PageCheckOptions.defaults()
-                    .withMaxDuration(MAX_DURATION));
+            this.budget = budget;
+            this.heap = heap;
+            this.shown = new ShownObjects(budget, MAX_OBJECTS, () -> {
+                throw limit();
+            });
+        }
+
+        /** Counts an object that is made for the copy. */
+        private void make() {
+            budget.step();
+            if (++made > MAX_OBJECTS) {
+                throw limit();
+            }
+            if (made % MADE_PER_LOOK == 0) {
+                heap.require(MADE_PER_LOOK * WRITTEN);
+            }
+        }
+
+        /** Returns how many objects the copy has, those of the file and those made for it. */
+        long size() {
+            return made + shown.size();
         }
 
         void build(Map<Integer, Set<PageBox>> boxes, String title, byte[] identifier) {
@@ -265,7 +279,7 @@ public final class MarkedCopy {
             trailer.setItem(COSName.ROOT, catalog);
             trailer.setItem(COSName.INFO, information);
             trailer.setItem(COSName.ID, identifiers);
-            strip(catalog);
+            shown.strip();
             document.getDocument().setTrailer(trailer);
             document.getDocument().setVersion(Math.max(1.7f,
                     document.getDocument().getVersion()));
@@ -289,25 +303,47 @@ public final class MarkedCopy {
             if (page.rotation() != 0) {
                 copy.setInt(COSName.ROTATE, page.rotation());
             }
-            copy.setItem(COSName.RESOURCES,
-                    page.resources() == null ? new COSDictionary() : page.resources());
-            for (COSName key : List.of(COSName.CONTENTS, COSName.GROUP, USER_UNIT)) {
-                if (source.getItem(key) != null) {
-                    copy.setItem(key, source.getItem(key));
-                }
+            make();
+            COSDictionary resources = page.resources();
+            if (resources == null) {
+                resources = new COSDictionary();
+            }
+            // An object of its own, once: the resources of a node above are those of all
+            // pages below it, and written into each of them they are as many copies.
+            resources.setDirect(false);
+            shown.add(resources, Kind.RESOURCES);
+            copy.setItem(COSName.RESOURCES, resources);
+            COSBase contents = source.getDictionaryObject(COSName.CONTENTS);
+            if (contents instanceof COSStream || contents instanceof COSArray) {
+                shown.add(contents, Kind.CONTENTS);
+                copy.setItem(COSName.CONTENTS, source.getItem(COSName.CONTENTS));
+            }
+            if (source.getCOSDictionary(COSName.GROUP) != null) {
+                shown.add(source.getCOSDictionary(COSName.GROUP), Kind.GROUP);
+                copy.setItem(COSName.GROUP, source.getItem(COSName.GROUP));
+            }
+            if (source.getDictionaryObject(USER_UNIT) instanceof COSNumber unit) {
+                copy.setItem(USER_UNIT, unit);
             }
             COSArray annotations = new COSArray();
-            COSArray shown = source.getCOSArray(COSName.ANNOTS);
-            for (int i = 0; shown != null && i < shown.size(); i++) {
-                if (shown.getObject(i) instanceof COSDictionary annotation) {
+            COSArray own = source.getCOSArray(COSName.ANNOTS);
+            for (int i = 0; own != null && i < own.size(); i++) {
+                make();
+                if (own.getObject(i) instanceof COSDictionary annotation) {
                     COSStream appearance = PageReader.appearance(annotation);
                     double[] place = PageTree.box(annotation.getCOSArray(COSName.RECT));
+                    if (PageReader.leftToViewer(annotation, appearance != null, false)) {
+                        throw new PdfFormatException("page " + page.number() + " has form"
+                                + " fields or notes that a viewer draws and not the file, so a"
+                                + " copy would not show them");
+                    }
                     if (appearance != null && place != null) {
                         annotations.add(picture(annotation, appearance, place));
                     }
                 }
             }
             for (PageBox box : boxes) {
+                make();
                 annotations.add(mark(box));
             }
             if (annotations.size() > 0) {
@@ -317,12 +353,14 @@ public final class MarkedCopy {
         }
 
         /** Returns what an annotation shows, without anything it does. */
-        private static COSDictionary picture(COSDictionary annotation, COSStream appearance,
-                                             double[] place) {
+        private COSDictionary picture(COSDictionary annotation, COSStream appearance,
+                                      double[] place) {
+            shown.add(appearance, Kind.DRAWING);
             COSDictionary picture = annotation(STAMP, place, appearance,
                     annotation.getInt(COSName.F, 0) & (PRINT | NO_ZOOM_NO_ROTATE));
             COSBase layer = annotation.getDictionaryObject(COSName.OC);
-            if (isLayer(layer)) {
+            if (ShownObjects.isLayer(layer)) {
+                shown.add(layer, Kind.LAYER);
                 picture.setItem(COSName.OC, layer);
             }
             return picture;
@@ -378,10 +416,13 @@ public final class MarkedCopy {
             return rectangle;
         }
 
-        // ---- what the pages refer to -----------------------------------------------------
-
-        /** Keeps which layers a viewer shows, so that what is hidden stays hidden. */
-        private static void layers(COSDictionary before, COSDictionary catalog) {
+        /**
+         * Keeps which layers a viewer shows, so that what is hidden stays hidden.
+         *
+         * @param before  the catalog of the file
+         * @param catalog the catalog of the copy
+         */
+        private void layers(COSDictionary before, COSDictionary catalog) {
             COSDictionary properties = before.getCOSDictionary(COSName.OCPROPERTIES);
             COSArray groups = properties == null ? null : properties.getCOSArray(LAYER_LIST);
             COSDictionary state = properties == null ? null
@@ -390,111 +431,55 @@ public final class MarkedCopy {
                 return;
             }
             COSDictionary kept = new COSDictionary();
-            for (COSName key : List.of(COSName.getPDFName("BaseState"), COSName.ON,
-                    COSName.OFF)) {
-                if (state.getItem(key) != null) {
+            if (state.getCOSName(BASE_STATE) != null) {
+                kept.setItem(BASE_STATE, state.getCOSName(BASE_STATE));
+            }
+            for (COSName key : List.of(COSName.ON, COSName.OFF)) {
+                if (state.getCOSArray(key) != null) {
+                    shown.add(state.getCOSArray(key), Kind.LAYER);
                     kept.setItem(key, state.getItem(key));
                 }
             }
             COSDictionary copy = new COSDictionary();
+            shown.add(groups, Kind.LAYER);
             copy.setItem(LAYER_LIST, properties.getItem(LAYER_LIST));
             copy.setItem(COSName.D, kept);
             catalog.setItem(COSName.OCPROPERTIES, copy);
         }
+    }
 
-        private static boolean isLayer(COSBase base) {
-            return base instanceof COSDictionary dictionary
-                    && (LAYER.equals(dictionary.getCOSName(COSName.TYPE))
-                            || LAYERS.equals(dictionary.getCOSName(COSName.TYPE)));
+    /** Hands the copy on and stops it where it gets longer or slower than it may. */
+    static final class Bounded extends FilterOutputStream {
+
+        private final PageBudget budget;
+        private final long most;
+        private long written;
+
+        Bounded(OutputStream out, PageBudget budget, long most) {
+            super(out);
+            this.budget = budget;
+            this.most = most;
         }
 
-        /** A dictionary or an array that is still to be looked at. */
-        private record Step(COSBase base, COSName under) {
+        @Override
+        public void write(int b) throws IOException {
+            count(1);
+            out.write(b);
         }
 
-        /**
-         * Takes everything out of the reachable objects that is not needed to show the
-         * pages. What is not reachable afterwards is not written.
-         */
-        private void strip(COSDictionary catalog) {
-            Set<COSBase> seen = Collections.newSetFromMap(new IdentityHashMap<>());
-            Deque<Step> pending = new ArrayDeque<>();
-            pending.push(new Step(catalog, null));
-            seen.add(catalog);
-            int objects = 0;
-            while (!pending.isEmpty()) {
-                Step step = pending.pop();
-                budget.step();
-                if (++objects > MAX_OBJECTS) {
-                    throw limit();
-                }
-                if (step.base() instanceof COSArray array) {
-                    for (int i = 0; i < array.size(); i++) {
-                        budget.step();
-                        COSBase item = array.getObject(i);
-                        if (isLeftOut(item, null) && !COSName.KIDS.equals(step.under())
-                                && !COSName.ANNOTS.equals(step.under())) {
-                            array.set(i, COSInteger.ZERO);
-                        } else {
-                            push(item, step.under(), seen, pending);
-                        }
-                    }
-                } else if (step.base() instanceof COSDictionary dictionary) {
-                    strip(dictionary, step.under(), seen, pending);
-                }
-            }
+        @Override
+        public void write(byte[] bytes, int from, int length) throws IOException {
+            count(length);
+            out.write(bytes, from, length);
         }
 
-        private static void strip(COSDictionary dictionary, COSName under, Set<COSBase> seen,
-                                  Deque<Step> pending) {
-            // In a dictionary of resources a key is a name, and /AF is a font like any other.
-            boolean named = under != null
-                    && (RESOURCE_KINDS.contains(under) || CHAR_PROCS.equals(under));
-            COSName type = dictionary.getCOSName(COSName.TYPE);
-            boolean own = COSName.CATALOG.equals(type) || COSName.PAGES.equals(type);
-            for (COSName key : new ArrayList<>(dictionary.keySet())) {
-                COSBase value = dictionary.getDictionaryObject(key);
-                if (own) {
-                    push(value, key, seen, pending);
-                } else if (named ? isLeftOut(value, under)
-                        : LEFT_OUT.contains(key) || isElsewhere(dictionary, key, value)
-                                || isLeftOut(value, null) && !(COSName.PAGE.equals(type)
-                                        && COSName.PARENT.equals(key))) {
-                    dictionary.removeItem(key);
-                } else {
-                    push(value, named ? null : key, seen, pending);
-                }
-            }
-        }
-
-        /** Tells whether an entry puts the content of a stream into another file. */
-        private static boolean isElsewhere(COSDictionary dictionary, COSName key,
-                                           COSBase value) {
-            return dictionary instanceof COSStream && COSName.F.equals(key)
-                    && (value instanceof COSString || value instanceof COSDictionary);
-        }
-
-        private static boolean isLeftOut(COSBase value, COSName kind) {
-            if (!(value instanceof COSDictionary dictionary)) {
-                return false;
-            }
-            if (COSName.PROPERTIES.equals(kind)) {
-                return !isLayer(value);
-            }
-            if (COSName.XOBJECT.equals(kind)) {
-                COSName subtype = dictionary.getCOSName(COSName.SUBTYPE);
-                return !COSName.FORM.equals(subtype) && !COSName.IMAGE.equals(subtype);
-            }
-            COSName type = dictionary.getCOSName(COSName.TYPE);
-            return dictionary.containsKey(COSName.EF) || dictionary.containsKey(COSName.JS)
-                    || type != null && KINDS_LEFT_OUT.contains(type);
-        }
-
-        private static void push(COSBase value, COSName under, Set<COSBase> seen,
-                                 Deque<Step> pending) {
-            COSBase base = value instanceof COSObject object ? object.getObject() : value;
-            if ((base instanceof COSDictionary || base instanceof COSArray) && seen.add(base)) {
-                pending.push(new Step(base, under));
+        private void count(int length) {
+            budget.step();
+            written += length;
+            if (written > most) {
+                throw new EsjLimitException("the marked copy of this file would be longer than "
+                        + most + " bytes, twice the file and " + SLACK + " more",
+                        new Bound("maxCopyBytes", most, "bytes"));
             }
         }
     }

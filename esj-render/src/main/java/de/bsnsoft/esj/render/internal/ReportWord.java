@@ -189,6 +189,9 @@ enum ReportWord {
     PAGES_OTHER_IBANS("not on the page, which names other accounts: %1$s",
             "nicht auf der Seite, dort stehen andere Konten: %1$s"),
 
+    /** Other accounts beside the one of the invoice. One argument: the IBANs. */
+    PAGES_ALSO("also on the page: %1$s", "außerdem auf der Seite: %1$s"),
+
     /** A value, or all of them, that could not be compared. One argument: why. */
     PAGES_NOT_COMPARED("not compared: %1$s", "nicht verglichen: %1$s"),
 
@@ -247,13 +250,29 @@ enum ReportWord {
     PAGES_NOT_AN_IBAN("the account number is not an IBAN",
             "die Kontonummer ist keine IBAN"),
 
+    /** Why: an amount or a date that is none. */
+    PAGES_NOT_A_VALUE("the e-invoice states no such value",
+            "die E-Rechnung nennt dafür keinen gültigen Wert"),
+
     /** Why: a rate in a column of its own. */
     PAGES_NO_PERCENT("the number is on the page without a percent sign",
             "die Zahl steht dort ohne Prozentzeichen"),
 
+    /** Why: a whole number that may be the amount. */
+    PAGES_NO_CURRENCY("the number is on the page without a currency",
+            "die Zahl steht dort ohne Währung"),
+
     /** Why: a month in a word this check does not know. */
     PAGES_MONTH("the month is on the page in another language",
             "der Monat steht dort in einer anderen Sprache"),
+
+    /** Why: a letterhead or a whole page that is a picture. */
+    PAGES_PICTURE("the PDF contains pictures, and what they show is not read",
+            "das PDF enthält Bilder, und was darauf steht, wird nicht gelesen"),
+
+    /** Why: form fields or notes the file does not draw. */
+    PAGES_FIELDS("the PDF has form fields or notes it does not draw itself",
+            "das PDF hat Formularfelder oder Notizen, die es nicht selbst zeichnet"),
 
     /** Why a value in the file counts as missing. */
     PAGES_INVISIBLE("the text is there and nobody sees it",

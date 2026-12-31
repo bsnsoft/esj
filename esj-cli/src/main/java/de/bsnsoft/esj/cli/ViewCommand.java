@@ -616,6 +616,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             } catch (CliException e) {
                 console.warning(e.getMessage());
             }
+            if (name == null) {
+                content.notMarked();
+            }
         }
         content.pages(Outcome.pages(checks, document), name);
     }

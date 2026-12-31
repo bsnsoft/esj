@@ -201,10 +201,9 @@ class PageFontsTest {
         }
         font.setItem(COSName.WIDTHS, widths);
         font.setItem(COSName.ENCODING, COSName.WIN_ANSI_ENCODING);
-        // The drawings are never run, so it does not matter that this one never ends.
-        COSDictionary drawings = new COSDictionary();
-        drawings.setItem(COSName.getPDFName("one"), page.stream("BT /F2 1 Tf (1) Tj ET"));
-        font.setItem(COSName.CHAR_PROCS, drawings);
+        // The drawings are never run, so it does not matter that these never end.
+        font.setItem(COSName.CHAR_PROCS, page.drawings("BT /F2 1 Tf (1) Tj ET", "zero", "one",
+                "nine", "comma"));
         page.font("F2", font).draw("BT /F2 10 Tf 50 700 Td (119,00) Tj ET");
         PageCheck check = PageFiles.check(page.save(), GROSS, "119.00");
         assertEquals(PageCheck.Status.FOUND, check.status());
@@ -229,6 +228,8 @@ class PageFontsTest {
         }
         font.setItem(COSName.WIDTHS, widths);
         font.setItem(COSName.ENCODING, COSName.WIN_ANSI_ENCODING);
+        font.setItem(COSName.CHAR_PROCS, page.drawings("0 0 600 700 re f", "zero", "one",
+                "nine", "comma", "space"));
         page.font("F2", font).draw("BT /F2 10 Tf 50 700 Td (1 119,00) Tj ET");
         PageCheck check = PageFiles.check(page.save(), GROSS, "1119.00");
         assertEquals(PageCheck.Status.FOUND, check.status());

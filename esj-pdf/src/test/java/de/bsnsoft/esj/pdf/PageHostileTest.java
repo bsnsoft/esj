@@ -2,13 +2,19 @@ package de.bsnsoft.esj.pdf;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.internal.HeapRoom;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSFloat;
@@ -17,6 +23,8 @@ import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSObject;
 import org.apache.pdfbox.cos.COSStream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Pages written to cost their reader more than they are worth. Each of them ends within
@@ -113,6 +121,84 @@ class PageHostileTest {
         run(page(repeated("[.1(1)", 700_000)));
     }
 
+    /**
+     * Strings no operator shows are kept until one comes, and no more of them than a page
+     * can show.
+     */
+    @Test
+    void stringsWithoutAnOperator() {
+        PageFiles page = PageFiles.page();
+        COSArray contents = new COSArray();
+        contents.add(page.stream(PageFiles.line(50, 700, 10, "R-17")));
+        contents.add(page.stream(repeated("(" + "0123456789".repeat(100) + ")", 2_000)));
+        PageCheckReport report = run(page.entry(COSName.CONTENTS, contents).save());
+        assertEquals(PageCheck.Reason.BOUND, report.reason().orElseThrow());
+        assertEquals("page 1 was not read in full", report.detail().orElseThrow());
+        assertEquals(PageCheck.Status.FOUND, report.values().get(1).status());
+    }
+
+    /**
+     * Two brackets of a file are 136 bytes of objects, so this file of a few kilobytes comes
+     * to more than the heap of this build. The check looks for room before the library
+     * builds them, whether they lie in the body of the file or in an object stream.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void objectsThatTakeMoreThanThereIs(boolean packed) {
+        byte[] arrays = repeated("[".repeat(200) + "]".repeat(200), 20_000);
+        PageCheckReport report = run(PageFiles.withResources(arrays, packed));
+        assertEquals(PageCheck.Reason.BOUND, report.reason().orElseThrow());
+        assertEquals("reading the pages takes more memory than this run has left",
+                report.detail().orElseThrow());
+        // The same file with a few of them is read.
+        byte[] few = PageFiles.withResources(repeated("[]", 100), packed);
+        assertEquals(PageCheck.Status.FOUND, run(few).values().get(1).status());
+        // What there is no room for is not copied either.
+        EsjLimitException refused = assertThrows(EsjLimitException.class,
+                () -> MarkedCopy.write(PageFiles.withResources(arrays, packed), run(few),
+                        OutputStream.nullOutputStream()));
+        assertEquals("a copy of the pages takes more memory than this run has left",
+                refused.getMessage());
+    }
+
+    /** Where hardly anything is left, the check does not begin. */
+    @Test
+    void aHeapThatIsFull() {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17").save();
+        AtomicInteger collected = new AtomicInteger();
+        PageCheckReport report = PageChecks.run(pdf, INVOICE, PageCheckOptions.defaults(),
+                new HeapRoom("reading the pages", () -> 1 << 20, collected::incrementAndGet));
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
+        assertEquals("reading the pages takes more memory than this run has left",
+                report.detail().orElseThrow());
+        assertEquals(1, collected.get(), "the collector had its chance");
+    }
+
+    /**
+     * The library keeps every name it was ever asked for, and these are more than the heap of
+     * this build holds. A name the resources do not have is not asked for.
+     */
+    @Test
+    void namesNobodyHasHeardOf() {
+        PageFiles page = PageFiles.page();
+        COSArray contents = new COSArray();
+        contents.add(page.stream(PageFiles.line(50, 700, 10, "R-17")));
+        int name = 0;
+        for (int part = 0; part < 7; part++) {
+            StringBuilder states = new StringBuilder();
+            while (states.length() < 4_000_000) {
+                states.append('/').append(Integer.toString(name++, 36)).append(" gs ");
+            }
+            contents.add(page.stream(states.toString()));
+        }
+        page.resource(COSName.EXT_G_STATE, "a-b", new COSDictionary());
+        PageCheckReport report = run(page.entry(COSName.CONTENTS, contents).save());
+        assertTrue(name > 2_500_000);
+        assertEquals(PageCheck.Status.FOUND,
+                report.values(PageCheck.Status.FOUND).get(0).status());
+        assertEquals(1, report.pagesRead(), report::toString);
+    }
+
     @Test
     void savedStatesWithoutEnd() {
         bounded(page(repeated("q ", 2_000_000)));
@@ -192,6 +278,63 @@ class PageHostileTest {
                 "119,00"));
         run(withMap("begincmap " + "1 begincodespacerange <00> <FF> endcodespacerange "
                 .repeat(20_000), "119,00"));
+    }
+
+    /** The end of a string and the beginning of one whose letters stand on one another. */
+    private static final String CLOSE = ") Tj -6.66 Tc 50 0 Td (";
+
+    /**
+     * One entry of a map that leads to more text than a page of small print holds, shown a
+     * hundred thousand times.
+     */
+    @Test
+    void aGlyphThatSaysAWholeText() {
+        String map = "begincmap 1 beginbfchar <01> <" + "FDFA".repeat(64) + "> endbfchar";
+        PageCheckReport report = run(withMap(map, "\\001" + CLOSE + "\\001".repeat(99_000)));
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
+        assertEquals(PageCheck.Reason.UNREADABLE_TEXT, report.reason().orElseThrow());
+        // The end of a range counts on, and what cannot be read does not become a letter.
+        map = "begincmap 1 beginbfrange <01> <1A> <" + "0031".repeat(64) + "> endbfrange";
+        assertEquals(PageCheck.Reason.UNREADABLE_TEXT, run(withMap(map, "\\001\\002\\003\\004\\005"
+                + "\\006\\007\\010\\011\\012\\013\\014\\015\\016\\017\\020\\021\\022\\023\\024"))
+                .reason().orElseThrow());
+    }
+
+    /** Eight characters a glyph is what a glyph may say, and a page of them is too long. */
+    @Test
+    void charactersCountAndNotGlyphs() {
+        String map = "begincmap 1 beginbfchar <41> <" + "0031".repeat(8) + "> endbfchar";
+        PageCheckReport report = run(withMap(map, "A" + CLOSE + "A".repeat(40_000)));
+        assertEquals(PageCheck.Reason.BOUND, report.reason().orElseThrow());
+        assertEquals("page 1 was not read in full", report.detail().orElseThrow());
+        PageFiles file = PageFiles.page();
+        COSDictionary font = PageFiles.helvetica();
+        font.setItem(COSName.TO_UNICODE, file.stream(map));
+        COSObject shared = new COSObject(font);
+        for (int page = 0; page < 10; page++) {
+            file.font("F2", shared).draw("BT /F2 1 Tf -.66 Tc 50 700 Td (" + "A".repeat(20_000)
+                    + ") Tj ET").next();
+        }
+        report = run(file.save());
+        assertEquals("the pages carry more than 1000000 characters",
+                report.detail().orElseThrow());
+    }
+
+    /** Text for every code of many fonts, of which the page shows none. */
+    @Test
+    void fontsThatAreChosenAndNotUsed() {
+        PageFiles page = PageFiles.page();
+        COSObject map = new COSObject(page.stream("begincmap 1 beginbfrange <00> <FF> <"
+                + "FDFA".repeat(63) + "0041> endbfrange"));
+        StringBuilder content = new StringBuilder(PageFiles.line(50, 700, 10, "R-17"));
+        for (int i = 0; i < 500; i++) {
+            COSDictionary font = PageFiles.helvetica();
+            font.setItem(COSName.TO_UNICODE, map);
+            page.font("G" + i, font);
+            content.append(" /G").append(i).append(" 1 Tf");
+        }
+        assertEquals(PageCheckReport.Status.MISMATCH,
+                run(page.draw(content.toString()).save()).status());
     }
 
     @Test
@@ -363,6 +506,54 @@ class PageHostileTest {
     }
 
     // ---- the clock -----------------------------------------------------------------------
+
+    /** One token may be a stream long, so the clock is looked at while it is read. */
+    @Test
+    void aLexerLooksAtTheClock() throws InterruptedException {
+        PageBudget budget = new PageBudget(PageCheckOptions.defaults()
+                .withMaxDuration(Duration.ofMillis(1)));
+        Thread.sleep(5);
+        ContentLexer.Bytes strings = new ContentLexer.Bytes();
+        ContentLexer brief = new ContentLexer(repeated("1", 1000), strings, budget);
+        assertEquals(ContentLexer.Token.NUMBER, brief.next());
+        for (String token : List.of("1", "<41>", "(A)", "/a ", "x")) {
+            ContentLexer lexer = new ContentLexer(repeated(token, 200_000 / token.length()),
+                    strings, budget);
+            assertThrows(PageBudget.Reached.class, () -> {
+                for (int i = 0; i < 200_000; i++) {
+                    lexer.next();
+                }
+            }, token);
+        }
+    }
+
+    /** A look at the clock after so many operators comes too late when each is a megabyte. */
+    @ParameterizedTest
+    @ValueSource(strings = {"1", "<41414141", "%aaaaaaa", "(\\101", "ID EI  \u0001"})
+    void theClockRunsWhileATokenIsRead(String token) {
+        PageFiles page = PageFiles.page();
+        String body = token.length() == 1 ? token.repeat(1_900_000) : token.charAt(0)
+                + token.substring(1).repeat(1_900_000 / (token.length() - 1));
+        COSObject form = new COSObject(page.form(body));
+        byte[] pdf = page.resource(COSName.XOBJECT, "X", form)
+                .draw("/X Do ".repeat(5000)).save();
+        PageCheckReport report = assertTimeout(Duration.ofSeconds(3), () -> PageChecks.run(pdf,
+                INVOICE, PageCheckOptions.defaults().withMaxDuration(Duration.ofMillis(200))));
+        assertEquals("the check took longer than 200 milliseconds",
+                report.detail().orElseThrow());
+    }
+
+    @Test
+    void anInterruptedCheckStops() {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17").save();
+        Thread.currentThread().interrupt();
+        try {
+            PageCheckReport report = PageChecks.run(pdf, INVOICE);
+            assertEquals(PageCheck.Reason.BOUND, report.reason().orElseThrow());
+        } finally {
+            assertTrue(Thread.interrupted(), "the thread is still told to stop");
+        }
+    }
 
     @Test
     void theClockEndsWhatNothingElseEnds() {

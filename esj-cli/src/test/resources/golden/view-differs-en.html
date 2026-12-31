@@ -123,6 +123,8 @@ table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; 
 .values dt { font-size: .8rem; }
 .values dd.on { color: var(--soft); font-size: .85rem; }
 .values .missing dd.on { color: var(--ink); font-weight: 600; }
+.values dd.also { color: var(--soft); font-size: .8rem; }
+.values .found dd.also { grid-row: 3; }
 .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
 .report .save { margin: 0 0 1rem; }
 footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
@@ -132,6 +134,15 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 @media (max-width: 64rem) {
   .summary, .pages { grid-template-columns: minmax(0, 1fr); }
   .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
+  .values dl { display: flex; flex-direction: column; max-width: 36rem;
+               font-size: .85rem; }
+  .values dl .missing { order: -1; }
+  .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
+                                      align-items: baseline;
+                                      gap: 0 .6rem; margin: 0; }
+  .values dl div { padding: .1rem 0 .1rem .6rem; }
+  .values dl dd.on { margin-left: auto; font-size: inherit; }
+  .values dl dd.also { flex-basis: 100%; }
 }
 @media (max-width: 40rem) {
   .view { padding: 1rem; }
@@ -164,7 +175,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 </div>
 <section class="card result" aria-label="Verdict">
 <p class="verdict verdict-NONE"><b>NOT CHECKED</b></p>
-<p class="mismatch">The PDF names another account. Not on the PDF page: Total without VAT, Total with VAT and 3 more.</p>
+<p class="mismatch">The PDF names another account. Not on the PDF page: Total without VAT, Total with VAT and 2 more.</p>
 </section>
 </div>
 </header>
@@ -184,7 +195,6 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <div class="missing"><dt>Total with VAT</dt><dd>336.90 EUR</dd><dd class="on">not on the page</dd></div>
 <div class="missing"><dt>Amount due</dt><dd>336.90 EUR</dd><dd class="on">not on the page</dd></div>
 <div class="missing"><dt>VAT in total</dt><dd>22.04 EUR</dd><dd class="on">not on the page</dd></div>
-<div class="missing"><dt>VAT</dt><dd>22.04 EUR</dd><dd class="on">not on the page</dd></div>
 <div class="found"><dt>VAT rate</dt><dd>7 %</dd><dd class="on">Page 1</dd></div>
 </dl>
 <p><a href="received/differs.pdf" target="_blank" rel="noopener">Without marks</a></p>

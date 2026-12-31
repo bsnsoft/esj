@@ -19,7 +19,7 @@ esj checks
 ...
 Container:        OK
 Invoice:          VALID
-Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total, VAT amount)
+Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total)
 $ echo $?
 0
 ```
@@ -32,14 +32,18 @@ somebody pays.
 the page contains it. It does no optical character recognition and no layout analysis, and it does
 not guess what a number means. The one thing it reports from a page is another IBAN.
 
+**The checks cannot cost a run its verdict.** They have a budget and a clock of their own, and they
+look for room on the heap before they take it. Whatever a page does to them ends in *not compared*,
+and the run goes on.
+
 ## Where you see it
 
 | | |
 |---|---|
 | `esj validate <pdf>` | the block above; `--output json` has the same under [`checks`](#the-json-member), with the place of every value |
 | `esj validate --marked <file.pdf>` | a copy of the pages with a green box around every value found |
-| `esj validate --report` | a section *esj checks*: value, result, page |
-| [`esj view`](view.md) | the PDF tab shows the marked copy with the list beside it, the header names a mismatch |
+| `esj validate --report` | a section *esj checks* with value, result and page, and the warnings among the findings |
+| [`esj view`](view.md) | the PDF tab shows the marked copy with the list beside it, the header counts and names what is missing |
 | [`esj embed`](cli.md#embed) | a warning per value that is not on the page, before the file goes out; the file is written |
 | [`esj serve`, `esj mcp`](serve.md) | `checks` in the result of `validate` |
 | Java | [`PageChecks`](java-api.md#does-the-page-show-the-invoice) |
@@ -51,10 +55,10 @@ not guess what a number means. The one thing it reports from a page is another I
 | Value | Term | It is on the page as |
 |---|---|---|
 | IBAN | every BT-84 that is an IBAN: country, length, check digits | the same letters and digits, whatever spaces, table cells or line breaks stand between them, in capitals or not |
-| invoice number | BT-1 | the same characters. Spaces do not count, a hyphen and a dash are one. Not inside a longer number |
+| invoice number | BT-1 | the same characters. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number |
 | invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like; months in German and English |
 | totals | BT-109, BT-112, BT-115 | an amount, below |
-| VAT | BT-110, and per VAT breakdown BT-117 | an amount, below |
+| VAT | BT-110, and per VAT breakdown BT-117 | an amount, below. One breakdown with the amount of the total is listed once, as the total |
 | VAT rate | per VAT breakdown BT-119 | `19 %`, `19%`, `19,00 %`: the percent sign has to be there |
 
 A zero is not looked for. Neither are the due date (pages say "14 days"), names, lines, and the
@@ -66,16 +70,20 @@ account a direct debit is drawn from (BT-91).
 |---|---|
 | `1.190,00` `1,190.00` `1190,00` `1 190,00` `1'190.00` | `11.190,00` `1.190,001` `1.190,10` `1.190,00 %` |
 | `1'190.–` `1190,-` `1190,--` | `1.190.00` (one sign for thousands and decimals) |
-| `EUR 1.190,00` `1.190,00 €` `€1,190.00` | |
-| `€ 1.190` `1,190 Euro` `1190 EUR`: without decimals only beside the currency of the invoice, and only where the amount has no cents | `1190` `1.190` `1190 USD` |
+| `EUR 1.190,00` `1.190,00 €` `€1,190.00` | `1190 USD` |
+| `€ 1.190` `1,190 Euro` `1190 EUR`: without decimals beside the currency of the invoice, where the amount has no cents | `RE-1190` |
+
+Where 1190 stands alone it may be the amount, a quantity or a year, so the value is *not compared*.
+Thousands may be grouped as in India: `1,00,000.00`.
 
 A space sets thousands apart only where it is as narrow as a space between words: a quantity 1 in
 the column before `119,00` does not make 1119.00. The sign does not count, because a credit note
 may print −119,00 where the XML says 119.00, or the other way round.
 
 **Another IBAN.** Where the IBAN of the invoice is not on the pages and they carry another valid
-one, the finding is `PAGE-IBAN-OTHER` and names it. That is the case to stop a payment for. Where
-the IBAN of the invoice is there, other accounts beside it are normal and not mentioned.
+one, the finding is `PAGE-IBAN-OTHER` and names it, also where not every page could be read. That is
+the case to stop a payment for. Where the IBAN of the invoice is there, other accounts beside it are
+normal: they are no finding, and the list names them in one line under the IBAN.
 
 ## What the answers mean
 
@@ -85,15 +93,29 @@ the IBAN of the invoice is there, other accounts beside it are normal and not me
 | not on the page | every page was read, and none contains it |
 | not compared | the pages do not let that be said; the reason is beside it |
 
-ESJ never guesses. Nothing is compared where a page is a picture without text (a scan), where the
-fonts do not say which characters they draw, and where a bound was reached before all pages were
-read. A single value is not compared where BT-84 is no IBAN, where the number of a VAT rate stands
-on the page without a percent sign (a column headed *VAT %*), and where the month of the date is a
-word in another language. What was found counts in every case.
+ESJ never guesses, and a false alarm is worse than none. What is not found on the pages is *not
+compared* where
+
+- a page is a picture: a scan without text, or one with a stamp on it and hidden text behind it;
+- the file leaves it to the viewer to draw its form fields, or a note on the page;
+- the fonts do not say which characters they draw;
+- a bound was reached before all pages were read, or the file takes more memory than the run has left.
+
+A single value is not compared where
+
+- the IBAN is missing, no other is there, and the pages carry pictures or drawings: a letterhead often
+  is one, and the account stands in it. An amount, a number or a date that is missing stays missing;
+- the number of a VAT rate stands on the page without a percent sign (a column headed *VAT %*), or a
+  whole amount without a currency;
+- the month of the date is a word in another language;
+- BT-84 is no IBAN, or the XML states something that is no amount or date.
+
+What was found counts in every case.
 
 Text that nobody sees does not count as found: invisible text, text outside the visible part of the
-page, on a hidden layer, fully transparent or smaller than one point. If a value stands only there,
-the finding says so. Text of form fields, stamps and notes that show on the page counts.
+page or outside the box of its form, on a hidden layer, fully transparent, lower or narrower than one
+point. If a value stands only there, the finding says so. Text of form fields, stamps and notes that
+show on the page counts.
 
 | Code | Severity | |
 |---|---|---|
@@ -108,8 +130,11 @@ the finding says so. Text of form fields, stamps and notes that show on the page
 
 - A value counts wherever it stands. If the total of the XML is on the page as the price of an
   item, it is found, and the wrong total beside it goes unnoticed.
-- White text on white paper, text under a picture and text cut off by a clipping path are taken for
-  visible.
+- Some text counts as visible that nobody sees: white on white paper, under a picture or a filled
+  area, cut off by a clipping path, faded out by a soft mask, on a layer that is switched off for the
+  screen only.
+- A font can say that it draws a 7 where it draws a 1. ESJ reads what the font says.
+- Cents set as a superscript (119⁹⁰) are not read as cents: the total counts as missing.
 - Everything the table above does not list: names, addresses, line items, the due date, discounts.
 - A mismatch does not say which of the two is right.
 
@@ -122,9 +147,14 @@ and the title *Marked copy, not the invoice*. The same file gives the same bytes
 on turned and cropped pages. `esj view` writes the copy beside its page and leaves the received file
 as it came.
 
-`--marked` needs a file, not `-`, and refuses the input itself and `--no-page-check` (exit code 2).
-If the copy cannot be written, or the input is no PDF, the run ends with exit code 6 unless the
-verdict is INVALID, as with `--report`.
+It shows what the received file shows, and of the objects behind a page it keeps only the entries a
+viewer needs to draw them. No copy is written where the file leaves form fields or notes to the viewer
+to draw, where it would be longer than twice the file and 16 MiB, hold more than 100,000 objects or
+take more than 10 s or more memory than is left. `esj view` then shows the received file and says so.
+
+`--marked` needs a file, not `-`, and refuses the input itself, the file of `--report` and
+`--no-page-check` (exit code 2). If the copy cannot be written, or the input is no PDF, the run ends
+with exit code 6 unless the verdict is INVALID, as with `--report`.
 
 ## The JSON member
 
@@ -165,12 +195,12 @@ verdict is INVALID, as with `--report`.
 | Member | |
 |---|---|
 | `status` | `match`, `mismatch` or `not-compared`; of a value `found`, `missing` or `not-compared` |
-| `reason` | why not compared: `no-text`, `unreadable-text`, `bound`, `failed`, `no-values`; of a value also `not-an-iban`, `no-percent-sign`, `unknown-month`, and `invisible` for a missing one; else `null` |
+| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `unknown-month`, and `invisible` for a missing one; else `null` |
 | `detail` | the reason in words about this file, or `null` |
 | `kind` | `iban`, `invoice-number`, `invoice-date`, `net-total`, `gross-total`, `amount-due`, `vat-total`, `vat-amount`, `vat-rate` |
-| `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed |
-| `boxes` | in points of the PDF user space of that page, before any `/Rotate`; more than one where the value goes over a line break or several cells |
-| `otherIbans` | for a missing IBAN, the valid ones the pages name instead |
+| `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters |
+| `boxes` | in points of the PDF user space of that page, before any `/Rotate`; more than one where the value goes over a line break or several cells, at most 40 |
+| `otherIbans` | of an IBAN, the other valid ones on the pages, at most 10, whether or not its own is there |
 
 ## Limits
 
@@ -186,9 +216,18 @@ wrong ends in *not compared*.
 | characters on all pages | 1,000,000 | `withMaxGlyphs` |
 | operators of the page descriptions | 5,000,000 | `withMaxOperators` |
 | bytes the content and the font maps decode to | 32 MiB | `withMaxContentBytes` |
-| time | 5 s, and never more than a quarter of what is left of `--max-runtime` | `withMaxDuration` |
+| time of the comparison | 5 s | `withMaxDuration` |
 | places reported per value | 20 | `withMaxOccurrences` |
 
-One page holds at most 100,000 characters, one content stream 4 MiB, one font map 1 MiB, and forms
-nest at most 16 deep. The bounds of the container ([`pdf-input.md`](pdf-input.md#limits)) hold as
-well. An invoice of a few pages takes some milliseconds.
+On the command line the whole step, with opening the file, takes at most 10 s and at most half of what
+is left of `--max-runtime`; the comparison gets at most half of that. In Java the first bound is
+the only one, and nothing interrupts the opening of the file.
+
+A file of a few kilobytes can come to gigabytes of objects once it is opened. Before the library
+builds them, the checks and the marked copy look whether the heap has room for the most they can take,
+160 bytes for one of the file, and for 24 MiB beside them. A small invoice is compared from `-Xmx64m` on.
+
+One page holds at most 100,000 glyphs and 200,000 characters, one glyph says at most 8, one content
+stream has 4 MiB, one font map 1 MiB, and forms nest at most 16 deep. The bounds of the container
+([`pdf-input.md`](pdf-input.md#limits)) hold as well. An invoice of a few pages takes some
+milliseconds.

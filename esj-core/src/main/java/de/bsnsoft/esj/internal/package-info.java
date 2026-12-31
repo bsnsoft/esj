@@ -1,6 +1,7 @@
 /**
  * Helpers the modules of this project share: the message escaping of the specification,
- * section 9.5, and the encoding repair of an XML document's bytes.
+ * section 9.5, the encoding repair of an XML document's bytes, and the look at the heap
+ * before a step that a run can do without.
  *
  * <p>The package is internal: it is public because several modules use it, not because a
  * caller has business with it. It is not part of the API and may change in any release.

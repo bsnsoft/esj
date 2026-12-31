@@ -9,7 +9,7 @@ for its values in the text of the pages, and the pages are what differs:
 | File | Its pages | What the jar answers |
 |---|---|---|
 | `fonts.pdf` | the same six lines on six pages, each in another kind of font | every value on pages 1 to 6 |
-| `differs.pdf` | a tenth of the amounts, and another account | `MISMATCH`: five amounts and the IBAN are not on the page, the other IBAN is named |
+| `differs.pdf` | a tenth of the amounts, and another account | `MISMATCH`: four amounts and the IBAN are not on the page, the other IBAN is named |
 | `no-unicode.pdf` | the six lines in a font that does not say which characters it draws | not compared |
 | `scan.pdf` | one picture and no text | not compared |
 

@@ -8,6 +8,7 @@ import de.bsnsoft.esj.pdf.ContainerFinding;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckReport;
+import de.bsnsoft.esj.pdf.PageFinding;
 import de.bsnsoft.esj.pdf.PdfaIdentification;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Phrase;
@@ -72,6 +73,10 @@ final class Outcome {
     /** The family a finding of the importer belongs to. */
     private static final String IMPORT_CATEGORY = "import";
 
+    /** The engine and the family a finding of the comparison with the pages belongs to. */
+    private static final String PAGE_ENGINE = "esj checks";
+    private static final String PAGE_CATEGORY = "page";
+
     /** How many distinct import observations the provenance of a report carries. */
     private static final int PROVENANCE_LINES = 20;
 
@@ -125,12 +130,19 @@ final class Outcome {
                     }, check.reason().map(Outcome::reason),
                     List.copyOf(PageLines.pageNumbers(check)), check.otherIbans()));
         }
+        List<ValidationOutcome.Finding> findings = new ArrayList<>();
+        for (PageFinding finding : checks.findings()) {
+            findings.add(new ValidationOutcome.Finding(PAGE_CATEGORY, finding.code(),
+                    finding.severity(), PAGE_ENGINE, Optional.empty(),
+                    finding.path().map(path -> List.of(path.toString())).orElse(List.of()),
+                    finding.message()));
+        }
         return new PageComparison(switch (checks.status()) {
             case MATCH -> PageComparison.State.MATCH;
             case MISMATCH -> PageComparison.State.MISMATCH;
             case NOT_COMPARED -> PageComparison.State.NOT_COMPARED;
         }, checks.reason().map(Outcome::reason), document.value(CURRENCY)
-                .map(SemanticValue::content).orElse(""), values);
+                .map(SemanticValue::content).orElse(""), values, findings);
     }
 
     private static PageComparison.Kind kind(PageCheck.Kind kind) {
@@ -155,8 +167,12 @@ final class Outcome {
             case FAILED -> PageComparison.Reason.FAILED;
             case NO_VALUES -> PageComparison.Reason.NO_VALUES;
             case NOT_AN_IBAN -> PageComparison.Reason.NOT_AN_IBAN;
+            case NOT_A_VALUE -> PageComparison.Reason.NOT_A_VALUE;
             case NO_PERCENT_SIGN -> PageComparison.Reason.NO_PERCENT_SIGN;
+            case NO_CURRENCY -> PageComparison.Reason.NO_CURRENCY;
             case UNKNOWN_MONTH -> PageComparison.Reason.UNKNOWN_MONTH;
+            case IN_A_PICTURE -> PageComparison.Reason.IN_A_PICTURE;
+            case FORM_FIELDS -> PageComparison.Reason.FORM_FIELDS;
             case INVISIBLE -> PageComparison.Reason.INVISIBLE;
         };
     }

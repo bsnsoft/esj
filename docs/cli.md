@@ -844,7 +844,7 @@ VALID
 
 Container:        OK
 Invoice:          VALID
-Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total, VAT amount)
+Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total)
 $ echo $?
 0
 ```
@@ -855,7 +855,7 @@ stands there only on a mismatch.
 | Option | |
 |---|---|
 | `--no-page-check` | leave the checks out, and the pages unread; for `validate`, `view` and `embed` |
-| `--marked <file.pdf>` | also write a copy of the pages with a green box around every value found; it carries no invoice and no attachment. A copy that was not written leaves exit code 6 unless the verdict is INVALID |
+| `--marked <file.pdf>` | also write a copy of the pages with a green box around every value found; it carries no invoice and no attachment. It needs a name of its own, not the one of the invoice or of `--report`. A copy that was not written leaves exit code 6 unless the verdict is INVALID |
 
 `--output json` has them as `checks`, with the place of every value, and `null` for an input that is
 no PDF. [`page-checks.md`](page-checks.md) is the reference: every spelling a value is found in,

@@ -45,19 +45,30 @@ final class PageFont {
     private static final float NARROW_FROM = 0.5f;
     private static final float NARROW_TO = 0.8f;
 
-    /** How many texts of a composite font are kept at hand. */
-    private static final int MAX_CACHED = 4096;
+    /**
+     * How many texts of glyphs are kept at hand for all fonts together. A document in
+     * Chinese uses a few thousand characters; what comes beyond is folded once more each
+     * time it is met.
+     */
+    private static final int MAX_CACHED = 32_768;
 
     private static final COSName TO_UNICODE = COSName.TO_UNICODE;
     private static final COSName TYPE_3 = COSName.getPDFName("Type3");
 
     private final boolean composite;
+    private final Entries entries;
     private boolean vertical;
     /** The size of one unit of the font in the size of the text; {@code 1} but for Type 3. */
     private float unit = 1;
     private float space;
 
+    /** The texts of the codes of a simple font, filled when a code is met. */
     private final GlyphText[] texts;
+    /** The names the glyphs of a simple font go by, {@code null} where none is known. */
+    private String[] names;
+    private boolean dingbats;
+    /** Which codes of a font of drawings have one, {@code null} for any other font. */
+    private boolean[] described;
     private final float[] widths;
 
     private FontCMap toUnicode;
@@ -79,8 +90,9 @@ final class PageFont {
         MIXED
     }
 
-    private PageFont(boolean composite) {
+    private PageFont(boolean composite, Entries entries) {
         this.composite = composite;
+        this.entries = entries;
         this.texts = composite ? null : new GlyphText[256];
         this.widths = composite ? null : new float[256];
         this.cached = composite ? new HashMap<>() : null;
@@ -98,7 +110,7 @@ final class PageFont {
     static PageFont read(COSDictionary font, PageStreams streams, Entries entries,
                          PageBudget budget) {
         boolean composite = COSName.TYPE0.equals(font.getCOSName(COSName.SUBTYPE));
-        PageFont read = new PageFont(composite);
+        PageFont read = new PageFont(composite, entries);
         read.toUnicode = map(font.getDictionaryObject(TO_UNICODE), streams, entries, budget);
         if (read.toUnicode != null && !read.toUnicode.hasTexts()) {
             read.toUnicode = null;
@@ -115,6 +127,7 @@ final class PageFont {
     static final class Entries {
 
         private int left;
+        private int texts = MAX_CACHED;
 
         Entries(int most) {
             this.left = most;
@@ -130,6 +143,11 @@ final class PageFont {
                 throw new PageBudget.Reached("the fonts of the pages carry too many entries"
                         + " in their maps");
             }
+        }
+
+        /** Tells whether there is room to keep the text of one more glyph. */
+        boolean keepsText() {
+            return texts > 0 && texts-- > 0;
         }
     }
 
@@ -173,16 +191,33 @@ final class PageFont {
     /** Returns what a code says. */
     GlyphText text(int code) {
         if (!composite) {
-            return texts[code & 0xFF];
+            int at = code & 0xFF;
+            GlyphText text = texts[at];
+            if (text == null) {
+                text = simpleText(at, names[at]);
+                if (entries.keepsText()) {
+                    texts[at] = text;
+                }
+            }
+            return text;
         }
         GlyphText text = cached.get(code);
         if (text == null) {
             text = compositeText(code);
-            if (cached.size() < MAX_CACHED) {
+            if (entries.keepsText()) {
                 cached.put(code, text);
             }
         }
         return text;
+    }
+
+    /**
+     * Tells whether a code draws anything: in a font of drawings one without a description
+     * moves the pen and leaves the paper white. Of any other font this class opens no
+     * program, and takes every glyph for one.
+     */
+    boolean draws(int code) {
+        return described == null || described[code & 0xFF];
     }
 
     /** Returns how far a code moves the pen, in the size of the text. */
@@ -234,21 +269,19 @@ final class PageFont {
                         || descriptor.containsKey(COSName.FONT_FILE3));
         FontMetrics metrics = embedded || font.containsKey(COSName.WIDTHS)
                 ? null : metrics(font.getNameAsString(COSName.BASE_FONT));
-        String[] names = names(font, descriptor, embedded, budget);
-        boolean dingbats = standard(font.getNameAsString(COSName.BASE_FONT))
+        names = names(font, descriptor, embedded, budget);
+        dingbats = standard(font.getNameAsString(COSName.BASE_FONT))
                 == Standard14Fonts.FontName.ZAPF_DINGBATS;
-        for (int code = 0; code < texts.length; code++) {
-            texts[code] = simpleText(code, names[code], dingbats);
-        }
         float scale = 1 / THOUSAND;
         if (type3) {
             scale = type3(font);
+            describe(font.getCOSDictionary(COSName.CHAR_PROCS));
         }
-        widths(font, descriptor, names, metrics, scale);
+        widths(font, descriptor, metrics, scale);
         space = widths[' '];
     }
 
-    private GlyphText simpleText(int code, String name, boolean dingbats) {
+    private GlyphText simpleText(int code, String name) {
         String mapped = toUnicode == null ? null : toUnicode.text(code);
         if (mapped != null) {
             GlyphText text = GlyphText.of(mapped, true);
@@ -376,8 +409,8 @@ final class PageFont {
         return GlyphList.getAdobeGlyphList().toUnicode(name);
     }
 
-    private void widths(COSDictionary font, COSDictionary descriptor, String[] names,
-                        FontMetrics metrics, float scale) {
+    private void widths(COSDictionary font, COSDictionary descriptor, FontMetrics metrics,
+                        float scale) {
         float missing = descriptor == null ? 0
                 : finite(descriptor.getFloat(COSName.MISSING_WIDTH, 0)) * scale;
         COSArray stated = font.getCOSArray(COSName.WIDTHS);
@@ -418,6 +451,15 @@ final class PageFont {
         float height = bottom < 0 ? top - bottom : top / PageGlyphs.RISE;
         unit = height > 0 && height < 1e6f ? height : Math.max(up * THOUSAND, 1e-6f);
         return Math.abs(across);
+    }
+
+    private void describe(COSDictionary descriptions) {
+        described = new boolean[names.length];
+        for (int code = 0; code < names.length; code++) {
+            described[code] = descriptions != null && names[code] != null
+                    && descriptions.getDictionaryObject(COSName.getPDFName(names[code]))
+                            instanceof COSStream;
+        }
     }
 
     private static float number(COSArray array, int at) {

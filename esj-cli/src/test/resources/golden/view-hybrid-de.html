@@ -123,6 +123,8 @@ table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; 
 .values dt { font-size: .8rem; }
 .values dd.on { color: var(--soft); font-size: .85rem; }
 .values .missing dd.on { color: var(--ink); font-weight: 600; }
+.values dd.also { color: var(--soft); font-size: .8rem; }
+.values .found dd.also { grid-row: 3; }
 .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
 .report .save { margin: 0 0 1rem; }
 footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
@@ -132,6 +134,15 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 @media (max-width: 64rem) {
   .summary, .pages { grid-template-columns: minmax(0, 1fr); }
   .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
+  .values dl { display: flex; flex-direction: column; max-width: 36rem;
+               font-size: .85rem; }
+  .values dl .missing { order: -1; }
+  .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
+                                      align-items: baseline;
+                                      gap: 0 .6rem; margin: 0; }
+  .values dl div { padding: .1rem 0 .1rem .6rem; }
+  .values dl dd.on { margin-left: auto; font-size: inherit; }
+  .values dl dd.also { flex-basis: 100%; }
 }
 @media (max-width: 40rem) {
   .view { padding: 1rem; }
@@ -164,7 +175,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 </div>
 <section class="card result" aria-label="Urteil">
 <p class="verdict verdict-VALID"><b>GÜLTIG</b></p>
-<p class="counts">1 Hinweis</p>
+<p class="counts">2 Hinweise</p>
 </section>
 </div>
 </header>
@@ -250,6 +261,11 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <p class="finding-head">BR-DE-TMP-32 [info] — XR-BR, schematron, pack xrechnung/3.0.2</p>
 <p class="finding-where">/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice[1]/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}SupplyChainTradeTransaction[1]</p>
 <p class="finding-message">[BR-DE-TMP-32] Eine Rechnung sollte zur Angabe des Liefer-/Leistungsdatums entweder BT-72 &quot;Actual delivery date&quot;, BG-14 &quot;Invoicing period&quot; oder in jeder Rechnungsposition BG-26 &quot;Invoice line period&quot; enthalten.</p>
+</article>
+<h3>esj checks</h3>
+<article class="finding finding-info">
+<p class="finding-head">PAGE-NOT-COMPARED [info] — page, esj checks</p>
+<p class="finding-message">the values were not compared with the pages: the pages carry no text</p>
 </article>
 </section>
 <section>
