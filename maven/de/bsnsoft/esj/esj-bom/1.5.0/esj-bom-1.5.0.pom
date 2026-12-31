@@ -1,0 +1,101 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd" child.project.url.inherit.append.path="false" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>de.bsnsoft.esj</groupId>
+  <artifactId>esj-bom</artifactId>
+  <version>1.5.0</version>
+  <packaging>pom</packaging>
+  <name>EN16931 Semantic JSON :: Bill of materials</name>
+  <description>The versions of every published module of this project, to be imported once so that a
+    build names an artifact without naming a version. The two tools are not among them:
+    the command line tool ships as the archives of a release, and the generator is a build
+    tool of this repository.</description>
+  <url>https://github.com/bsnsoft/esj</url>
+  <inceptionYear>2026</inceptionYear>
+  <organization>
+    <name>BSNSoft Solutions GmbH</name>
+  </organization>
+  <licenses>
+    <license>
+      <name>Apache License, Version 2.0</name>
+      <url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>cbuerckert</id>
+      <name>Christian Bürckert</name>
+      <organization>BSNSoft Solutions GmbH</organization>
+      <organizationUrl>https://bsnsoft.de</organizationUrl>
+      <roles>
+        <role>author</role>
+      </roles>
+    </developer>
+  </developers>
+  <scm child.scm.connection.inherit.append.path="false" child.scm.developerConnection.inherit.append.path="false" child.scm.url.inherit.append.path="false">
+    <connection>scm:git:https://github.com/bsnsoft/esj.git</connection>
+    <developerConnection>scm:git:git@github.com:bsnsoft/esj.git</developerConnection>
+    <url>https://github.com/bsnsoft/esj</url>
+  </scm>
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-typed</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-xr</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-syntax</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-rules</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-invoice</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-b2c</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-bindings</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-sign</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-pdf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-render</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>
