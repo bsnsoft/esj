@@ -77,6 +77,9 @@ h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
                  font-variant-numeric: tabular-nums; }
 .result p { margin: 0; }
 .result .counts { margin-top: .3rem; color: var(--soft); }
+.result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
+                    border-left: 3px solid var(--warn); }
+.result .open { margin-top: .5rem; color: var(--soft); }
 .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
 .card.state.limit { border-left-color: var(--none); }
 .card.state p { margin: .5rem 0 0; }
@@ -104,6 +107,25 @@ table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; 
 .pane iframe { height: calc(100vh - 4rem); min-height: 30rem; }
 .pane > p { margin: 0 0 .6rem; }
 .pane .caption { color: var(--soft); font-size: .85rem; }
+.pages { display: grid; grid-template-columns: minmax(0, 1fr) 17rem;
+         gap: 1.2rem; align-items: start; }
+.pages .values { grid-column: 2; grid-row: 1; }
+.pages .sheet { grid-column: 1; grid-row: 1; min-width: 0; }
+.values h2 { margin: 0 0 .4rem; }
+.values p { margin: 0 0 .8rem; }
+.values dl { display: block; margin: 0 0 .8rem; }
+.values dl div { padding: .3rem 0 .3rem .6rem; margin: 0 0 .35rem;
+                 border-left: 3px solid var(--ok); }
+.values dl .found { display: grid; grid-template-columns: 1fr auto; }
+.values .found dd { grid-row: 2; grid-column: 1 / 3; }
+.values .found dd.on { grid-row: 1; grid-column: 2; }
+.values dl .missing { border-left-color: var(--warn); }
+.values dl .open { border-left-color: var(--rule); }
+.values dt { font-size: .8rem; }
+.values dd.on { color: var(--soft); font-size: .85rem; }
+.values .missing dd.on { color: var(--ink); font-weight: 600; }
+.values dd.also { color: var(--soft); font-size: .8rem; }
+.values .found dd.also { grid-row: 3; }
 .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
 .report .save { margin: 0 0 1rem; }
 footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
@@ -111,7 +133,17 @@ footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule)
 footer p { margin: 0; }
 footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 @media (max-width: 64rem) {
-  .summary { grid-template-columns: minmax(0, 1fr); }
+  .summary, .pages { grid-template-columns: minmax(0, 1fr); }
+  .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
+  .values dl { display: flex; flex-direction: column; max-width: 36rem;
+               font-size: .85rem; }
+  .values dl .missing { order: -1; }
+  .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
+                                      align-items: baseline;
+                                      gap: 0 .6rem; margin: 0; }
+  .values dl div { padding: .1rem 0 .1rem .6rem; }
+  .values dl dd.on { margin-left: auto; font-size: inherit; }
+  .values dl dd.also { flex-basis: 100%; }
 }
 @media (max-width: 40rem) {
   .view { padding: 1rem; }
@@ -125,6 +157,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   .report { max-height: none; overflow: visible; }
   .pane iframe { height: 24cm; }
   .card, .finding, tr, .facts { break-inside: avoid; }
+  .pages { display: block; }
 }
 </style>
 </head>
@@ -143,7 +176,8 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 </div>
 <section class="card result" aria-label="Verdict">
 <p class="verdict verdict-VALID"><b>VALID</b></p>
-<p class="counts">1 note</p>
+<p class="counts">2 notes</p>
+<p class="open">Not compared with the PDF: a page carries no text.</p>
 </section>
 </div>
 </header>
@@ -153,7 +187,15 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <input type="radio" name="tab" id="tab-kosit"><label for="tab-kosit">KoSIT</label>
 <input type="radio" name="tab" id="tab-report"><label for="tab-report">Validation report</label>
 <section class="pane" id="pane-pdf" aria-label="PDF">
+<div class="pages">
+<div class="values">
+<h2>esj checks</h2>
+<p>Not compared: a page carries no text.</p>
+</div>
+<div class="sheet">
 <iframe src="received/factur-x.pdf" title="PDF"></iframe>
+</div>
+</div>
 </section>
 <section class="pane" id="pane-invoice" aria-label="Invoice">
 <p class="caption">Rendered from the invoice data</p>
@@ -167,7 +209,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <p class="save"><a href="factur-x.report.pdf" download>Save as PDF</a></p>
 <section class="card">
 <p class="verdict verdict-VALID"><span>Verdict</span> <b>VALID</b></p>
-<p class="subjects"><span>Container:</span> OK<br><span>Invoice:</span> VALID</p>
+<p class="subjects"><span>Container:</span> OK<br><span>Invoice:</span> VALID<br><span>Not compared with the PDF:</span> a page carries no text</p>
 <p class="note">Technical conformance with EN 16931; the German VAT classification (BMF letter of 15 October 2026) is a separate question.</p>
 </section>
 <section>
@@ -210,12 +252,22 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 </table>
 </section>
 <section>
+<h2>esj checks</h2>
+<p class="note">Do the figures of the e-invoice stand in the text of the PDF pages? The verdict does not depend on it.</p>
+<p>Not compared: a page carries no text.</p>
+</section>
+<section>
 <h2>Findings</h2>
 <h3>Syntax</h3>
 <article class="finding finding-info">
 <p class="finding-head">BR-DE-TMP-32 [info] — XR-BR, schematron, pack xrechnung/3.0.2</p>
 <p class="finding-where">/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice[1]/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}SupplyChainTradeTransaction[1]</p>
 <p class="finding-message">[BR-DE-TMP-32] Eine Rechnung sollte zur Angabe des Liefer-/Leistungsdatums entweder BT-72 &quot;Actual delivery date&quot;, BG-14 &quot;Invoicing period&quot; oder in jeder Rechnungsposition BG-26 &quot;Invoice line period&quot; enthalten.</p>
+</article>
+<h3>esj checks</h3>
+<article class="finding finding-info">
+<p class="finding-head">PAGE-NOT-COMPARED [info] — page, esj checks</p>
+<p class="finding-message">the values were not compared with the pages: the pages carry no text</p>
 </article>
 </section>
 <section>

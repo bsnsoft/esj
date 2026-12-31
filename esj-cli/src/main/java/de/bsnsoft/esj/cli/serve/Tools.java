@@ -173,9 +173,12 @@ final class Tools {
                         + " Schematron of its profile and the business rules of EN 16931."
                         + " Returns the verdict VALID, INVALID or INDETERMINATE, the reasons for"
                         + " an INDETERMINATE, and the most severe findings with rule, path,"
-                        + " severity and message; report=pdf or html adds the validation report"
-                        + " as a file. The verdict is about the bytes of the file: give the"
-                        + " unchanged original, never a retyped invoice.",
+                        + " severity and message. For a PDF, checks says whether the IBAN, the"
+                        + " number, the date, the totals and the VAT of the invoice stand in the"
+                        + " text of its pages, on which page, and which other IBAN the pages name"
+                        + " instead; it never changes the verdict. report=pdf or html adds the"
+                        + " validation report as a file. The verdict is about the bytes of the"
+                        + " file: give the unchanged original, never a retyped invoice.",
                 List.of(Param.choice("report", "Also write the validation report as a file.",
                                 "none", "none", "pdf", "html"),
                         LANG, EXTENSION),

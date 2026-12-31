@@ -65,7 +65,10 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * <p>What is left outside the budget is the library's object
  * model: a file inside the byte bound whose objects cost more to hold than its bytes cost
  * to decode. The memory ceiling of the process is the answer to that, and
- * {@code docs/deployment.md} says so.
+ * {@code docs/deployment.md} says so. It is no answer for a step the run can do without, the
+ * comparison of the pages and their copy: there the budget looks at the heap before the
+ * library builds objects, at every part of the file its lexer reads and at every stream it
+ * decodes (see {@link DecodeBudget#room}).
  */
 final class BoundedPdfParser extends PDFParser {
 
@@ -73,10 +76,11 @@ final class BoundedPdfParser extends PDFParser {
     private final DecodeBudget budget;
     private final MeasuringDocument measuring;
 
-    private BoundedPdfParser(RandomAccessRead source,
+    private BoundedPdfParser(RandomAccessRead lexed,
+                             RandomAccessRead source,
                              DecodeBudget budget,
                              StreamCacheCreateFunction cache) throws IOException {
-        super(source, "", null, null, cache);
+        super(lexed, "", null, null, cache);
         this.source = source;
         this.budget = budget;
         this.measuring = new MeasuringDocument(cache, this);
@@ -97,8 +101,9 @@ final class BoundedPdfParser extends PDFParser {
      * @throws PdfAccessException if the file is encrypted
      */
     static PDDocument load(RandomAccessRead source, DecodeBudget budget) throws IOException {
-        return new BoundedPdfParser(source, budget, IOUtils.createMemoryOnlyStreamCache())
-                .parse();
+        budget.room(0);
+        return new BoundedPdfParser(budget.watchesHeap() ? new Lexed(source, budget) : source,
+                source, budget, IOUtils.createMemoryOnlyStreamCache()).parse();
     }
 
     /**
@@ -261,6 +266,86 @@ final class BoundedPdfParser extends PDFParser {
     }
 
     /**
+     * The file as the library's lexer reads it, which looks for room for the objects that
+     * come of it. What lies in a stream does not pass here: its view reads the file itself.
+     */
+    private static final class Lexed implements RandomAccessRead {
+
+        /** After how many bytes the heap is looked at. */
+        private static final int PART = 16 * 1024;
+
+        private final RandomAccessRead file;
+        private final DecodeBudget budget;
+        private int unlooked = PART;
+
+        Lexed(RandomAccessRead file, DecodeBudget budget) {
+            this.file = file;
+            this.budget = budget;
+        }
+
+        private void count(int bytes) {
+            unlooked += Math.max(0, bytes);
+            if (unlooked >= PART) {
+                budget.room(Math.max(bytes, PART));
+                unlooked = 0;
+            }
+        }
+
+        @Override
+        public int read() throws IOException {
+            count(1);
+            return file.read();
+        }
+
+        @Override
+        public int read(byte[] bytes, int offset, int length) throws IOException {
+            count(length);
+            return file.read(bytes, offset, length);
+        }
+
+        @Override
+        public int peek() throws IOException {
+            return file.peek();
+        }
+
+        @Override
+        public long getPosition() throws IOException {
+            return file.getPosition();
+        }
+
+        @Override
+        public void seek(long position) throws IOException {
+            file.seek(position);
+        }
+
+        @Override
+        public long length() throws IOException {
+            return file.length();
+        }
+
+        @Override
+        public boolean isClosed() {
+            return file.isClosed();
+        }
+
+        @Override
+        public boolean isEOF() throws IOException {
+            return file.isEOF();
+        }
+
+        @Override
+        public RandomAccessReadView createView(long startPosition, long streamLength)
+                throws IOException {
+            return file.createView(startPosition, streamLength);
+        }
+
+        @Override
+        public void close() throws IOException {
+            file.close();
+        }
+    }
+
+    /**
      * A view of one stream of the file that measures what the stream decodes to before it
      * lets anything read it.
      */
@@ -343,6 +428,7 @@ final class BoundedPdfParser extends PDFParser {
                 }
                 budget.spend(produced, name());
                 objects();
+                budget.room(produced);
                 // Last, so that a stream which was refused once is refused again.
                 measured = true;
             } finally {

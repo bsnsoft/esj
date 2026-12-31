@@ -7,7 +7,7 @@
   <parent>
     <groupId>de.bsnsoft.esj</groupId>
     <artifactId>en16931-semantic-json</artifactId>
-    <version>1.4.1-SNAPSHOT</version>
+    <version>1.5.0-SNAPSHOT</version>
   </parent>
 
   <artifactId>esj-cli</artifactId>
@@ -259,8 +259,8 @@
       </testResource>
       <testResource>
         <!--
-          The README, docs/getting-started.md, docs/cli.md, docs/b2c.md and docs/signature.md
-          show what this tool prints, docs/deployment.md shows the Java a caller spawns it with, and
+          The README, docs/getting-started.md, docs/cli.md, docs/b2c.md, docs/signature.md and
+          docs/page-checks.md show what this tool prints, docs/deployment.md shows the Java a caller spawns it with, and
           docs/validation.md quotes figures of the ledger. Tests compare the pages with the
           tool and with the data, so that they describe what the command does and not what
           it did once. docs/conformance.md and the README repeat figures the ledgers of
@@ -297,6 +297,7 @@
           <include>SECURITY.md</include>
           <include>docs/faq.md</include>
           <include>docs/faq-de.md</include>
+          <include>docs/page-checks.md</include>
           <include>docs/java-api.md</include>
           <include>docs/storage.md</include>
           <include>docs/bindings-ts.md</include>

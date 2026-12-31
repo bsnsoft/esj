@@ -4,7 +4,7 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A change to the format itself is
 named here under *Format*.
 
-## [1.4.1] — unreleased
+## [1.5.0] — unreleased
 
 ### Added
 
@@ -24,6 +24,20 @@ named here under *Format*.
 - The module `esj-sign` (preview): `SignatureKeys`, `InvoiceSigner`, `SignatureCheck` and
   `DomainRecords` with the DNS client `DnsRecords`. `EmbedOptions.withSigner` of `esj-pdf` signs the
   invoice before it goes into the PDF. `conformance/signature` has vectors for other implementations.
+- **The esj checks: does the page of a hybrid PDF show what its XML says?** `esj validate` looks for
+  the IBAN, the invoice number, the date, the totals and the VAT of the embedded invoice in the text
+  of the pages and says on which page each one is. Where the pages name another account, it says so
+  with that IBAN. A mismatch is a warning; verdict, container and exit code stay what they were, and
+  what the pages do not let it say it calls *not compared*. `--output json` has it as `checks` with
+  the place of every value, `--report` as a section and among the findings, and
+  `--marked <file.pdf>` writes a copy of the pages with a green box around every value found.
+  `esj view` shows that copy with the list beside it, `esj embed` warns before the invoice goes out,
+  `esj serve` and `esj mcp` carry it in `validate`. `--no-page-check` leaves it out
+  ([`docs/page-checks.md`](docs/page-checks.md)).
+- `PageChecks` and `MarkedCopy` in `esj-pdf` do the same in Java, as a preview
+  ([`docs/java-api.md`](docs/java-api.md#does-the-page-show-the-invoice)).
+- `esj embed --output json` prints what was written, what the attachment has no place for and the
+  esj checks.
 - A Maven repository of this project, `https://apt.bsnsoft.de/maven`, carries every version of the
   libraries from 1.4.0 on, as the same signed files Maven Central gets. Maven Central limits what a
   publisher uploads in a month; a version it takes later can be used from here on the day it is out
@@ -31,6 +45,9 @@ named here under *Format*.
 
 ### Changed
 
+- The rule "nothing is extracted from the page" is now "no value is taken from the page": ESJ reads
+  the text of the pages to compare it with the invoice, within bounds of its own
+  ([`docs/design-decisions.md`](docs/design-decisions.md#the-page-is-asked-whether-it-shows-the-invoice-and-is-never-read)).
 - The libraries are published with the checksums Maven Central requires, MD5 and SHA-1, and no
   longer with SHA-256 and SHA-512 as well. Every file is signed as before.
 - The apt and dnf repositories keep the newest three versions. The packages of older ones stay

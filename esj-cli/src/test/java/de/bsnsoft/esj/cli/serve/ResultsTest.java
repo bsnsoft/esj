@@ -78,6 +78,57 @@ class ResultsTest {
                 .orElseThrow()).get("ok").orElseThrow());
     }
 
+    /** The esj checks of an invoice with many values: a cut leaves every mismatch in it. */
+    @Test
+    void aListOfPageChecksThatIsCutKeepsTheMismatches() throws IOException {
+        List<String> values = new ArrayList<>();
+        List<String> findings = new ArrayList<>();
+        for (int i = 0; i < 60; i++) {
+            boolean missing = i >= 53;
+            values.add("{\"kind\":\"iban\",\"path\":\"/BG-16/BG-17/" + i + "/BT-84\","
+                    + "\"value\":\"V" + i + "\",\"status\":\"" + (missing ? "missing" : "found")
+                    + "\",\"reason\":null,\"count\":2,\"occurrences\":" + (missing ? "[]"
+                            : "[{\"page\":3,\"text\":\"t\",\"boxes\":[{\"left\":1.5}]},"
+                                    + "{\"page\":4,\"text\":\"t\",\"boxes\":[]}]")
+                    + ",\"otherIbans\":" + (missing ? "[\"X\"]" : "[]") + "}");
+            if (missing) {
+                findings.add("{\"code\":\"PAGE-IBAN-OTHER\",\"severity\":\"warning\","
+                        + "\"path\":\"/p\",\"message\":\"message " + i + "\"}");
+            }
+        }
+        Outcome outcome = Results.validate(stream("{\"verdict\":\"VALID\",\"checks\":{"
+                + "\"status\":\"mismatch\",\"reason\":null,\"detail\":null,\"pages\":4,"
+                + "\"pagesRead\":4,\"values\":[" + String.join(",", values)
+                + "],\"findings\":[" + String.join(",", findings) + "]},\"reasons\":[]}"), 0);
+
+        Jv.Obj checks = (Jv.Obj) outcome.structured().get("checks").orElseThrow();
+        assertEquals("mismatch", checks.string("status").orElseThrow());
+        assertEquals("60", ((Jv.Num) checks.get("valuesTotal").orElseThrow()).text());
+        List<Jv> kept = ((Jv.Arr) checks.get("values").orElseThrow()).items();
+        assertEquals(PageResults.VALUES, kept.size());
+        assertEquals(7, kept.stream().filter(value -> "missing".equals(((Jv.Obj) value)
+                .string("status").orElseThrow())).count(), "every mismatch is there");
+        Jv.Obj first = (Jv.Obj) kept.get(0);
+        assertEquals("V0", first.string("value").orElseThrow());
+        assertEquals("[3, 4]", ((Jv.Arr) first.get("pages").orElseThrow()).items().stream()
+                .map(page -> ((Jv.Num) page).text()).toList().toString());
+        assertEquals(new Jv.Bool(false), outcome.structured().get("complete").orElseThrow());
+        assertTrue(outcome.text().contains("\nThe PDF and the data of the invoice differ:"
+                + "\n- PAGE-IBAN-OTHER (warning): message 53\n"), outcome.text());
+        assertTrue(outcome.text().endsWith("(2 more in the structured result)"), outcome.text());
+    }
+
+    @Test
+    void aReportWithoutPageChecksSaysSoAndOneThatComparedNothingToo() throws IOException {
+        Outcome none = Results.validate(stream("{\"verdict\":\"VALID\",\"checks\":null}"), 0);
+        assertEquals(Jv.NULL, none.structured().get("checks").orElseThrow());
+        Outcome scan = Results.validate(stream("{\"verdict\":\"VALID\",\"checks\":{\"status\":"
+                + "\"not-compared\",\"reason\":\"no-text\",\"pages\":1,\"pagesRead\":1,"
+                + "\"values\":[],\"findings\":[]}}"), 0);
+        assertTrue(scan.text().endsWith("(no-text)."), scan.text());
+        assertTrue(scan.structured().get("complete").isEmpty());
+    }
+
     @Test
     void aValueLongerThanAResultCarriesIsNamedAndNotCarried() throws IOException {
         String note = "n".repeat(Results.VALUE + 1);

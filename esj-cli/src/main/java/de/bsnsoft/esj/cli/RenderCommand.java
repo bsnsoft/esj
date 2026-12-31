@@ -325,7 +325,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
                         loaded.syntax().invoiceSyntax().orElseThrow(), InvoiceSyntax.CII));
             }
             rendering = Embedding.into(rendering, document,
-                    signer.map(container::withSigner).orElse(container), console);
+                    signer.map(container::withSigner).orElse(container), console).pdf();
         }
         Output.write(out, rendering, console);
         console.verbose("rendered " + input.name() + " (" + loaded.syntax().label() + ", "

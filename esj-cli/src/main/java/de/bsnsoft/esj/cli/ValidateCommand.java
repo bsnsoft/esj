@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.pdf.MarkedCopy;
 import de.bsnsoft.esj.render.RenderLanguage;
 import de.bsnsoft.esj.render.internal.ReportOptions;
 import de.bsnsoft.esj.syntax.SyntaxReport;
@@ -143,6 +144,13 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " run without it is the complete check.")
     private boolean noSyntax;
 
+    @Option(order = 65, names = "--no-page-check",
+            description = "Leave the esj checks out. Over a PDF they look for the IBAN, the"
+                    + " number, the date, the totals and the VAT of the invoice in the text"
+                    + " of its pages and warn about a value that is not there. They change"
+                    + " neither the verdict nor the exit code.")
+    private boolean noPageCheck;
+
     @Option(order = 70, names = "--output", paramLabel = "<text|json>", defaultValue = "text",
             description = "The form of the report: lines for a person, or a stable object for"
                     + " a program.")
@@ -202,6 +210,13 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " document stays invalid. Text output only.")
     private boolean afterRepair;
 
+    @Option(order = 145, names = "--marked", paramLabel = "<file.pdf>",
+            description = "Also write a copy of the pages with a green box around every value"
+                    + " of the invoice found on them. The copy carries no invoice and no"
+                    + " attachment. A copy that was not written leaves exit code 6, unless"
+                    + " the verdict is invalid and keeps code 1.")
+    private String marked;
+
     @Mixin
     private SignatureOptions signatureOptions = new SignatureOptions();
 
@@ -222,6 +237,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             throw CliException.input("--report - and --output json both write to the standard"
                     + " output; name a file for one of them");
         }
+        refuseMarked();
         Console printer = reportOnStandardOutput ? console.toErrorStream() : console;
         ValidationLayer layer = Options.level(level);
         Extensions extensions = Options.extension(extension);
@@ -241,7 +257,9 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         ValidationRun.Result checked = run.check(input, loaded, chosen,
                 () -> pdfa(input, loaded, deadline), deadline);
         SyntaxCheck syntax = checked.syntax();
-        Validation.Report validation = checked.report();
+        Validation.Report validation = noPageCheck ? checked.report()
+                : checked.report().withPageChecks(
+                        PageCheckStep.over(input, loaded, console, deadline));
         Validation.RuleRequest request = businessRules
                 ? Validation.RuleRequest.pack(chosen)
                 : Validation.RuleRequest.notRun(RuleCheck.BY_OPTION);
@@ -258,6 +276,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         }
         boolean delivered = form == null
                 || writeReport(form, input, loaded, validation, signature, extensions, deadline);
+        delivered &= marked == null || writeMarked(input, validation, deadline);
         Optional<Finding> limit = validation.limit();
         if (limit.isPresent()) {
             console.error(console.options().bounds()
@@ -265,11 +284,70 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             return ExitCode.LIMIT;
         }
         int verdict = SignatureRun.exitCode(Validation.exitCode(validation), signature);
-        // A report the caller asked for and did not get is an output that was not written
+        // A file the caller asked for and did not get is an output that was not written
         // in full, and code 0 is a claim that everything the caller asked for was
         // delivered. A verdict of invalid outranks it: it is the answer the caller came
         // for and it was printed, so it keeps its own code.
         return delivered || verdict == ExitCode.VALIDATION ? verdict : ExitCode.OUTPUT;
+    }
+
+    /**
+     * Refuses a {@code --marked} that names no place for the copy: the standard output,
+     * which the verdict has, the invoice itself, the report this run writes as well, and a
+     * run that looks for nothing to mark.
+     */
+    private void refuseMarked() {
+        if (marked == null) {
+            return;
+        }
+        if (Input.STDIN_ARGUMENT.equals(marked)) {
+            throw CliException.input("--marked writes a PDF beside the lines of this command;"
+                    + " name a file for it");
+        }
+        if (noPageCheck) {
+            throw CliException.input("--marked draws a box around what the esj checks find, and"
+                    + " --no-page-check leaves them out; give one of the two");
+        }
+        if (Output.sameFile(file, marked)) {
+            throw CliException.input("--marked would replace " + file + " with a copy that"
+                    + " carries no invoice; name another file");
+        }
+        if (report != null && Output.samePlace(report, marked)) {
+            throw CliException.input("--report and --marked name one file, " + marked
+                    + "; give each a name of its own");
+        }
+    }
+
+    /**
+     * Writes the marked copy of the pages.
+     *
+     * <p>Like the report it is written after the verdict was printed, and a copy that cannot
+     * be made is an output that was not delivered and nothing about the invoice.
+     *
+     * @return whether the copy reached its destination
+     */
+    private boolean writeMarked(Input input, Validation.Report validation, Deadline deadline) {
+        if (validation.pageChecks().isEmpty()) {
+            console.error("no marked copy was written: " + (validation.container().isEmpty()
+                    ? input.name() + " is no PDF" : "the invoice of " + input.name()
+                            + " was not read, so there is nothing to look for on its pages"));
+            return false;
+        }
+        if (report != null && Output.sameFile(report, marked)) {
+            // Two names of one file that nothing told apart until the first was written.
+            console.error("no marked copy was written: " + marked + " is the report this run"
+                    + " has just written");
+            return false;
+        }
+        try {
+            Output.write(marked, PageCheckStep.marked(input.bytes(), input.name(),
+                    validation.pageChecks().orElseThrow(), MarkedCopy.TITLE,
+                    console.options().bounds().pdfLimits(), deadline), console);
+            return true;
+        } catch (CliException e) {
+            console.error(e.getMessage());
+            return false;
+        }
     }
 
     /**

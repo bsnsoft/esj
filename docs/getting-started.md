@@ -53,7 +53,7 @@ String invoiceNumber = fromXml.value(SemanticPath.of("/BT-1"))
 ```
 
 `read` recognizes the root element and refuses a syntax it does not know. `importPdf` takes the
-electronic invoice out of the container and reads nothing off the page
+electronic invoice out of the container and no value from the page
 ([`pdf-input.md`](pdf-input.md)). The report beside the document says what did not reach it
 ([`java-api.md`](java-api.md#reading-ubl-and-cii-without-a-tree)). `XrImporter` of `esj-xr` reads
 the same three types through the vendored KoSIT stylesheets.
@@ -173,9 +173,13 @@ Embedded invoice: "factur-x.xml" (CII, 9622 bytes declared), position 1
 ...
 Container:        OK
 Invoice:          VALID
+Pages:            NOT COMPARED (the pages carry no text)
 $ echo $?
 0
 ```
+
+The page of this example is empty, so nobody can say whether it names the IBAN of the invoice
+([`page-checks.md`](page-checks.md)).
 
 Print one value for a shell script, or a summary of a document:
 

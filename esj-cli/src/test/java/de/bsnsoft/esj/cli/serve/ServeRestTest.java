@@ -5,6 +5,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.cli.OddInvoices;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
@@ -57,6 +59,27 @@ class ServeRestTest {
                     response.headers().firstValue("Content-Type").orElse(""));
             assertArrayEquals(expected, response.body(), "the REST body is the report of"
                     + " esj validate - --output json");
+        }
+    }
+
+    /** The checks over the pages of a PDF cost no answer, whatever its invoice states. */
+    @Test
+    void whateverAnInvoiceStatesTheServerAnswers() throws Exception {
+        try (Http http = Http.start(ServeFixture.config(temp, ServeFixture.log()))) {
+            for (int number : new int[] {1, 4, 7}) {
+                byte[] odd = OddInvoices.of(number);
+                HttpResponse<byte[]> response = ServeFixture.post(http.url() + "/api/validate",
+                        odd);
+                assertEquals(200, response.statusCode(), new String(response.body(),
+                        StandardCharsets.UTF_8));
+                assertArrayEquals(commandLine(odd, "validate", "-", "--output", "json"),
+                        response.body());
+                Outcome outcome = Results.validate(new ByteArrayInputStream(response.body()), 0);
+                assertEquals(ServeFixture.json(commandLine(odd, "validate", "-", "--output",
+                        "json", "--no-page-check")).get("verdict"),
+                        outcome.structured().get("verdict"));
+                assertTrue(outcome.structured().get("checks").orElseThrow() instanceof Jv.Obj);
+            }
         }
     }
 

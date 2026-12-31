@@ -2,6 +2,8 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.pdf.EmbedOptions;
+import de.bsnsoft.esj.pdf.EmbedResult;
+import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.sign.InvoiceSigner;
 import java.util.Optional;
 import java.util.concurrent.Callable;
@@ -40,6 +42,11 @@ import picocli.CommandLine.Parameters;
  * the error stream, exactly as {@code esj convert --to cii} writes it: this file is the
  * archived record of the invoice, and a term that did not reach it is one nobody will
  * notice again.
+ *
+ * <p>The last thing it does is to look for the values of the invoice in the text of the
+ * pages, and to warn about each that is not there: this is the moment before the file goes
+ * to somebody who approves the page and books the data. The file is written either way and
+ * the exit code stays, because what the pages say is the caller's to decide.
  */
 @Command(name = "embed",
         description = "Write an invoice into a PDF/A-3 file, so that the pages a person"
@@ -101,6 +108,20 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
                     + " it.")
     private boolean noOriginComment;
 
+    @Option(order = 80, names = "--no-page-check",
+            description = "Do not look for the IBAN, the number, the date, the totals and the"
+                    + " VAT of the invoice in the text of the pages. Without this a value"
+                    + " that is not there is a warning; the file is written either way.")
+    private boolean noPageCheck;
+
+    @Option(order = 90, names = "--output", paramLabel = "<text|json>", defaultValue = "text",
+            description = "What is printed on the standard output: nothing with text; with"
+                    + " json an object that says what was written, what of the invoice the"
+                    + " attachment has no place for and what the esj checks found, which"
+                    + " needs a file for --out. The warnings go to the error stream either"
+                    + " way.")
+    private String output;
+
     @Mixin
     private SigningOptions signing = new SigningOptions();
 
@@ -111,6 +132,11 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
 
     @Override
     public Integer call() {
+        boolean json = json(output);
+        if (json && Input.STDIN_ARGUMENT.equals(out)) {
+            throw CliException.input("--output json writes to the standard output, so the"
+                    + " hybrid invoice needs a file: name one with --out");
+        }
         Extensions extensions = Options.extension(extension);
         Optional<InvoiceSigner> signer = signing.signer(out);
         Deadline deadline = Deadline.of(console.options().maxRuntime());
@@ -122,12 +148,40 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
 
         EmbedOptions options = Embedding.options(profile, name, verapdf, !noOriginComment,
                 extensions, document, console, deadline);
-        byte[] hybrid = Embedding.into(container.bytes(), document,
+        EmbedResult result = Embedding.into(container.bytes(), document,
                 signer.map(options::withSigner).orElse(options), console);
+        byte[] hybrid = result.pdf();
+        Optional<PageCheckReport> checks = noPageCheck ? Optional.empty()
+                : Optional.of(PageCheckStep.run(hybrid, container.name(), document,
+                        console.options().bounds().pdfLimits(), deadline));
+        checks.ifPresent(report -> PageLines.warn(console, container.name(), report));
         Output.write(out, hybrid, console);
+        if (json) {
+            Json.write(console, generator -> {
+                generator.writeStartObject();
+                generator.writeStringField("pdf", container.name());
+                generator.writeStringField("input", invoice.name());
+                generator.writeStringField("detected", loaded.syntax().token());
+                generator.writeStringField("out", out);
+                generator.writeNumberField("bytes", hybrid.length);
+                generator.writeNumberField("values", document.values().size());
+                Reports.conversionJson(generator, result.report());
+                PageLines.json(generator, "checks", checks);
+                generator.writeEndObject();
+            });
+        }
         console.verbose("embedded " + invoice.name() + " (" + loaded.syntax().label() + ", "
                 + document.values().size() + " values) into " + container.name() + ", "
                 + hybrid.length + " bytes");
         return ExitCode.SUCCESS;
+    }
+
+    private static boolean json(String token) {
+        return switch (token) {
+            case "json" -> true;
+            case "text" -> false;
+            default -> throw CliException.input("--output takes text or json, not '" + token
+                    + "'");
+        };
     }
 }

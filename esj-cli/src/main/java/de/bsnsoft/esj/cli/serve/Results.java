@@ -237,6 +237,7 @@ final class Results {
         private final Map<String, Jv> report = new LinkedHashMap<>();
         private final Map<String, Jv> container = new LinkedHashMap<>();
         private boolean hasContainer;
+        private PageResults pages;
         private final List<Finding> heaviest = new ArrayList<>();
         private final Map<String, Integer> counts = new LinkedHashMap<>();
         private long total;
@@ -269,7 +270,8 @@ final class Results {
     }
 
     /**
-     * The result of {@code validate}: the verdict and the heaviest findings.
+     * The result of {@code validate}: the verdict, the heaviest findings, and for a PDF
+     * whether the values of the invoice stand on its pages.
      *
      * @param report the report the child wrote with {@code --output json}
      * @param exit   its exit code
@@ -302,6 +304,7 @@ final class Results {
                 .put("detected", validation.report.getOrDefault("detected", Jv.NULL))
                 .put("semanticModel", validation.report.getOrDefault("semanticModel", Jv.NULL))
                 .put("container", validation.hasContainer ? container(validation) : Jv.NULL)
+                .put("checks", validation.pages == null ? Jv.NULL : validation.pages.json())
                 .put("reasons", validation.report.getOrDefault("reasons", Jv.array(List.of())))
                 .put("notChecked", validation.report.getOrDefault("notChecked",
                         Jv.array(List.of())))
@@ -309,7 +312,8 @@ final class Results {
                 .put("findingsTotal", validation.total)
                 .put("findings", Jv.array(shown));
         boolean complete = validation.total <= FINDINGS && !validation.budget.cut()
-                && !validation.pathsCut;
+                && !validation.pathsCut
+                && (validation.pages == null || !validation.pages.cut());
         if (!complete) {
             result.put("complete", false);
         }
@@ -329,6 +333,9 @@ final class Results {
             if (path.isEmpty() && REPORT.contains(name)) {
                 validation.report.put(name, value(cursor, validation.budget,
                         "verdict".equals(name) ? 64 : TEXT));
+            } else if (path.isEmpty() && "checks".equals(name)
+                    && token == JsonCursor.Token.BEGIN_OBJECT) {
+                validation.pages = PageResults.read(cursor);
             } else if (path.equals(List.of("container")) && CONTAINER.contains(name)) {
                 validation.container.put(name, value(cursor, validation.budget, TEXT));
             } else if (check != null && "findings".equals(name)
@@ -513,6 +520,9 @@ final class Results {
                             ? "; the structured result lists the " + FINDINGS + " heaviest,"
                                     + " a report (report=html or pdf) all of them)"
                             : " in the structured result and the report)");
+        }
+        if (validation.pages != null) {
+            text.append(validation.pages.text());
         }
         return text.toString();
     }

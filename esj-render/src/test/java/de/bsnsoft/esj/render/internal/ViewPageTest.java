@@ -5,8 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.internal.report.PageComparison;
+import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.render.RenderLanguage;
+import de.bsnsoft.esj.validate.Severity;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -92,6 +95,104 @@ class ViewPageTest {
         assertTrue(xml.contains("id=\"tab-invoice\" checked>"),
                 "without a PDF the invoice is the first tab, and selected: " + xml);
         assertFalse(xml.contains("id=\"tab-pdf\""), xml);
+    }
+
+    /**
+     * With the pages compared, the PDF tab shows the marked copy, the list of the values
+     * beside it and one link, to the file as it came; the header names what is missing.
+     * What a stranger wrote into a value stays text.
+     */
+    @Test
+    void theValuesStandBesideTheMarkedPdf() {
+        PageComparison pages = new PageComparison(PageComparison.State.MISMATCH,
+                Optional.empty(), "EUR", List.of(
+                value(PageComparison.Kind.INVOICE_NUMBER, HOSTILE, PageComparison.State.MATCH,
+                        1),
+                value(PageComparison.Kind.GROSS_TOTAL, "1190.00",
+                        PageComparison.State.MISMATCH)), List.of());
+        String page = ViewPage.html(content().received("x.pdf")
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .pages(pages, "x.marked.pdf"));
+
+        assertFalse(page.contains("<script"), page);
+        assertFalse(page.contains("‮"), "the reading order is not the stranger's");
+        assertTrue(page.contains("<p class=\"mismatch\">Not on the PDF page: Total with VAT.</p>"),
+                page);
+        assertTrue(page.contains("<div class=\"missing\"><dt>Total with VAT</dt><dd>1,190.00 EUR"
+                + "</dd><dd class=\"on\">not on the page</dd></div>"), page);
+        assertTrue(page.contains("<dd class=\"on\">Page 1</dd>"), page);
+        assertTrue(page.contains("<iframe src=\"x.marked.pdf\""), page);
+        assertTrue(page.contains("<a href=\"received/x.pdf\""), page);
+
+        String unmarked = ViewPage.html(content().received("x.pdf")
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .pages(new PageComparison(PageComparison.State.NOT_COMPARED,
+                        Optional.of(PageComparison.Reason.NO_TEXT), "EUR", List.of(),
+                        List.of()), null));
+        assertTrue(unmarked.contains("<iframe src=\"received/x.pdf\""), unmarked);
+        assertFalse(unmarked.contains("<a href"), "no copy, no link to the other: " + unmarked);
+        assertFalse(unmarked.contains("class=\"mismatch\""), unmarked);
+        assertFalse(unmarked.contains("could not be marked"), unmarked);
+    }
+
+    /** Where the copy could not be made the page shows the file and says why it is plain. */
+    @Test
+    void aPdfThatCouldNotBeMarkedIsShownAsItCame() {
+        PageComparison pages = new PageComparison(PageComparison.State.MATCH, Optional.empty(),
+                "EUR", List.of(new PageComparison.Value(PageComparison.Kind.IBAN,
+                        "DE79000000001234567890", PageComparison.State.MATCH, Optional.empty(),
+                        List.of(1), List.of("DE89370400440532013000"))), List.of());
+        String page = ViewPage.html(content().received("x.pdf")
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .pages(pages, null).notMarked());
+        assertTrue(page.contains("<iframe src=\"received/x.pdf\""), page);
+        assertTrue(page.contains("<p class=\"note\">The places could not be marked in this PDF;"
+                + " it is shown as it came.</p>"), page);
+        assertTrue(page.contains("<dd class=\"on\">Page 1</dd><dd class=\"also\">also on the page:"
+                + " DE89 3704 0044 0532 0130 00</dd></div>"), page);
+    }
+
+    /** A warning of the pages is a warning, and the line that counts them counts it. */
+    @Test
+    void theCountOfTheFindingsIncludesThoseOfThePages() {
+        ValidationOutcome valid = Outcomes.valid();
+        PageComparison pages = new PageComparison(PageComparison.State.MISMATCH,
+                Optional.empty(), "EUR", List.of(value(PageComparison.Kind.GROSS_TOTAL,
+                        "1190.00", PageComparison.State.MISMATCH)),
+                List.of(new ValidationOutcome.Finding("page", "PAGE-VALUE-MISSING",
+                        Severity.WARNING, "esj checks", Optional.empty(), List.of(), "m")));
+        ValidationOutcome outcome = new ValidationOutcome(valid.identity(), valid.blocks(),
+                valid.verdict(), valid.detail(), valid.subjects(), valid.provenance(),
+                Optional.of(pages));
+        String page = ViewPage.html(content().received("x.pdf")
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .report(outcome, null).pages(pages, "x.marked.pdf"));
+        assertTrue(page.contains("<p class=\"counts\">1 warning</p>"), page);
+        assertTrue(page.contains("<p class=\"mismatch\">Not on the PDF page: Total with VAT.</p>"),
+                page);
+    }
+
+    /** In a narrow window the list stands above the PDF: a line for a value, the missing first. */
+    @Test
+    void theListIsShortInANarrowWindow() {
+        String page = ViewPage.html(content()
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.refused()));
+        String narrow = page.substring(page.indexOf("@media (max-width: 64rem)"),
+                page.indexOf("@media (max-width: 40rem)"));
+        assertTrue(narrow.contains(".values dl { display: flex; flex-direction: column;"),
+                narrow);
+        assertTrue(narrow.contains(".values dl .missing { order: -1; }"), narrow);
+    }
+
+    private static PageComparison.Value value(PageComparison.Kind kind, String value,
+                                              PageComparison.State state, Integer... pages) {
+        return new PageComparison.Value(kind, value, state, Optional.empty(), List.of(pages),
+                List.of());
     }
 
     @Test

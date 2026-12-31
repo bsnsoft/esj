@@ -60,17 +60,17 @@ final class Embedding {
      * @param document the invoice
      * @param options  the profile, the flavour, the bounds and an optional validator
      * @param console  the streams of this run, which the report goes to
-     * @return the hybrid invoice
+     * @return the hybrid invoice, and what the writer of the attachment reported
      * @throws CliException if the file or the document is not one that can be embedded,
      *                      or if a bound of this run was reached
      */
-    static byte[] into(byte[] pdf, SemanticDocument document, EmbedOptions options,
-                       Console console) {
+    static EmbedResult into(byte[] pdf, SemanticDocument document, EmbedOptions options,
+                            Console console) {
         try {
             EmbedResult result = LimitRefusal.during(EsjLimitException::getMessage,
                     () -> FacturX.embedWithReport(pdf, document, options));
             Reports.notPlaced(console, result.report());
-            return result.pdf();
+            return result;
         } catch (BindingEditionException refused) {
             throw editionRefusal(document);
         } catch (EmbedRefusedException e) {

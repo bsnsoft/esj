@@ -11,7 +11,10 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -160,6 +163,52 @@ class DeploymentOutcomesIT {
             }
         }
         return file;
+    }
+
+    /**
+     * The one step of a run that is not about the invoice, on a page whose resources come to
+     * hundreds of megabytes of objects. The heap ends, and the verdict does not.
+     */
+    @Test
+    void aPageThatTakesMoreThanTheHeapDoesNotCostTheVerdict() throws Exception {
+        Path pdf = directory.resolve("page-of-many-objects.pdf");
+        Files.write(pdf, withManyObjects(Fixtures.bytes("dist/pages/fonts.pdf")));
+        Result result = run("-Xmx96m", "validate", "--marked",
+                directory.resolve("marked.pdf").toString(), pdf.toString());
+        assertTrue(result.out().contains("Invoice:          VALID"), result.out());
+        assertTrue(result.out().contains(
+                "not compared: reading the pages takes more memory than this run has left"),
+                result.out());
+        assertEquals(ExitCode.OUTPUT, result.exitCode(), "the verdict stands, and the copy"
+                + " that was asked for is missing: " + result.err());
+        assertTrue(result.err().contains(
+                "a copy of the pages takes more memory than this run has left"), result.err());
+    }
+
+    /**
+     * Appends resources of a million arrays to a file and a page that asks for them. The
+     * reader of the attachments has no use for the resources of a page.
+     */
+    private static byte[] withManyObjects(byte[] pdf) {
+        String file = new String(pdf, StandardCharsets.ISO_8859_1);
+        Matcher page = Pattern.compile("(\\d+) 0 obj\\s*(<< /Type /Page .*?)>>\\s*endobj",
+                Pattern.DOTALL).matcher(file);
+        assertTrue(page.find(), "the file has a page");
+        Matcher end = Pattern.compile("trailer\\s*<<(.*?)/Size (\\d+)(.*?)>>\\s*startxref\\s+"
+                + "(\\d+)\\s+%%EOF\\s*$", Pattern.DOTALL).matcher(file);
+        assertTrue(end.find(), "the file ends with a trailer and the place of its table");
+        int resources = Integer.parseInt(end.group(2));
+        String first = page.group(1) + " 0 obj\n" + page.group(2) + "/Resources " + resources
+                + " 0 R >>\nendobj\n";
+        String second = resources + " 0 obj\n<< /X ["
+                + ("[".repeat(200) + "]".repeat(200)).repeat(5_000) + "] >>\nendobj\n";
+        int table = file.length() + first.length() + second.length();
+        return (file + first + second + String.format(Locale.ROOT, "xref\n%s 1\n%010d 00000 n \n"
+                        + "%d 1\n%010d 00000 n \n", page.group(1), file.length(), resources,
+                        file.length() + first.length())
+                + "trailer\n<<" + end.group(1) + "/Size " + (resources + 1) + end.group(3)
+                + "/Prev " + end.group(4) + " >>\nstartxref\n" + table + "\n%%EOF\n")
+                .getBytes(StandardCharsets.ISO_8859_1);
     }
 
     /**

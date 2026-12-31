@@ -7,6 +7,7 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.pdf.FacturXProfile;
+import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.syntax.ProfileLevels;
 import de.bsnsoft.esj.validate.Finding;
 import de.bsnsoft.esj.validate.FindingCode;
@@ -318,7 +319,8 @@ final class Validation {
                 List.copyOf(notChecked),
                 loaded.report().notes(ImportNote.Level.WARNING),
                 loaded.report().notes(ImportNote.Level.INFORMATION),
-                loaded.syntaxFindings(), loaded.container(), profile, pdfa);
+                loaded.syntaxFindings(), loaded.container(), profile, pdfa,
+                Optional.empty());
     }
 
     /**
@@ -746,6 +748,10 @@ final class Validation {
      * @param pdfaValidation what the validator of {@code --verapdf} said about the file,
      *                    empty where none was asked for and PDF/A conformance therefore
      *                    stayed outside what this run checked
+     * @param pageChecks  whether the values of the invoice stand on the pages of the PDF it
+     *                    came out of; empty where it came out of none, where the check was
+     *                    left out and where the invoice could not be read. No question this
+     *                    record answers about a verdict looks at it
      */
     record Report(String input,
                   InputSyntax syntax,
@@ -762,7 +768,8 @@ final class Validation {
                   List<XmlFinding> syntaxFindings,
                   Optional<Container> container,
                   Optional<FacturXProfile> profile,
-                  Optional<Verapdf.Result> pdfaValidation) {
+                  Optional<Verapdf.Result> pdfaValidation,
+                  Optional<PageCheckReport> pageChecks) {
 
         /**
          * Copies the tokens and the notes.
@@ -794,6 +801,18 @@ final class Validation {
             conversion = List.copyOf(conversion);
             information = List.copyOf(information);
             syntaxFindings = List.copyOf(syntaxFindings);
+        }
+
+        /**
+         * Returns this report with what the comparison with the pages came to.
+         *
+         * @param found the comparison, empty where there was none
+         * @return the report, everything else unchanged
+         */
+        Report withPageChecks(Optional<PageCheckReport> found) {
+            return new Report(input, syntax, semanticModel, syntaxCheck, written, ruleCheck,
+                    l1, l2, l3, notChecked, conversion, information, syntaxFindings,
+                    container, profile, pdfaValidation, found);
         }
 
         /**

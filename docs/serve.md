@@ -22,7 +22,7 @@ docker compose -f dist/compose.yaml up esj-api         # read-only, tmpfs, memor
 
 | Tool | REST | Parameters | Result |
 |---|---|---|---|
-| `validate` | `POST /api/validate` | `report` none\|pdf\|html, `lang` de\|en, `extension` | verdict, reasons, the 20 heaviest findings with rule, paths, severity, message; the report as a file; over MCP and HTTP the complete JSON report as a file where the result had to be cut |
+| `validate` | `POST /api/validate` | `report` none\|pdf\|html, `lang` de\|en, `extension` | verdict, reasons, the 20 heaviest findings with rule, paths, severity, message; for a PDF `checks`, whether its pages show the invoice; the report as a file; over MCP and HTTP the complete JSON report as a file where the result had to be cut |
 | `summary` | `POST /api/summary` | `extension` | number, dates, type, currency, seller, buyer, totals, lines — read, not validated |
 | `get` | `POST /api/get` | `paths` (1–64; a group path, or an asterisk for any index), `extension` | the values below the paths in document order, at most 500, and the paths without one |
 | `convert` | `POST /api/convert` | `to` esj\|ubl\|cii, `fail_on_loss`, `ubl_document`, `extension` | what was written, what had no place; the document inline up to 64 KiB, and as a file |

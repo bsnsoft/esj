@@ -59,12 +59,14 @@ exist, how often and of which type ([`model/README.md`](model/README.md)).
 ## What you can do with it
 
 - **Read** UBL 2.1, CII D16B and hybrid PDFs (Factur-X, ZUGFeRD 2.x) into one document. ESJ takes
-  the embedded invoice and reads nothing off the page; a PDF without one is refused
+  the embedded invoice and no value from the page; a PDF without one is refused
   ([`docs/pdf-input.md`](docs/pdf-input.md)).
 - **Store and query** invoices in PostgreSQL, with an index on `/BT-1` ([Persistence](#persistence)).
 - **Check** an invoice with the official XSD and Schematron of its profile, ZUGFeRD EXTENDED
   included, and the 217 business rules of EN 16931; `VALID` comes only when all of them ran
   ([Validation](#validation)).
+- **See** whether the page of a hybrid PDF shows what its XML says: IBAN, number, date, totals and
+  VAT, each with its page, and a warning where they differ ([`docs/page-checks.md`](docs/page-checks.md)).
 - **Compare** two files without a parser: canonical bytes and two digests say whether they carry
   the same invoice.
 - **Build** an invoice in Java with enums, profile defaults and derived totals, and write it as
@@ -263,6 +265,7 @@ Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report a vulnerability as
 - [`docs/b2c.md`](docs/b2c.md) — the gross figures a consumer was shown, and the policies over them
 - [`docs/editions.md`](docs/editions.md) — the editions of EN 16931-1, and `esj upgrade`
 - [`docs/pdf-input.md`](docs/pdf-input.md) — hybrid PDFs: what is read, what is refused
+- [`docs/page-checks.md`](docs/page-checks.md) — the esj checks: does the page show the invoice
 - [`docs/pdf-output.md`](docs/pdf-output.md) — the PDF/A-3b file and the invoice inside it
 - [`docs/rendering.md`](docs/rendering.md) — the HTML page and the PDF, and what neither does
 - [`docs/view.md`](docs/view.md) — `esj view`: one page about an invoice file, and *Open with*

@@ -231,8 +231,10 @@ property names, allowed values, conventional names) are in [`pdf-input.md`](pdf-
   Formats for electronic Invoices*, <https://www.pdflib.com/pdf-knowledge-base/zugferd-and-factur-x/>.
   The specification documents are behind e-mail-gated downloads.
 - **ISO 32000-1:2008** (PDF 1.7): the file structure, the cross-reference table, the embedded
-  file streams, the name trees and the file identifier of clause 14.4. Adobe publishes it free
-  of charge: <https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf>
+  file streams, the name trees and the file identifier of clause 14.4; for the
+  [esj checks](page-checks.md), the content stream operators, the text space, the encodings of fonts
+  and their maps to Unicode, optional content and annotations. Adobe publishes it free of charge:
+  <https://opensource.adobe.com/dc-acrobat-sdk-docs/pdfstandards/PDF32000_2008.pdf>
 - **ISO 32000-2** (PDF 2.0): the source of the `AFRelationship` values. ISO sells it; the PDF
   Association offers a no-charge copy at <https://pdfa.org/sponsored-standards/>. Retrieved
   2026-09-19. The ISO text is ISO's; the Adobe and PDF Association copies are published under
@@ -323,4 +325,9 @@ the locale data of the machine.
   <https://www.europeanpaymentscouncil.eu/>: the elements of the payload, their order and
   lengths, the error correction level and the bound on the payload of the EPC QR code
   ([`letter-layout.md`](letter-layout.md#the-payment-code)). No text of it is reproduced here.
-- ISO 13616 (IBAN): the check digits the payment code tests an account identifier against.
+- ISO 13616 (IBAN): the check digits the payment code and the esj checks test an account identifier
+  against. The esj checks also use, for every country of its registry, the length of a number, which
+  of its places hold a digit, a letter or either, and where bank, branch and account begin. SWIFT keeps
+  the registry, <https://www.swift.com/standards/data-standards/iban-international-bank-account-number>.
+  Lengths and characters agree with
+  <https://en.wikipedia.org/wiki/International_Bank_Account_Number>, read 2026-12-31.

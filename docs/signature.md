@@ -154,7 +154,9 @@ carries no signature and is refused with exit code 2.
 - **That an unsigned invoice is genuine.** `unsigned` is no all-clear. A forger writes an e-mail address
   of his own into the invoice, and then it is his domain that is asked. The line names the domain;
   read it as you read the one of a signature.
-- **What the pages of a PDF say.** They can show another amount than the XML. Book from the XML.
+- **What the pages of a PDF say.** They can show another account or amount than the signed XML. The
+  [esj checks](page-checks.md) name what of the XML is not on the pages, but a forger who knows them
+  can get past them. Pay and book from the XML.
 - **Anything on a network somebody else controls.** `esj` does not check DNSSEC. Whoever can forge
   the answers of your DNS server can forge a key.
 - **Anything once the private key is stolen**, until the domain withdraws it. The thief can write

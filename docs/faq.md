@@ -83,6 +83,14 @@ BASIC and EXTENDED are judged by the rules of their profile, those of ZUGFeRD 2.
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
+**How do I check that the page shows what the XML says?** The checks look for the IBAN, the number,
+the date, the totals and the VAT of the XML in the text of the pages, and warn
+([`page-checks.md`](page-checks.md)). The verdict stays.
+```sh
+esj validate invoice.pdf                    # esj checks: each value with its page, or "not on the page"
+esj validate invoice.pdf --marked marked.pdf   # the pages with a green box around each value found
+```
+
 **How do I prove compliance in one file?**
 ```sh
 esj validate invoice.pdf --report proof.pdf # or proof.html: digests, packs, findings, the invoice

@@ -675,7 +675,7 @@ class ValidateCommandTest {
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         assertEquals(Fixtures.text("golden/validate-standard-invoice.json"), run.text());
         assertEquals(List.of("input", "detected", "semanticModel",
-                        "container", "invoice", "checked", "ok", "reason", "xml",
+                        "container", "checks", "invoice", "checked", "ok", "reason", "xml",
                         "syntax", "checked", "ok", "reason", "customizationId", "pack",
                         "profileNote", "profileRulesSkipped", "ran", "skipped", "findings",
                         "written", "required", "checked", "target", "reason", "byDesign",

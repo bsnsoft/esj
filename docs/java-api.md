@@ -92,7 +92,7 @@ minor release. **Internal** is public only because another module needs it ([`co
 | `.b2c` | `esj-b2c` | preview | the B2C extension |
 | `.bindings` | `esj-bindings` | API | streaming reader, CII and UBL writers |
 | `.sign` | `esj-sign` | preview | the domain signature: `InvoiceSigner`, `SignatureCheck`, `SignatureKeys`, `DomainRecords` |
-| `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `EmbedOptions.withSigner` preview) |
+| `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `PageChecks`, `MarkedCopy`, `EmbedOptions.withSigner` preview) |
 | `.render` | `esj-render` | API | HTML and PDF rendering |
 | `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal` | | internal | |
 
@@ -1035,6 +1035,47 @@ it does not, and what it comes to beside the official artefacts.
 their own and never ESJ conformance (`SPEC.md` 9.4). CEN/TC 434 and the core invoice usage
 specifications remain the authority on the rules.
 
+## Does the page show the invoice
+
+A hybrid PDF is the invoice twice: the XML and the page a person approves. `PageChecks` of
+`esj-pdf` looks for the IBAN, the number, the date, the totals and the VAT of the XML in the text of
+the pages ([`page-checks.md`](page-checks.md)). It is a preview.
+
+```java
+byte[] pdf = Files.readAllBytes(pdfFile);
+SemanticDocument invoice = PdfInvoiceImporter.importPdf(pdf).document();
+PageCheckReport pages = PageChecks.run(pdf, invoice);
+
+if (pages.status() == PageCheckReport.Status.MISMATCH) {
+    for (PageFinding finding : pages.findings()) {
+        System.out.println(finding.code() + ": " + finding.message());
+    }
+}
+for (PageCheck value : pages.values(PageCheck.Status.FOUND)) {
+    PageOccurrence first = value.occurrences().get(0);
+    System.out.println(value.kind().label() + " on page " + first.page() + ": " + first.text());
+}
+try (OutputStream copy = Files.newOutputStream(markedFile)) {
+    MarkedCopy.write(pdf, pages, copy);
+}
+```
+
+`run` never throws for what is in the file. A page nobody can read, a bound that is reached and an
+error of the PDF library all end in `NOT_COMPARED` with a reason. An occurrence has its page, the
+text as printed and its boxes in points of that page. Before you approve a payment, look for
+`PageFinding.IBAN_OTHER`: the page names another account than the invoice.
+
+`NOT_COMPARED` is no match: an account, the total with VAT or the amount due was not compared, or the
+pages could not be read, and `pages.reason()` says why. `PageCheck.Kind.isPayment()` names these three.
+
+Where the heap is nearly full, the check asks the JVM to collect garbage before it gives up, and that
+stops the whole application for a moment. It does so at most once per check, and `MarkedCopy` once per
+copy.
+
+`PageCheckOptions` has the bounds. `MarkedCopy` writes the pages with a green box around every value
+found, without the invoice and without any other attachment. It throws `EsjLimitException` past a
+bound and `PdfException` for a file it cannot copy.
+
 ## Building from source
 
 Build with Maven and a JDK 17, 21 or 25; the compiler targets release 17.
@@ -1060,7 +1101,7 @@ which must leave the tree unchanged; `.github/workflows/ci.yml` fails where it d
 |---|---|---|
 | format version | the `version` member of every document, `SPEC.md` | `1.0` written; `1.0` and `0.1` read |
 | semantic model edition | the `semanticModel` member of every document, the `edition` member of the registry | `EN16931-1:2017+A1:2019/AC:2020`, `EN16931-1:2026` |
-| artifact version | `pom.xml` | `1.4.1-SNAPSHOT` |
+| artifact version | `pom.xml` | `1.5.0-SNAPSHOT` |
 
 The format version follows `MAJOR.MINOR`; a reader rejects a version it does not implement.
 `SemanticDocument.formatVersion()` is the version a document carries. It is the one it was read in,

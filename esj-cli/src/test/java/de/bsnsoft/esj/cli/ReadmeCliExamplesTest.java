@@ -21,9 +21,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
- * Every command line example of the five pages that show this tool, run: {@code README.md},
- * {@code docs/getting-started.md}, {@code docs/cli.md}, {@code docs/b2c.md} and
- * {@code docs/signature.md}.
+ * Every command line example of the six pages that show this tool, run: {@code README.md},
+ * {@code docs/getting-started.md}, {@code docs/cli.md}, {@code docs/b2c.md},
+ * {@code docs/signature.md} and {@code docs/page-checks.md}.
  *
  * <p>The pages show what the tool prints. This test runs the same commands through
  * {@link Main#run(String[], java.io.InputStream, java.io.OutputStream, java.io.OutputStream)}
@@ -51,7 +51,8 @@ import org.junit.jupiter.params.provider.MethodSource;
  * file on the standard input, and {@code echo $?}, whose one line of expected output is the
  * exit code of the command before it.
  *
- * <p>An argument naming a file of {@code examples/} or {@code conformance/} is written into a
+ * <p>An argument naming a file of {@code examples/}, {@code conformance/} or
+ * {@code dist/pages/} is written into a
  * temporary directory under the same relative path and passed as the absolute path of that
  * copy, because the tool reads a file system and a test knows no path outside its module. A
  * file the page has the tool <em>write</em>, with {@code --out} or {@code --report}, goes into
@@ -68,7 +69,8 @@ class ReadmeCliExamplesTest {
 
     /** The pages whose transcripts are run, in the order a reader meets them. */
     private static final List<String> PAGES = List.of("README.md",
-            "docs/getting-started.md", "docs/cli.md", "docs/b2c.md", "docs/signature.md");
+            "docs/getting-started.md", "docs/cli.md", "docs/b2c.md", "docs/signature.md",
+            "docs/page-checks.md");
 
     /** The page that carries the complete reference, the exit codes included. */
     private static final String REFERENCE = "docs/cli.md";
@@ -89,7 +91,8 @@ class ReadmeCliExamplesTest {
     private static final String EXIT_CODES = "## Exit codes";
 
     /** The directories of the repository a fixture argument may name. */
-    private static final List<String> FIXTURES = List.of("examples/", "conformance/");
+    private static final List<String> FIXTURES = List.of("examples/", "conformance/",
+            "dist/pages/");
 
     /**
      * Where the render templates of the repository sit. A template names the files it
@@ -109,7 +112,7 @@ class ReadmeCliExamplesTest {
             List.of("v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="));
 
     /** The options whose argument is a file the command writes rather than reads. */
-    private static final Set<String> DESTINATIONS = Set.of("--out", "--report");
+    private static final Set<String> DESTINATIONS = Set.of("--out", "--report", "--marked");
 
     @TempDir
     private Path directory;
