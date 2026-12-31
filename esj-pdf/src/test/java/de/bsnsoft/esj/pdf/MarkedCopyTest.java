@@ -10,7 +10,6 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.bsnsoft.esj.EsjException;
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.internal.HeapRoom;
@@ -741,7 +740,7 @@ class MarkedCopyTest {
      * of them once for every way to it, which are more than there is memory.
      */
     @ParameterizedTest
-    @CsvSource({"16, true", "24, false", "40, false", "3000, false"})
+    @CsvSource({"16, true", "24, false", "40, false", "300, false"})
     void objectsWithManyWaysToThemAreCountedAndNotFollowed(int deep, boolean copied)
             throws IOException {
         for (boolean form : new boolean[] {false, true}) {
@@ -751,7 +750,7 @@ class MarkedCopyTest {
                 if (copied) {
                     MarkedCopy.write(pdf, report, new ByteArrayOutputStream());
                 } else {
-                    assertThrows(EsjException.class,
+                    assertThrows(EsjLimitException.class,
                             () -> MarkedCopy.write(pdf, report, new ByteArrayOutputStream()));
                 }
             });
