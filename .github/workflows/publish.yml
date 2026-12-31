@@ -187,7 +187,7 @@ jobs:
       # and a second run would not test the published files any further. The release
       # profile signs every file and writes the whole reactor into one bundle. It is
       # not uploaded from here. The checksums are the two Maven Central requires; the
-      # option names them for a tag whose POM does not (before 1.4.1).
+      # option names them for a tag whose POM does not (1.4.0 and earlier).
       - name: Build, sign and bundle
         run: >-
           mvn -B -Prelease -DskipTests -DskipITs -Dchecksums=required
@@ -219,7 +219,7 @@ jobs:
       ESJ_SIGNING_KEY: 39BA1E760ADE6940558B6EEC25FD2A2F5B520EB8
       VERSION: ${{ needs.look.outputs.version }}
     steps:
-      # The ref the run was started on: a tag from before 1.4.1 has no such script.
+      # The ref the run was started on: the tag of 1.4.0 or of an earlier version has no such script.
       - name: Check out the scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
