@@ -656,6 +656,26 @@ class MarkedCopyTest {
         }
     }
 
+    @Test
+    void aButtonTheViewerDrawsAnewLeavesNoCopy() throws IOException {
+        for (String caption : List.of("118,00", "4")) {
+            PageFiles page = PageFiles.page().text(50, 700, "R-17").annotation("Widget", 50, 500,
+                    "Old text", 4);
+            fill((COSDictionary) page.document().getPage(0).getCOSObject()
+                    .getCOSArray(COSName.ANNOTS).getObject(0), "FT", COSName.getPDFName("Btn"),
+                    "MK", dictionary("CA", new COSString(caption)));
+            page.document().getDocumentCatalog().getCOSObject().setItem(COSName.ACRO_FORM,
+                    dictionary("NeedAppearances", COSBoolean.TRUE));
+            byte[] pdf = page.save();
+            if (caption.length() == 1) {
+                // A box to tick, which the copy shows as the file does.
+                assertTrue(everything(marked(pdf)).contains(PageFiles.literal("Old text")));
+            } else {
+                assertThrows(PdfFormatException.class, () -> marked(pdf));
+            }
+        }
+    }
+
     /**
      * Which use a layer is meant for decides whether a viewer shows it on the screen or in
      * print, so the copy keeps that, and nothing else of what a layer says about itself.

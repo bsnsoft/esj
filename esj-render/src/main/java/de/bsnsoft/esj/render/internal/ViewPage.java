@@ -341,7 +341,7 @@ public final class ViewPage {
                     .append("</p>\n");
         }
         mismatch();
-        openAccount();
+        open();
         out.append("</section>\n");
     }
 
@@ -576,14 +576,15 @@ public final class ViewPage {
     }
 
     /**
-     * Writes that the account of the invoice was not compared with the pages, as the
-     * information it is: a letterhead that is a picture is no reason to be alarmed.
+     * Writes that the account of the invoice or an amount to pay was not compared with the
+     * pages, as the information it is: a letterhead that is a picture is no reason to be
+     * alarmed.
      */
-    private void openAccount() {
+    private void open() {
         if (content.pages != null) {
-            ReportContent.openAccount(content.pages, language).ifPresent(why ->
+            ReportContent.open(content.pages, language).ifPresent(what ->
                     out.append("<p class=\"open\">").append(escape(
-                            ViewWord.ACCOUNT_NOT_COMPARED.in(language, List.of(why))))
+                            ViewWord.OPEN.in(language, List.of(what))))
                             .append("</p>\n"));
         }
     }

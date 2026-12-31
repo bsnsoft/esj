@@ -67,13 +67,16 @@ public record PageCheckReport(Status status,
     /** The answer for a whole file. */
     public enum Status {
 
-        /** Every account of the invoice and every value that was compared is on a page. */
+        /**
+         * Every value that was compared is on a page, and what a payment depends on was
+         * compared: each account, the total with VAT and the amount due.
+         */
         MATCH("match"),
         /** At least one value of the invoice is not on any page. */
         MISMATCH("mismatch"),
         /**
-         * The pages do not let it be said whether all values stand on them, or an account of
-         * the invoice was not compared, whatever the reason.
+         * The pages do not let it be said whether all values stand on them, or an account, the
+         * total with VAT or the amount due was not compared, whatever the reason.
          */
         NOT_COMPARED("not-compared");
 

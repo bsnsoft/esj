@@ -678,7 +678,7 @@ $ esj validate conformance/pdf/factur-x.pdf --report report.html
 ...
 Container:        OK
 Invoice:          VALID
-Pages:            NOT COMPARED (IBAN: the pages carry no text)
+Pages:            NOT COMPARED (the pages carry no text)
 $ echo $?
 0
 $ esj validate examples/standard-invoice.esj.json --report-lang en \
@@ -760,7 +760,7 @@ VALID
 
 Container:        OK
 Invoice:          VALID
-Pages:            NOT COMPARED (IBAN: the pages carry no text)
+Pages:            NOT COMPARED (the pages carry no text)
 $ echo $?
 0
 ```
@@ -852,8 +852,8 @@ $ echo $?
 ```
 
 A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
-stands there on a mismatch, and where the IBAN was not compared: `NOT COMPARED (IBAN: …)` with the
-reason.
+stands there on a mismatch, and where the IBAN, the total with VAT or the amount due was not compared:
+`NOT COMPARED (IBAN: …)` with the reason. Without that line the pages match.
 
 | Option | |
 |---|---|

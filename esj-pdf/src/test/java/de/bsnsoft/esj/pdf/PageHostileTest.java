@@ -525,8 +525,9 @@ class PageHostileTest {
         byte[] pdf = PageFiles.page().text(50, 700, "19,00 EUR 19 %").save();
         PageCheckReport report = assertTimeout(SECONDS,
                 () -> PageChecks.run(pdf, invoice.build()));
-        assertEquals(100, report.values().size());
-        assertEquals(PageCheckReport.Status.MATCH, report.status());
+        assertEquals(100, report.values(PageCheck.Status.FOUND).size());
+        // The rates past the bound were not looked for.
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
     }
 
     // ---- the page tree -------------------------------------------------------------------

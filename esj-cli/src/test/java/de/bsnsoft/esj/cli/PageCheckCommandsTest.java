@@ -384,13 +384,51 @@ class PageCheckCommandsTest {
         assertTrue(run.text().endsWith("Pages:            NOT COMPARED (IBAN: it is no IBAN)\n"),
                 run.text());
         String report = new String(bytes(html), StandardCharsets.UTF_8);
-        assertTrue(report.contains("IBAN nicht mit dem PDF verglichen"), report);
+        assertTrue(report.contains("<span>Nicht mit dem PDF verglichen:</span> IBAN (die"
+                + " Kontonummer ist keine IBAN)"), report);
         Path out = directory.resolve("domestic");
         done(Cli.run("view", file, "--out", out.toString(), "--lang", "de"));
         String shown = Files.readString(out.resolve("index.html"));
-        assertTrue(shown.contains("<p class=\"open\">Die IBAN wurde nicht mit dem PDF verglichen:"
-                + " die Kontonummer ist keine IBAN.</p>"), shown);
+        assertTrue(shown.contains("<p class=\"open\">Nicht mit dem PDF verglichen: IBAN (die"
+                + " Kontonummer ist keine IBAN).</p>"), shown);
         assertFalse(shown.contains("class=\"mismatch\""), shown);
+    }
+
+    /** The page asks for 1 119.00, or for 119.00 behind the number one; nobody can tell. */
+    @Test
+    void anAmountToPayThatWasNotComparedIsSaidAsWell() throws IOException {
+        String file = path("behind.pdf");
+        try (PDDocument document = Loader.loadPDF(bytes(same))) {
+            while (document.getNumberOfPages() > 1) {
+                document.removePage(1);
+            }
+            try (PDPageContentStream content = new PDPageContentStream(document,
+                    document.getPage(0))) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+                content.newLineAtOffset(50, 700);
+                content.showText("RE-2026-0042 03.02.2026 " + SHOWN);
+                content.newLineAtOffset(0, -30);
+                content.showText("100,00 EUR + 19 % 19,00 EUR");
+                content.newLineAtOffset(0, -30);
+                content.showText("Total 1 119,00 EUR");
+                content.endText();
+            }
+            document.save(file);
+        }
+        String html = path("behind.html");
+        Cli.Run run = Cli.run("validate", file, "--report", html, "--report-lang", "de");
+        done(run);
+        assertTrue(run.text().endsWith("Pages:            NOT COMPARED (total with VAT, amount"
+                + " due: the number stands on a page right behind another one, and the two may be"
+                + " one)\n"), run.text());
+        String report = Files.readString(Path.of(html));
+        assertTrue(report.contains("<span>Nicht mit dem PDF verglichen:</span> Gesamtbetrag"
+                + " brutto, Fälliger Betrag (die Zahl steht dort direkt hinter einer anderen)"),
+                report);
+        String json = Cli.run("validate", file, "--output", "json").text();
+        assertTrue(json.contains("\"status\": \"not-compared\""), json);
+        assertTrue(json.contains("\"reason\": \"number-before\""), json);
     }
 
     private static byte[] replace(byte[] in, String from, String to) {

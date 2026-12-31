@@ -166,8 +166,8 @@ enum ReportWord {
     /** The label of the line that names the values missing on the pages, under the verdict. */
     PAGES_MISMATCH("Not on the PDF page", "Nicht auf der PDF-Seite"),
 
-    /** The label of the line that says why an account was not compared with the pages. */
-    PAGES_OPEN_ACCOUNT("IBAN not compared with the PDF", "IBAN nicht mit dem PDF verglichen"),
+    /** The label of the line that says what was not compared with the pages, and why. */
+    PAGES_OPEN("Not compared with the PDF", "Nicht mit dem PDF verglichen"),
 
     /** The column of the values that were looked for. */
     PAGES_VALUE("Value", "Angabe"),
@@ -239,8 +239,8 @@ enum ReportWord {
             "der Text des PDFs lässt sich nicht auslesen"),
 
     /** Why: a bound. */
-    PAGES_BOUND("the PDF is larger than this check reads",
-            "das PDF ist umfangreicher, als diese Prüfung liest"),
+    PAGES_BOUND("the file holds more than this check reads",
+            "die Datei enthält mehr, als diese Prüfung liest"),
 
     /** Why: a damaged file. */
     PAGES_FAILED("the pages cannot be read", "die Seiten lassen sich nicht lesen"),

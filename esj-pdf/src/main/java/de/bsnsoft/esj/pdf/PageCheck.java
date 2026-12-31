@@ -143,6 +143,16 @@ public record PageCheck(Kind kind,
         }
 
         /**
+         * Tells whether a payment depends on it: the account, the total with VAT and the
+         * amount due. A file is no match while one of them was not compared.
+         *
+         * @return whether it is one of the three
+         */
+        public boolean isPayment() {
+            return this == IBAN || this == GROSS_TOTAL || this == AMOUNT_DUE;
+        }
+
+        /**
          * Returns the name a report prints for this kind.
          *
          * @return the name, in English

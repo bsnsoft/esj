@@ -173,7 +173,7 @@ Embedded invoice: "factur-x.xml" (CII, 9622 bytes declared), position 1
 ...
 Container:        OK
 Invoice:          VALID
-Pages:            NOT COMPARED (IBAN: the pages carry no text)
+Pages:            NOT COMPARED (the pages carry no text)
 $ echo $?
 0
 ```

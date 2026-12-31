@@ -45,9 +45,8 @@ enum ViewWord {
     /** Values that are not on the pages. One argument: their names. */
     NOT_ON_PAGE("Not on the PDF page: %1$s.", "Nicht auf der PDF-Seite: %1$s."),
 
-    /** An account nobody could look for on the pages. One argument: why. */
-    ACCOUNT_NOT_COMPARED("The IBAN was not compared with the PDF: %1$s.",
-            "Die IBAN wurde nicht mit dem PDF verglichen: %1$s."),
+    /** What nobody could look for on the pages. One argument: its names, and why. */
+    OPEN("Not compared with the PDF: %1$s.", "Nicht mit dem PDF verglichen: %1$s."),
 
     /** What stands after the first names of a list that is longer. One argument: how many. */
     AND_MORE(" and %1$s more", " und %1$s weitere"),

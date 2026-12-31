@@ -100,11 +100,15 @@ final class PageReader {
 
     private static final int ANNOTATION_HIDDEN = 2 | 32;
 
+    /** The flag of a button that keeps no state (PDF 32000-1, table 226). */
+    private static final int PUSH_BUTTON = 1 << 16;
+
     private static final COSName PROPERTIES = COSName.PROPERTIES;
     private static final COSName POPUP = COSName.getPDFName("Popup");
     private static final COSName FREE_TEXT = COSName.getPDFName("FreeText");
     private static final COSName TEXT_FIELD = COSName.getPDFName("Tx");
     private static final COSName CHOICE_FIELD = COSName.getPDFName("Ch");
+    private static final COSName BUTTON_FIELD = COSName.getPDFName("Btn");
 
     /** The inside of a form whose box has no extent: no place is in it. */
     private static final double[] NOWHERE = {0, 0, -1, -1};
@@ -640,8 +644,8 @@ final class PageReader {
 
     /**
      * Tells whether a viewer draws the words of an annotation where the file does not: the
-     * text of a note written on the page, and the value of a form field, which may stand in a
-     * field above it (PDF 32000-1, 12.7.3).
+     * text of a note written on the page, the value of a form field, which may stand in a
+     * field above it (PDF 32000-1, 12.7.3), and the words on a button.
      *
      * @param drawn   whether the file has an appearance for it
      * @param redraws whether the file asks the viewer to draw every field anew
@@ -657,15 +661,39 @@ final class PageReader {
         if (!isTextField(annotation) || drawn && !redraws) {
             return false;
         }
+        if (isButton(inherited(annotation, COSName.FT))) {
+            return isLabelled(annotation);
+        }
         COSBase value = inherited(annotation, COSName.V);
         return value instanceof COSArray || isText(value);
     }
 
-    /** Tells whether an annotation is a form field whose text a viewer can draw itself. */
+    /**
+     * Tells whether an annotation is a form field whose text a viewer can draw itself: one
+     * for text, one to choose from, and a button with words on it.
+     */
     static boolean isTextField(COSDictionary annotation) {
         COSBase type = COSName.WIDGET.equals(annotation.getCOSName(COSName.SUBTYPE))
                 ? inherited(annotation, COSName.FT) : null;
-        return TEXT_FIELD.equals(type) || CHOICE_FIELD.equals(type);
+        return TEXT_FIELD.equals(type) || CHOICE_FIELD.equals(type)
+                || isButton(type) && (isLabelled(annotation)
+                        || inherited(annotation, COSName.FF) instanceof COSNumber flags
+                                && (flags.intValue() & PUSH_BUTTON) != 0);
+    }
+
+    private static boolean isButton(COSBase type) {
+        return BUTTON_FIELD.equals(type);
+    }
+
+    /**
+     * Tells whether a button has words or a picture on it. The caption of a box to tick is
+     * one character, the tick, and no label.
+     */
+    private static boolean isLabelled(COSDictionary annotation) {
+        COSDictionary look = annotation.getCOSDictionary(COSName.MK);
+        return look != null && (look.getDictionaryObject(COSName.CA) instanceof COSString words
+                && words.getString().strip().length() > 1
+                || look.getDictionaryObject(COSName.I) instanceof COSStream);
     }
 
     /** Returns an entry of a form field, its own or that of a field above it. */

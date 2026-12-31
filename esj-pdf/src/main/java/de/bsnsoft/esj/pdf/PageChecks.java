@@ -278,7 +278,7 @@ public final class PageChecks {
             PageCheck.Reason met = null;
             boolean found = false;
             boolean missing = false;
-            PageCheck.Reason account = null;
+            PageCheck.Reason payment = null;
             for (PageValue value : values.values()) {
                 PageCheck.Reason why = reason != null ? reason
                         : value.isComparable() && matcher.mayHide(value)
@@ -287,9 +287,9 @@ public final class PageChecks {
                 checks.add(check);
                 found |= check.status() == PageCheck.Status.FOUND;
                 missing |= check.status() == PageCheck.Status.MISSING;
-                if (account == null && check.kind() == PageCheck.Kind.IBAN
+                if (payment == null && check.kind().isPayment()
                         && check.status() == PageCheck.Status.NOT_COMPARED) {
-                    account = check.reason().orElseThrow();
+                    payment = check.reason().orElseThrow();
                 }
                 if (met == null && why != null && check.reason().orElse(null) == why) {
                     met = why;
@@ -301,8 +301,10 @@ public final class PageChecks {
                         .orElse(PageCheck.Reason.NO_VALUES);
             }
             if (met == null && !missing) {
-                // Nobody can say of an account that was not compared that the page names it.
-                met = account;
+                // Nobody can say of an account or an amount to pay that was not compared that
+                // the page names it, nor of a value past the bound that nobody looked for.
+                met = payment != null ? payment
+                        : values.complete() ? null : PageCheck.Reason.BOUND;
             }
             PageCheckReport.Status status = missing ? PageCheckReport.Status.MISMATCH
                     : met != null ? PageCheckReport.Status.NOT_COMPARED

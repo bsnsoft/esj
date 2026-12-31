@@ -51,13 +51,17 @@ public record PageComparison(State state,
     }
 
     /**
-     * Returns the accounts of the invoice that were not compared.
+     * Returns what a payment depends on and was not compared: an account, the total with VAT
+     * and the amount due.
      *
      * @return the values, in report order
      */
-    public List<Value> openAccounts() {
-        return values.stream().filter(value -> value.kind() == Kind.IBAN
-                && value.state() == State.NOT_COMPARED).toList();
+    public List<Value> openPayment() {
+        return values.stream().filter(value -> value.state() == State.NOT_COMPARED
+                && switch (value.kind()) {
+                    case IBAN, GROSS_TOTAL, AMOUNT_DUE -> true;
+                    default -> false;
+                }).toList();
     }
 
     /** What a comparison came to, of one value or of all of them. */
@@ -71,7 +75,7 @@ public record PageComparison(State state,
 
         /**
          * Nothing can be said, and the reason says why; of all values, also where an account
-         * was not compared and nothing is missing.
+         * or an amount to pay was not compared and nothing is missing.
          */
         NOT_COMPARED
     }

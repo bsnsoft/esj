@@ -12,8 +12,10 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -71,8 +73,7 @@ final class PageLines {
     static void block(Console console, PageCheckReport report) {
         console.line();
         console.line(HEADING);
-        if (report.values(PageCheck.Status.NOT_COMPARED).size() == report.values().size()
-                && report.reason().isPresent()) {
+        if (isBlind(report)) {
             console.line("  not compared: " + reason(report));
             return;
         }
@@ -93,6 +94,12 @@ final class PageLines {
                 console.line(finding(finding));
             }
         }
+    }
+
+    /** Tells whether not one value was compared. */
+    private static boolean isBlind(PageCheckReport report) {
+        return report.values(PageCheck.Status.NOT_COMPARED).size() == report.values().size()
+                && report.reason().isPresent();
     }
 
     /** Returns one finding as an indented line, in the form of every finding of a report. */
@@ -169,26 +176,43 @@ final class PageLines {
 
     /**
      * Returns what the last lines of a run say about the pages: the kinds of value that are
-     * not on them, and why an account was not compared, which nobody takes for a match.
+     * not on them, and why an account or an amount to pay was not compared, which nobody
+     * takes for a match.
      *
      * @param report what the comparison came to
-     * @return the text, empty where every account and every value that was compared is on a
-     *         page
+     * @return the text, empty for a match and for nothing else
      */
     static Optional<String> verdict(PageCheckReport report) {
         List<PageCheck> missing = report.values(PageCheck.Status.MISSING);
-        Optional<String> account = report.values(PageCheck.Status.NOT_COMPARED).stream()
-                .filter(check -> check.kind() == PageCheck.Kind.IBAN)
-                .flatMap(check -> check.reason().stream()).findFirst()
-                .map(why -> PageCheck.Kind.IBAN.label() + ": " + (report.reason()
-                        .equals(Optional.of(why)) ? reason(report) : why.description()));
+        String open = isBlind(report) ? "" : open(report);
         if (missing.isEmpty()) {
-            return account.map(why -> "NOT COMPARED (" + why + ")");
+            return report.status() == PageCheckReport.Status.MATCH ? Optional.empty()
+                    : Optional.of("NOT COMPARED (" + (open.isEmpty() ? reason(report) : open)
+                            + ")");
         }
         return Optional.of("MISMATCH (not on the page: " + missing.stream()
                 .map(check -> check.kind().label()).distinct()
                 .collect(Collectors.joining(", "))
-                + account.map(why -> "; not compared: " + why).orElse("") + ")");
+                + (open.isEmpty() ? "" : "; not compared: " + open) + ")");
+    }
+
+    /**
+     * Returns what a payment depends on and was not compared, with the reason behind it, and
+     * values with the same reason together.
+     */
+    private static String open(PageCheckReport report) {
+        Map<PageCheck.Reason, Set<String>> names = new LinkedHashMap<>();
+        for (PageCheck check : report.values(PageCheck.Status.NOT_COMPARED)) {
+            if (check.kind().isPayment()) {
+                names.computeIfAbsent(check.reason().orElseThrow(),
+                        none -> new LinkedHashSet<>()).add(check.kind().label());
+            }
+        }
+        return names.entrySet().stream()
+                .map(entry -> String.join(", ", entry.getValue()) + ": " + (report.reason()
+                        .equals(Optional.of(entry.getKey())) ? reason(report)
+                                : entry.getKey().description()))
+                .collect(Collectors.joining("; "));
     }
 
     /**

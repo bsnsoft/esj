@@ -125,16 +125,20 @@ A single value is not compared where
 What was found counts in every case, also on a page that was not read to its end.
 
 **The answer for the file** is `mismatch` where a value is missing. Otherwise it is `not-compared` where
-a value may stand on what was not read of the pages, and always where an account of the invoice was not
-compared, whatever the reason. The last lines of `esj validate`, the report and the header of `esj view`
-name such an account and say why. In every other case it is `match`, also where a rate has no percent
-sign beside it.
+a value may stand on what was not read of the pages, and always where something a payment depends on was
+not compared, whatever the reason: an account, the total with VAT or the amount due. The last lines of
+`esj validate`, the report and the header of `esj view` name it and say why. In every other case it is
+`match`, also where a rate has no percent sign beside it.
+
+If the page reads `1 336,90 EUR` and the XML states 336.90, the page may mean one item for 336.90 or a
+total of 1,336.90. ESJ does not guess, and the file is no match.
 
 Text that nobody sees does not count as found: invisible text, text outside the visible part of the
 page or outside the box of its form, on a hidden layer, fully transparent, or lower or narrower than
 one point. On a page smaller than A4 the point shrinks with the page. If a value stands only there,
 the finding says so. Text of form fields, stamps and notes that show on the page counts. A form field
-does not count where the file tells the viewer to draw its fields anew (`/NeedAppearances`).
+does not count where the file tells the viewer to draw its fields anew (`/NeedAppearances`), and
+neither do the words on a button.
 
 | Code | Severity | |
 |---|---|---|
@@ -154,7 +158,10 @@ does not count where the file tells the viewer to draw its fields anew (`/NeedAp
   a layer that is switched off for the screen only.
 - Text set on a curve is read letter by letter, not as a number.
 - What a viewer writes into a form field, and the words of a note without a picture of them, are not
-  read. The values the pages lack are then *not compared*.
+  read. The values the pages lack are then *not compared*. If a field holds another value than the file
+  shows for it, or the file brings an XFA form that some viewers show in place of the pages, ESJ reads
+  what the pages show.
+- If the XML names no account and the page does, nothing is said: there is nothing to compare it with.
 - A font can say that it draws a 7 where it draws a 1. ESJ reads what the font says.
 - Cents set as a superscript (119⁹⁰) are not read as cents: the total counts as missing.
 - Everything the table above does not list: names, addresses, line items, the due date, discounts.

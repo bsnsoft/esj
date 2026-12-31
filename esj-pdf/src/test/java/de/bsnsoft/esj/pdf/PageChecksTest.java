@@ -34,6 +34,7 @@ class PageChecksTest {
 
     private static final String IBAN = "/BG-16/BG-17/0/BT-84";
     private static final String GROSS = "/BG-22/BT-112";
+    private static final String DUE = "/BG-22/BT-115";
     private static final String GOOD = "DE75512108001245126199";
     private static final String OTHER = "DE89370400440532013000";
 
@@ -223,6 +224,44 @@ class PageChecksTest {
         assertEquals(List.of("INFO PAGE-NOT-COMPARED: the VAT rate 19 % was not compared with the"
                 + " pages: the number stands on a page without a percent sign beside it"),
                 report.findings().stream().map(PageFinding::toString).toList());
+    }
+
+    /** The page may ask for a thousand more than the invoice does. */
+    @Test
+    void anAmountToPayThatWasNotComparedIsNoMatch() {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17 Total 1 336,90 EUR").save();
+        for (String path : List.of(GROSS, DUE)) {
+            PageCheckReport report = PageChecks.run(pdf, PageFiles.invoice("/BT-1", "R-17",
+                    path, "336.90"));
+            assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
+            assertEquals(PageCheck.Reason.NUMBER_BEFORE, report.reason().orElseThrow());
+            assertEquals(PageCheckReport.Status.MATCH, PageChecks.run(pdf,
+                    PageFiles.invoice("/BT-1", "R-17", path, "1336.90")).status());
+        }
+        // Nobody pays the total without VAT. The finding tells of it.
+        PageCheckReport report = PageChecks.run(pdf, PageFiles.invoice("/BT-1", "R-17",
+                "/BG-22/BT-109", "336.90"));
+        assertEquals(PageCheckReport.Status.MATCH, report.status());
+        assertEquals(1, report.findings().size());
+    }
+
+    /** What nobody looked for is no match, although all the others are on the page. */
+    @Test
+    void anAccountPastTheBoundIsNoMatch() {
+        SemanticDocument.Builder invoice = SemanticDocument.builder();
+        byte[] pdf = PageFiles.page().text(50, 700, GOOD).save();
+        for (int i = 0; i < 50; i++) {
+            invoice.put("/BG-16/BG-17/" + i + "/BT-84", GOOD);
+        }
+        assertEquals(PageCheckReport.Status.MATCH,
+                PageChecks.run(pdf, invoice.build()).status());
+        PageCheckReport report = PageChecks.run(pdf,
+                invoice.put("/BG-16/BG-17/50/BT-84", OTHER).build());
+        assertEquals(50, report.values(PageCheck.Status.FOUND).size());
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, report.status());
+        assertEquals(PageCheck.Reason.BOUND, report.reason().orElseThrow());
+        assertEquals("the invoice states more than 50 values to look for",
+                report.detail().orElseThrow());
     }
 
     @Test
@@ -790,6 +829,32 @@ class PageChecksTest {
                         ? PageCheck.Status.MISSING : PageCheck.Status.NOT_COMPARED,
                         check.status(), value + anew);
             }
+        }
+    }
+
+    /** A button shows its caption, and the picture the file has of it only until then. */
+    @ParameterizedTest
+    @CsvSource({"'118,00', false, NOT_COMPARED", "'118,00', true, NOT_COMPARED",
+        // One character is the tick of a box, which stays as it is.
+        "4, false, FOUND", "4, true, MISSING", "'', false, FOUND", "'', true, MISSING"})
+    void theWordsOnAButtonAreLeftToTheViewer(String caption, boolean push,
+                                             PageCheck.Status status) {
+        for (boolean anew : new boolean[] {false, true}) {
+            PageFiles page = PageFiles.page().text(50, 700, "R-17")
+                    .annotation("Widget", 50, 500, "119,00", 4);
+            COSDictionary widget = (COSDictionary) page.document().getPage(0)
+                    .getCOSObject().getCOSArray(COSName.ANNOTS).getObject(0);
+            widget.setItem(COSName.FT, COSName.getPDFName("Btn"));
+            widget.setInt(COSName.FF, push ? 1 << 16 : 0);
+            COSDictionary look = new COSDictionary();
+            look.setString(COSName.CA, caption);
+            widget.setItem(COSName.MK, look);
+            if (anew) {
+                page.document().getDocumentCatalog().getCOSObject().setItem(
+                        COSName.ACRO_FORM, needAppearances());
+            }
+            assertEquals(anew ? status : PageCheck.Status.FOUND,
+                    PageFiles.check(page.save(), GROSS, "119.00").status());
         }
     }
 

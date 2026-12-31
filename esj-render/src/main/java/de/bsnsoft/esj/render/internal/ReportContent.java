@@ -10,8 +10,12 @@ import de.bsnsoft.esj.render.RenderLanguage;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
@@ -146,8 +150,8 @@ final class ReportContent {
      * invoice, or that a sound invoice sits in a file that is wrong about it. Both lines
      * are printed under the word for that reason, in both forms. Where a value of the
      * invoice is not on the pages of the PDF, a third line names it, and where its account
-     * was not compared with them, another says why: the word above says nothing about the
-     * page, and this is where a reader would take it to.
+     * or an amount to pay was not compared with them, another says why: the word above says
+     * nothing about the page, and this is where a reader would take it to.
      *
      * @param outcome  what the run came to
      * @param language the language of the report
@@ -183,9 +187,9 @@ final class ReportContent {
         outcome.pages().flatMap(pages -> missing(pages, language))
                 .ifPresent(names -> lines.add(new Line(
                         ReportWord.PAGES_MISMATCH.in(language), names)));
-        outcome.pages().flatMap(pages -> openAccount(pages, language))
-                .ifPresent(why -> lines.add(new Line(
-                        ReportWord.PAGES_OPEN_ACCOUNT.in(language), why)));
+        outcome.pages().flatMap(pages -> open(pages, language))
+                .ifPresent(what -> lines.add(new Line(
+                        ReportWord.PAGES_OPEN.in(language), what)));
         return List.copyOf(lines);
     }
 
@@ -416,16 +420,31 @@ final class ReportContent {
     }
 
     /**
-     * Returns why an account of the invoice was not compared with the pages, which a reader
-     * who pays has to know: nobody can say that the pages name it.
+     * Returns what a payment depends on and was not compared with the pages, and why. A
+     * reader who pays has to know: nobody can say that the pages name it.
      *
      * @param pages    the comparison
      * @param language the language of the report
-     * @return the reason, that of the first of several, empty where all were compared
+     * @return the names with the reason behind them, the reason alone where nothing was
+     *         compared, empty where the file is a match or only something is missing
      */
-    static Optional<String> openAccount(PageComparison pages, RenderLanguage language) {
-        return pages.openAccounts().stream().flatMap(value -> value.reason().stream())
-                .findFirst().map(why -> reason(why).in(language));
+    static Optional<String> open(PageComparison pages, RenderLanguage language) {
+        Map<PageComparison.Reason, Set<String>> names = new LinkedHashMap<>();
+        if (compared(pages)) {
+            for (PageComparison.Value value : pages.openPayment()) {
+                value.reason().ifPresent(why -> names
+                        .computeIfAbsent(why, none -> new LinkedHashSet<>())
+                        .add(name(value.kind()).in(language)));
+            }
+        }
+        if (names.isEmpty()) {
+            return pages.state() != PageComparison.State.NOT_COMPARED ? Optional.empty()
+                    : pages.reason().map(why -> reason(why).in(language));
+        }
+        return Optional.of(names.entrySet().stream()
+                .map(entry -> String.join(", ", entry.getValue()) + " ("
+                        + reason(entry.getKey()).in(language) + ")")
+                .collect(Collectors.joining("; ")));
     }
 
     /**
@@ -469,15 +488,19 @@ final class ReportContent {
      * @return the sentence, empty where at least one value was compared
      */
     static Optional<String> notCompared(PageComparison pages, RenderLanguage language) {
-        boolean compared = pages.values().stream()
-                .anyMatch(value -> value.state() != PageComparison.State.NOT_COMPARED);
-        if (compared || pages.reason().isEmpty()) {
+        if (compared(pages) || pages.reason().isEmpty()) {
             return Optional.empty();
         }
         String sentence = ReportWord.PAGES_NOT_COMPARED.in(language,
                 List.of(reason(pages.reason().orElseThrow()).in(language)));
         return Optional.of(Character.toUpperCase(sentence.charAt(0))
                 + sentence.substring(1) + ".");
+    }
+
+    /** Tells whether at least one value was compared. */
+    private static boolean compared(PageComparison pages) {
+        return pages.values().stream()
+                .anyMatch(value -> value.state() != PageComparison.State.NOT_COMPARED);
     }
 
     /** Returns the name of a kind of value. */
