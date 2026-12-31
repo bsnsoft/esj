@@ -29,16 +29,29 @@ class DnsRecordsTest {
 
     private static final byte[] OWNER = {(byte) 0xC0, 12};
 
-    /** Long enough for a loopback answer on a busy machine, short enough for a silent server. */
-    private static final Duration PATIENCE = Duration.ofMillis(600);
+    /** For a server that answers: it returns at once, however long a busy machine takes. */
+    private static final Duration PATIENCE = Duration.ofSeconds(20);
+
+    /** For a server that stays silent, whose answer the client waits for to the end. */
+    private static final Duration IMPATIENCE = Duration.ofMillis(300);
+
+    private static Answer ask(FakeDns server, Duration patience) {
+        return DnsRecords.of(List.of(server.address())).withPatience(patience).texts(NAME);
+    }
 
     private static Answer ask(FakeDns server) {
-        return DnsRecords.of(List.of(server.address())).withPatience(PATIENCE).texts(NAME);
+        return ask(server, PATIENCE);
     }
 
     private static Answer ask(FakeDns.Script script) {
         try (FakeDns server = new FakeDns(script)) {
             return ask(server);
+        }
+    }
+
+    private static Answer askInVain(FakeDns.Script script) {
+        try (FakeDns server = new FakeDns(script)) {
+            return ask(server, IMPATIENCE);
         }
     }
 
@@ -88,7 +101,7 @@ class DnsRecordsTest {
         assertFailed("does not resolve names", ask((question, name, tcp) ->
                 FakeDns.packets(Reply.to(question).flags(0x8500)
                         .cname(OWNER, "k1.provider.example").bytes())));
-        assertFailed("no answer", ask((question, name, tcp) -> List.of()));
+        assertFailed("no answer", askInVain((question, name, tcp) -> List.of()));
     }
 
     @Test
@@ -147,7 +160,7 @@ class DnsRecordsTest {
             thread.setDaemon(true);
             thread.start();
             assertFailed("no answer", DnsRecords.of(List.of(new InetSocketAddress(loopback,
-                    server.getLocalPort()))).withPatience(PATIENCE).texts(NAME));
+                    server.getLocalPort()))).withPatience(IMPATIENCE).texts(NAME));
         }
     }
 
@@ -174,7 +187,7 @@ class DnsRecordsTest {
     @Test
     void aServerThatHandsOutOneByteAtATimeDoesNotHoldTheCheck() {
         assertTimeoutPreemptively(Duration.ofSeconds(20), () ->
-                assertFailed("no answer", ask((question, name, tcp) -> {
+                assertFailed("no answer", askInVain((question, name, tcp) -> {
                     if (!tcp) {
                         return FakeDns.packets(Reply.to(question).flags(0x8380).bytes());
                     }
@@ -228,7 +241,7 @@ class DnsRecordsTest {
         assertEquals(Answer.failed("127.0.0.1:" + port + " (no answer)"),
                 DnsRecords.of(List.of(new InetSocketAddress(
                         InetAddress.getByAddress(new byte[] {127, 0, 0, 1}), port)))
-                        .withPatience(PATIENCE).texts(NAME));
+                        .withPatience(IMPATIENCE).texts(NAME));
         assertEquals(Outcome.FAILED, DnsRecords.of(List.of()).texts(NAME).outcome());
     }
 
