@@ -156,6 +156,8 @@ neither do the words on a button.
 - Some text counts as visible that nobody sees: white on white paper, under a picture or a filled
   area, cut off by a clipping path, faded out by a soft mask, used as a clipping path nothing fills, on
   a layer that is switched off for the screen only.
+- A payment code (QR code) on the page is a picture and is not read. It may name another account than
+  the text beside it.
 - Text set on a curve is read letter by letter, not as a number.
 - What a viewer writes into a form field, and the words of a note without a picture of them, are not
   read. The values the pages lack are then *not compared*. If a field holds another value than the file
