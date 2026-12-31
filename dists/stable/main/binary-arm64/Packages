@@ -1,30 +1,5 @@
 Package: esj
 Architecture: arm64
-Version: 1.2.0
-Priority: optional
-Section: utils
-Maintainer: BSNSoft Solutions GmbH <info@bsnsoft.de>
-Installed-Size: 91028
-Depends: libc6 (>= 2.34), zlib1g
-Filename: pool/main/e/esj/esj_1.2.0_arm64.deb
-Size: 26399854
-MD5sum: 5cb7b8fed97b9361edd41bb9eccfa708
-SHA1: 2fd11dcfdef81e9fa4683cf13188ee55282679e3
-SHA256: f99fb1daf6faf3184fb71c047cb7ce2ce9ffc561721432dd160de23bb4247a75
-SHA512: a4615c3657a4f283d9b229386e2e1740376e300947f255f76c9d1d4e5ce450e074e4ae75f1d1d7ae4d7aa176726dce0baeb8d73b9c535c97bfb4f8d45a295b37
-Homepage: https://github.com/bsnsoft/esj
-Description: command line tool of EN16931 Semantic JSON (ESJ)
- ESJ is an application format for EN 16931, the European standard for
- electronic invoices: a flat JSON map keyed by the business terms of the
- standard. UBL and CII stay transport bindings; the same invoice gives the
- same map whichever of them it arrived in. esj reads UBL, CII and hybrid PDF
- invoices, validates them against EN 16931 and the official artefacts of
- their profile, converts between ESJ, UBL and CII, renders an invoice as
- HTML or as a PDF/A-3 with the invoice embedded, and serves the same tools
- over HTTP and MCP.
-
-Package: esj
-Architecture: arm64
 Version: 1.3.0
 Priority: optional
 Section: utils
@@ -62,6 +37,31 @@ MD5sum: 43b15c768c8f78ae817419ef85216efa
 SHA1: fc778b696c386c9f788db41c847d0d93361991ad
 SHA256: c9dc2e759532581e84f049ff32a51c2e9d2d9de98f17ab7b7704db26556eda1e
 SHA512: 330669f97ee84a3c4275d54c230c4343e8422975506543218b47c17aeb36f9648f444be6f8e3f0f9a021c46531fc9d499c729027f9247371a4eb705a0314d9fe
+Homepage: https://github.com/bsnsoft/esj
+Description: command line tool of EN16931 Semantic JSON (ESJ)
+ ESJ is an application format for EN 16931, the European standard for
+ electronic invoices: a flat JSON map keyed by the business terms of the
+ standard. UBL and CII stay transport bindings; the same invoice gives the
+ same map whichever of them it arrived in. esj reads UBL, CII and hybrid PDF
+ invoices, validates them against EN 16931 and the official artefacts of
+ their profile, converts between ESJ, UBL and CII, renders an invoice as
+ HTML or as a PDF/A-3 with the invoice embedded, and serves the same tools
+ over HTTP and MCP.
+
+Package: esj
+Architecture: arm64
+Version: 1.5.0
+Priority: optional
+Section: utils
+Maintainer: BSNSoft Solutions GmbH <info@bsnsoft.de>
+Installed-Size: 95317
+Depends: libc6 (>= 2.34), zlib1g
+Filename: pool/main/e/esj/esj_1.5.0_arm64.deb
+Size: 27012660
+MD5sum: 79d3695489063b44ed91145fe012ee50
+SHA1: 33bcde232b92588d6b7d19fd898f6e6b4da408a0
+SHA256: 7b430b09f18c4695c88e7eba2414c13b0a5f41358b63304e2631f4087c0814c2
+SHA512: 19c6e6c775cb87006185dc77ad2ac5072a6b19119ec5a6041879296db2cc983dd56dd084ae5ad0823bc96341aa4d441a000ede4a5fdedab4f124ff2bb0bd31a7
 Homepage: https://github.com/bsnsoft/esj
 Description: command line tool of EN16931 Semantic JSON (ESJ)
  ESJ is an application format for EN 16931, the European standard for
