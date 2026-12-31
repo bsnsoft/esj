@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.EsjLimitException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -50,9 +51,12 @@ final class ContainerWriter extends COSWriter {
      * @param out       where the file goes
      * @throws IOException        if the file could not be written
      * @throws PdfFormatException if the streams of the file overlap
+     * @throws EsjLimitException  if the objects of the document refer to each other in more ways
+     *                            than the writer could follow, or than there is memory for
      */
     static void save(PDDocument pdf, DecodeBudget budget, long fileBytes, OutputStream out)
             throws IOException {
+        WriterWalk.require(pdf);
         // The objects go into object streams, which only a cross-reference stream can find.
         pdf.getDocument().setIsXRefStream(true);
         budget.beginSave(fileBytes);

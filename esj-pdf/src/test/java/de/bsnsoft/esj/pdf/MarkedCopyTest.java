@@ -10,6 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.EsjException;
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.internal.HeapRoom;
@@ -45,6 +46,7 @@ import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** What a marked copy holds, what it does not, and where its boxes are. */
@@ -732,5 +734,65 @@ class MarkedCopyTest {
         assertEquals(PageCheck.Status.FOUND, report.values().get(0).status());
         assertTimeout(Duration.ofSeconds(20), () -> assertThrows(EsjLimitException.class,
                 () -> MarkedCopy.write(pdf, report, new ByteArrayOutputStream())));
+    }
+
+    /**
+     * Objects that each name the next one twice: the writer of the library would list the last
+     * of them once for every way to it, which are more than there is memory.
+     */
+    @ParameterizedTest
+    @CsvSource({"16, true", "24, false", "40, false", "3000, false"})
+    void objectsWithManyWaysToThemAreCountedAndNotFollowed(int deep, boolean copied)
+            throws IOException {
+        for (boolean form : new boolean[] {false, true}) {
+            byte[] pdf = form ? formsInForms(deep) : arraysInArrays(deep);
+            PageCheckReport report = PageChecks.run(pdf, INVOICE);
+            assertTimeout(Duration.ofSeconds(20), () -> {
+                if (copied) {
+                    MarkedCopy.write(pdf, report, new ByteArrayOutputStream());
+                } else {
+                    assertThrows(EsjException.class,
+                            () -> MarkedCopy.write(pdf, report, new ByteArrayOutputStream()));
+                }
+            });
+            // The invoice goes into the file by the same writer.
+            assertTimeout(Duration.ofSeconds(20), () -> {
+                try (PDDocument document = Loader.loadPDF(pdf)) {
+                    if (copied) {
+                        assertTrue(WriterWalk.steps(document) > 1L << deep);
+                    } else {
+                        assertThrows(EsjLimitException.class, () -> WriterWalk.steps(document));
+                    }
+                }
+            });
+        }
+    }
+
+    private static byte[] arraysInArrays(int deep) {
+        COSBase inner = new COSObject(new COSDictionary());
+        for (int i = 0; i < deep; i++) {
+            COSArray twice = new COSArray();
+            twice.add(inner);
+            twice.add(inner);
+            inner = new COSObject(twice);
+        }
+        return PageFiles.page().text(50, 700, "R-17").resource(COSName.COLORSPACE, "C", inner)
+                .savePlain();
+    }
+
+    private static byte[] formsInForms(int deep) {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17");
+        COSBase inner = new COSObject(page.form(PageFiles.line(2, 4, 10, "X")));
+        for (int i = 0; i < deep; i++) {
+            COSStream form = page.form("");
+            COSDictionary forms = new COSDictionary();
+            forms.setItem(COSName.getPDFName("A"), inner);
+            forms.setItem(COSName.getPDFName("B"), inner);
+            COSDictionary resources = new COSDictionary();
+            resources.setItem(COSName.XOBJECT, forms);
+            form.setItem(COSName.RESOURCES, resources);
+            inner = new COSObject(form);
+        }
+        return page.resource(COSName.XOBJECT, "Outer", inner).savePlain();
     }
 }

@@ -18,6 +18,7 @@ import org.apache.pdfbox.cos.COSFloat;
 import org.apache.pdfbox.cos.COSInteger;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.cos.COSStream;
+import org.apache.pdfbox.pdfwriter.compress.CompressParameters;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
@@ -300,10 +301,23 @@ final class PageFiles implements AutoCloseable {
 
     /** Writes the file. */
     byte[] save() {
+        return save(CompressParameters.DEFAULT_COMPRESSION);
+    }
+
+    /**
+     * Writes the file without object streams. To fill them, the library first collects every
+     * object along every way that leads to it, and objects that each name the next one twice
+     * have more ways than this module's tests have memory.
+     */
+    byte[] savePlain() {
+        return save(CompressParameters.NO_COMPRESSION);
+    }
+
+    private byte[] save(CompressParameters compression) {
         finish();
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            document.save(out);
+            document.save(out, compression);
             document.close();
         } catch (IOException e) {
             throw new UncheckedIOException(e);

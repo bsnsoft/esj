@@ -98,6 +98,9 @@ line. `EmbedRefusedException` says which of these it was:
 | the input's packet ends its RDF with something other than the literal `</rdf:RDF>` | the properties are inserted as text, and a packet this module cannot find the end of is one it must not rewrite |
 | the document's BT-24 is not the profile the options name | the container and the invoice would tell two consumers two different things |
 
+A file whose objects refer to each other in more than 20 million ways, or in more than there is memory
+to follow, is an `EsjLimitException`, exit code 7 on the command line.
+
 ## veraPDF is the oracle, not this project
 
 veraPDF 1.30.2, flavour `3b`, runs in test scope on every build. It validates every rendering of

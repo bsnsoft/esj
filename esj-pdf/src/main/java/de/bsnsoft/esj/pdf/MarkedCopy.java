@@ -160,7 +160,8 @@ public final class MarkedCopy {
             // from the file to the copy without lying in memory in between.
             Copy copy = new Copy(document, clock, heap);
             copy.build(boxes(report), title, digest(pdf, report));
-            heap.require(copy.size() * WRITTEN);
+            heap.require(copy.size() * WRITTEN + WriterWalk.steps(document)
+                    * WriterWalk.STEP_BYTES);
             ContainerWriter.save(document, budget, pdf.length,
                     new Bounded(out, clock, 2L * pdf.length + SLACK));
         } catch (PageBudget.Reached e) {

@@ -53,6 +53,13 @@ named here under *Format*.
 - The apt and dnf repositories keep the newest three versions. The packages of older ones stay
   attached to their GitHub releases ([`docs/install.md`](docs/install.md#debian-and-ubuntu-apt)).
 
+### Fixed
+
+- `esj embed` refuses a PDF of a few kilobytes whose objects name each other so often that writing it
+  would take all the memory of the machine. The PDF library lists an object once for every way that
+  leads to it; ESJ now counts the ways first and exits with 7 above 20 million, or where the memory
+  does not last. No honest PDF tested came near: the longest, 129 pages, has 0.4 million.
+
 ## [1.4.0] — 2026-12-28
 
 ### Added

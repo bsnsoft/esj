@@ -184,8 +184,9 @@ viewer needs to draw them. Three things are missing that a viewer draws by itsel
 the icon of a note that brings no picture of itself, and a highlight or an underline without one.
 
 No copy is written where the file leaves the text of form fields or notes to the viewer to draw, where
-it would be longer than twice the file and 16 MiB, hold more than 100,000 objects or take more than
-10 s or more memory than is left. `esj view` then shows the received file and says so.
+it would be longer than twice the file and 16 MiB, hold more than 100,000 objects, which refer to
+each other in more than 20 million ways, or take more than 10 s or more memory than is left.
+`esj view` then shows the received file and says so.
 
 `--marked` needs a file, not `-`, and refuses the input itself, the file of `--report` and
 `--no-page-check` (exit code 2). Two names that differ in capitals only are one file. If the copy cannot

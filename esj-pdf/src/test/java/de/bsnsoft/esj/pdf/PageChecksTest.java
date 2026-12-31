@@ -620,7 +620,7 @@ class PageChecksTest {
         COSDictionary group = new COSDictionary();
         group.setItem(COSName.TYPE, COSName.getPDFName("OCMD"));
         group.setItem(COSName.getPDFName("VE"), inner);
-        byte[] pdf = page.resource(COSName.PROPERTIES, "Group", group).save();
+        byte[] pdf = page.resource(COSName.PROPERTIES, "Group", group).savePlain();
         assertEquals(PageCheck.Status.FOUND, assertTimeout(Duration.ofSeconds(5),
                 () -> PageFiles.check(pdf, GROSS, "119.00")).status());
     }
