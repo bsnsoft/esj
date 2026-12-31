@@ -358,8 +358,9 @@ exit code are the ones the run would have had without the check, also where the 
 into a bound.
 
 **Why so often *not compared*.** A warning on an honest invoice teaches its reader to skip the next
-one. An IBAN that is missing beside a picture is therefore not called missing: a letterhead often is
-a picture, and the account stands in it. Amounts, numbers and dates do not stand in a letterhead and
+one. An IBAN that is missing beside a picture is therefore not called missing, unless the text names
+another account: a letterhead often is a picture, and the account stands in it. It is not called a match
+either. Amounts, numbers and dates do not stand in a letterhead and
 stay missing. Another IBAN that was read is an observation. It stays a warning, whatever else of the
 file could not be read.
 

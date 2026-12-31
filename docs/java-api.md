@@ -1063,6 +1063,13 @@ error of the PDF library all end in `NOT_COMPARED` with a reason. An occurrence 
 text as printed and its boxes in points of that page. Before you approve a payment, look for
 `PageFinding.IBAN_OTHER`: the page names another account than the invoice.
 
+`NOT_COMPARED` is no match: an account of the invoice was not compared, or the pages could not be read,
+and `pages.reason()` says why.
+
+Where the heap is nearly full, the check asks the JVM to collect garbage before it gives up, and that
+stops the whole application for a moment. It does so at most once per check, and `MarkedCopy` once per
+copy.
+
 `PageCheckOptions` has the bounds. `MarkedCopy` writes the pages with a green box around every value
 found, without the invoice and without any other attachment. It throws `EsjLimitException` past a
 bound and `PdfException` for a file it cannot copy.

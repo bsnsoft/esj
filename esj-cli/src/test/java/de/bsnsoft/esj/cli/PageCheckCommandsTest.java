@@ -3,14 +3,18 @@ package de.bsnsoft.esj.cli;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.EsjWriter;
+import de.bsnsoft.esj.pdf.PageBox;
+import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PageChecks;
+import de.bsnsoft.esj.pdf.PageOccurrence;
 import de.bsnsoft.esj.pdf.PdfContainer;
 import de.bsnsoft.esj.pdf.PdfLimits;
 import java.io.IOException;
@@ -19,9 +23,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.stream.IntStream;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
@@ -35,6 +42,8 @@ import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * The esj checks on the command line: a hybrid invoice whose page and whose data are of two
@@ -227,6 +236,163 @@ class PageCheckCommandsTest {
         assertTrue(run.text().contains("esj checks\n"), run.text());
     }
 
+    // ---- whatever the invoice states --------------------------------------------------
+
+    static IntStream oddInvoices() {
+        return IntStream.range(0, OddInvoices.count());
+    }
+
+    private static String verdict(String json) {
+        return json.lines().filter(line -> line.startsWith("  \"verdict\"")).findFirst()
+                .orElseThrow(() -> new AssertionError(json));
+    }
+
+    /**
+     * What the checks found is written in every form a run has, and none of them fails on it:
+     * the exit code and the verdict are those of a run without the checks, and every file that
+     * was asked for is there.
+     */
+    @ParameterizedTest
+    @MethodSource("oddInvoices")
+    void whateverTheInvoiceStatesTheVerdictStays(int number) throws IOException {
+        Path out = Files.createDirectories(directory.resolve("odd-" + number));
+        String file = Fixtures.write(out, "odd.pdf", OddInvoices.of(number));
+        Cli.Run without = Cli.run("validate", file, "--output", "json", "--no-page-check");
+        Path html = out.resolve("report.html");
+        Path marked = out.resolve("marked.pdf");
+        Cli.Run json = Cli.run("validate", file, "--output", "json", "--report",
+                html.toString(), "--marked", marked.toString());
+        assertEquals(without.exitCode(), json.exitCode(), json.err());
+        assertEquals(verdict(without.text()), verdict(json.text()));
+        assertTrue(checks(json.text()).startsWith("{\"status\":"), json.text());
+        assertTrue(Files.size(html) > 0 && Files.size(marked) > 0, json.err());
+
+        Path pdf = out.resolve("report.pdf");
+        Cli.Run text = Cli.run("validate", file, "--report", pdf.toString(), "--report-lang",
+                "en");
+        assertEquals(without.exitCode(), text.exitCode(), text.err());
+        assertTrue(text.text().contains("\nesj checks\n"), text.text());
+        assertTrue(Files.size(pdf) > 0, text.err());
+
+        Path view = out.resolve("view");
+        Cli.Run shown = Cli.run("view", file, "--report", "--out", view.toString());
+        assertEquals(without.exitCode(), shown.exitCode(), shown.err());
+        assertTrue(Files.readString(view.resolve("index.html")).contains("<h2>esj checks</h2>"));
+        assertTrue(Files.exists(view.resolve("odd.marked.pdf")), shown.err());
+
+        String again = out.resolve("again.pdf").toString();
+        Cli.Run quiet = Cli.run("embed", page, file, "--out", again, "--no-page-check");
+        assertEquals(quiet.exitCode(), Cli.run("embed", page, file, "--out", again, "--output",
+                "json").exitCode());
+        for (Cli.Run run : List.of(json, text, shown, quiet)) {
+            assertFalse(run.err().contains("internal error"), run.err());
+        }
+    }
+
+    /**
+     * The same for an error nobody has thought of: what cannot be written is taken back
+     * before a line of the run is out, and a file is drawn without it.
+     */
+    @Test
+    void aReportThatCannotBeWrittenIsTakenBack() {
+        SemanticDocument invoice = EsjReader.strict().read(bytes(path("small.esj.json")));
+        PageCheckReport sound = PageChecks.run(bytes(same), invoice);
+        assertSame(sound, PageCheckStep.writable(sound, invoice));
+        PageCheck found = sound.values().get(0);
+        PageCheck defect = new PageCheck(found.kind(), found.path(), found.value(),
+                found.status(), found.reason(), 1, List.of(new PageOccurrence(1, List.of(
+                        new PageBox(Double.NaN, 0, 1, 1)), "x")), List.of());
+        PageCheckReport taken = PageCheckStep.writable(new PageCheckReport(sound.status(),
+                sound.reason(), sound.detail(), 1, 1, List.of(defect), List.of()), invoice);
+        assertEquals(PageCheckReport.Status.NOT_COMPARED, taken.status());
+        assertEquals(PageCheck.Reason.FAILED, taken.reason().orElseThrow());
+
+        List<Optional<PageCheckReport>> drawn = new ArrayList<>();
+        assertEquals("page", PageCheckStep.written(Optional.of(sound), checks -> {
+            drawn.add(checks);
+            if (drawn.size() == 1) {
+                throw new IllegalStateException("a defect of the checks");
+            }
+            return "page";
+        }));
+        assertEquals(PageCheck.Reason.FAILED, drawn.get(1).orElseThrow().reason().orElseThrow());
+        // What is no defect of the checks stays what it is.
+        assertThrows(IllegalStateException.class, () -> PageCheckStep.written(Optional.empty(),
+                checks -> {
+                    throw new IllegalStateException("another defect");
+                }));
+        assertThrows(CliException.class, () -> PageCheckStep.written(Optional.of(sound),
+                checks -> {
+                    throw CliException.limit("a bound of the run");
+                }));
+    }
+
+    /** The clock of the step strikes, and what was compared by then is handed over. */
+    @Test
+    void aCheckThatIsInterruptedSaysWhatItHad() {
+        SemanticDocument invoice = EsjReader.strict().read(bytes(path("small.esj.json")));
+        PageCheckReport sound = PageChecks.run(bytes(same), invoice);
+        PageCheckReport partial = PageCheckStep.within("same.pdf", Duration.ofSeconds(3), () -> {
+            try {
+                Thread.sleep(60_000);
+            } catch (InterruptedException e) {
+                // As the check does, which looks at the interrupt and comes to an end.
+                return sound;
+            }
+            throw new IllegalStateException("nobody interrupted it");
+        });
+        assertSame(sound, partial);
+        PageCheckReport stuck = PageCheckStep.within("same.pdf", Duration.ofMillis(400), () -> {
+            long end = System.nanoTime() + Duration.ofSeconds(3).toNanos();
+            while (System.nanoTime() < end) {
+                Thread.onSpinWait();
+            }
+            return sound;
+        });
+        assertEquals(PageCheck.Reason.BOUND, stuck.reason().orElseThrow());
+        assertEquals("the time of this check had gone by", stuck.detail().orElseThrow());
+    }
+
+    /** An account in a picture is no match, and the last lines of every form say so. */
+    @Test
+    void anAccountThatWasNotComparedIsSaidCalmly() throws IOException {
+        SemanticDocument.Builder other = SemanticDocument.builder();
+        EsjReader.strict().read(bytes(path("small.esj.json"))).values().forEach((at, value) -> {
+            if (at.toString().equals("/BG-16/BG-17/0/BT-84")) {
+                other.put(at, "1234567890");
+            } else {
+                other.put(at, value);
+            }
+        });
+        String domestic = Fixtures.write(directory, "domestic.esj.json",
+                EsjWriter.canonical().toBytes(other.build()));
+        String file = path("domestic.pdf");
+        Cli.Run embed = Cli.run("embed", page, domestic, "--out", file);
+        done(embed);
+        assertTrue(embed.err().contains("info: " + page + ": PAGE-NOT-COMPARED: the IBAN of the"
+                + " invoice, 1234567890, was not compared with the pages: it is no IBAN; the pages name "
+                + SHOWN),
+                embed.err());
+        String html = path("domestic.html");
+        Cli.Run run = Cli.run("validate", file, "--report", html, "--report-lang", "de");
+        done(run);
+        assertTrue(run.text().contains("""
+                  IBAN                       1234567890: not compared
+                    PAGE-NOT-COMPARED [info] the IBAN of the invoice, 1234567890, was not \
+                compared with the pages: it is no IBAN; the pages name DE89 3704 0044 0532 0130 00
+                """), run.text());
+        assertTrue(run.text().endsWith("Pages:            NOT COMPARED (IBAN: it is no IBAN)\n"),
+                run.text());
+        String report = new String(bytes(html), StandardCharsets.UTF_8);
+        assertTrue(report.contains("IBAN nicht mit dem PDF verglichen"), report);
+        Path out = directory.resolve("domestic");
+        done(Cli.run("view", file, "--out", out.toString(), "--lang", "de"));
+        String shown = Files.readString(out.resolve("index.html"));
+        assertTrue(shown.contains("<p class=\"open\">Die IBAN wurde nicht mit dem PDF verglichen:"
+                + " die Kontonummer ist keine IBAN.</p>"), shown);
+        assertFalse(shown.contains("class=\"mismatch\""), shown);
+    }
+
     private static byte[] replace(byte[] in, String from, String to) {
         String text = new String(in, StandardCharsets.ISO_8859_1);
         return text.replace(from, to).getBytes(StandardCharsets.ISO_8859_1);
@@ -271,7 +437,29 @@ class PageCheckCommandsTest {
         assertRefused("name one file", "validate", same, "--marked", both, "--report", both);
         assertRefused("name one file", "validate", same, "--marked", both, "--report",
                 directory.resolve("templates").resolve("..").resolve("both.pdf").toString());
+        // On many disks capitals and the encoding of an accent do not tell two files apart.
+        assertRefused("name one file", "validate", same, "--marked", both, "--report",
+                path("BOTH.pdf"));
+        assertRefused("name one file", "validate", same, "--marked", path("Pr\u00fcfung.pdf"),
+                "--report", path("Pru\u0308fung.PDF"));
         assertFalse(Files.exists(Path.of(both)));
+    }
+
+    /** Where nothing told the two apart beforehand, the report that was written stays. */
+    @Test
+    void aMarkedCopyDoesNotReplaceTheReport() throws IOException {
+        Path report = directory.resolve("linked.pdf");
+        Path marked = directory.resolve("linked-copy.pdf");
+        // It leads nowhere until the report is there.
+        Files.createSymbolicLink(marked, report);
+        Cli.Run run = Cli.run("validate", same, "--report", report.toString(), "--marked",
+                marked.toString());
+        assertEquals(ExitCode.OUTPUT, run.exitCode(), run.err());
+        assertTrue(run.err().contains("no marked copy was written: " + marked + " is the report"
+                + " this run has just written"), run.err());
+        try (PDDocument document = Loader.loadPDF(bytes(report.toString()))) {
+            assertTrue(new PDFTextStripper().getText(document).contains("esj checks"));
+        }
     }
 
     /** The account of the invoice is there, and so is one it does not name. */

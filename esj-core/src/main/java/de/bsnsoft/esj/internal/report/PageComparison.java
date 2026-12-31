@@ -50,6 +50,16 @@ public record PageComparison(State state,
         return values.stream().filter(value -> value.state() == State.MISMATCH).toList();
     }
 
+    /**
+     * Returns the accounts of the invoice that were not compared.
+     *
+     * @return the values, in report order
+     */
+    public List<Value> openAccounts() {
+        return values.stream().filter(value -> value.kind() == Kind.IBAN
+                && value.state() == State.NOT_COMPARED).toList();
+    }
+
     /** What a comparison came to, of one value or of all of them. */
     public enum State {
 
@@ -59,7 +69,10 @@ public record PageComparison(State state,
         /** It is on no page; of all values, at least one is. */
         MISMATCH,
 
-        /** Nothing can be said, and the reason says why. */
+        /**
+         * Nothing can be said, and the reason says why; of all values, also where an account
+         * was not compared and nothing is missing.
+         */
         NOT_COMPARED
     }
 
@@ -123,6 +136,9 @@ public record PageComparison(State state,
 
         /** The number of a whole amount stands on a page without a currency beside it. */
         NO_CURRENCY,
+
+        /** The number stands on a page right behind another one, and may be the end of it. */
+        NUMBER_BEFORE,
 
         /** A page writes a date with the name of a month this check does not know. */
         UNKNOWN_MONTH,

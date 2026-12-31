@@ -326,5 +326,8 @@ the locale data of the machine.
   lengths, the error correction level and the bound on the payload of the EPC QR code
   ([`letter-layout.md`](letter-layout.md#the-payment-code)). No text of it is reproduced here.
 - ISO 13616 (IBAN): the check digits the payment code and the esj checks test an account identifier
-  against, and the length of a number in each country of its registry. The lengths agree with
-  <https://en.wikipedia.org/wiki/International_Bank_Account_Number>, read 2026-12-30.
+  against. The esj checks also use, for every country of its registry, the length of a number, which
+  of its places hold a digit, a letter or either, and where bank, branch and account begin. SWIFT keeps
+  the registry, <https://www.swift.com/standards/data-standards/iban-international-bank-account-number>.
+  Lengths and characters agree with
+  <https://en.wikipedia.org/wiki/International_Bank_Account_Number>, read 2026-12-31.

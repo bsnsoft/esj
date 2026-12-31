@@ -7,6 +7,9 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.text.Normalizer;
+import java.util.Locale;
+import java.util.Objects;
 
 /**
  * Where a command writes a file it was asked to produce.
@@ -72,7 +75,9 @@ final class Output {
 
     /**
      * Tells whether two arguments name one place to write to, whether or not a file is there
-     * already, so that a command does not write one of its files over another.
+     * already, so that a command does not write one of its files over another. Two names in
+     * one directory that differ in capitals, or in how an accent is encoded, are one place:
+     * on many disks they are, and nobody means two files by them.
      *
      * @param one   the argument of one file
      * @param other the argument of another
@@ -82,7 +87,16 @@ final class Output {
         if (Input.STDIN_ARGUMENT.equals(one) || Input.STDIN_ARGUMENT.equals(other)) {
             return false;
         }
-        return sameFile(one, other) || place(path(one)).equals(place(path(other)));
+        Path first = place(path(one));
+        Path second = place(path(other));
+        return sameFile(one, other) || first.equals(second)
+                || Objects.equals(first.getParent(), second.getParent())
+                        && folded(first).equals(folded(second));
+    }
+
+    private static String folded(Path place) {
+        return Normalizer.normalize(String.valueOf(place.getFileName()), Normalizer.Form.NFC)
+                .toUpperCase(Locale.ROOT).toLowerCase(Locale.ROOT);
     }
 
     /** Returns where a file would be: its name in the directory that is really meant. */

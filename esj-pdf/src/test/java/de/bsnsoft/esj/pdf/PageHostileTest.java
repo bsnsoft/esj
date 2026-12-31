@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.pdf;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -14,7 +15,9 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.apache.pdfbox.cos.COSArray;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSFloat;
@@ -172,6 +175,93 @@ class PageHostileTest {
         assertEquals("reading the pages takes more memory than this run has left",
                 report.detail().orElseThrow());
         assertEquals(1, collected.get(), "the collector had its chance");
+    }
+
+    /**
+     * The heap may fill up while a page is read, so every stream that is decoded and every
+     * array that grows looks for room first, and what was read before that counts.
+     */
+    @Test
+    void aHeapThatFillsUpWhileAPageIsRead() {
+        long[] free = {1L << 30};
+        HeapRoom heap = new HeapRoom("reading the pages", () -> free[0], () -> { });
+        PageBudget budget = new PageBudget(PageCheckOptions.defaults(), heap);
+        PageGlyphs glyphs = new PageGlyphs(budget);
+        free[0] = (24L << 20) + 500_000;
+        assertThrows(EsjLimitException.class, () -> {
+            for (int i = 0; i < PageGlyphs.MAX; i++) {
+                glyphs.add(GlyphText.of("7", true), i, 700, 5, 0, 0, 10, 0.5f, 0, true);
+            }
+        });
+        assertTrue(glyphs.size() > 1000, "a page of small print fits");
+        free[0] = 24L << 20;
+        assertThrows(EsjLimitException.class, () -> PageText.read(glyphs, budget));
+        // A page of three megabytes takes eight while it is decoded.
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17").draw("%" + "a".repeat(3 << 20))
+                .save();
+        for (int megabytes : new int[] {30, 40}) {
+            heap = new HeapRoom("reading the pages", () -> free[0], () -> { });
+            free[0] = (long) megabytes << 20;
+            PageCheckReport report = PageChecks.run(pdf, PageFiles.invoice("/BT-1", "R-17"),
+                    PageCheckOptions.defaults(), heap);
+            assertEquals(megabytes == 40 ? PageCheckReport.Status.MATCH
+                    : PageCheckReport.Status.NOT_COMPARED, report.status());
+            assertEquals(megabytes == 40 ? "" : "reading the pages takes more memory than this"
+                    + " run has left", report.detail().orElse(""));
+        }
+    }
+
+    /** What an honest file is large by costs the check nothing, in the heap of this build. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void honestFilesThatAreLarge(boolean picture) {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17 vom 30.12.2026")
+                .text(50, 600, "IBAN DE75 5121 0800 1245 1261 99");
+        if (picture) {
+            byte[] dots = new byte[10 << 20];
+            new Random(17).nextBytes(dots);
+            COSStream image = page.stream(dots);
+            image.setItem(COSName.SUBTYPE, COSName.IMAGE);
+            page.resource(COSName.XOBJECT, "Photo", image)
+                    .draw("q 200 0 0 100 50 200 cm /Photo Do Q");
+        } else {
+            // Written by the library, whose object streams hold two hundred objects each.
+            for (int i = 0; i < 400; i++) {
+                page.next();
+                for (int line = 0; line < 30; line++) {
+                    page.text(50, 750 - 20 * line, "Position " + i + "." + line + " Miete");
+                }
+            }
+        }
+        byte[] pdf = page.next().text(50, 700, "119,00 inkl. 19 % USt").save();
+        assertTrue(!picture || pdf.length > 10 << 20);
+        PageCheckReport report = run(pdf);
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), report::toString);
+        assertEquals(picture ? 2 : 100, report.pagesRead());
+        assertDoesNotThrow(() -> MarkedCopy.write(pdf, report, OutputStream.nullOutputStream()));
+    }
+
+    /**
+     * A hundred thousand glyphs a page and a million a file: what nobody sees has bounds of
+     * its own, so it cannot push what is seen over them.
+     */
+    @Test
+    void whatNobodySeesTakesNoRoomFromWhatIsSeen() {
+        String hidden = "BT 3 Tr /F1 1 Tf 10 10 Td " + ("(" + "a".repeat(1000) + ") Tj ")
+                .repeat(101) + "ET";
+        PageFiles page = PageFiles.page().draw(hidden).draw("0 Tr").text(50, 700, "R-17 119,00");
+        for (int i = 0; i < 12; i++) {
+            page.next().draw(hidden).draw("0 Tr");
+            if (i == 5) {
+                page.text(50, 700, "30.12.2026 19 % DE89370400440532013000");
+            }
+        }
+        PageCheckReport report = run(page.save());
+        assertEquals(13, report.pagesRead());
+        assertEquals(PageCheckReport.Status.MISMATCH, report.status(), report::toString);
+        assertEquals(List.of(PageCheck.Kind.IBAN), report.values(PageCheck.Status.MISSING)
+                .stream().map(PageCheck::kind).toList());
+        assertTrue(report.reason().isEmpty(), "every page was read in full");
     }
 
     /**
@@ -511,7 +601,7 @@ class PageHostileTest {
     @Test
     void aLexerLooksAtTheClock() throws InterruptedException {
         PageBudget budget = new PageBudget(PageCheckOptions.defaults()
-                .withMaxDuration(Duration.ofMillis(1)));
+                .withMaxDuration(Duration.ofMillis(1)), new HeapRoom("reading the pages"));
         Thread.sleep(5);
         ContentLexer.Bytes strings = new ContentLexer.Bytes();
         ContentLexer brief = new ContentLexer(repeated("1", 1000), strings, budget);
@@ -541,6 +631,35 @@ class PageHostileTest {
                 INVOICE, PageCheckOptions.defaults().withMaxDuration(Duration.ofMillis(200))));
         assertEquals("the check took longer than 200 milliseconds",
                 report.detail().orElseThrow());
+    }
+
+    /** A page of text and behind it a loop: the text counts, whatever ends the loop. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void whatWasReadCountsWhenTheTimeIsUp(boolean interrupted) throws InterruptedException {
+        PageFiles page = PageFiles.page();
+        COSObject form = new COSObject(page.form("<" + "41".repeat(900_000) + ">"));
+        page.resource(COSName.XOBJECT, "X", form);
+        for (int i = 0; i < 100; i++) {
+            page.text(50, 800 - 7 * i, "Position " + i + " Miete im Dezember 2026");
+        }
+        byte[] pdf = page.text(50, 60, "R-17 vom 30.12.2026 119,00 19 %")
+                .draw("/X Do ".repeat(20_000)).save();
+        AtomicReference<PageCheckReport> report = new AtomicReference<>();
+        Thread thread = new Thread(() -> report.set(PageChecks.run(pdf, INVOICE,
+                PageCheckOptions.defaults().withMaxDuration(Duration.ofMillis(
+                        interrupted ? 60_000 : 1500)))));
+        thread.start();
+        if (interrupted) {
+            Thread.sleep(1500);
+            thread.interrupt();
+        }
+        thread.join(SECONDS.toMillis());
+        assertEquals(interrupted ? "the check was interrupted before it was done"
+                : "the check took longer than 1500 milliseconds",
+                report.get().detail().orElseThrow());
+        assertEquals(4, report.get().values(PageCheck.Status.FOUND).size(),
+                () -> report.get().toString());
     }
 
     @Test

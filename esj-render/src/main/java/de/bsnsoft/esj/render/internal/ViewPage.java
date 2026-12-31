@@ -81,6 +81,7 @@ public final class ViewPage {
             .result .counts { margin-top: .3rem; color: var(--soft); }
             .result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
                                 border-left: 3px solid var(--warn); }
+            .result .open { margin-top: .5rem; color: var(--soft); }
             .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
             .card.state.limit { border-left-color: var(--none); }
             .card.state p { margin: .5rem 0 0; }
@@ -340,6 +341,7 @@ public final class ViewPage {
                     .append("</p>\n");
         }
         mismatch();
+        openAccount();
         out.append("</section>\n");
     }
 
@@ -571,6 +573,19 @@ public final class ViewPage {
             out.append("</section>\n");
         }
         out.append("</main>\n");
+    }
+
+    /**
+     * Writes that the account of the invoice was not compared with the pages, as the
+     * information it is: a letterhead that is a picture is no reason to be alarmed.
+     */
+    private void openAccount() {
+        if (content.pages != null) {
+            ReportContent.openAccount(content.pages, language).ifPresent(why ->
+                    out.append("<p class=\"open\">").append(escape(
+                            ViewWord.ACCOUNT_NOT_COMPARED.in(language, List.of(why))))
+                            .append("</p>\n"));
+        }
     }
 
     /**
@@ -1083,6 +1098,20 @@ public final class ViewPage {
         public Content pages(PageComparison value, String copy) {
             this.pages = Objects.requireNonNull(value, "value");
             this.marked = copy;
+            return this;
+        }
+
+        /**
+         * Takes back what was said about the pages, so that the page shows the received file
+         * as it would without the comparison.
+         *
+         * @return this content
+         */
+        public Content withoutPages() {
+            this.pages = null;
+            this.marked = null;
+            this.notMarked = false;
+            this.outcome = outcome == null ? null : outcome.withoutPages();
             return this;
         }
 

@@ -109,6 +109,19 @@ final class DecodeBudget {
         }
     }
 
+    /**
+     * Makes sure that there is room for bytes that are held as they are, where the heap is
+     * looked at.
+     *
+     * @param bytes how many bytes are about to be taken
+     * @throws EsjLimitException if there is none
+     */
+    void hold(long bytes) {
+        if (heap != null) {
+            heap.require(bytes);
+        }
+    }
+
     /** Returns how many decoded bytes are still within the bound. */
     long remaining() {
         return Math.max(0L, limit - spent);

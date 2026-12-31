@@ -145,8 +145,9 @@ final class ReportContent {
      * the one word above them cannot say that a conformant container carries no EN 16931
      * invoice, or that a sound invoice sits in a file that is wrong about it. Both lines
      * are printed under the word for that reason, in both forms. Where a value of the
-     * invoice is not on the pages of the PDF, a third line names it: the word above says
-     * nothing about the page, and this is where a reader would take it to.
+     * invoice is not on the pages of the PDF, a third line names it, and where its account
+     * was not compared with them, another says why: the word above says nothing about the
+     * page, and this is where a reader would take it to.
      *
      * @param outcome  what the run came to
      * @param language the language of the report
@@ -182,6 +183,9 @@ final class ReportContent {
         outcome.pages().flatMap(pages -> missing(pages, language))
                 .ifPresent(names -> lines.add(new Line(
                         ReportWord.PAGES_MISMATCH.in(language), names)));
+        outcome.pages().flatMap(pages -> openAccount(pages, language))
+                .ifPresent(why -> lines.add(new Line(
+                        ReportWord.PAGES_OPEN_ACCOUNT.in(language), why)));
         return List.copyOf(lines);
     }
 
@@ -412,6 +416,19 @@ final class ReportContent {
     }
 
     /**
+     * Returns why an account of the invoice was not compared with the pages, which a reader
+     * who pays has to know: nobody can say that the pages name it.
+     *
+     * @param pages    the comparison
+     * @param language the language of the report
+     * @return the reason, that of the first of several, empty where all were compared
+     */
+    static Optional<String> openAccount(PageComparison pages, RenderLanguage language) {
+        return pages.openAccounts().stream().flatMap(value -> value.reason().stream())
+                .findFirst().map(why -> reason(why).in(language));
+    }
+
+    /**
      * Returns the values of an invoice with what became of each on the pages of its PDF.
      *
      * @param pages    the comparison
@@ -489,6 +506,7 @@ final class ReportContent {
             case NOT_A_VALUE -> ReportWord.PAGES_NOT_A_VALUE;
             case NO_PERCENT_SIGN -> ReportWord.PAGES_NO_PERCENT;
             case NO_CURRENCY -> ReportWord.PAGES_NO_CURRENCY;
+            case NUMBER_BEFORE -> ReportWord.PAGES_NUMBER_BEFORE;
             case UNKNOWN_MONTH -> ReportWord.PAGES_MONTH;
             case IN_A_PICTURE -> ReportWord.PAGES_PICTURE;
             case FORM_FIELDS -> ReportWord.PAGES_FIELDS;

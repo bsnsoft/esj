@@ -180,7 +180,8 @@ final class BoundedStream {
         cos.getDictionaryObject(COSName.LENGTH);
         budget.suspend(cos);
         try {
-            AttachmentContent content = run(cos, filters, cap, intermediate, bound, what);
+            AttachmentContent content = run(cos, filters, cap, intermediate, bound, what,
+                    budget);
             budget.spend(content.length(), what);
             return content;
         } finally {
@@ -199,18 +200,20 @@ final class BoundedStream {
                                          long cap,
                                          long intermediate,
                                          String bound,
-                                         String what) {
+                                         String what,
+                                         DecodeBudget budget) {
         int bounded = (int) Math.min(Math.max(cap, 0), MAX_BYTES);
         int between = (int) Math.min(Math.max(Math.max(intermediate, cap), 0), MAX_BYTES);
         try (InputStream raw = cos.createRawInputStream()) {
             if (filters == null || filters.isEmpty()) {
+                budget.hold(2L * Math.min(bounded, Math.max(INITIAL, raw.available())));
                 return read(raw, bounded);
             }
             InputStream stage = raw;
             Cap out = null;
             for (int i = 0; i < filters.size(); i++) {
                 boolean last = i == filters.size() - 1;
-                out = new Cap(last ? bounded : between);
+                out = new Cap(last ? bounded : between, budget);
                 guardPredictor(filters.get(i), cos, i, what);
                 run(filter(filters.get(i), what), stage, out, cos, i, what);
                 if (!last && out.full()) {
@@ -278,7 +281,7 @@ final class BoundedStream {
         InputStream stage = raw;
         for (int i = 0; i < decoders.size(); i++) {
             boolean last = i == decoders.size() - 1;
-            Bounded out = last ? new Counter(bounded) : new Cap(bounded);
+            Bounded out = last ? new Counter(bounded) : new Cap(bounded, null);
             try {
                 run(decoders.get(i), stage, out, parameters, i, what);
             } catch (IOException | PdfException e) {
@@ -321,6 +324,9 @@ final class BoundedStream {
                 return;
             }
             throw new PdfFormatException(what + " could not be decoded", e);
+        } catch (EsjLimitException e) {
+            // There is no room for what the stage produces, which is nothing about the file.
+            throw e;
         } catch (RuntimeException e) {
             throw new PdfFormatException(what + " could not be decoded", e);
         }
@@ -483,12 +489,22 @@ final class BoundedStream {
     private static final class Cap extends Bounded {
 
         private final int cap;
+        private final DecodeBudget budget;
         private final ByteArrayOutputStream collected;
+        private long capacity;
         private boolean full;
 
-        Cap(int cap) {
+        /**
+         * Creates a buffer.
+         *
+         * @param cap    how many bytes it holds
+         * @param budget what looks for room on the heap when it grows, or {@code null}
+         */
+        Cap(int cap, DecodeBudget budget) {
             this.cap = cap;
-            this.collected = new ByteArrayOutputStream(Math.min(cap, INITIAL));
+            this.budget = budget;
+            this.capacity = Math.min(cap, INITIAL);
+            this.collected = new ByteArrayOutputStream((int) capacity);
         }
 
         @Override
@@ -521,7 +537,22 @@ final class BoundedStream {
                     throw new CapReached();
                 }
             }
-            return Math.min(count, room);
+            int taken = Math.min(count, room);
+            grow(collected.size() + (long) taken);
+            return taken;
+        }
+
+        /**
+         * Looks for room before the buffer is doubled: for the larger one, and for the array
+         * that is handed over at the end beside it.
+         */
+        private void grow(long size) {
+            if (size > capacity) {
+                capacity = Math.max(size, 2 * capacity);
+                if (budget != null) {
+                    budget.hold(2 * capacity);
+                }
+            }
         }
 
         @Override

@@ -166,6 +166,9 @@ enum ReportWord {
     /** The label of the line that names the values missing on the pages, under the verdict. */
     PAGES_MISMATCH("Not on the PDF page", "Nicht auf der PDF-Seite"),
 
+    /** The label of the line that says why an account was not compared with the pages. */
+    PAGES_OPEN_ACCOUNT("IBAN not compared with the PDF", "IBAN nicht mit dem PDF verglichen"),
+
     /** The column of the values that were looked for. */
     PAGES_VALUE("Value", "Angabe"),
 
@@ -261,6 +264,10 @@ enum ReportWord {
     /** Why: a whole number that may be the amount. */
     PAGES_NO_CURRENCY("the number is on the page without a currency",
             "die Zahl steht dort ohne Währung"),
+
+    /** Why: an amount that may be the end of a larger one. */
+    PAGES_NUMBER_BEFORE("the number is on the page right behind another one",
+            "die Zahl steht dort direkt hinter einer anderen"),
 
     /** Why: a month in a word this check does not know. */
     PAGES_MONTH("the month is on the page in another language",

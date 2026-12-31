@@ -26,6 +26,15 @@ final class PageText {
     static final byte BREAK = 3;
 
     /**
+     * What is held for {@link #NONE} where the letters are set apart: there is a gap, and
+     * all letters around it have the same.
+     */
+    private static final byte TRACKED = 4;
+
+    /** What the arrays take for one character, in bytes. */
+    private static final long CHARACTER_BYTES = 12;
+
+    /**
      * The most characters of one row. A glyph may say more than one, so the row is bounded
      * apart from the glyphs of a page; what is beyond is not compared, and the check says
      * so.
@@ -45,11 +54,11 @@ final class PageText {
     private static final double STEPS = 100;
 
     /** The bits of a sort key that hold the number of the glyph. */
-    private static final int GLYPH_BITS = 17;
+    private static final int GLYPH_BITS = 18;
     private static final int GLYPH_MASK = (1 << GLYPH_BITS) - 1;
 
     /** The bits of a sort key that hold a place, and the number that makes it positive. */
-    private static final int PLACE_BITS = 37;
+    private static final int PLACE_BITS = 36;
     private static final long PLACE_OFFSET = 1L << PLACE_BITS - 1;
 
     private int[] characters = new int[256];
@@ -69,6 +78,7 @@ final class PageText {
      * @param budget  the budget of the check
      */
     static PageText drawn(PageGlyphs page, boolean visible, PageBudget budget) {
+        budget.room(page.size() * CHARACTER_BYTES);
         int[] order = new int[page.size()];
         int size = 0;
         for (int glyph = 0; glyph < order.length; glyph++) {
@@ -77,7 +87,7 @@ final class PageText {
             }
         }
         PageText text = new PageText();
-        text.append(page, order, size, false, budget);
+        text.append(page, order, size, false, visible, budget);
         return text;
     }
 
@@ -91,6 +101,7 @@ final class PageText {
      */
     static PageText read(PageGlyphs page, PageBudget budget) {
         int size = 0;
+        budget.room(page.size() * CHARACTER_BYTES);
         long[] keys = new long[page.size()];
         double[] cosines = new double[360];
         double[] sines = new double[360];
@@ -136,7 +147,7 @@ final class PageText {
             from = to;
         }
         PageText text = new PageText();
-        text.append(page, order, size, true, budget);
+        text.append(page, order, size, true, true, budget);
         return text;
     }
 
@@ -156,7 +167,7 @@ final class PageText {
     }
 
     private void append(PageGlyphs page, int[] order, int size, boolean sorted,
-                        PageBudget budget) {
+                        boolean visible, PageBudget budget) {
         int before = -1;
         int spaces = 0;
         for (int i = 0; i < size; i++) {
@@ -173,16 +184,18 @@ final class PageText {
             }
             byte gap = before < 0 ? BREAK : gap(page, before, glyph, spaces);
             boolean any = false;
-            budget.characters(text.folded().length);
+            if (visible) {
+                budget.characters(text.folded().length);
+            }
             if (length + text.folded().length > MAX) {
                 cut = true;
                 return;
             }
             for (int character : text.folded()) {
                 if (character == ' ') {
-                    gap = (byte) Math.max(gap, NARROW);
+                    gap = gap == TRACKED ? NARROW : (byte) Math.max(gap, NARROW);
                 } else {
-                    add(character, glyph, gap);
+                    add(character, glyph, gap, budget);
                     gap = NONE;
                     any = true;
                 }
@@ -226,6 +239,7 @@ final class PageText {
         double along = (movedX * acrossX + movedY * acrossY) / width;
         double aside = (movedY * acrossX - movedX * acrossY) / width;
         double gap = (along - Math.hypot(page.acrossX(before), page.acrossY(before))) / size;
+        boolean apart = gap >= SPACE;
         if (gap > 0) {
             // Letters set apart one and all are no words; a space between them is wider.
             gap = Math.max(0, gap - (spaces + 1) * page.spacing(before) / size);
@@ -235,14 +249,15 @@ final class PageText {
             return BREAK;
         }
         if (gap < SPACE) {
-            return spaces > 0 ? NARROW : NONE;
+            return spaces > 0 ? NARROW : apart ? TRACKED : NONE;
         }
         return gap <= page.narrow(before) ? NARROW : WIDE;
     }
 
-    private void add(int character, int glyph, byte gap) {
+    private void add(int character, int glyph, byte gap, PageBudget budget) {
         if (length == characters.length) {
             int grown = Math.min(MAX, length * 2);
+            budget.room(grown * CHARACTER_BYTES);
             characters = Arrays.copyOf(characters, grown);
             glyphs = Arrays.copyOf(glyphs, grown);
             gaps = Arrays.copyOf(gaps, grown);
@@ -312,7 +327,13 @@ final class PageText {
 
     /** Returns what lies before a character, a break before the first and behind the last. */
     byte gap(int position) {
-        return position > 0 && position < length ? gaps[position] : BREAK;
+        return !(position > 0 && position < length) ? BREAK
+                : gaps[position] == TRACKED ? NONE : gaps[position];
+    }
+
+    /** Tells whether the page leaves a gap before a character, also one all letters have. */
+    boolean apart(int position) {
+        return !(position > 0 && position < length) || gaps[position] != NONE;
     }
 
     /** Tells whether a character is one of the ten digits. */

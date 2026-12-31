@@ -5,8 +5,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * What an international bank account number is: its form, the length each country gives it,
- * and the check of its digits (ISO 13616 and ISO 7064, mod 97-10).
+ * What an international bank account number is: the form each country gives it, and the check
+ * of its digits (ISO 13616 and ISO 7064, mod 97-10).
  */
 final class Ibans {
 
@@ -16,16 +16,24 @@ final class Ibans {
     private static final int SHORTEST = 15;
 
     /**
-     * The countries of the registry of ISO 13616 and the length of a number in each.
+     * The countries of the registry of ISO 13616 and how the number of each goes on behind
+     * its check digits: the parts of the account, each with how many characters it has and
+     * whether they are digits (n), letters (a) or either (c).
      */
-    private static final Map<String, Integer> LENGTHS = lengths(
-            "AD24 AE23 AL28 AT20 AZ28 BA20 BE16 BG22 BH22 BI27 BR29 BY28 CH21 CR22 CY28 CZ24"
-                    + " DE22 DJ27 DK18 DO28 EE20 EG29 ES24 FI18 FK18 FO18 FR27 GB22 GE22 GI23"
-                    + " GL18 GR27 GT28 HN28 HR21 HU28 IE22 IL23 IQ23 IS26 IT27 JO30 KW30 KZ20"
-                    + " LB28 LC32 LI21 LT20 LU20 LV21 LY25 MC27 MD24 ME22 MK19 MN20 MR27 MT31"
-                    + " MU30 NI28 NL18 NO15 OM23 PK24 PL28 PS29 PT25 QA29 RO24 RS22 RU33 SA24"
-                    + " SC31 SD18 SE24 SI19 SK24 SM27 SO23 ST25 SV28 TL23 TN24 TR26 UA29 VA22"
-                    + " VG24 XK20 YE30");
+    private static final Map<String, Form> FORMS = forms("""
+            AD4n4n12c AE3n16n AL8n16c AT5n11n AZ4a20c BA3n3n8n2n BE3n7n2n BG4a4n2n8c
+            BH4a14c BI5n5n11n2n BR8n5n10n1a1c BY4c4n16c CH5n12c CR4n14n CY3n5n16c
+            CZ4n6n10n DE8n10n DJ5n5n11n2n DK4n9n1n DO4c20n EE2n2n11n1n EG4n4n17n
+            ES4n4n1n1n10n FI3n11n FK2a12n FO4n9n1n FR5n5n11c2n GB4a6n8n GE2a16n
+            GI4a15c GL4n9n1n GR3n4n16c GT4c20c HN4a20n HR7n10n HU3n4n1n15n1n IE4a6n8n
+            IL3n3n13n IQ4a3n12n IS4n2n6n10n IT1a5n5n12c JO4a4n18c KW4a22c KZ3n13c
+            LB4n20c LC4a24c LI5n12c LT5n11n LU3n13c LV4a13c LY3n3n15n MC5n5n11c2n
+            MD2c18c ME3n13n2n MK3n10c2n MN4n12n MR5n5n11n2n MT4a5n18c
+            MU4a2n2n12n3n3a NI4a20n NL4a10n NO4n6n1n OM3n16c PK4a16c PL8n16n PS4a21c
+            PT4n4n11n2n QA4a21c RO4a16c RS3n13n2n RU9n5n15c SA2n18c SC4a2n2n16n3a
+            SD2n12n SE3n16n1n SI5n8n2n SK4n6n10n SM1a5n5n12c SO4n3n12n ST4n4n11n2n
+            SV4a20n TL3n14n2n TN2n3n13n2n TR5n1n16c UA6n19c VA3n15n VG4a16n
+            XK4n10n2n YE4a4n18c""");
 
     private Ibans() {
         throw new AssertionError("no instances");
@@ -53,16 +61,43 @@ final class Ibans {
         if (number.length() < SHORTEST) {
             return null;
         }
-        int length = length(number.charAt(0), number.charAt(1));
-        return (length == 0 || length == number.length()) && valid(number) ? number : null;
+        Form form = form(number.charAt(0), number.charAt(1));
+        return (form == null || form.length() == number.length()) && valid(number) ? number
+                : null;
     }
 
-    /** Returns how long a number of a country is, {@code 0} for a country not listed. */
-    static int length(int first, int second) {
+    /** Returns the form of the numbers of a country, {@code null} for one not listed. */
+    static Form form(int first, int second) {
         if (first < 'A' || first > 'Z' || second < 'A' || second > 'Z') {
-            return 0;
+            return null;
         }
-        return LENGTHS.getOrDefault("" + (char) first + (char) second, 0);
+        return FORMS.get("" + (char) first + (char) second);
+    }
+
+    /**
+     * How the numbers of one country are built.
+     *
+     * @param kinds what stands at each place: {@code n} a digit, {@code a} a letter,
+     *              {@code c} either
+     * @param parts the places at which a part of the number begins, as the bits of a number
+     */
+    record Form(String kinds, long parts) {
+
+        /** Returns how many characters a number has. */
+        int length() {
+            return kinds.length();
+        }
+
+        /** Tells whether a character, a capital if it is a letter, may stand at a place. */
+        boolean fits(int place, int c) {
+            char kind = kinds.charAt(place);
+            return c >= '0' && c <= '9' && kind != 'a' || c >= 'A' && c <= 'Z' && kind != 'n';
+        }
+
+        /** Tells whether a part of the account begins at a place, such as the bank code. */
+        boolean part(int place) {
+            return (parts & 1L << place) != 0;
+        }
     }
 
     /** Tells whether a number has the form of an account number and its digits check. */
@@ -105,11 +140,23 @@ final class Ibans {
         return c >= '0' && c <= '9';
     }
 
-    private static Map<String, Integer> lengths(String registry) {
-        Map<String, Integer> lengths = new HashMap<>();
-        for (String entry : registry.split(" ")) {
-            lengths.put(entry.substring(0, 2), Integer.valueOf(entry.substring(2)));
+    private static Map<String, Form> forms(String registry) {
+        Map<String, Form> forms = new HashMap<>();
+        for (String entry : registry.split("\\s+")) {
+            StringBuilder kinds = new StringBuilder("aann");
+            long parts = 0;
+            int count = 0;
+            for (char c : entry.substring(2).toCharArray()) {
+                if (digit(c)) {
+                    count = count * 10 + (c - '0');
+                } else {
+                    parts |= 1L << kinds.length();
+                    kinds.append(String.valueOf(c).repeat(count));
+                    count = 0;
+                }
+            }
+            forms.put(entry.substring(0, 2), new Form(kinds.toString(), parts));
         }
-        return Map.copyOf(lengths);
+        return Map.copyOf(forms);
     }
 }

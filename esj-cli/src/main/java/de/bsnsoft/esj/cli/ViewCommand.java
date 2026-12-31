@@ -266,7 +266,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                 deadline);
 
         Path page = directory.resolve(PAGE);
-        write(page, ViewPage.html(content).getBytes(StandardCharsets.UTF_8));
+        String html = PageCheckStep.written(pages, checks -> ViewPage.html(
+                checks.equals(pages) ? content : content.withoutPages()));
+        write(page, html.getBytes(StandardCharsets.UTF_8));
         if (failedWrite && !Files.isRegularFile(page)) {
             return ExitCode.OUTPUT;
         }

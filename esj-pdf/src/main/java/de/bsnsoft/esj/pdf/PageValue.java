@@ -7,6 +7,7 @@ import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -40,7 +41,10 @@ final class PageValue {
     private final SemanticPath path;
     private final String value;
 
-    /** The account number, the folded invoice number, the date or the amount to look for. */
+    /**
+     * The account number, the folded invoice number in small letters, the date or the amount
+     * to look for.
+     */
     private String iban;
     private int[] number;
     private LocalDate date;
@@ -49,9 +53,10 @@ final class PageValue {
     private final List<PageOccurrence> occurrences = new ArrayList<>();
     private final Set<Long> places = new HashSet<>();
     private final Set<String> otherIbans = new LinkedHashSet<>();
+    private final Set<String> siblings = new LinkedHashSet<>();
     private int count;
     private boolean invisible;
-    private boolean nearly;
+    private PageCheck.Reason nearly;
 
     private PageValue(PageCheck.Kind kind, SemanticPath path, String value) {
         this.kind = kind;
@@ -144,7 +149,8 @@ final class PageValue {
             case IBAN -> value.iban = Ibans.of(content);
             case INVOICE_NUMBER -> {
                 int[] number = content.length() > 2 * LONGEST_NUMBER ? new int[0]
-                        : GlyphText.compact(content);
+                        : Arrays.stream(GlyphText.compact(content))
+                                .map(Character::toLowerCase).toArray();
                 value.number = number.length == 0 || number.length > LONGEST_NUMBER ? null
                         : number;
             }
@@ -249,9 +255,13 @@ final class PageValue {
      * Notes that something stands on a page that may be the value and cannot be told: a rate
      * without its percent sign, a whole amount without a currency, a day and a year with a
      * month nobody knows here.
+     *
+     * @param why what keeps it from being told; the first of several is reported
      */
-    void nearly() {
-        nearly = true;
+    void nearly(PageCheck.Reason why) {
+        if (nearly == null) {
+            nearly = why;
+        }
     }
 
     /** Notes an account number the invoice does not know. */
@@ -259,6 +269,18 @@ final class PageValue {
         if (otherIbans.size() < 10) {
             otherIbans.add(other);
         }
+    }
+
+    /** Notes an account number of the invoice that stands on a page, this or another one. */
+    void sibling(String iban) {
+        if (!iban.equals(this.iban) && siblings.size() < 10) {
+            siblings.add(iban);
+        }
+    }
+
+    /** Returns the other accounts of the invoice the pages name. */
+    List<String> siblings() {
+        return List.copyOf(siblings);
     }
 
     /** Returns how many characters the shortest way to write the value takes. */
@@ -283,13 +305,16 @@ final class PageValue {
         PageCheck.Status status = PageCheck.Status.FOUND;
         PageCheck.Reason reason = null;
         if (!found()) {
+            // Where the text names an account, the one that is missing is in no picture.
+            boolean pictured = siblings.isEmpty();
             reason = !isComparable() ? kind == PageCheck.Kind.IBAN
                     ? PageCheck.Reason.NOT_AN_IBAN : PageCheck.Reason.NOT_A_VALUE
                     // Another account was read. What was not read does not take that back.
                     : !otherIbans.isEmpty() ? null
-                    : blind != null ? blind
-                    : nearly ? ambiguous()
-                    : drawn && kind == PageCheck.Kind.IBAN && !invisible
+                    : blind != null && (pictured || blind != PageCheck.Reason.IN_A_PICTURE)
+                            ? blind
+                    : nearly != null ? nearly
+                    : drawn && kind == PageCheck.Kind.IBAN && !invisible && pictured
                             ? PageCheck.Reason.IN_A_PICTURE : null;
             status = reason == null ? PageCheck.Status.MISSING : PageCheck.Status.NOT_COMPARED;
             if (reason == null && invisible) {
@@ -300,14 +325,5 @@ final class PageValue {
         inOrder.sort((one, other) -> Integer.compare(one.page(), other.page()));
         return new PageCheck(kind, path, value, status, Optional.ofNullable(reason),
                 count, inOrder, List.copyOf(otherIbans));
-    }
-
-    /** Returns why a number or a date of the page may be the value and is not taken for it. */
-    private PageCheck.Reason ambiguous() {
-        return switch (kind) {
-            case VAT_RATE -> PageCheck.Reason.NO_PERCENT_SIGN;
-            case INVOICE_DATE -> PageCheck.Reason.UNKNOWN_MONTH;
-            default -> PageCheck.Reason.NO_CURRENCY;
-        };
     }
 }

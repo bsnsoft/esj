@@ -131,6 +131,15 @@ public record ValidationOutcome(Identity identity,
     }
 
     /**
+     * Returns this outcome without what the comparison with the pages came to.
+     *
+     * @return the outcome, everything else of it unchanged
+     */
+    public ValidationOutcome withoutPages() {
+        return new ValidationOutcome(identity, blocks, verdict, detail, subjects, provenance);
+    }
+
+    /**
      * Returns every finding of every block, in block order.
      *
      * @return the findings

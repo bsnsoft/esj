@@ -44,8 +44,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * which is right on a page that is turned or cut, and does not depend on how the content
  * leaves the graphics state behind. What the annotations of the file show — a stamp, the
  * text of a form field — stays as a picture of itself; where the file leaves it to the viewer
- * to draw them, no copy is written, because it would show less than the file. Of the objects the pages refer to the
- * copy holds the entries a viewer needs to draw them, and drops every other one.
+ * to draw them, no copy is written, because it would show something else than the file. Of the
+ * objects the pages refer to the copy holds the entries a viewer needs to draw them, and drops
+ * every other one.
  *
  * <p>The same file and the same report give the same bytes.
  */
@@ -97,6 +98,7 @@ public final class MarkedCopy {
 
     private static final COSName LAYER_LIST = COSName.getPDFName("OCGs");
     private static final COSName BASE_STATE = COSName.getPDFName("BaseState");
+    private static final COSName USES = COSName.AS;
     private static final COSName STAMP = COSName.getPDFName("Stamp");
     private static final COSName SQUARE = COSName.getPDFName("Square");
     private static final COSName USER_UNIT = COSName.getPDFName("UserUnit");
@@ -152,7 +154,7 @@ public final class MarkedCopy {
         DecodeBudget budget = new DecodeBudget(limits.maxDecodedBytes(),
                 limits.maxObjectStreamObjects(), heap);
         PageBudget clock = new PageBudget(PageCheckOptions.defaults()
-                .withMaxDuration(MAX_DURATION));
+                .withMaxDuration(MAX_DURATION), heap);
         try (PDDocument document = open(pdf, budget)) {
             // The document was opened for this copy and is turned into it, so the streams go
             // from the file to the copy without lying in memory in between.
@@ -219,14 +221,17 @@ public final class MarkedCopy {
         private final PDDocument document;
         private final PageBudget budget;
         private final HeapRoom heap;
+        private final PageLayers layers;
         private final ShownObjects shown;
+        private boolean redrawn;
         private int made;
 
         Copy(PDDocument document, PageBudget budget, HeapRoom heap) {
             this.document = document;
             this.budget = budget;
             this.heap = heap;
-            this.shown = new ShownObjects(budget, MAX_OBJECTS, () -> {
+            this.layers = PageLayers.of(document.getDocumentCatalog().getCOSObject());
+            this.shown = new ShownObjects(layers, budget, MAX_OBJECTS, () -> {
                 throw limit();
             });
         }
@@ -253,6 +258,8 @@ public final class MarkedCopy {
             if (!tree.complete()) {
                 throw limit();
             }
+            COSDictionary form = before.getCOSDictionary(COSName.ACRO_FORM);
+            redrawn = form != null && form.getBoolean(COSName.NEED_APPEARANCES, false);
             COSDictionary pages = new COSDictionary();
             pages.setItem(COSName.TYPE, COSName.PAGES);
             COSArray kids = new COSArray();
@@ -332,12 +339,14 @@ public final class MarkedCopy {
                 if (own.getObject(i) instanceof COSDictionary annotation) {
                     COSStream appearance = PageReader.appearance(annotation);
                     double[] place = PageTree.box(annotation.getCOSArray(COSName.RECT));
-                    if (PageReader.leftToViewer(annotation, appearance != null, false)) {
+                    if (PageReader.leftToViewer(annotation, appearance != null, redrawn)) {
                         throw new PdfFormatException("page " + page.number() + " has form"
                                 + " fields or notes that a viewer draws and not the file, so a"
                                 + " copy would not show them");
                     }
-                    if (appearance != null && place != null) {
+                    // A field without a value that the viewer draws anew shows nothing.
+                    if (appearance != null && place != null
+                            && !(redrawn && PageReader.isTextField(annotation))) {
                         annotations.add(picture(annotation, appearance, place));
                     }
                 }
@@ -359,7 +368,7 @@ public final class MarkedCopy {
             COSDictionary picture = annotation(STAMP, place, appearance,
                     annotation.getInt(COSName.F, 0) & (PRINT | NO_ZOOM_NO_ROTATE));
             COSBase layer = annotation.getDictionaryObject(COSName.OC);
-            if (ShownObjects.isLayer(layer)) {
+            if (layers.isLayer(layer)) {
                 shown.add(layer, Kind.LAYER);
                 picture.setItem(COSName.OC, layer);
             }
@@ -417,7 +426,8 @@ public final class MarkedCopy {
         }
 
         /**
-         * Keeps which layers a viewer shows, so that what is hidden stays hidden.
+         * Keeps which layers a viewer shows, on the screen and in print, so that what is
+         * hidden stays hidden.
          *
          * @param before  the catalog of the file
          * @param catalog the catalog of the copy
@@ -439,6 +449,10 @@ public final class MarkedCopy {
                     shown.add(state.getCOSArray(key), Kind.LAYER);
                     kept.setItem(key, state.getItem(key));
                 }
+            }
+            if (state.getCOSArray(USES) != null) {
+                shown.add(state.getCOSArray(USES), Kind.EVENT);
+                kept.setItem(USES, state.getItem(USES));
             }
             COSDictionary copy = new COSDictionary();
             shown.add(groups, Kind.LAYER);

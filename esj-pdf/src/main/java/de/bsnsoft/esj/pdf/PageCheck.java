@@ -74,8 +74,10 @@ public record PageCheck(Kind kind,
      */
     public String shownValue() {
         return switch (kind) {
-            case IBAN -> Ibans.valid(Ibans.of(value)) ? Ibans.blocks(Ibans.of(value))
-                    : plain(value);
+            case IBAN -> {
+                String iban = Ibans.of(value);
+                yield iban == null ? plain(value) : Ibans.blocks(iban);
+            }
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     DECIMAL.matcher(value).matches() ? twoDecimals(value) : plain(value);
             case VAT_RATE -> plain(value) + " %";
@@ -201,6 +203,9 @@ public record PageCheck(Kind kind,
         /** The number of a whole amount stands on a page without a currency beside it. */
         NO_CURRENCY("no-currency",
                 "the number stands on a page without a currency beside it"),
+        /** The number stands on a page right behind another one, and may be the end of it. */
+        NUMBER_BEFORE("number-before",
+                "the number stands on a page right behind another one, and the two may be one"),
         /** The day and the year stand on a page with a month in a word that is not known. */
         UNKNOWN_MONTH("unknown-month",
                 "the day and the year stand on a page with a month in a language this check"

@@ -42,6 +42,7 @@ final class PageStreams {
             // Nothing is left to decode with, and the next byte is one too many.
             budget.content(1);
         }
+        budget.room(0);
         AttachmentContent content;
         try {
             content = BoundedStream.decode(new PDStream(stream), bound, bound,
@@ -50,7 +51,7 @@ final class PageStreams {
             budget.content(0);
             return null;
         } catch (EsjLimitException e) {
-            if (container.remaining() == 0) {
+            if (container.remaining() == 0 || budget.outOfRoom()) {
                 throw e;
             }
             // One stream past a bound of its own: a stage of a filter chain, or a row of a

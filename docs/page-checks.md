@@ -54,9 +54,9 @@ and the run goes on.
 
 | Value | Term | It is on the page as |
 |---|---|---|
-| IBAN | every BT-84 that is an IBAN: country, length, check digits | the same letters and digits, whatever spaces, table cells or line breaks stand between them, in capitals or not |
-| invoice number | BT-1 | the same characters. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number |
-| invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like; months in German and English |
+| IBAN | every BT-84 that is an IBAN: country, length, check digits | the same letters and digits, whatever spaces, table cells or line breaks stand between them, in capitals or not. One sign out of `-` `.` `/` `_` `·` may stand between two blocks of four |
+| invoice number | BT-1 | the same characters, in capitals or not. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number |
+| invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like, `19 11 2025` and `20251119` where no other number stands beside them; months in German and English |
 | totals | BT-109, BT-112, BT-115 | an amount, below |
 | VAT | BT-110, and per VAT breakdown BT-117 | an amount, below. One breakdown with the amount of the total is listed once, as the total |
 | VAT rate | per VAT breakdown BT-119 | `19 %`, `19%`, `19,00 %`: the percent sign has to be there |
@@ -77,13 +77,24 @@ Where 1190 stands alone it may be the amount, a quantity or a year, so the value
 Thousands may be grouped as in India: `1,00,000.00`.
 
 A space sets thousands apart only where it is as narrow as a space between words: a quantity 1 in
-the column before `119,00` does not make 1119.00. The sign does not count, because a credit note
-may print −119,00 where the XML says 119.00, or the other way round.
+the column before `119,00` does not make 1119.00. Where the space is that narrow, `1 119,00` is
+1119.00, and 119.00 is *not compared*: it may be the amount behind a quantity. The sign does not
+count, because a credit note may print −119,00 where the XML says 119.00, or the other way round.
 
 **Another IBAN.** Where the IBAN of the invoice is not on the pages and they carry another valid
 one, the finding is `PAGE-IBAN-OTHER` and names it, also where not every page could be read. That is
 the case to stop a payment for. Where the IBAN of the invoice is there, other accounts beside it are
 normal: they are no finding, and the list names them in one line under the IBAN.
+
+Nobody knows the other account beforehand, so it has to look like one in every respect:
+
+- the letters and digits its country puts at each place, and check digits that are right;
+- in one piece, in blocks of four, set apart as its country sets apart bank and account, or one sign to
+  a box. A line or a cell may end where a block ends, or behind the country code;
+- a word may stand right before it (`KontoDE89…`) and right behind it (`…00BIC`), a digit may not.
+
+A VAT number and the digits of the next column are therefore no account. An account written in another
+way goes unreported.
 
 ## What the answers mean
 
@@ -103,26 +114,34 @@ compared* where
 
 A single value is not compared where
 
-- the IBAN is missing, no other is there, and the pages carry pictures or drawings: a letterhead often
-  is one, and the account stands in it. An amount, a number or a date that is missing stays missing;
-- the number of a VAT rate stands on the page without a percent sign (a column headed *VAT %*), or a
-  whole amount without a currency;
+- the IBAN is missing, the text names no account at all, and the pages carry pictures or drawings: a
+  letterhead often is one, and the account stands in it. Where the text names another account, of the
+  invoice or not, the IBAN is missing. So is an amount, a number or a date, whatever pictures there are;
+- the number of a VAT rate stands on the page without a percent sign (a column headed *VAT %*), a
+  whole amount without a currency, or an amount right behind another number;
 - the month of the date is a word in another language;
 - BT-84 is no IBAN, or the XML states something that is no amount or date.
 
-What was found counts in every case.
+What was found counts in every case, also on a page that was not read to its end.
+
+**The answer for the file** is `mismatch` where a value is missing. Otherwise it is `not-compared` where
+a value may stand on what was not read of the pages, and always where an account of the invoice was not
+compared, whatever the reason. The last lines of `esj validate`, the report and the header of `esj view`
+name such an account and say why. In every other case it is `match`, also where a rate has no percent
+sign beside it.
 
 Text that nobody sees does not count as found: invisible text, text outside the visible part of the
-page or outside the box of its form, on a hidden layer, fully transparent, lower or narrower than one
-point. If a value stands only there, the finding says so. Text of form fields, stamps and notes that
-show on the page counts.
+page or outside the box of its form, on a hidden layer, fully transparent, or lower or narrower than
+one point. On a page smaller than A4 the point shrinks with the page. If a value stands only there,
+the finding says so. Text of form fields, stamps and notes that show on the page counts. A form field
+does not count where the file tells the viewer to draw its fields anew (`/NeedAppearances`).
 
 | Code | Severity | |
 |---|---|---|
 | `PAGE-IBAN-OTHER` | warning | the pages name another account |
-| `PAGE-IBAN-MISSING` | warning | the pages name no valid account |
+| `PAGE-IBAN-MISSING` | warning | the pages name no valid account, or another one of the invoice, which the message names |
 | `PAGE-VALUE-MISSING` | warning | another value is not on the pages |
-| `PAGE-NOT-COMPARED` | info | all or some values were not compared, and why |
+| `PAGE-NOT-COMPARED` | info | a value was not compared, and why; one finding for all of them where none was |
 
 ## What it does not notice
 
@@ -131,8 +150,11 @@ show on the page counts.
 - A value counts wherever it stands. If the total of the XML is on the page as the price of an
   item, it is found, and the wrong total beside it goes unnoticed.
 - Some text counts as visible that nobody sees: white on white paper, under a picture or a filled
-  area, cut off by a clipping path, faded out by a soft mask, on a layer that is switched off for the
-  screen only.
+  area, cut off by a clipping path, faded out by a soft mask, used as a clipping path nothing fills, on
+  a layer that is switched off for the screen only.
+- Text set on a curve is read letter by letter, not as a number.
+- What a viewer writes into a form field, and the words of a note without a picture of them, are not
+  read. The values the pages lack are then *not compared*.
 - A font can say that it draws a 7 where it draws a 1. ESJ reads what the font says.
 - Cents set as a superscript (119⁹⁰) are not read as cents: the total counts as missing.
 - Everything the table above does not list: names, addresses, line items, the due date, discounts.
@@ -148,13 +170,17 @@ on turned and cropped pages. `esj view` writes the copy beside its page and leav
 as it came.
 
 It shows what the received file shows, and of the objects behind a page it keeps only the entries a
-viewer needs to draw them. No copy is written where the file leaves form fields or notes to the viewer
-to draw, where it would be longer than twice the file and 16 MiB, hold more than 100,000 objects or
-take more than 10 s or more memory than is left. `esj view` then shows the received file and says so.
+viewer needs to draw them. Three things are missing that a viewer draws by itself: the frame of a link,
+the icon of a note that brings no picture of itself, and a highlight or an underline without one.
+
+No copy is written where the file leaves the text of form fields or notes to the viewer to draw, where
+it would be longer than twice the file and 16 MiB, hold more than 100,000 objects or take more than
+10 s or more memory than is left. `esj view` then shows the received file and says so.
 
 `--marked` needs a file, not `-`, and refuses the input itself, the file of `--report` and
-`--no-page-check` (exit code 2). If the copy cannot be written, or the input is no PDF, the run ends
-with exit code 6 unless the verdict is INVALID, as with `--report`.
+`--no-page-check` (exit code 2). Two names that differ in capitals only are one file. If the copy cannot
+be written, or the input is no PDF, the run ends with exit code 6 unless the verdict is INVALID, as with
+`--report`.
 
 ## The JSON member
 
@@ -195,7 +221,7 @@ with exit code 6 unless the verdict is INVALID, as with `--report`.
 | Member | |
 |---|---|
 | `status` | `match`, `mismatch` or `not-compared`; of a value `found`, `missing` or `not-compared` |
-| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `unknown-month`, and `invisible` for a missing one; else `null` |
+| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`, and `not-an-iban` where only that kept an account from being compared; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `number-before`, `unknown-month`, and `invisible` for a missing one; else `null` |
 | `detail` | the reason in words about this file, or `null` |
 | `kind` | `iban`, `invoice-number`, `invoice-date`, `net-total`, `gross-total`, `amount-due`, `vat-total`, `vat-amount`, `vat-rate` |
 | `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters |
@@ -213,7 +239,7 @@ wrong ends in *not compared*.
 | Bound | Default | `PageCheckOptions` |
 |---|---|---|
 | pages read, from the front and from the back, because totals stand at the end | 100 | `withMaxPages` |
-| characters on all pages | 1,000,000 | `withMaxGlyphs` |
+| characters on all pages, and as many again that nobody sees | 1,000,000 | `withMaxGlyphs` |
 | operators of the page descriptions | 5,000,000 | `withMaxOperators` |
 | bytes the content and the font maps decode to | 32 MiB | `withMaxContentBytes` |
 | time of the comparison | 5 s | `withMaxDuration` |
@@ -221,13 +247,15 @@ wrong ends in *not compared*.
 
 On the command line the whole step, with opening the file, takes at most 10 s and at most half of what
 is left of `--max-runtime`; the comparison gets at most half of that. In Java the first bound is
-the only one, and nothing interrupts the opening of the file.
+the only one, and nothing interrupts the opening of the file. When a bound is reached, what was read
+until then is still compared, for less than half a second.
 
 A file of a few kilobytes can come to gigabytes of objects once it is opened. Before the library
 builds them, the checks and the marked copy look whether the heap has room for the most they can take,
-160 bytes for one of the file, and for 24 MiB beside them. A small invoice is compared from `-Xmx64m` on.
+160 bytes for one of the file, and for 24 MiB beside them. They look again while the streams of a page
+are decoded and its characters are collected. A small invoice is compared from `-Xmx64m` on.
 
-One page holds at most 100,000 glyphs and 200,000 characters, one glyph says at most 8, one content
-stream has 4 MiB, one font map 1 MiB, and forms nest at most 16 deep. The bounds of the container
-([`pdf-input.md`](pdf-input.md#limits)) hold as well. An invoice of a few pages takes some
-milliseconds.
+One page holds at most 100,000 glyphs a person sees, as many again that nobody sees, and 200,000
+characters. One glyph says at most 8, one content stream has 4 MiB, one font map 1 MiB, and forms nest at
+most 16 deep. The bounds of the container ([`pdf-input.md`](pdf-input.md#limits)) hold as well. An
+invoice of a few pages takes some milliseconds.

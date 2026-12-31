@@ -16,6 +16,12 @@ import java.io.ByteArrayOutputStream;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.Function;
 
 /**
  * The step of a run that compares the invoice of a PDF with the text of its pages.
@@ -23,7 +29,9 @@ import java.util.Optional;
  * <p>It is the one step that cannot fail a run. What it finds is a remark to a person and
  * weighs nothing for a verdict or an exit code, so whatever stops it — a bound, the clock, a
  * file the library cannot read, a defect of the check itself — ends in a report that says
- * the values were not compared, and the run goes on with everything it reached.
+ * the values were not compared, and the run goes on with everything it reached. That holds
+ * for writing it down as well: a report that cannot be written is found out here, before a
+ * line of the run is out, and {@link #written} is for what is drawn from it later.
  *
  * <p>The clock is its own. The check looks at it in its loops and stops by itself; the
  * {@link Deadline} around it is for the part it cannot look into, the parser of the file.
@@ -34,6 +42,11 @@ final class PageCheckStep {
 
     /** How long the whole step may take, the parser included. */
     private static final Duration LONGEST = Duration.ofSeconds(10);
+
+    private static final String OUT_OF_TIME = "the time of this check had gone by";
+
+    /** How long a check that was interrupted has to say what it had reached. */
+    private static final Duration GRACE = Duration.ofSeconds(1);
 
     private PageCheckStep() {
         throw new AssertionError("no instances");
@@ -57,12 +70,77 @@ final class PageCheckStep {
             Duration own = step.dividedBy(2);
             PageCheckOptions options = own.compareTo(defaults.maxDuration()) < 0
                     ? defaults.withMaxDuration(own) : defaults;
-            return Deadline.of(step).within(name + ": comparing the pages",
-                    () -> PageChecks.run(pdf, invoice, options));
+            return writable(within(name, step, () -> PageChecks.run(pdf, invoice, options)),
+                    invoice);
         } catch (CliException outOfTime) {
-            return notCompared(PageCheck.Reason.BOUND, "the time of this check had gone by");
+            return notCompared(PageCheck.Reason.BOUND, OUT_OF_TIME);
         } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
-            return notCompared(PageCheck.Reason.FAILED, null);
+            return failed();
+        }
+    }
+
+    /**
+     * Runs a comparison for as long as the step may take. One that is still running then is
+     * interrupted, and has a moment to hand over what it had come to.
+     */
+    static PageCheckReport within(String name, Duration step, Callable<PageCheckReport> check) {
+        Duration quarter = step.dividedBy(4);
+        Duration grace = quarter.compareTo(GRACE) < 0 ? quarter : GRACE;
+        CompletableFuture<PageCheckReport> came = new CompletableFuture<>();
+        try {
+            return Deadline.of(step.minus(grace)).within(name + ": comparing the pages", () -> {
+                PageCheckReport report = check.call();
+                came.complete(report);
+                return report;
+            });
+        } catch (CliException outOfTime) {
+            try {
+                return came.get(grace.toNanos(), TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } catch (ExecutionException | TimeoutException e) {
+                // It is stuck where it cannot look at the clock, so it has nothing to say.
+                return notCompared(PageCheck.Reason.BOUND, OUT_OF_TIME);
+            }
+            return notCompared(PageCheck.Reason.BOUND, OUT_OF_TIME);
+        }
+    }
+
+    /**
+     * Returns a report that this run can write as lines and as JSON: this one, or where
+     * writing it fails, one that says that the values were not compared. The lines of a run
+     * go out as they are made, so an error between two of them would cost the verdict.
+     */
+    static PageCheckReport writable(PageCheckReport report, SemanticDocument invoice) {
+        try {
+            PageLines.rehearse(report);
+            Outcome.pages(report, invoice);
+            return report;
+        } catch (RuntimeException | StackOverflowError e) {
+            return failed();
+        }
+    }
+
+    /**
+     * Draws a file that says what the comparison came to, and where that fails, once more
+     * without it: the file is about the invoice.
+     *
+     * @param pages  what the comparison came to
+     * @param drawer what draws the file from it
+     * @param <T>    the file
+     * @return the file
+     */
+    static <T> T written(Optional<PageCheckReport> pages,
+                         Function<Optional<PageCheckReport>, T> drawer) {
+        try {
+            return drawer.apply(pages);
+        } catch (EsjLimitException | CliException e) {
+            throw e;
+        } catch (RuntimeException | StackOverflowError e) {
+            if (pages.isEmpty()) {
+                throw e;
+            }
+            return drawer.apply(Optional.of(failed()));
         }
     }
 
@@ -162,6 +240,11 @@ final class PageCheckStep {
     private static Duration step(Deadline deadline, String name) {
         Duration half = deadline.half(name).total();
         return half.compareTo(LONGEST) < 0 ? half : LONGEST;
+    }
+
+    /** Returns the report of a comparison that failed. */
+    private static PageCheckReport failed() {
+        return notCompared(PageCheck.Reason.FAILED, null);
     }
 
     private static PageCheckReport notCompared(PageCheck.Reason reason, String detail) {

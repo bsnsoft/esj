@@ -170,6 +170,7 @@ final class Outcome {
             case NOT_A_VALUE -> PageComparison.Reason.NOT_A_VALUE;
             case NO_PERCENT_SIGN -> PageComparison.Reason.NO_PERCENT_SIGN;
             case NO_CURRENCY -> PageComparison.Reason.NO_CURRENCY;
+            case NUMBER_BEFORE -> PageComparison.Reason.NUMBER_BEFORE;
             case UNKNOWN_MONTH -> PageComparison.Reason.UNKNOWN_MONTH;
             case IN_A_PICTURE -> PageComparison.Reason.IN_A_PICTURE;
             case FORM_FIELDS -> PageComparison.Reason.FORM_FIELDS;

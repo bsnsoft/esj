@@ -49,14 +49,11 @@ final class ShownObjects {
         STATES, STATE, SOFT_MASK,
         /** Colours. */
         COLOURS, COLOUR, PROCESS, PATTERNS, PATTERN, SHADINGS, SHADING, FUNCTION,
-        /** Layers. */
-        LAYERS, LAYER
+        /** Layers, and in which use each of them shows. */
+        LAYERS, LAYER, USES, USE, EVENT
     }
 
     private static final Kind[] KINDS = Kind.values();
-
-    private static final COSName LAYER_GROUP = COSName.getPDFName("OCG");
-    private static final COSName LAYER_MEMBERSHIP = COSName.getPDFName("OCMD");
 
     /** The kinds whose keys are names the file chose, and what each of them leads to. */
     private static final Map<Kind, Kind> NAMED = Map.of(Kind.FONTS, Kind.FONT,
@@ -67,6 +64,7 @@ final class ShownObjects {
     /** The keys that stay, for every other kind (PDF 32000-1). */
     private static final Map<Kind, Map<COSName, Kind>> KEPT = kept();
 
+    private final PageLayers layers;
     private final PageBudget budget;
     private final int maxObjects;
     private final Runnable tooMany;
@@ -82,11 +80,13 @@ final class ShownObjects {
     /**
      * Creates a reduction.
      *
+     * @param layers     the layers of the file
      * @param budget     the clock of the copy
      * @param maxObjects how many objects may be met
      * @param tooMany    what to do when there are more; it throws
      */
-    ShownObjects(PageBudget budget, int maxObjects, Runnable tooMany) {
+    ShownObjects(PageLayers layers, PageBudget budget, int maxObjects, Runnable tooMany) {
+        this.layers = layers;
         this.budget = budget;
         this.maxObjects = maxObjects;
         this.tooMany = tooMany;
@@ -139,7 +139,10 @@ final class ShownObjects {
         add(kept, Kind.SHADING, stream + "ShadingType ColorSpace:COLOUR Background BBox"
                 + " AntiAlias Coords Domain Extend Matrix BitsPerCoordinate BitsPerComponent"
                 + " BitsPerFlag Decode VerticesPerRow Function:FUNCTION");
-        add(kept, Kind.LAYER, "Type Name Intent OCGs:LAYER P VE:LAYER");
+        add(kept, Kind.LAYER, "Type Name Intent OCGs:LAYER P VE:LAYER Usage:USES");
+        add(kept, Kind.USES, "View:USE Print:USE Export:USE");
+        add(kept, Kind.USE, "ViewState PrintState ExportState");
+        add(kept, Kind.EVENT, "Event Category OCGs:LAYER");
         return kept;
     }
 
@@ -212,7 +215,7 @@ final class ShownObjects {
      * @param named whether the way is a name the file chose; what lies there is not looked
      *              for by anybody unless the content calls it, so it has to be of its kind
      */
-    private static boolean stays(COSBase value, Kind kind, boolean named) {
+    private boolean stays(COSBase value, Kind kind, boolean named) {
         if (!(value instanceof COSDictionary dictionary)) {
             return value != null;
         }
@@ -220,7 +223,7 @@ final class ShownObjects {
         return switch (kind) {
             case VALUE -> false;
             case DATA, CONTENTS -> stream;
-            case LAYER -> isLayer(dictionary);
+            case LAYER -> layers.isLayer(dictionary);
             case DRAWING -> {
                 COSName subtype = dictionary.getCOSName(COSName.SUBTYPE);
                 yield stream && (!named || COSName.FORM.equals(subtype)
@@ -234,13 +237,6 @@ final class ShownObjects {
             case CODES -> true;
             default -> !stream;
         };
-    }
-
-    /** Tells whether an object is a layer or a group of layers. */
-    static boolean isLayer(COSBase base) {
-        COSName type = base instanceof COSDictionary dictionary
-                ? dictionary.getCOSName(COSName.TYPE) : null;
-        return LAYER_GROUP.equals(type) || LAYER_MEMBERSHIP.equals(type);
     }
 
     /** Returns how many objects were met. */
@@ -268,7 +264,7 @@ final class ShownObjects {
     }
 
     /** Tells whether an item of an array stays; one that is nothing already does. */
-    private static boolean stays(COSBase item, int kinds) {
+    private boolean stays(COSBase item, int kinds) {
         for (Kind kind : KINDS) {
             if ((kinds & 1 << kind.ordinal()) != 0
                     && (item == null || stays(item, kind, false))) {

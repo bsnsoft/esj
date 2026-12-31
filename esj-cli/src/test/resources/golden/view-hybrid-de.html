@@ -79,6 +79,7 @@ h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
 .result .counts { margin-top: .3rem; color: var(--soft); }
 .result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
                     border-left: 3px solid var(--warn); }
+.result .open { margin-top: .5rem; color: var(--soft); }
 .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
 .card.state.limit { border-left-color: var(--none); }
 .card.state p { margin: .5rem 0 0; }
@@ -176,6 +177,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <section class="card result" aria-label="Urteil">
 <p class="verdict verdict-VALID"><b>GÜLTIG</b></p>
 <p class="counts">2 Hinweise</p>
+<p class="open">Die IBAN wurde nicht mit dem PDF verglichen: eine Seite enthält keinen Text.</p>
 </section>
 </div>
 </header>
@@ -207,7 +209,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <p class="save"><a href="factur-x.report.pdf" download>Als PDF speichern</a></p>
 <section class="card">
 <p class="verdict verdict-VALID"><span>Urteil</span> <b>GÜLTIG</b></p>
-<p class="subjects"><span>Container:</span> OK<br><span>Rechnung:</span> GÜLTIG</p>
+<p class="subjects"><span>Container:</span> OK<br><span>Rechnung:</span> GÜLTIG<br><span>IBAN nicht mit dem PDF verglichen:</span> eine Seite enthält keinen Text</p>
 <p class="note">Technische Prüfung nach EN 16931; die umsatzsteuerliche Einordnung (BMF-Schreiben vom 15.10.2026, Rn. 22 f.) ist davon getrennt.</p>
 </section>
 <section>

@@ -173,9 +173,13 @@ Embedded invoice: "factur-x.xml" (CII, 9622 bytes declared), position 1
 ...
 Container:        OK
 Invoice:          VALID
+Pages:            NOT COMPARED (IBAN: the pages carry no text)
 $ echo $?
 0
 ```
+
+The page of this example is empty, so nobody can say whether it names the IBAN of the invoice
+([`page-checks.md`](page-checks.md)).
 
 Print one value for a shell script, or a summary of a document:
 

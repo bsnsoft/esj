@@ -14,7 +14,7 @@ import java.util.Optional;
  *
  * @param status    the answer for the whole file
  * @param reason    why the values were not compared, or not all of them; empty where the
- *                  pages were read in full
+ *                  pages were read in full and every account of the invoice was compared
  * @param detail    the reason in the words of this one file, such as the bound that was
  *                  reached; empty where there is no more to say than the reason
  * @param pages     how many pages the file has, as far as they were counted
@@ -67,11 +67,14 @@ public record PageCheckReport(Status status,
     /** The answer for a whole file. */
     public enum Status {
 
-        /** Every value that could be compared stands on a page. */
+        /** Every account of the invoice and every value that was compared is on a page. */
         MATCH("match"),
         /** At least one value of the invoice is not on any page. */
         MISMATCH("mismatch"),
-        /** The pages do not let it be said whether the values stand on them. */
+        /**
+         * The pages do not let it be said whether all values stand on them, or an account of
+         * the invoice was not compared, whatever the reason.
+         */
         NOT_COMPARED("not-compared");
 
         private final String id;

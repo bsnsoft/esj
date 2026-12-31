@@ -8,6 +8,8 @@ import de.bsnsoft.esj.pdf.PageFinding;
 import de.bsnsoft.esj.pdf.PageOccurrence;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.LinkedHashSet;
@@ -39,8 +41,29 @@ final class PageLines {
     }
 
     /**
+     * Writes everything this class can write of a report, to nowhere, so that a report that
+     * cannot be written is found out before a run writes it between its own lines.
+     *
+     * @param report what the comparison came to
+     */
+    static void rehearse(PageCheckReport report) {
+        Console nowhere = new Console(InputStream.nullInputStream(),
+                OutputStream.nullOutputStream(), OutputStream.nullOutputStream(),
+                new GlobalOptions());
+        block(nowhere, report);
+        warn(nowhere, "", report);
+        verdict(report);
+        Json.write(nowhere, generator -> {
+            generator.writeStartObject();
+            json(generator, "checks", Optional.of(report));
+            generator.writeEndObject();
+        });
+    }
+
+    /**
      * Writes the block: one row per value with the pages it is on, under a value that is on
-     * none the finding that says so, and under an account the others the pages name.
+     * none or was not compared the finding that says so, and under an account the others the
+     * pages name.
      *
      * @param console the streams of the process
      * @param report  what the comparison came to
@@ -55,7 +78,7 @@ final class PageLines {
         }
         for (PageCheck check : report.values()) {
             console.line(label(check.kind().label()) + check.shownValue() + ": " + result(check));
-            if (check.status() != PageCheck.Status.MISSING && !check.otherIbans().isEmpty()) {
+            if (check.status() == PageCheck.Status.FOUND && !check.otherIbans().isEmpty()) {
                 console.line("    also on the page: "
                         + String.join(", ", check.shownOtherIbans()));
             }
@@ -83,8 +106,7 @@ final class PageLines {
         return switch (check.status()) {
             case FOUND -> pages(check);
             case MISSING -> "not on the page";
-            case NOT_COMPARED -> "not compared" + check.reason()
-                    .map(reason -> " (" + reason.description() + ")").orElse("");
+            case NOT_COMPARED -> "not compared";
         };
     }
 
@@ -146,20 +168,27 @@ final class PageLines {
     }
 
     /**
-     * Returns what the last lines of a run say about a mismatch: the word, and the kinds of
-     * value that are not on the pages.
+     * Returns what the last lines of a run say about the pages: the kinds of value that are
+     * not on them, and why an account was not compared, which nobody takes for a match.
      *
      * @param report what the comparison came to
-     * @return the text, empty where every value that was compared is on a page
+     * @return the text, empty where every account and every value that was compared is on a
+     *         page
      */
-    static Optional<String> mismatch(PageCheckReport report) {
+    static Optional<String> verdict(PageCheckReport report) {
         List<PageCheck> missing = report.values(PageCheck.Status.MISSING);
+        Optional<String> account = report.values(PageCheck.Status.NOT_COMPARED).stream()
+                .filter(check -> check.kind() == PageCheck.Kind.IBAN)
+                .flatMap(check -> check.reason().stream()).findFirst()
+                .map(why -> PageCheck.Kind.IBAN.label() + ": " + (report.reason()
+                        .equals(Optional.of(why)) ? reason(report) : why.description()));
         if (missing.isEmpty()) {
-            return Optional.empty();
+            return account.map(why -> "NOT COMPARED (" + why + ")");
         }
         return Optional.of("MISMATCH (not on the page: " + missing.stream()
                 .map(check -> check.kind().label()).distinct()
-                .collect(Collectors.joining(", ")) + ")");
+                .collect(Collectors.joining(", "))
+                + account.map(why -> "; not compared: " + why).orElse("") + ")");
     }
 
     /**

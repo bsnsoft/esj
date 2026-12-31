@@ -1,9 +1,12 @@
 package de.bsnsoft.esj.pdf;
 
+import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.internal.HeapRoom;
 import java.util.Locale;
 
 /**
- * What one page check may still spend: operators, glyphs, decoded content and time.
+ * What one page check may still spend: operators, glyphs, decoded content, time and room on
+ * the heap.
  *
  * <p>A page is a program, and whoever wrote the file wrote it. Every loop of the page
  * reader and of the comparison spends something here at every turn, so that the one place
@@ -16,17 +19,30 @@ final class PageBudget {
     /** How many steps pass between two looks at the clock. */
     private static final int STEPS_PER_LOOK = 1024;
 
-    private final long deadline;
+    /** How long the comparison of what was read may go on after a bound was reached. */
+    private static final long LAST_MOMENT = 400_000_000L;
+
+    private final HeapRoom heap;
+    private long deadline;
+    private boolean last;
     private final long maxMillis;
     private final long maxOperators;
     private final long maxGlyphs;
     private final long maxContentBytes;
     private long operators;
     private long glyphs;
+    private long unseen;
     private long contentBytes;
     private int steps;
 
-    PageBudget(PageCheckOptions options) {
+    /**
+     * Creates a budget.
+     *
+     * @param options what the check may spend
+     * @param heap    what looks for room on the heap
+     */
+    PageBudget(PageCheckOptions options, HeapRoom heap) {
+        this.heap = heap;
         this.deadline = System.nanoTime() + options.maxDuration().toNanos();
         this.maxMillis = options.maxDuration().toMillis();
         this.maxOperators = options.maxOperators();
@@ -43,12 +59,21 @@ final class PageBudget {
         step();
     }
 
-    /** Counts one glyph, seen or not. */
+    /** Counts one glyph a person sees. */
     void glyph() {
         if (++glyphs > maxGlyphs) {
             throw tooManyGlyphs();
         }
-        step();
+    }
+
+    /**
+     * Counts one glyph nobody sees. These have a bound of their own, as high as the other,
+     * and reaching it ends nothing: a page cannot hide what it shows behind what it does not.
+     *
+     * @return whether the glyph is within the bound
+     */
+    boolean unseen() {
+        return ++unseen <= maxGlyphs;
     }
 
     /**
@@ -61,7 +86,7 @@ final class PageBudget {
     void characters(int characters) {
         if (characters > 1) {
             glyphs += characters - 1;
-            if (glyphs > maxGlyphs) {
+            if (glyphs > maxGlyphs && !last) {
                 throw tooManyGlyphs();
             }
         }
@@ -95,10 +120,34 @@ final class PageBudget {
         }
     }
 
+    /**
+     * Makes sure that there is room on the heap.
+     *
+     * @param bytes how many bytes are about to be taken, at most
+     * @throws EsjLimitException if there is none
+     */
+    void room(long bytes) {
+        heap.require(bytes);
+    }
+
+    /** Tells whether there was no room once, which ends the whole check. */
+    boolean outOfRoom() {
+        return heap.refused();
+    }
+
+    /**
+     * Allows a moment for comparing what was read, whatever bound was reached: a clock that
+     * has run out and an interrupt end the reading, and not what it had come to.
+     */
+    void lastMoment() {
+        last = true;
+        deadline = System.nanoTime() + LAST_MOMENT;
+    }
+
     /** Looks at the clock, and at whether anybody still waits for the answer. */
     void look() {
-        if (Thread.currentThread().isInterrupted()) {
-            throw new Reached("the thread of the check was interrupted");
+        if (!last && Thread.currentThread().isInterrupted()) {
+            throw new Reached("the check was interrupted before it was done");
         }
         if (System.nanoTime() - deadline > 0) {
             throw new Reached("the check took longer than " + number(maxMillis)

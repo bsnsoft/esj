@@ -154,13 +154,15 @@ final class ValidationRun {
                 .filter(judged -> registry.describes(judged.semanticModel()))
                 .orElse(null);
         try {
-            return deadline.within(input.name() + ": writing the report", () -> {
-                ValidationOutcome outcome = Outcome.of(input, loaded, validation);
-                return pdf
-                        ? renderer.pdf(outcome, document, options)
-                        : renderer.html(outcome, document, options)
-                                .getBytes(StandardCharsets.UTF_8);
-            });
+            return deadline.within(input.name() + ": writing the report",
+                    () -> PageCheckStep.written(validation.pageChecks(), checks -> {
+                        ValidationOutcome outcome =
+                                Outcome.of(input, loaded, validation.withPageChecks(checks));
+                        return pdf
+                                ? renderer.pdf(outcome, document, options)
+                                : renderer.html(outcome, document, options)
+                                        .getBytes(StandardCharsets.UTF_8);
+                    }));
         } catch (EsjLimitException e) {
             throw ValidateCommand.reportPagesReached(e, options.rendering().maxPages());
         }

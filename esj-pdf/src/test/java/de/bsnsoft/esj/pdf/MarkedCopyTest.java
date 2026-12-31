@@ -5,12 +5,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeout;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.internal.HeapRoom;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -47,6 +49,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 /** What a marked copy holds, what it does not, and where its boxes are. */
 class MarkedCopyTest {
+
+    private static final COSName PRINT = COSName.getPDFName("Print");
 
     private static final SemanticDocument INVOICE =
             PageFiles.invoice("/BT-1", "R-17", "/BG-22/BT-112", "119.00");
@@ -425,7 +429,8 @@ class MarkedCopyTest {
 
     @Test
     void aCopyStopsWhereItGetsTooLong() throws IOException {
-        PageBudget clock = new PageBudget(PageCheckOptions.defaults());
+        HeapRoom heap = new HeapRoom("a copy of the pages");
+        PageBudget clock = new PageBudget(PageCheckOptions.defaults(), heap);
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         MarkedCopy.Bounded bounded = new MarkedCopy.Bounded(out, clock, 10);
         bounded.write(new byte[9]);
@@ -435,7 +440,7 @@ class MarkedCopyTest {
         assertEquals(10, stopped.bound().orElseThrow().value());
         assertEquals(10, out.size());
         PageBudget over = new PageBudget(PageCheckOptions.defaults()
-                .withMaxDuration(Duration.ofMillis(1)));
+                .withMaxDuration(Duration.ofMillis(1)), heap);
         MarkedCopy.Bounded late = new MarkedCopy.Bounded(OutputStream.nullOutputStream(), over,
                 Long.MAX_VALUE);
         assertTimeout(Duration.ofSeconds(5), () -> assertThrows(PageBudget.Reached.class, () -> {
@@ -628,6 +633,69 @@ class MarkedCopyTest {
                 () -> MarkedCopy.write(pdf, report, new ByteArrayOutputStream()));
         assertTrue(refused.getMessage().startsWith("page 1 has form fields or notes"),
                 refused.getMessage());
+    }
+
+    /** The viewer draws the words of such a field, whatever picture of them the file has. */
+    @Test
+    void aFieldTheViewerDrawsAnewLeavesNoCopy() throws IOException {
+        for (String value : List.of("118,00", "")) {
+            PageFiles page = PageFiles.page().text(50, 700, "R-17").annotation("Widget", 50, 500,
+                    "Old text", 4);
+            fill((COSDictionary) page.document().getPage(0).getCOSObject()
+                    .getCOSArray(COSName.ANNOTS).getObject(0), "FT", COSName.getPDFName("Tx"),
+                    "V", new COSString(value));
+            page.document().getDocumentCatalog().getCOSObject().setItem(COSName.ACRO_FORM,
+                    dictionary("NeedAppearances", COSBoolean.TRUE));
+            byte[] pdf = page.save();
+            if (value.isEmpty()) {
+                // Nothing is lost: the field is empty, and the viewer shows it so.
+                assertFalse(everything(marked(pdf)).contains(PageFiles.literal("Old text")));
+            } else {
+                assertThrows(PdfFormatException.class, () -> marked(pdf));
+            }
+        }
+    }
+
+    /**
+     * Which use a layer is meant for decides whether a viewer shows it on the screen or in
+     * print, so the copy keeps that, and nothing else of what a layer says about itself.
+     */
+    @Test
+    void aLayerKeepsTheUseItIsMeantFor() throws IOException {
+        PageFiles page = PageFiles.page().text(50, 700, "R-17")
+                .draw("/OC /L BDC " + PageFiles.line(50, 600, 10, "Draft") + " EMC");
+        // The document lists the layer, and the layer does not say that it is one.
+        COSObject layer = new COSObject(dictionary("Name", new COSString("L"), "Usage", dictionary(
+                "Print", dictionary("PrintState", COSName.OFF, "Subtype",
+                        COSName.getPDFName("Secret")),
+                "View", dictionary("ViewState", COSName.ON), "Export",
+                dictionary("ExportState", COSName.OFF), "CreatorInfo",
+                dictionary("Creator", new COSString("Secret"))),
+                "Secret", COSInteger.ONE));
+        page.resource(COSName.PROPERTIES, "L", layer);
+        COSArray events = array(dictionary("Event", PRINT, "Category",
+                array(PRINT), "OCGs", array(layer), "Secret", COSInteger.ONE));
+        page.document().getDocumentCatalog().getCOSObject().setItem(COSName.OCPROPERTIES,
+                dictionary("OCGs", array(layer), "D", dictionary("ON", array(layer), "AS",
+                        events, "Name", new COSString("Secret"))));
+        byte[] copy = marked(page.save());
+        assertFalse(everything(copy).contains("Secret"));
+        try (PDDocument document = Loader.loadPDF(copy)) {
+            COSDictionary properties = document.getDocumentCatalog().getCOSObject()
+                    .getCOSDictionary(COSName.OCPROPERTIES);
+            COSDictionary state = properties.getCOSDictionary(COSName.D);
+            COSDictionary event = (COSDictionary) state.getCOSArray(COSName.AS).getObject(0);
+            assertEquals(PRINT, event.getCOSName(COSName.getPDFName("Event")));
+            COSDictionary kept = (COSDictionary) event.getCOSArray(COSName.getPDFName("OCGs"))
+                    .getObject(0);
+            assertSame(kept, properties.getCOSArray(COSName.getPDFName("OCGs")).getObject(0));
+            assertSame(kept, document.getPage(0).getResources().getCOSObject()
+                    .getCOSDictionary(COSName.PROPERTIES).getDictionaryObject("L"));
+            COSDictionary use = kept.getCOSDictionary(COSName.getPDFName("Usage"));
+            assertEquals(COSName.OFF, use.getCOSDictionary(PRINT)
+                    .getCOSName(COSName.getPDFName("PrintState")));
+            assertEquals(3, use.size());
+        }
     }
 
     @Test

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 import org.apache.pdfbox.cos.COSDictionary;
 import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
@@ -109,7 +110,7 @@ public final class PageChecks {
         Run(PageCheckOptions options, HeapRoom heap) {
             this.options = options;
             this.heap = heap;
-            this.budget = new PageBudget(options);
+            this.budget = new PageBudget(options, heap);
         }
 
         /**
@@ -178,7 +179,7 @@ public final class PageChecks {
             PageReader reader = new PageReader(new PageStreams(decode, budget),
                     PageLayers.of(catalog),
                     form != null && form.getBoolean(COSName.NEED_APPEARANCES, false), budget);
-            PageGlyphs glyphs = new PageGlyphs();
+            PageGlyphs glyphs = new PageGlyphs(budget);
             // From both ends towards the middle: the number stands on the first page and
             // the totals on one of the last, whatever bound is reached between them.
             List<PageTree.Page> order = tree.pages();
@@ -215,15 +216,26 @@ public final class PageChecks {
                 } else if (outcome.fields()) {
                     blind(PageCheck.Reason.FORM_FIELDS, number);
                 }
-            } catch (PageBudget.Reached e) {
-                // What was read of the page counts, as far as the budget lets it be compared.
+            } catch (PageBudget.Reached | EsjLimitException e) {
                 blind(PageCheck.Reason.BOUND, e.getMessage());
-                matcher.compare(glyphs, number);
-                throw e;
-            } catch (EsjLimitException e) {
+                compareAll(glyphs, number);
                 throw e;
             } catch (RuntimeException | StackOverflowError e) {
                 blind(PageCheck.Reason.FAILED, number);
+            }
+        }
+
+        /**
+         * Compares what was read of a page before a bound was reached. It counts, as far as a
+         * moment is enough for it.
+         */
+        private void compareAll(PageGlyphs glyphs, int number) {
+            budget.lastMoment();
+            try {
+                matcher.compare(glyphs, number);
+            } catch (PageBudget.Reached | EsjLimitException e) {
+                // The moment is over, or there is no room for it either.
+                return;
             }
         }
 
@@ -266,6 +278,7 @@ public final class PageChecks {
             PageCheck.Reason met = null;
             boolean found = false;
             boolean missing = false;
+            PageCheck.Reason account = null;
             for (PageValue value : values.values()) {
                 PageCheck.Reason why = reason != null ? reason
                         : value.isComparable() && matcher.mayHide(value)
@@ -274,6 +287,10 @@ public final class PageChecks {
                 checks.add(check);
                 found |= check.status() == PageCheck.Status.FOUND;
                 missing |= check.status() == PageCheck.Status.MISSING;
+                if (account == null && check.kind() == PageCheck.Kind.IBAN
+                        && check.status() == PageCheck.Status.NOT_COMPARED) {
+                    account = check.reason().orElseThrow();
+                }
                 if (met == null && why != null && check.reason().orElse(null) == why) {
                     met = why;
                 }
@@ -283,63 +300,87 @@ public final class PageChecks {
                         .flatMap(check -> check.reason().stream()).findFirst()
                         .orElse(PageCheck.Reason.NO_VALUES);
             }
+            if (met == null && !missing) {
+                // Nobody can say of an account that was not compared that the page names it.
+                met = account;
+            }
             PageCheckReport.Status status = missing ? PageCheckReport.Status.MISMATCH
                     : met != null ? PageCheckReport.Status.NOT_COMPARED
                             : PageCheckReport.Status.MATCH;
             Optional<PageCheck.Reason> why = Optional.ofNullable(met);
             Optional<String> what = met == reason ? Optional.ofNullable(detail)
                     : Optional.empty();
-            return new PageCheckReport(status, why, what, pages, pagesRead, checks,
-                    findings(checks, why, what, Optional.ofNullable(detail)));
+            List<PageFinding> findings = found || missing
+                    ? findings(checks, Optional.ofNullable(detail))
+                    : List.of(new PageFinding(PageFinding.NOT_COMPARED, Severity.INFO,
+                            Optional.empty(), "the values were not compared with the pages: "
+                                    + what.orElse(met.description())));
+            return new PageCheckReport(status, why, what, pages, pagesRead, checks, findings);
         }
 
-        private static List<PageFinding> findings(List<PageCheck> checks,
-                                                  Optional<PageCheck.Reason> reason,
-                                                  Optional<String> detail,
-                                                  Optional<String> unread) {
+        /** Returns a finding for every value that is missing, and then for the open ones. */
+        private List<PageFinding> findings(List<PageCheck> checks, Optional<String> unread) {
             List<PageFinding> findings = new ArrayList<>();
-            for (PageCheck check : checks) {
-                if (check.status() == PageCheck.Status.MISSING) {
-                    findings.add(missing(check, unread));
+            for (int i = 0; i < checks.size(); i++) {
+                if (checks.get(i).status() == PageCheck.Status.MISSING) {
+                    findings.add(missing(checks.get(i), values.values().get(i).siblings(),
+                            unread));
                 }
             }
-            reason.ifPresent(why -> findings.add(new PageFinding(PageFinding.NOT_COMPARED,
-                    Severity.INFO, Optional.empty(),
-                    (checks.stream().anyMatch(check -> check.status()
-                            != PageCheck.Status.NOT_COMPARED)
-                            ? "some values were not compared with the pages: "
-                            : "the values were not compared with the pages: ")
-                            + detail.orElse(why.description()))));
+            for (PageCheck check : checks) {
+                if (check.status() == PageCheck.Status.NOT_COMPARED) {
+                    PageCheck.Reason why = check.reason().orElseThrow();
+                    findings.add(new PageFinding(PageFinding.NOT_COMPARED, Severity.INFO,
+                            Optional.of(check.path()), "the " + named(check)
+                                    + " was not compared with the pages: "
+                                    + (why == reason ? unread : Optional.<String>empty())
+                                            .orElse(why.description())
+                                    + (check.otherIbans().isEmpty() ? "" : "; the pages name "
+                                            + blocks(check.otherIbans()))));
+                }
+            }
             return findings;
+        }
+
+        /** Returns a value with its name, as a sentence goes on behind it. */
+        private static String named(PageCheck check) {
+            return check.kind().label() + (check.kind() == PageCheck.Kind.IBAN
+                    ? " of the invoice, " + check.shownValue() + "," : " " + check.shownValue());
         }
 
         /**
          * Returns the finding for a value that is not on the pages.
          *
-         * @param unread what of the pages was not read, for the one value that is missing
-         *               although something was not: an account number beside another one
+         * @param siblings the other accounts of the invoice the pages name
+         * @param unread   what of the pages was not read, for the one value that is missing
+         *                 although something was not: an account number beside another one
          */
-        private static PageFinding missing(PageCheck check, Optional<String> unread) {
-            boolean iban = check.kind() == PageCheck.Kind.IBAN;
-            StringBuilder message = new StringBuilder("the ").append(check.kind().label())
-                    .append(iban ? " of the invoice, " : " ").append(check.shownValue())
-                    .append(iban ? "," : "").append(" is not in the text of the pages");
+        private static PageFinding missing(PageCheck check, List<String> siblings,
+                                           Optional<String> unread) {
+            StringBuilder message = new StringBuilder("the ").append(named(check))
+                    .append(" is not in the text of the pages");
             if (!check.otherIbans().isEmpty()) {
                 message.append("; the pages name ").append(check.otherIbans().size() == 1
-                        ? "another account, " : "other accounts, ");
-                for (int i = 0; i < check.otherIbans().size(); i++) {
-                    message.append(i == 0 ? "" : ", ")
-                            .append(Ibans.blocks(check.otherIbans().get(i)));
-                }
+                        ? "another account, " : "other accounts, ")
+                        .append(blocks(check.otherIbans()));
                 unread.ifPresent(what -> message.append("; ").append(what));
-            } else if (check.reason().isPresent()) {
-                message.append(": ").append(check.reason().get().description());
+            } else {
+                check.reason().ifPresent(why -> message.append(": ").append(why.description()));
             }
-            String code = !iban ? PageFinding.VALUE_MISSING
+            if (!siblings.isEmpty()) {
+                message.append("; ").append(check.otherIbans().isEmpty() ? "the pages name "
+                        : "of the invoice they name ").append(blocks(siblings))
+                        .append(check.otherIbans().isEmpty() ? " of the invoice" : "");
+            }
+            String code = check.kind() != PageCheck.Kind.IBAN ? PageFinding.VALUE_MISSING
                     : check.otherIbans().isEmpty() ? PageFinding.IBAN_MISSING
                             : PageFinding.IBAN_OTHER;
             return new PageFinding(code, Severity.WARNING, Optional.of(check.path()),
                     message.toString());
+        }
+
+        private static String blocks(List<String> ibans) {
+            return ibans.stream().map(Ibans::blocks).collect(Collectors.joining(", "));
         }
     }
 }

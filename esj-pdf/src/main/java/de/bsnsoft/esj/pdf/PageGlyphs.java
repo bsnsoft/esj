@@ -12,8 +12,9 @@ import java.util.Arrays;
 final class PageGlyphs {
 
     /**
-     * The most glyphs of one page. A page of small print holds ten thousand; what is
-     * beyond the bound is not read, and the check says so.
+     * The most glyphs of one page a person sees, and the most nobody sees. A page of small
+     * print holds ten thousand; what is beyond the first bound is not read, and the check
+     * says so.
      */
     static final int MAX = 100_000;
 
@@ -28,12 +29,27 @@ final class PageGlyphs {
     private float[] spacing = new float[512];
     private boolean[] visible = new boolean[512];
     private int size;
+    private int unseen;
+    private final PageBudget budget;
 
     private static final int PLACE = 6;
+
+    /** What the arrays take for one glyph, in bytes. */
+    private static final long GLYPH_BYTES = 48;
+
+    /**
+     * Creates an empty page.
+     *
+     * @param budget the budget of the check
+     */
+    PageGlyphs(PageBudget budget) {
+        this.budget = budget;
+    }
 
     /** Forgets the glyphs of the page before. */
     void clear() {
         size = 0;
+        unseen = 0;
     }
 
     /**
@@ -53,11 +69,12 @@ final class PageGlyphs {
      */
     boolean add(GlyphText text, double x, double y, double acrossX, double acrossY, double upX,
                 double upY, float narrowGap, double apart, boolean seen) {
-        if (size == MAX) {
+        if ((seen ? size - unseen : unseen) == MAX) {
             return false;
         }
         if (size == texts.length) {
-            int grown = Math.min(MAX, size * 2);
+            int grown = Math.min(2 * MAX, size * 2);
+            budget.room(grown * GLYPH_BYTES);
             texts = Arrays.copyOf(texts, grown);
             places = Arrays.copyOf(places, grown * PLACE);
             narrow = Arrays.copyOf(narrow, grown);
@@ -75,6 +92,7 @@ final class PageGlyphs {
         narrow[size] = narrowGap;
         spacing[size] = (float) apart;
         visible[size] = seen;
+        unseen += seen ? 0 : 1;
         size++;
         return true;
     }

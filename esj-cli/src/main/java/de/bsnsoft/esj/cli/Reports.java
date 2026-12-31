@@ -272,9 +272,9 @@ final class Reports {
      * bound — stops the command with {@link ExitCode#LIMIT} and no report, which is the
      * third state reached the only way a container can reach it.
      *
-     * <p>A third line stands under the two where a value of the invoice is not on the pages.
-     * It is no verdict and changes none, and it is here because the last lines are the ones
-     * a person reads.
+     * <p>A third line stands under the two where a value of the invoice is not on the pages
+     * or its account was not compared with them. It is no verdict and changes none, and it is
+     * here because the last lines are the ones a person reads.
      *
      * @param console the streams of the process
      * @param report  what this run found
@@ -286,8 +286,8 @@ final class Reports {
         console.line();
         console.line(header("Container:") + (report.containerFailed() ? "INVALID" : "OK"));
         console.line(header("Invoice:") + invoiceVerdict(report));
-        report.pageChecks().flatMap(PageLines::mismatch)
-                .ifPresent(missing -> console.line(header("Pages:") + missing));
+        report.pageChecks().flatMap(PageLines::verdict)
+                .ifPresent(pages -> console.line(header("Pages:") + pages));
     }
 
     /**

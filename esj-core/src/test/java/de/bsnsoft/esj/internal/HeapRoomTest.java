@@ -47,12 +47,13 @@ class HeapRoomTest {
                 refused.getMessage());
     }
 
+    /** It stops the whole application, so a step has it run once. */
     @Test
-    void theCollectorIsNotAskedWithoutEnd() {
+    void theCollectorIsAskedOnce() {
         for (int i = 0; i < 100; i++) {
             assertThrows(EsjLimitException.class, () -> room.require(MEBIBYTE));
         }
-        assertEquals(10, collected);
+        assertEquals(1, collected);
     }
 
     @Test

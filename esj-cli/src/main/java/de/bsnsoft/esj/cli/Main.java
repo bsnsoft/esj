@@ -2,6 +2,7 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjFormatException;
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.internal.HeapRoom;
 import de.bsnsoft.esj.xml.XmlEncodingException;
 import de.bsnsoft.esj.xr.XrException;
 import java.io.BufferedOutputStream;
@@ -88,6 +89,7 @@ public final class Main {
      */
     public static void main(String[] args) {
         Locale.setDefault(Locale.ENGLISH);
+        HeapRoom.onlyRun();
         System.exit(run(args, System.in, OutputSink.of(FileDescriptor.out, BUFFER),
                 new BufferedOutputStream(new FileOutputStream(FileDescriptor.err), BUFFER)));
     }

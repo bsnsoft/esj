@@ -71,8 +71,12 @@ final class PageReader {
     /** How many decoded bytes of forms are kept, for the letterhead on every page. */
     private static final int MAX_KEPT = 2 * 1024 * 1024;
 
-    /** The smallest text a person sees, in points: this high, and its letters this wide. */
+    /**
+     * The smallest text a person sees, in points: this high, and its letters this wide. It
+     * is so on a page of A4 or a larger one; a smaller page is looked at from closer by.
+     */
     private static final double SMALLEST = 1;
+    private static final double LONG_SIDE_OF_A4 = 842;
 
     /**
      * How many lines and curves a page may carry before they may be writing: the frame of a
@@ -135,6 +139,8 @@ final class PageReader {
     private PageGlyphs glyphs;
     /** The part of the page the text has to be in to be seen, as its four sides. */
     private double[] clip;
+    /** The smallest text of this page a person sees, in the units of the page. */
+    private double smallest;
     private int seen;
     private int unseen;
     private int segments;
@@ -148,7 +154,8 @@ final class PageReader {
      *
      * @param streams       decodes what the pages consist of
      * @param layers        the layers of the document
-     * @param redrawsFields whether the file asks a viewer to draw the form fields itself
+     * @param redrawsFields whether the file asks a viewer to draw the form fields itself, so
+     *                      that nobody sees what the file draws for them
      * @param budget        the budget of the check
      */
     PageReader(PageStreams streams, PageLayers layers, boolean redrawsFields,
@@ -211,6 +218,9 @@ final class PageReader {
         glyphs = into;
         glyphs.clear();
         clip = next.crop();
+        double[] crop = next.crop();
+        double side = Math.max(crop[2] - crop[0], crop[3] - crop[1]);
+        smallest = SMALLEST * Math.min(1 / next.unit(), side / LONG_SIDE_OF_A4);
         seen = 0;
         unseen = 0;
         segments = 0;
@@ -224,7 +234,6 @@ final class PageReader {
         begin(IDENTITY);
         contents(next.dictionary().getDictionaryObject(COSName.CONTENTS), next.resources());
         annotations(next.dictionary().getCOSArray(COSName.ANNOTS));
-        double[] crop = next.crop();
         double paper = (crop[2] - crop[0]) * (crop[3] - crop[1]);
         return new Outcome(seen > 0, pictured > 0 || segments > MANY_SEGMENTS,
                 pictured >= paper / 2 && (seen < unseen || seen < FEW_CHARACTERS), fields,
@@ -622,7 +631,8 @@ final class PageReader {
                 if (place != null) {
                     begin(IDENTITY);
                     form(appearance, place, page.resources(),
-                            layers.hidden(annotation.getDictionaryObject(COSName.OC)));
+                            layers.hidden(annotation.getDictionaryObject(COSName.OC))
+                                    || redrawsFields && isTextField(annotation));
                 }
             }
         }
@@ -644,19 +654,31 @@ final class PageReader {
         if (FREE_TEXT.equals(subtype)) {
             return !drawn && isText(annotation.getDictionaryObject(COSName.CONTENTS));
         }
-        if (!COSName.WIDGET.equals(subtype) || drawn && !redraws) {
+        if (!isTextField(annotation) || drawn && !redraws) {
             return false;
         }
-        COSBase value = null;
-        COSName type = null;
+        COSBase value = inherited(annotation, COSName.V);
+        return value instanceof COSArray || isText(value);
+    }
+
+    /** Tells whether an annotation is a form field whose text a viewer can draw itself. */
+    static boolean isTextField(COSDictionary annotation) {
+        COSBase type = COSName.WIDGET.equals(annotation.getCOSName(COSName.SUBTYPE))
+                ? inherited(annotation, COSName.FT) : null;
+        return TEXT_FIELD.equals(type) || CHOICE_FIELD.equals(type);
+    }
+
+    /** Returns an entry of a form field, its own or that of a field above it. */
+    private static COSBase inherited(COSDictionary annotation, COSName key) {
         COSDictionary field = annotation;
         for (int i = 0; i < MAX_PARENTS && field != null; i++) {
-            value = value == null ? field.getDictionaryObject(COSName.V) : value;
-            type = type == null ? field.getCOSName(COSName.FT) : type;
+            COSBase value = field.getDictionaryObject(key);
+            if (value != null) {
+                return value;
+            }
             field = field.getCOSDictionary(COSName.PARENT);
         }
-        return (TEXT_FIELD.equals(type) || CHOICE_FIELD.equals(type))
-                && (value instanceof COSArray || isText(value));
+        return null;
     }
 
     private static boolean isText(COSBase value) {
@@ -794,15 +816,15 @@ final class PageReader {
         double upX = size * unit * matrix[2];
         double upY = size * unit * matrix[3];
         double along = Math.hypot(matrix[0], matrix[1]);
-        boolean inked = inked() && !hidden() && Math.hypot(upX, upY) >= SMALLEST
-                && Math.abs(size * unit * state.stretch) * along >= SMALLEST;
+        boolean inked = inked() && !hidden() && Math.hypot(upX, upY) >= smallest
+                && Math.abs(size * unit * state.stretch) * along >= smallest;
         double apart = Math.max(0, state.characterSpace * state.stretch + tracking) * along;
         double x = matrix[4] + state.rise * matrix[2];
         double y = matrix[5] + state.rise * matrix[3];
         double movedAcross = 0;
         double movedUp = 0;
         for (int at = from; at < to; ) {
-            budget.glyph();
+            budget.step();
             int length = font == null ? 1 : font.codeLength(strings, at, to);
             int code = 0;
             for (int i = 0; i < length; i++) {
@@ -850,9 +872,12 @@ final class PageReader {
         double middleY = y + acrossY / 2 + upY * 0.3;
         boolean visible = shows && middleX >= clip[0] && middleX <= clip[2]
                 && middleY >= clip[1] && middleY <= clip[3];
-        if (!glyphs.add(glyph, x, y, acrossX, acrossY, upX, upY,
+        if (visible) {
+            budget.glyph();
+        }
+        if ((visible || budget.unseen()) && !glyphs.add(glyph, x, y, acrossX, acrossY, upX, upY,
                 font == null ? 0.5f : font.narrowGap(), Math.min(FAR, apart), visible)) {
-            cutOff = true;
+            cutOff |= visible;
         }
         if (glyph.folded().length > 0 && !glyph.isSpace()) {
             seen += visible ? 1 : 0;
@@ -866,6 +891,8 @@ final class PageReader {
             case 0, 4 -> state.fill > 0;
             case 1, 5 -> state.stroke > 0;
             case 2, 6 -> state.fill > 0 || state.stroke > 0;
+            // Text that is a clipping path: a person sees it where something fills it.
+            case 7 -> true;
             default -> false;
         };
     }

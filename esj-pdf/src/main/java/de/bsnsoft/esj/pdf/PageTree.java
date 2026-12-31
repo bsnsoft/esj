@@ -25,6 +25,8 @@ final class PageTree {
     /** The paper a page has that states none (PDF 32000-1 asks for the entry). */
     private static final double[] DEFAULT_BOX = {0, 0, 612, 792};
 
+    private static final COSName USER_UNIT = COSName.getPDFName("UserUnit");
+
     private final List<Page> pages;
     private final int count;
     private final boolean complete;
@@ -44,9 +46,10 @@ final class PageTree {
      * @param media      the paper, as left, bottom, right and top
      * @param crop       the part of it a viewer shows
      * @param rotation   by how many degrees a viewer turns the page, clockwise
+     * @param unit       how many points one unit of the page is
      */
     record Page(int number, COSDictionary dictionary, COSDictionary resources, double[] media,
-                double[] crop, int rotation) {
+                double[] crop, int rotation, double unit) {
     }
 
     /** What a node of the tree hands down to its children. */
@@ -166,8 +169,11 @@ final class PageTree {
             }
         }
         int rotation = node.rotation() == null ? 0 : Math.floorMod(node.rotation(), 360);
+        double unit = node.dictionary().getDictionaryObject(USER_UNIT) instanceof COSNumber stated
+                ? stated.floatValue() : 1;
         return new Page(number, node.dictionary(), node.resources(), media, crop,
-                rotation % 90 == 0 ? rotation : 0);
+                rotation % 90 == 0 ? rotation : 0,
+                unit > 0 && unit < Double.POSITIVE_INFINITY ? unit : 1);
     }
 
     /** Returns a rectangle with its corners in order, or {@code null} for none. */

@@ -33,6 +33,24 @@ final class PageMatcher {
     /** The most boxes of one place: an account number with a box for every digit has 34. */
     private static final int MOST_BOXES = 40;
 
+    /** The length of a block of an account number, and where its country code ends. */
+    private static final int BLOCK = 4;
+    private static final int COUNTRY = 2;
+
+    /** How far a word that stands right before an account number is looked at. */
+    private static final int LONGEST_WORD = 20;
+
+    /** How many digits the longest number of an article has. */
+    private static final int LONGEST_GTIN = 14;
+
+    /**
+     * The countries whose VAT number has ten digits, so that it is as long as three blocks of
+     * an account number, and that length.
+     */
+    private static final Set<String> TEN_DIGITS = Set.of("BE", "BG", "CZ", "PL", "RO", "SK",
+            "TR");
+    private static final int VAT_NUMBER = 12;
+
     /** How many words may stand between the day and the year of a date. */
     private static final int MOST_WORDS = 4;
 
@@ -63,6 +81,8 @@ final class PageMatcher {
 
     private final List<PageValue> all;
     private final List<PageValue> ibans = new ArrayList<>();
+    /** The accounts of the invoice, those that are no IBAN included. */
+    private final List<PageValue> accounts;
     private final List<PageValue> numbers = new ArrayList<>();
     private final List<PageValue> dates = new ArrayList<>();
     private final Map<String, List<PageValue>> amounts = new HashMap<>();
@@ -86,6 +106,8 @@ final class PageMatcher {
         this.currency = values.currency();
         this.maxOccurrences = maxOccurrences;
         this.budget = budget;
+        this.accounts = all.stream().filter(value -> value.kind() == PageCheck.Kind.IBAN)
+                .toList();
         for (PageValue value : all) {
             if (!value.isComparable()) {
                 continue;
@@ -107,7 +129,8 @@ final class PageMatcher {
     }
 
     /**
-     * Looks for every value on one page.
+     * Looks for every value on one page. A page that is looked at a second time, because
+     * the first was stopped, does not count what it carries twice.
      *
      * @param read   the glyphs of the page
      * @param number the number of the page, counted from one
@@ -115,8 +138,10 @@ final class PageMatcher {
      */
     boolean compare(PageGlyphs read, int number) {
         glyphs = read;
-        page = number;
-        all.forEach(PageValue::nextPage);
+        if (page != number) {
+            page = number;
+            all.forEach(PageValue::nextPage);
+        }
         visible = true;
         PageText row = PageText.drawn(read, true, budget);
         PageText.Unreadable blind = row.unreadable(read);
@@ -166,8 +191,9 @@ final class PageMatcher {
     // ---- account numbers -----------------------------------------------------------------
 
     /**
-     * Compares the account numbers, and looks for others. White space does not count at all:
-     * a bank prints blocks of four, a form one digit to a box, a narrow column two lines.
+     * Compares the account numbers, and looks for others. For the one of the invoice white
+     * space does not count at all: a bank prints blocks of four, a form one digit to a box, a
+     * narrow column two lines.
      */
     private void account(PageText text, int from) {
         int first = capital(text.at(from));
@@ -177,40 +203,129 @@ final class PageMatcher {
             return;
         }
         for (PageValue value : ibans) {
-            String iban = value.iban();
-            int matched = 0;
-            while (matched < iban.length()
-                    && capital(text.at(from + matched)) == iban.charAt(matched)) {
-                matched++;
-            }
-            int next = from + matched;
-            if (matched == iban.length()
-                    && !(text.digit(next) && text.gap(next) == PageText.NONE)) {
-                // A letter behind the last digit belongs to the next word: "...99BIC".
-                accountEnd = Math.max(accountEnd, next);
-                found(value, text, from, next - 1);
+            int end = spelled(text, from, value.iban());
+            if (end > 0) {
+                accountEnd = Math.max(accountEnd, end);
+                found(value, text, from, end - 1);
+                named(value.iban());
             }
         }
-        int length = Ibans.length(first, second);
-        if (length == 0 || !beginsAccount(text, from) || goesOn(text, from + length)) {
-            return;
+        Ibans.Form form = Ibans.form(first, second);
+        String other = form == null ? null : other(text, from, form);
+        if (other != null) {
+            if (knownIbans.contains(other)) {
+                named(other);
+            } else if (visible) {
+                accounts.forEach(value -> value.other(other));
+            }
         }
+    }
+
+    /** Tells the other accounts of the invoice that the page names this one. */
+    private void named(String iban) {
+        if (visible) {
+            ibans.forEach(value -> value.sibling(iban));
+        }
+    }
+
+    /**
+     * Returns where an account number that begins here ends, {@code 0} where another one
+     * does. A digit right behind it is one more digit of a longer number; a letter belongs to
+     * the next word, as in {@code ...99BIC}.
+     */
+    private static int spelled(PageText text, int from, String iban) {
+        int at = from;
+        for (int i = 0; i < iban.length(); i++, at++) {
+            if (beginsBlock(i) && isJoint(text.at(at))) {
+                at++;
+            }
+            if (capital(text.at(at)) != iban.charAt(i)) {
+                return 0;
+            }
+        }
+        return isMore(text, at) ? 0 : at;
+    }
+
+    /**
+     * Returns the account number that begins here, whichever it is, {@code null} for none.
+     *
+     * <p>Nobody knows it, so what stands here has to look like one in every respect: the
+     * letters and digits its country puts at each place, the check digits, and gaps where
+     * people leave them. A VAT number and the digits of the next column are as long as an
+     * account now and then, and one in ninety-seven of them would check.
+     */
+    private String other(PageText text, int from, Ibans.Form form) {
+        int before = from;
+        while (from - before <= LONGEST_WORD && !text.apart(before)
+                && text.letterOrDigit(before - 1)) {
+            before--;
+            if (text.digit(before)) {
+                // The end of a code of letters and digits, and no word such as "Konto".
+                return null;
+            }
+        }
+        boolean glued = before < from;
+        int length = form.length();
         StringBuilder number = new StringBuilder(length);
-        for (int i = 0; i < length; i++) {
-            int c = capital(text.at(from + i));
-            if (!(c >= 'A' && c <= 'Z' || c >= '0' && c <= '9')
-                    || i > 0 && text.gap(from + i) == PageText.BREAK) {
-                return;
+        // At which places there is a gap, as the bits of a number.
+        long gaps = 0;
+        int small = 0;
+        int capitals = 0;
+        int at = from;
+        for (int i = 0; i < length; i++, at++) {
+            int gap = i == 0 ? PageText.NONE : text.gap(at);
+            if (beginsBlock(i) && isJoint(text.at(at))) {
+                at++;
+                gap = Math.max(PageText.NARROW, Math.max(gap, text.gap(at)));
+            }
+            int c = capital(text.at(at));
+            if (!form.fits(i, c) || gap == PageText.BREAK && !beginsBlock(i) && i != COUNTRY) {
+                return null;
+            }
+            gaps |= gap == PageText.NONE ? 0 : 1L << i;
+            if (c >= 'A') {
+                capitals += c == text.at(at) ? 1 : 0;
+                small += c == text.at(at) ? 0 : 1;
             }
             number.append((char) c);
         }
+        glued |= goesOn(text, at);
         String other = number.toString();
-        if (Ibans.valid(other)) {
-            accountEnd = Math.max(accountEnd, from + length);
-            if (visible && !knownIbans.contains(other)) {
-                ibans.forEach(value -> value.other(other));
-            }
+        if (isMore(text, at) || glued && small > 0 && capitals > 0
+                || gaps == 1L << COUNTRY && (glued || small > 0)
+                || !isSpaced(other, form, gaps) || !Ibans.valid(other)) {
+            return null;
         }
+        accountEnd = Math.max(accountEnd, at);
+        return other;
+    }
+
+    /**
+     * Tells whether the gaps of an account number are where people leave them: none, behind
+     * each block or some of them, between the parts of the account, or around every sign.
+     */
+    private static boolean isSpaced(String number, Ibans.Form form, long gaps) {
+        int length = form.length();
+        if (Long.bitCount(gaps) * 4 >= (length - 1) * 3) {
+            return true;
+        }
+        long outOfBlocks = 0;
+        long outOfPlace = 0;
+        for (int i = 1; i < length; i++) {
+            long gap = gaps & 1L << i;
+            outOfBlocks |= beginsBlock(i) ? 0 : gap;
+            outOfPlace |= beginsBlock(i) || i == COUNTRY || form.part(i) ? 0 : gap;
+        }
+        if ((gaps & 1L << BLOCK) != 0) {
+            return outOfPlace == 0;
+        }
+        if (gaps == 1L << COUNTRY) {
+            // One long number behind the letters: a shorter one is that of an article, behind
+            // the word "No".
+            return length - COUNTRY > LONGEST_GTIN;
+        }
+        return outOfBlocks == 0 && ((gaps & 1L << VAT_NUMBER) == 0
+                || !TEN_DIGITS.contains(number.substring(0, COUNTRY)));
     }
 
     /** Tells whether a letter or a digit follows without any space. */
@@ -218,12 +333,20 @@ final class PageMatcher {
         return text.gap(next) == PageText.NONE && text.letterOrDigit(next);
     }
 
-    /** Tells whether an account number may begin here: at a word, or behind "IBAN". */
-    private static boolean beginsAccount(PageText text, int from) {
-        return text.gap(from) != PageText.NONE || !text.letterOrDigit(from - 1)
-                || capital(text.at(from - 1)) == 'N' && capital(text.at(from - 2)) == 'A'
-                        && capital(text.at(from - 3)) == 'B'
-                        && capital(text.at(from - 4)) == 'I';
+    /** Tells whether a digit follows without any space, so that the number goes on. */
+    private static boolean isMore(PageText text, int next) {
+        return text.digit(next) && text.gap(next) == PageText.NONE;
+    }
+
+    /** Tells whether a block of four begins at a place of an account number. */
+    private static boolean beginsBlock(int place) {
+        return place > 0 && place % BLOCK == 0;
+    }
+
+    /** Tells whether a sign may stand between two blocks of an account number. */
+    private static boolean isJoint(int c) {
+        return c == '-' || c == '.' || c == '/' || c == '_' || c == '\u00B7'
+                || c == GlyphText.SOFT_HYPHEN;
     }
 
     private static int capital(int c) {
@@ -233,13 +356,14 @@ final class PageMatcher {
     // ---- the invoice number --------------------------------------------------------------
 
     /**
-     * Compares the invoice number: every character, whatever spaces the page puts between
-     * them. A number that goes on is another number, and so is one that began earlier. The
-     * digits of an account number are no invoice number, however alike they are.
+     * Compares the invoice number: every character, in capitals or not, whatever spaces the
+     * page puts between them. A number that goes on is another number, and so is one that
+     * began earlier. The digits of an account number are no invoice number, however alike
+     * they are.
      */
     private void invoiceNumber(PageText text, int from, PageValue value) {
         int[] number = value.number();
-        if (text.at(from) != number[0]) {
+        if (Character.toLowerCase(text.at(from)) != number[0]) {
             return;
         }
         int at = from;
@@ -255,7 +379,7 @@ final class PageMatcher {
                 // cells of a table side by side are no number.
                 return;
             }
-            if (text.at(at) != number[i]
+            if (Character.toLowerCase(text.at(at)) != number[i]
                     && !(number[i] == '-' && text.at(at) == GlyphText.SOFT_HYPHEN)) {
                 return;
             }
@@ -350,15 +474,26 @@ final class PageMatcher {
                     if (percent) {
                         found(value, text, from, behind ? end : end - 1);
                     } else if (visible) {
-                        value.nearly();
+                        value.nearly(PageCheck.Reason.NO_PERCENT_SIGN);
                     }
                 }
             }
         }
-        if (percent || from != accountEnd && endsGroups(text, from, end)) {
+        if (percent) {
             return;
         }
         List<Written> readings = readings(text, from, end);
+        if (from != accountEnd && endsGroups(text, from, end)) {
+            // The end of a larger amount, or one of its own right behind a quantity.
+            for (Written written : readings) {
+                for (PageValue value : amounts.getOrDefault(key(written), List.of())) {
+                    if (visible && amountEnd(text, from, written, value) > 0) {
+                        value.nearly(PageCheck.Reason.NUMBER_BEFORE);
+                    }
+                }
+            }
+            return;
+        }
         Written spaced = spaced(text, from, end);
         if (spaced != null) {
             readings = List.of(spaced);
@@ -374,7 +509,7 @@ final class PageMatcher {
                     found(value, text, from, to - 1);
                 } else if (visible && mayBeAmount(text, from, written)) {
                     // It may be the amount, and it may be a quantity or a year.
-                    value.nearly();
+                    value.nearly(PageCheck.Reason.NO_CURRENCY);
                 }
             }
         }
@@ -676,6 +811,9 @@ final class PageMatcher {
             }
             end = numeric(text, from, date);
             if (end == 0) {
+                end = digitsAlone(text, from, date);
+            }
+            if (end == 0) {
                 end = inWords(text, from, value);
             }
         } else {
@@ -725,6 +863,39 @@ final class PageMatcher {
     }
 
     /**
+     * The digits of a date without any sign, {@code 04 04 2016} or {@code 20160404}, where
+     * no other number stands beside them.
+     */
+    private static int digitsAlone(PageText text, int from, LocalDate date) {
+        if (text.digit(from - 1) && text.gap(from) <= PageText.NARROW
+                || joined(text, from - 1, from, -1)) {
+            return 0;
+        }
+        int day = date.getDayOfMonth();
+        int month = date.getMonthValue();
+        int year = date.getYear();
+        int end = digits(text, from, 8);
+        boolean same = end - from == 8
+                && value(text, from, end) == (year * 100 + month) * 100 + day;
+        if (end - from == 2 || end - from == 4) {
+            int second = end;
+            int third = digits(text, second, 2);
+            end = digits(text, third, 4);
+            int a = value(text, from, second);
+            int b = value(text, second, third);
+            int c = value(text, third, end);
+            same = third - second == 2 && text.gap(second) == PageText.NARROW
+                    && text.gap(third) == PageText.NARROW
+                    && (second - from == 2 && end - third == 4 && c == year
+                            && (a == day && b == month || a == month && b == day)
+                            || second - from == 4 && end - third == 2 && a == year
+                                    && b == month && c == day);
+        }
+        return same && !(text.digit(end) && text.gap(end) <= PageText.NARROW)
+                && !joined(text, end, end, 1) ? end : 0;
+    }
+
+    /**
      * The day, the month as a word and the year, or the other way round: {@code 19. November
      * 2025}, {@code 19-Nov-25}, {@code 4 de abril de 2016}, {@code 2016. \u00E1prilis 4.}.
      * One word of three letters or more is the month, and shorter ones may stand beside it.
@@ -758,7 +929,7 @@ final class PageMatcher {
         }
         Integer known = MONTHS.get(month);
         if (known == null && visible) {
-            value.nearly();
+            value.nearly(PageCheck.Reason.UNKNOWN_MONTH);
         }
         return known != null && known == date.getMonthValue() ? end : 0;
     }

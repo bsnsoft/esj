@@ -79,6 +79,7 @@ h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
 .result .counts { margin-top: .3rem; color: var(--soft); }
 .result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
                     border-left: 3px solid var(--warn); }
+.result .open { margin-top: .5rem; color: var(--soft); }
 .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
 .card.state.limit { border-left-color: var(--none); }
 .card.state p { margin: .5rem 0 0; }
@@ -176,6 +177,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <section class="card result" aria-label="Verdict">
 <p class="verdict verdict-VALID"><b>VALID</b></p>
 <p class="counts">2 notes</p>
+<p class="open">The IBAN was not compared with the PDF: a page carries no text.</p>
 </section>
 </div>
 </header>
@@ -207,7 +209,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <p class="save"><a href="factur-x.report.pdf" download>Save as PDF</a></p>
 <section class="card">
 <p class="verdict verdict-VALID"><span>Verdict</span> <b>VALID</b></p>
-<p class="subjects"><span>Container:</span> OK<br><span>Invoice:</span> VALID</p>
+<p class="subjects"><span>Container:</span> OK<br><span>Invoice:</span> VALID<br><span>IBAN not compared with the PDF:</span> a page carries no text</p>
 <p class="note">Technical conformance with EN 16931; the German VAT classification (BMF letter of 15 October 2026) is a separate question.</p>
 </section>
 <section>

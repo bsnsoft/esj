@@ -321,6 +321,12 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                             + " was not read, so there is nothing to look for on its pages"));
             return false;
         }
+        if (report != null && Output.sameFile(report, marked)) {
+            // Two names of one file that nothing told apart until the first was written.
+            console.error("no marked copy was written: " + marked + " is the report this run"
+                    + " has just written");
+            return false;
+        }
         try {
             Output.write(marked, PageCheckStep.marked(input.bytes(), input.name(),
                     validation.pageChecks().orElseThrow(), MarkedCopy.TITLE,

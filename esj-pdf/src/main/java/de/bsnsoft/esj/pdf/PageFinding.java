@@ -18,7 +18,7 @@ import java.util.Optional;
  *                 {@code PAGE-NOT-COMPARED}
  * @param severity {@link Severity#WARNING}, or {@link Severity#INFO} for what was not
  *                 compared
- * @param path     the value the finding is about, empty where it is about the pages
+ * @param path     the value the finding is about, empty where it is about all of them
  * @param message  human-readable English text, with any quoted fragment escaped
  */
 @Preview
@@ -30,7 +30,10 @@ public record PageFinding(String code,
     /** The pages show another account number than the invoice. */
     public static final String IBAN_OTHER = "PAGE-IBAN-OTHER";
 
-    /** The pages show no account number, or none that is valid. */
+    /**
+     * The pages show no account number, or none that is valid, or only another one of the
+     * invoice.
+     */
     public static final String IBAN_MISSING = "PAGE-IBAN-MISSING";
 
     /** The pages do not show a number, a date, an amount or a rate of the invoice. */

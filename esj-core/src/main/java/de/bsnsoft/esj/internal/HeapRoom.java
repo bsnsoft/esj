@@ -13,8 +13,10 @@ import java.util.function.LongSupplier;
  * about to build, and where there is no room for it, it stops and the run goes on.
  *
  * <p>What nobody refers to any more still counts as taken, so where room seems to be short
- * the collector is asked to run first. It is asked a bounded number of times, because each
- * time stops everything else the process does.
+ * the collector is asked to run first. That stops everything else the process does, so in an
+ * application it is asked once for a step and no more; the command line, whose process has
+ * one run to do and nothing beside it, says so with {@link #onlyRun()} and is asked more
+ * often.
  */
 public final class HeapRoom {
 
@@ -24,13 +26,17 @@ public final class HeapRoom {
      */
     private static final long RESERVE = 24L << 20;
 
-    /** How often the collector is asked to run for one step. */
-    private static final int MOST_COLLECTIONS = 10;
+    /** How often the collector is asked to run for one step, and where nobody waits for it. */
+    private static final int MOST_COLLECTIONS = 1;
+    private static final int MOST_COLLECTIONS_ALONE = 10;
+
+    private static volatile boolean alone;
 
     private final String step;
     private final LongSupplier free;
     private final Runnable collector;
     private int collections;
+    private boolean refused;
 
     /**
      * Creates a watch over the heap of this process.
@@ -54,6 +60,11 @@ public final class HeapRoom {
         this.collector = Objects.requireNonNull(collector, "collector");
     }
 
+    /** Says that this process does one run and nothing beside it. */
+    public static void onlyRun() {
+        alone = true;
+    }
+
     /**
      * Makes sure that there is room.
      *
@@ -65,14 +76,24 @@ public final class HeapRoom {
         if (free.getAsLong() >= need) {
             return;
         }
-        if (collections < MOST_COLLECTIONS) {
+        if (collections < (alone ? MOST_COLLECTIONS_ALONE : MOST_COLLECTIONS)) {
             collections++;
             collector.run();
             if (free.getAsLong() >= need) {
                 return;
             }
         }
+        refused = true;
         throw new EsjLimitException(step + " takes more memory than this run has left");
+    }
+
+    /**
+     * Tells whether there was not enough room once, so that the step is over.
+     *
+     * @return {@code true} after {@link #require} has refused
+     */
+    public boolean refused() {
+        return refused;
     }
 
     private static long free() {
