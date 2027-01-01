@@ -317,6 +317,14 @@ rules that costs.
 Factur-X has such lines ([above](#zugferd-and-factur-x)). Each is one `LINE_NOT_COUNTED` note with
 its identifier (BT-126) and its status.
 
+**Several payment terms give one due date, or none.** EN 16931 holds one due date (BT-9). CII may
+repeat its payment terms, and the profile EXTENDED writes one term per cash discount, each with a
+date. Where all dates are the same, that date is BT-9. Otherwise the date of the only term without
+a cash discount is BT-9, and an information-level `SEVERAL_VALUES` note names the other dates.
+Where no single term qualifies, or a term is a partial payment, BT-9 stays empty and a warning
+names every date. A UBL credit note states its due date in each payment means; the same rule
+applies. The texts of all terms (BT-20) are joined, one per line, in the order of the document.
+
 **A notation the semantic document cannot carry is reported.** The canonical decimal form writes no
 trailing zeros, so `319.860` is `319.86` in the document, and the importer warns at that path.
 

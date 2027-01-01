@@ -463,7 +463,7 @@ public final class XrImporter implements InvoiceReader {
         if (!XrTransformer.isXr(root)) {
             throw refuse(root, "the XR representation");
         }
-        return collect(root, XR_PROVENANCE, xrXml, leading(decoded, List.of()));
+        return collect(root, XR_PROVENANCE, xrXml, leading(decoded, List.of()), List.of());
     }
 
     private ImportResult readAs(byte[] xml, Set<InvoiceSyntax> accepted, String expectation) {
@@ -476,13 +476,14 @@ public final class XrImporter implements InvoiceReader {
             throw refuse(root, expectation);
         }
         InvoiceSyntax syntax = detected.get();
-        XrLines.Counted counted = XrLines.counted(decoded.bytes(), document, syntax);
+        XrPaymentTerms.Plan terms = XrPaymentTerms.plan(root, syntax);
+        XrLines.Counted counted = XrLines.counted(decoded.bytes(), document, syntax, terms);
         XdmNode xr = XrTransformer.rootElement(
                 XrTransformer.transform(counted.document(), syntax));
         List<ImportNote> unbound = new ArrayList<>(counted.notes());
         unbound.addAll(XrCoverage.notes(
                 XrTransformer.rootElement(counted.document()), syntax));
-        return collect(xr, syntax.provenance(), xml, leading(decoded, unbound));
+        return collect(xr, syntax.provenance(), xml, leading(decoded, unbound), terms.notes());
     }
 
     /**
@@ -603,20 +604,28 @@ public final class XrImporter implements InvoiceReader {
      * arrive. The note of the front door precedes even those: it is about the bytes.
      */
     private ImportResult collect(XdmNode xrRoot, String provenance, byte[] source,
-                                 List<ImportNote> ahead) {
+                                 List<ImportNote> ahead, List<ImportNote> behind) {
         SemanticDocument.Source origin =
                 SemanticDocument.Source.of(provenance, sha256(source));
         DocumentCollector collector =
                 new DocumentCollector(SemanticDocument.builder().source(origin));
         ImportReport mapped = XrMapper.map(xrRoot, registry, readerLimits, envelopeBytes(origin),
                 splitsNoteSubjectCode(provenance), collector);
-        ImportReport report = ahead.isEmpty() ? mapped : merged(ahead, mapped);
+        ImportReport report = ahead.isEmpty() && behind.isEmpty()
+                ? mapped : merged(ahead, mapped, behind);
         return new ImportResult(collector.document(), report);
     }
 
-    private static ImportReport merged(List<ImportNote> ahead, ImportReport mapped) {
+    /**
+     * Puts the notes about the source ahead of those of the mapper, and the notes about the
+     * payment terms behind them, where the streaming reader has them too: both settle the
+     * payment terms once the document has been read.
+     */
+    private static ImportReport merged(List<ImportNote> ahead, ImportReport mapped,
+                                       List<ImportNote> behind) {
         List<ImportNote> all = new ArrayList<>(ahead);
         all.addAll(mapped.notes());
+        all.addAll(behind);
         return new ImportReport(all);
     }
 
