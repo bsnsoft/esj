@@ -118,6 +118,23 @@ class ResultsTest {
         assertTrue(outcome.text().endsWith("(2 more in the structured result)"), outcome.text());
     }
 
+    /** What the pages name in place of a value is carried as its values, without places. */
+    @Test
+    void whatThePagesNameIsCarriedAsValues() throws IOException {
+        Outcome outcome = Results.validate(stream("{\"verdict\":\"VALID\",\"checks\":{"
+                + "\"status\":\"mismatch\",\"reason\":null,\"detail\":null,\"pages\":1,"
+                + "\"pagesRead\":1,\"values\":[{\"kind\":\"delivery-date\",\"path\":\"/BG-13/"
+                + "BT-72\",\"value\":\"2026-05-14\",\"status\":\"missing\",\"reason\":null,"
+                + "\"count\":0,\"occurrences\":[],\"otherIbans\":[],\"onPage\":[{\"value\":"
+                + "\"2026-05-15\",\"text\":\"15.05.2026\",\"page\":1,\"boxes\":[{\"left\":1}]},"
+                + "{\"value\":\"2026-05-16\",\"text\":\"16.05.\",\"page\":1,\"boxes\":[]}],"
+                + "\"days\":null,\"pageDays\":null}],\"findings\":[]},\"reasons\":[]}"), 0);
+        Jv.Obj checks = (Jv.Obj) outcome.structured().get("checks").orElseThrow();
+        Jv.Obj value = (Jv.Obj) ((Jv.Arr) checks.get("values").orElseThrow()).items().get(0);
+        assertEquals(List.of("2026-05-15", "2026-05-16"), ((Jv.Arr) value.get("onPage")
+                .orElseThrow()).items().stream().map(one -> ((Jv.Str) one).value()).toList());
+    }
+
     @Test
     void aReportWithoutPageChecksSaysSoAndOneThatComparedNothingToo() throws IOException {
         Outcome none = Results.validate(stream("{\"verdict\":\"VALID\",\"checks\":null}"), 0);

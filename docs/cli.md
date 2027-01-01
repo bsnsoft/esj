@@ -961,7 +961,10 @@ A page seldom prints the due date; where it names a payment period in days inste
 is `PAGE-DUE-DATE-DISCOUNT` ([`page-checks.md`](page-checks.md#the-due-date)). A delivery date the page
 names by its month reads `page 1, as its month`, one in a range of dates `page 1, in a range of dates`.
 On pages that name no other date, the delivery date and the period are `not compared` and weigh
-nothing ([`page-checks.md`](page-checks.md#the-time-of-supply)).
+nothing ([`page-checks.md`](page-checks.md#the-time-of-supply)). Where a value is missing and the
+page says what stands in its place — a date behind its label or below a column head, an invoice
+number behind its label — a line `on the page: 2026-05-15` follows the row, and the finding names it
+([`page-checks.md`](page-checks.md#what-the-page-names-instead)).
 
 A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
 stands there on a mismatch, and where the IBAN, the total with VAT or the amount due was not compared:

@@ -200,7 +200,8 @@ class PageCheckCommandsTest {
                 + "\"detail\":null,\"pages\":1,\"pagesRead\":1,\"values\":[{\"kind\":\"iban\","
                 + "\"path\":\"/BG-16/BG-17/0/BT-84\",\"value\":\"DE12500105170648489890\","
                 + "\"status\":\"missing\",\"reason\":null,\"count\":0,\"occurrences\":[],"
-                + "\"otherIbans\":[\"DE89370400440532013000\"]}"), checks);
+                + "\"otherIbans\":[\"DE89370400440532013000\"],\"onPage\":[],\"days\":null,"
+                + "\"pageDays\":null}"), checks);
         assertTrue(checks.contains("{\"kind\":\"invoice-number\",\"path\":\"/BT-1\","
                 + "\"value\":\"RE-2026-0042\",\"status\":\"found\",\"reason\":null,\"count\":4,"
                 + "\"occurrences\":[{\"page\":1,\"text\":\"RE-2026-0042\",\"boxes\":[{\"left\":"),
@@ -509,15 +510,20 @@ class PageCheckCommandsTest {
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         assertTrue(run.text().contains("""
                   due date                   2026-03-05: not on the page
+                    on the page: 2026-04-04
                     PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-03-05 is the last day of\
                  the cash discount: the XML is due after 30 days, the pages grant 60 days without\
-                 discount
+                 discount, until 2026-04-04
                 """), run.text());
         assertTrue(run.text().endsWith("Pages:            MISMATCH (not on the page: due date)\n"),
                 run.text());
         String json = Cli.run("validate", file, "--output", "json").text();
         assertTrue(json.contains("\"reason\": \"cash-discount\""), json);
         assertTrue(json.contains("\"code\": \"PAGE-DUE-DATE-DISCOUNT\""), json);
+        String compact = checks(json);
+        assertTrue(compact.contains("\"onPage\":[{\"value\":\"2026-04-04\",\"text\":\"60 Tage\""
+                + ",\"page\":1,\"boxes\":[{"), compact);
+        assertTrue(compact.contains("\"days\":30,\"pageDays\":60}"), compact);
         for (String language : List.of("de", "en")) {
             String html = path("discount-" + language + ".html");
             Cli.Run report = Cli.run("validate", file, "--report", html, "--report-lang",
@@ -529,7 +535,46 @@ class PageCheckCommandsTest {
                             + " länger"
                     : "it is the last day of the cash discount, and the page grants longer"
                             + " without it"), shown);
+            assertTrue(shown.contains(language.equals("de") ? "Auf der Seite: 04.04.2026"
+                    : "On the page: 2026-04-04"), shown);
         }
+    }
+
+    /** The page names another day of the delivery, in words a person reads as such. */
+    @Test
+    void anotherDeliveryDateOfThePageIsNamed() throws IOException {
+        String file = pageWith("delivered.pdf", "Leistungsdatum ist der 31.01.2026");
+        Cli.Run run = Cli.run("validate", file);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.text().contains("""
+                  delivery date              2026-01-30: not on the page
+                    on the page: 2026-01-31
+                    PAGE-VALUE-MISSING [warning] the delivery date 2026-01-30 is not in the text\
+                 of the pages; the pages name 2026-01-31
+                """), run.text());
+        String json = checks(Cli.run("validate", file, "--output", "json").text());
+        assertTrue(json.contains("\"onPage\":[{\"value\":\"2026-01-31\",\"text\":"
+                + "\"31.01.2026\",\"page\":1,\"boxes\":[{\"left\":"), json);
+        assertTrue(json.contains("\"days\":null,\"pageDays\":null}"), json);
+        for (String language : List.of("de", "en")) {
+            String shownDate = language.equals("de") ? "Auf der Seite: 31.01.2026"
+                    : "On the page: 2026-01-31";
+            String html = path("delivered-" + language + ".html");
+            Cli.Run report = Cli.run("validate", file, "--report", html, "--report-lang",
+                    language);
+            assertEquals(ExitCode.SUCCESS, report.exitCode(), report.err());
+            assertTrue(Files.readString(Path.of(html)).contains(shownDate), html);
+            String pdf = path("delivered-" + language + ".pdf");
+            Cli.Run printed = Cli.run("validate", file, "--report", pdf, "--report-lang",
+                    language);
+            assertEquals(ExitCode.SUCCESS, printed.exitCode(), printed.err());
+            try (PDDocument document = Loader.loadPDF(bytes(pdf))) {
+                String text = new PDFTextStripper().getText(document);
+                assertTrue(text.contains(shownDate), text);
+            }
+        }
+        Cli.Run view = Cli.run("view", file, "--text", "--report");
+        assertTrue(view.text().contains("    on the page: 2026-01-31\n"), view.text());
     }
 
     /** The page names the month of the delivery, as the law lets it. */

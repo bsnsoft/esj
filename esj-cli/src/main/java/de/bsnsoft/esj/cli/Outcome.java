@@ -25,6 +25,7 @@ import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PageFinding;
+import de.bsnsoft.esj.pdf.PageReading;
 import de.bsnsoft.esj.pdf.PdfaIdentification;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Phrase;
@@ -154,7 +155,8 @@ final class Outcome {
                         case MISSING -> PageComparison.State.MISMATCH;
                         case NOT_COMPARED -> PageComparison.State.NOT_COMPARED;
                     }, check.reason().map(Outcome::reason),
-                    List.copyOf(PageLines.pageNumbers(check)), check.otherIbans()));
+                    List.copyOf(PageLines.pageNumbers(check)), check.otherIbans(),
+                    check.onPage().stream().map(PageReading::value).toList()));
         }
         List<ValidationOutcome.Finding> findings = new ArrayList<>();
         for (PageFinding finding : checks.findings()) {

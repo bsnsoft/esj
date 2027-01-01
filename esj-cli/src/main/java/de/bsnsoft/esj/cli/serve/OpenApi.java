@@ -354,6 +354,20 @@ final class OpenApi {
                         .put("boxes", list(box))
                         .build())
                 .build();
+        Jv.Obj reading = Jv.object()
+                .put("type", "object")
+                .put("description", "What the pages name in the place of a value that is not"
+                        + " on them: a date in the form of the invoice, or an invoice number as"
+                        + " the page writes it.")
+                .put("properties", Jv.object()
+                        .put("value", string)
+                        .put("page", Jv.object().put("type", "integer").put("minimum", 1)
+                                .build())
+                        .put("text", string)
+                        .put("boxes", list(box))
+                        .build())
+                .build();
+        Jv.Obj days = Jv.object().put("type", nullable("integer")).build();
         Jv.Obj value = Jv.object()
                 .put("type", "object")
                 .put("properties", Jv.object()
@@ -371,6 +385,9 @@ final class OpenApi {
                         .put("count", integer)
                         .put("occurrences", list(occurrence))
                         .put("otherIbans", list(string))
+                        .put("onPage", list(reading))
+                        .put("days", days)
+                        .put("pageDays", days)
                         .build())
                 .build();
         Jv.Obj finding = Jv.object()

@@ -1,4 +1,4 @@
-package de.bsnsoft.esj.bindings;
+package de.bsnsoft.esj.internal;
 
 import java.util.Map;
 
@@ -11,19 +11,22 @@ import java.util.Map;
  * The two lists name the same three events with different numbers, and the validation
  * artefacts of the profile say which each syntax admits: {@code 3}, {@code 35} and
  * {@code 432} in a UBL document, {@code 5}, {@code 29} and {@code 72} in a cross industry
- * invoice. A semantic document holds the code of the standard, so the reader translates on
+ * invoice. A semantic document holds the code of the standard, so both readers translate on
  * the way in and the writer on the way out, and BT-8 means the same thing whichever syntax
- * the invoice arrived in.
+ * the invoice arrived in and whichever reader read it. The table is here, and only here,
+ * because the streaming reader, the XSLT path and the writer live in different modules and
+ * have to agree on it.
  *
  * <p>The binding table marks the element this applies to with the flag
  * {@code code-list-2475}; nothing else in the tables carries a code list of its own.
- * {@code TaxPointDateCodeTest} reads the two admitted sets out of the validation artefacts
- * of the pack and holds this table to them.
+ * The XSLT path applies it to a document it read as CII. {@code TaxPointDateCodeTest} in
+ * the bindings reads the two admitted sets out of the validation artefacts of the pack and
+ * holds this table to them.
  *
  * <p>A code that is in neither list is left as it stands. Translating it would invent a
  * value, and leaving it is what lets the rule packs fault it by name.
  */
-final class TaxPointDateCode {
+public final class TaxPointDateCode {
 
     /** The code of the standard for each code of the syntax. */
     private static final Map<String, String> TO_STANDARD = Map.of(
@@ -48,7 +51,7 @@ final class TaxPointDateCode {
      * @param content the content of the element
      * @return the code of the standard
      */
-    static String toStandard(String content) {
+    public static String toStandard(String content) {
         return TO_STANDARD.getOrDefault(content.strip(), content);
     }
 
@@ -59,12 +62,17 @@ final class TaxPointDateCode {
      * @param content the value of the business term
      * @return the code of the syntax
      */
-    static String toSyntax(String content) {
+    public static String toSyntax(String content) {
         return TO_SYNTAX.getOrDefault(content.strip(), content);
     }
 
-    /** Returns the codes of the standard this table translates, for a test to check. */
-    static Map<String, String> ofStandard() {
+    /**
+     * Returns the codes of the standard this table translates, each with its code of the
+     * syntax, for a test to check.
+     *
+     * @return the table from the code of the standard to the code of the syntax
+     */
+    public static Map<String, String> ofStandard() {
         return TO_SYNTAX;
     }
 }

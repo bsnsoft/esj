@@ -34,9 +34,51 @@ named here under *Format*.
 - `CheckResult.imported()`: what the reading of the file noticed, such as a value left out or a
   line the profile does not count, as the `ImportReport` of `esj-core`. These notes are no points
   of the answer.
+- **The esj checks say what a person sees on the page in place of a value.** `PageCheck.onPage()`
+  (preview) names, for a value that is missing, what the pages show instead, with text, page and
+  boxes: a delivery, invoice or due date right behind its label or below a column head, and an
+  invoice number behind its label, or the number of the XML with more joined to it than up to three
+  letters (`4711008/2`, `2026-4711008`). A due date has `days()` and `pageDays()`. Where it is the
+  last day of a cash discount, the value names the later day the page grants. The finding ends with
+  `; the pages name 2026-05-15`, `--output json` has `onPage`, `days` and `pageDays`, and
+  `esj validate`, the report, `esj view`, `esj serve` and `esj-check` show it as
+  *On the page: 15.05.2026*. The same names another first or last day behind a word for the
+  invoicing period: `Leistungszeitraum 01.03.2026 bis 31.03.2027`.
+  ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
+- The import note `SEVERAL_VALUES` (`ImportNote.Kind`): the source states different due dates for
+  BT-9, and the note says which one was written, or that none was.
 
 ### Changed
 
+- **Both importers read the due date of several payment terms by one rule.** A CII invoice, as the
+  profile EXTENDED of ZUGFeRD / Factur-X writes it, may state one payment term per cash discount,
+  each with its own due date. Until now the streaming reader took the first date, often the cash
+  discount deadline, and dropped the other texts; the XSLT path reported `MALFORMED` at `/BT-9` and
+  joined the texts with `;`. Now: where every date belongs to a cash discount
+  (`ApplicableTradePaymentDiscountTerms`) and another term without one states a text but no date
+  ("30 days net"), BT-9 stays empty with a warning, because a discount deadline is no due date;
+  otherwise, where every date is the same, it is BT-9; otherwise the date of the only term without a
+  cash discount is BT-9, with an information note; otherwise, or where a term is a partial payment,
+  BT-9 stays empty with a warning that names the dates. A note names at most ten dates. The same
+  holds for a UBL credit note with a due date in several payment means. One term is read as before.
+  The texts of all terms (BT-20) arrive, joined one per line in the order of the document, in CII and
+  in UBL; the structured cash discount of XRechnung (`#SKONTO#…`) stays intact. A mandate reference
+  (BT-89) repeated unchanged in each term is one value without a note. **The semantic digest of such
+  invoices changes.** Documents with a single payment term, among them the whole conformance corpus,
+  read as before.
+  ([`docs/validation.md`](docs/validation.md#what-the-import-reports))
+- An invoice number of four digits or more is found on the page with up to three letters joined to
+  it by `/`, `-`, `_` or `.` (`4711008/T`, `RE-4711008`), and the place covers all of it. A number of
+  the XML that carries such letters is found without them only behind a label such as
+  *Rechnungsnummer*. Before, neither counted: `RE-4711008` was not `4711008`, and `4711008` was not
+  `4711008/T`.
+- A day of an invoicing period that is not made of whole months is found by the month it lies in,
+  as a delivery date is (`month`): 1 March 2026 to 20 March 2027 on a page that says
+  `03/2026 – 03/2027`, the second month also in the next line of a cell. Before, a month counted
+  only where both days lay in it, and such a page missed both days.
+- The warning `PDF-AF-RELATIONSHIP` says what it is about: how the PDF marks the relation of the
+  invoice attachment to the pages, and that a hybrid invoice marks it as `Alternative`. It read as
+  if the name of the attachment were wrong.
 - `esj validate --output json` prints one JSON object also for a file it refuses (exit code 2, 4
   or 7): the member `answer` and the member `error`, the message that goes to the error stream. The
   exit code and the error stream are unchanged. The refusal of `validate` in `esj serve` and `esj mcp`
@@ -46,6 +88,24 @@ named here under *Format*.
   first. The line that named another account and the values not on the page is gone: they are
   points of the answer. A file without an e-invoice, and one that was not read, opens with the
   headline and the icon of its badge.
+
+### Fixed
+
+- **Both importers build the same document from more CII and UBL invoices.** The XSLT path
+  (`--importer xslt`, `XrImporter`) now gives the value added tax point date code (BT-8) of a CII
+  invoice in UNTDID 2005, as the streaming reader does: `5`, `29` and `72` become `3`, `35` and
+  `432`, a code outside the list stays as it is. Until now such an invoice was `INVALID` on that
+  path (`BR-CL-06`) and its semantic digest differed between the two readers. Both readers and
+  the CII writer take the codes from one table. **The semantic digest of such an invoice read
+  via the XSLT path changes.**
+- The XSLT path no longer loses a direct debit without a word: the mandate reference (BT-89) and
+  the creditor identifier (BT-90) of a CII invoice without payment means, and the creditor
+  identifier of a UBL invoice without a payment mandate, reach the document as on the streaming
+  reader. **The semantic digest of such an invoice read via the XSLT path changes.**
+- The streaming reader reports a term written in both of its spellings with two different values
+  (for example a party's `ram:ID` and `ram:GlobalID`, or an `ram:IBANID` and a
+  `ram:ProprietaryID`) as `DUPLICATE_PATH` instead of skipping the second value without a note.
+  ([`conformance/readers.md`](conformance/readers.md#what-a-broken-document-reaches))
 
 ## [1.6.0] — 2027-01-01
 

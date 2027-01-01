@@ -241,7 +241,8 @@ of `packs/` spell out — `3`, `35` and `432` on the one side, `5`, `29` and `72
 It was recorded as a difference between the two files because the readers took the content
 as it stood. Since this release the binding table marks the element with the flag
 `code-list-2475` and the streaming reader translates it, so both syntaxes arrive at the code
-of the standard and the writers translate back.
+of the standard and the writers translate back. Since 1.7.0 the XSLT path translates a cross
+industry invoice with the same table, so the two readers agree on it as well.
 
 ## Limitations the pairs do not show
 

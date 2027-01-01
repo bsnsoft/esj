@@ -1191,6 +1191,12 @@ date in a range of dates with `IN_A_RANGE`; with `PAYMENT_PERIOD` these are the 
 reason. On pages that name no other date they are `NOT_COMPARED` with `NO_OTHER_DATE`, which never makes
 the file `NOT_COMPARED` either.
 
+`onPage()` of a value that is not found is what the pages name in its place: a `PageReading` with the
+value in the form of the XML, the text as printed, the page and the boxes. It is filled only where the
+page says what the value is, by a label or a column head
+([`page-checks.md`](page-checks.md#what-the-page-names-instead)). A due date has `days()`, the payment
+period of the XML, and `pageDays()`, the days the page grants without discount.
+
 Where the heap is nearly full, the check asks the JVM to collect garbage before it gives up, and that
 stops the whole application for a moment. It does so at most once per check, and `MarkedCopy` once per
 copy.

@@ -48,13 +48,12 @@ every one of them is a value the syntax has no place for rather than a value the
 mislaid. 696 of the 706 belong to one cause in four instances.
 
 The same measurement over the documents the XSLT path of `esj-xr` builds from the same
-corpus gives **85 accepted** and **79 identical**. The two readers do not hand the writer the
-same documents — `../readers.md` says where they differ — so the two columns are measured
-separately; a page that gave one figure would be choosing the flattering one. The one
-document that separates them is the invoice that states a value added tax point date code:
-the XSLT path takes the code of the syntax as it stands, the writer has no code of the
-standard to translate back and says so, and reading the result with the other reader gives
-the code of the standard.
+corpus gives **85 accepted** and **80 identical**, the same figures. The two readers do not
+hand the writer the same documents — `../readers.md` says where they differ — so the two
+columns are measured separately; a page that gave one figure would be choosing the flattering
+one. Until 1.7.0 the invoice that states a value added tax point date code separated them:
+the XSLT path took the code of the syntax as it stood. It translates it now, as the streaming
+reader does.
 
 ## What the syntax refused, and why
 

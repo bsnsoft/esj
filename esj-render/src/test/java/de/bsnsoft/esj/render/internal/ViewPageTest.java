@@ -154,6 +154,31 @@ class ViewPageTest {
                 + " DE89 3704 0044 0532 0130 00</dd></div>"), page);
     }
 
+    /** What the page names in place of a value stands beside it, as a letter writes it. */
+    @Test
+    void whatThePageNamesStandsBesideTheValue() {
+        PageComparison pages = new PageComparison(PageComparison.State.MISMATCH,
+                Optional.empty(), "EUR", List.of(new PageComparison.Value(
+                        PageComparison.Kind.DELIVERY_DATE, "2026-05-14",
+                        PageComparison.State.MISMATCH, Optional.empty(), List.of(), List.of(),
+                        List.of("2026-05-15")), new PageComparison.Value(
+                        PageComparison.Kind.INVOICE_NUMBER, "4711008",
+                        PageComparison.State.MISMATCH, Optional.empty(), List.of(), List.of(),
+                        List.of("4711008/2"))), List.of());
+        for (RenderLanguage language : RenderLanguage.values()) {
+            String page = ViewPage.html(new ViewPage.Content(language, "x.xml", "/tmp/view",
+                    "esj 0.0.0").received("x.pdf")
+                    .document(Corpus.example("standard-invoice"), Registry.en16931())
+                    .letter(ViewPage.Letter.written("x.letter.pdf"))
+                    .pages(pages, null));
+            boolean german = language == RenderLanguage.GERMAN;
+            assertTrue(page.contains("<dd class=\"also\">" + (german
+                    ? "Auf der Seite: 15.05.2026" : "On the page: 2026-05-15") + "</dd>"), page);
+            assertTrue(page.contains("<dd class=\"also\">" + (german ? "Auf der Seite: "
+                    : "On the page: ") + "4711008/2</dd>"), page);
+        }
+    }
+
     /** A warning of the pages is a warning, and the line that counts them counts it. */
     @Test
     void theCountOfTheFindingsIncludesThoseOfThePages() {
