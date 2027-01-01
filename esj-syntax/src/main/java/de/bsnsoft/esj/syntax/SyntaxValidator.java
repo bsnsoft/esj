@@ -228,11 +228,13 @@ public final class SyntaxValidator {
                     entry, selection.levels(), budget);
             List<KnownDefect> known = pack.knownDefects().stream()
                     .filter(defect -> defect.component().equals(component.name())).toList();
-            List<SyntaxFinding> found = budget.call("the known defects of " + entry,
-                    () -> KnownDefects.apply(document, result.findings(), known,
-                            options.asPublished(), defects));
-            findings.addAll(coreOpen && selection.appliesByPattern(component)
-                    ? open(found) : found);
+            // The open levelling comes first, so that a finding of a defect is named as the
+            // report lists it.
+            List<SyntaxFinding> levelled = coreOpen && selection.appliesByPattern(component)
+                    ? open(result.findings()) : result.findings();
+            findings.addAll(budget.call("the known defects of " + entry,
+                    () -> KnownDefects.apply(document, levelled, known,
+                            options.asPublished(), defects)));
             ran.add(new ComponentRun(component.name(), Engine.SCHEMATRON, result.duration(),
                     result.compilation(), result.stopped()));
         }
@@ -283,32 +285,13 @@ public final class SyntaxValidator {
                                        long start) {
         List<SyntaxFinding> ordered = new ArrayList<>(findings);
         ordered.sort(SyntaxFinding.ORDER);
-        // A finding of a defect that the open levelling made a warning as well is listed as
-        // the report lists it, so that the pair names the finding a reader sees.
-        List<KnownDefectFinding> defects = new ArrayList<>();
-        for (KnownDefectFinding defect : knownDefects) {
-            SyntaxFinding listed = defect.finding();
-            for (SyntaxFinding finding : ordered) {
-                if (sameButLevel(finding, listed)) {
-                    listed = finding;
-                    break;
-                }
-            }
-            defects.add(new KnownDefectFinding(listed, defect.defect()));
-        }
-        defects.sort((one, two) -> SyntaxFinding.ORDER.compare(one.finding(), two.finding()));
         boolean byCaller = skipped.stream().anyMatch(component ->
                 component.reason() == SkippedComponent.Reason.SKIPPED_BY_CALLER);
         return new SyntaxReport(verdict(ordered, profileRulesMissing || byCaller), syntax,
                 customizationId, pack, ordered, ran,
                 skipped, profileNote, profileRulesSkipped, profileRulesMissing,
-                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen, defects);
-    }
-
-    private static boolean sameButLevel(SyntaxFinding one, SyntaxFinding two) {
-        return one.engine() == two.engine() && one.code().equals(two.code())
-                && one.location().equals(two.location()) && one.message().equals(two.message())
-                && one.component().equals(two.component()) && one.flag() == two.flag();
+                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen,
+                knownDefects);
     }
 
     /**
