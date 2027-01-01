@@ -101,17 +101,17 @@ class XrMappingTest {
     /**
      * The CII document writes the scheme the syntax binding gives a VAT identifier. The
      * standard gives BT-31 no scheme component, so the value keeps its content and loses
-     * the scheme, and the report says which term that happened at.
+     * the scheme. It is the scheme that tells the term, which every such invoice writes, so
+     * the report says nothing of it; another scheme there is reported.
      */
     @Test
-    void dropsASchemeTheStandardDoesNotGiveTheTerm() {
+    void dropsTheSchemeThatTellsAVatIdentifierWithoutANote() {
         ImportResult result = importer.readCii(Conformance.instance(CII));
 
         assertEquals(SemanticValue.of("DE 123456789"),
                 value(result.document(), "/BG-4/BT-31"));
-        assertTrue(result.report().notes(ImportNote.Kind.COMPONENT_DROPPED).stream()
-                        .anyMatch(note -> note.location().equals("/BG-4/BT-31")),
-                "the dropped scheme is in the report: " + result.report().notes());
+        assertTrue(result.report().notes(ImportNote.Kind.COMPONENT_DROPPED).isEmpty(),
+                "the expected scheme is dropped without a note: " + result.report().notes());
     }
 
     /**

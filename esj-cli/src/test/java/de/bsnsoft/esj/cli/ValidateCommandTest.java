@@ -786,15 +786,22 @@ class ValidateCommandTest {
     }
 
     /**
-     * The XSLT path is the reader that has information-level notes to report — it drops
-     * the supplementary components the standard does not give a term and says so — so it
-     * is the one this property is measured on.
+     * Writes the corpus invoice 01.01a with a scheme at the VAT identifier of the seller that
+     * only tells nothing: both readers drop it and say so in an information-level note, and
+     * the invoice stays valid. The corpus itself gives no such note any more.
      */
+    private String noted() {
+        return Fixtures.edited(directory,
+                "conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml", "noted.xml",
+                "<cbc:CompanyID>DE 123456789</cbc:CompanyID>",
+                "<cbc:CompanyID schemeID=\"ZZ\">DE 123456789</cbc:CompanyID>");
+    }
+
     @Test
     void makesNoClaimAboutLossWhereTheOnlyNotesAreInformationLevel() {
-        Cli.Run run = Cli.run("--importer", "xslt", "validate", Fixtures.file(directory, CII));
+        Cli.Run run = Cli.run("--importer", "xslt", "validate", noted());
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
-        assertTrue(run.text().contains("notes on the distance between this syntax and"
+        assertTrue(run.text().contains("1 note on the distance between this syntax and"
                 + " EN 16931"), run.text());
         assertFalse(run.text().contains("lost"),
                 "the same document dropped the scheme of BT-31, so no line may say nothing"
@@ -803,10 +810,10 @@ class ValidateCommandTest {
 
     @Test
     void doesNotAskForVerboseInTheOutputOfAVerboseRun() {
-        Cli.Run quiet = Cli.run("--importer", "xslt", "validate", Fixtures.file(directory, CII));
+        Cli.Run quiet = Cli.run("--importer", "xslt", "validate", noted());
         assertTrue(quiet.text().contains("(run with --verbose)"), quiet.text());
         Cli.Run loud = Cli.run("--verbose", "--importer", "xslt", "validate",
-                Fixtures.file(directory, CII));
+                noted());
         assertEquals(ExitCode.SUCCESS, loud.exitCode(), loud.err());
         assertFalse(loud.text().contains("(run with --verbose)"), loud.text());
         assertTrue(loud.text().contains("(see the standard error stream)"), loud.text());
@@ -823,7 +830,7 @@ class ValidateCommandTest {
     @Test
     void carriesTheTwoLevelsOfImportNoteInTwoArrays() {
         Cli.Run run = Cli.run("--importer", "xslt", "validate", "--output", "json",
-                Fixtures.file(directory, CII));
+                noted());
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         assertTrue(run.text().contains("\"warnings\": []"), run.text());
         assertTrue(run.text().contains("\"kind\": \"COMPONENT_DROPPED\""),
