@@ -264,15 +264,19 @@ class PageDatesTest {
         assertEquals(PageCheckReport.Status.MATCH, report.status());
     }
 
-    /** A period over two months is named by both, and no month stands for one of its days. */
+    /**
+     * A period over two months needs both: the month of its last day names only that day,
+     * and the first is missing.
+     */
     @Test
-    void aPeriodOverTwoMonthsIsNoMonth() {
+    void aPeriodOverTwoMonthsNeedsBothMonths() {
         PageCheckReport report = run(List.of("Leistung im Dezember 2026", "Bestellung 18.11.2026"),
                 ISSUED, "2027-01-05", START, "2026-11-15", END, "2026-12-10");
         assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.PERIOD_START)
                 .status());
-        assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.PERIOD_END)
-                .status());
+        PageCheck end = value(report, PageCheck.Kind.PERIOD_END);
+        assertEquals(PageCheck.Status.FOUND, end.status());
+        assertEquals(PageCheck.Reason.MONTH, end.reason().orElseThrow());
     }
 
     /** The whole month is the period itself, and found as such, without a reason. */

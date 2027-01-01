@@ -23,7 +23,9 @@ named here under *Format*.
   discount names the last day of the discount the page grants. The finding ends with
   `; the pages name 2026-05-15`, `--output json` has `onPage`, `days` and `pageDays`, and
   `esj validate`, the report, `esj view`, `esj serve` and `esj-check` show it as
-  *On the page: 15.05.2026*. ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
+  *On the page: 15.05.2026*. The same names another first or last day behind a word for the
+  invoicing period: `Leistungszeitraum 01.03.2026 bis 31.03.2027`.
+  ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
 
 ### Changed
 
@@ -32,6 +34,10 @@ named here under *Format*.
   the XML that carries such letters is found without them only behind a label such as
   *Rechnungsnummer*. Before, neither counted: `RE-4711008` was not `4711008`, and `4711008` was not
   `4711008/T`.
+- A day of an invoicing period that is not made of whole months is found by the month it lies in,
+  as a delivery date is (`month`): 1 March 2026 to 20 March 2027 on a page that says
+  `03/2026 – 03/2027`, the second month also in the next line of a cell. Before, a month counted
+  only where both days lay in it, and such a page missed both days.
 
 ## [1.6.0] — 2027-01-01
 

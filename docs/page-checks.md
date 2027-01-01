@@ -62,7 +62,7 @@ and the run goes on.
 | invoice number | BT-1 | the same characters, in capitals or not. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number. Where it has four digits or more, also with up to three letters joined to it by `/` `-` `_` `.`: `4711008/T`, `RE-4711008`; the place takes the whole of it. A number of the XML with such letters is found without them only behind a label: `Rechnungsnummer 4711008` |
 | invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like, `19 11 2025` and `20251119` where no other number stands beside them; months in German and English |
 | delivery date | BT-72 | a date, as the invoice date. Where it is the invoice date, one date on the page is both. Also its month with the year, or a range of dates it lies in; [below](#the-time-of-supply) |
-| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026`. A period within one month that is not the whole of it also as that month; [below](#the-time-of-supply) |
+| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026`. Any other period by the month of each day: the first day by its month, the last by its own, as in `03/2026 – 03/2027` for 1 March 2026 to 20 March 2027; [below](#the-time-of-supply) |
 | due date | BT-9 | a date, or a payment period in days; [below](#the-due-date) |
 | totals | BT-109, BT-112, BT-115 | an amount, below |
 | VAT | BT-110, and per VAT breakdown BT-117 | an amount, below. One breakdown with the amount of the total is listed once, as the total |
@@ -160,7 +160,8 @@ and the two days of the invoicing period are therefore looked for in this order:
 | 4 | was read in full and shows no complete date apart from those of the invoice | not compared, for information (`no-other-date`) |
 | 5 | shows another complete date | not on the page |
 
-Case 2 is for a delivery date, and for a period within one month that is not the whole of it. A
+Case 2 is for a delivery date, and for each day of a period that is not made of whole months: the first
+day needs its month, the last day its own, wherever they stand, in one line or two. A
 period of whole months is found as the month in case 1, because the month is the period. A month
 in a date, as in `15. Dezember 2026` or `15.12.2026`, is that date and no month of its own, and a
 month of another year is none.
@@ -190,6 +191,7 @@ the page only where the page says what it is:
 | invoice number | a number stands right behind a label (`Rechnungsnummer`, `Rechnungs-Nr.`, `Belegnummer`, `Invoice no.`, `Invoice number`) in the same line; or the number of the XML stands with more joined to it than three letters: `4711008/2`, `2026-4711008`, `4711008-01` |
 | invoice date | a date stands right behind `Rechnungsdatum`, `Belegdatum`, `Datum der Rechnung`, `Invoice date`, or right below it as the head of a column |
 | delivery date | the same with `Lieferdatum`, `Leistungsdatum`, `Liefertag`, `Datum der Lieferung`, `Datum der Leistung`, `geliefert am`, `Leistung vom`, `Delivery date`, `Date of supply`, `Delivered on` |
+| invoicing period | a date behind `Leistungszeitraum`, `Abrechnungszeitraum`, `Lieferzeitraum`, `Billing period`, `Service period` is its first day, and the date behind it after `bis`, `to` or a dash its last: `Leistungszeitraum 01.03.2026 bis 31.03.2027` names 2027-03-31 for a last day of 2027-03-20 |
 | due date | the same with `fällig am`, `Fälligkeitsdatum`, `zahlbar bis`, `Zahlungsziel`, `Due date`, `Payable by` |
 | due date, cash discount | the last day of the discount the page grants: the invoice date and the days of the page |
 

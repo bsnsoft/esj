@@ -437,14 +437,13 @@ final class PageValue {
 
     /**
      * Tells whether the value is a time of supply a page may state by its month: a delivery
-     * date, and a day of an invoicing period that lies within one month and is not the whole
-     * of it. The month of a whole month is the period itself, and no stand-in.
+     * date, and a day of an invoicing period that is not made of whole months, which a page
+     * may name by the month of its first and of its last day: {@code 03/2026 – 03/2027} for
+     * 1 March 2026 to 20 March 2027. The month of a whole month is the period itself, and no
+     * stand-in.
      */
     boolean byMonth() {
-        return date != null && (kind == PageCheck.Kind.DELIVERY_DATE
-                || isPeriod() && !months && partner != null
-                        && partner.getYear() == date.getYear()
-                        && partner.getMonthValue() == date.getMonthValue());
+        return date != null && (kind == PageCheck.Kind.DELIVERY_DATE || isPeriod() && !months);
     }
 
     /** Tells whether the value is a time of supply: the delivery date, or a day of a period. */

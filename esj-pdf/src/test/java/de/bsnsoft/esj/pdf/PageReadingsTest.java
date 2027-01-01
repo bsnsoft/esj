@@ -40,6 +40,97 @@ class PageReadingsTest {
         return check.onPage().stream().map(PageReading::value).toList();
     }
 
+    // ---- an invoicing period by its months ----------------------------------------------
+
+    private static final String START = "/BG-14/BT-73";
+    private static final String END = "/BG-14/BT-74";
+
+    private static PageCheckReport period(List<String> lines) {
+        return run(lines, ISSUED, "2027-03-25", START, "2026-03-01", END, "2027-03-20");
+    }
+
+    /**
+     * A page that names a period by the months of its days: each line of the overview, and
+     * once the whole of it, the second month often in the next line of the cell.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            03/2026 - 03/2027      | ''
+            03/2026 -              | 03/2027
+            03/2026                | 03/2027
+            Zeitraum 03/2026 bis   | 03/2027
+            März 2026 – März 2027  | ''
+            """)
+    void aPeriodIsFoundByTheMonthsOfItsDays(String line, String next) {
+        List<String> lines = new java.util.ArrayList<>(List.of("Rechnungsdatum 25.03.2027",
+                "Pos. 1 Wartung 03/2026", "Pos. 2 Wartung 03/2026", line));
+        if (!next.isEmpty()) {
+            lines.add(next);
+        }
+        PageCheckReport report = period(lines);
+        for (PageCheck.Kind kind : List.of(PageCheck.Kind.PERIOD_START,
+                PageCheck.Kind.PERIOD_END)) {
+            PageCheck check = value(report, kind);
+            assertEquals(PageCheck.Status.FOUND, check.status(), kind + " " + line);
+            assertEquals(PageCheck.Reason.MONTH, check.reason().orElseThrow(), line);
+            assertFalse(check.occurrences().get(0).boxes().isEmpty(), line);
+        }
+        assertEquals("03/2027", value(report, PageCheck.Kind.PERIOD_END).occurrences().get(0)
+                .text().replace("März 2027", "03/2027"));
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), () -> report.findings()
+                .toString());
+    }
+
+    /** A month one off is not the month of the day, before or after. */
+    @ParameterizedTest
+    @ValueSource(strings = {"02/2026 - 02/2027", "04/2026 - 04/2027", "03/2025 - 03/2028",
+        "03/2024 - 03/2029", "Februar 2026 – Februar 2027", "2026-04 - 2027-04"})
+    void aMonthOneOffIsNotTheMonthOfTheDay(String printed) {
+        PageCheckReport report = period(List.of("Rechnungsdatum 25.03.2027", printed));
+        for (PageCheck.Kind kind : List.of(PageCheck.Kind.PERIOD_START,
+                PageCheck.Kind.PERIOD_END)) {
+            assertTrue(value(report, kind).status() != PageCheck.Status.FOUND,
+                    kind + " " + printed);
+        }
+    }
+
+    /** Another day at the period stays a mismatch, and the check names it. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Leistungszeitraum 01.03.2026 bis 31.03.2027",
+        "Leistungszeitraum: 01.03.2026 – 31.03.2027", "Abrechnungszeitraum 01.03.2026 - 31.03.2027",
+        "Billing period 01.03.2026 to 31.03.2027"})
+    void anotherLastDayOfThePeriodIsNamed(String printed) {
+        PageCheckReport report = period(List.of("Rechnungsdatum 25.03.2027", printed));
+        assertEquals(PageCheck.Status.FOUND, value(report, PageCheck.Kind.PERIOD_START)
+                .status(), printed);
+        PageCheck end = value(report, PageCheck.Kind.PERIOD_END);
+        assertEquals(PageCheck.Status.MISSING, end.status(), printed);
+        assertEquals(List.of("2027-03-31"), onPage(end), printed);
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.toString().endsWith(
+                "the pages name 2027-03-31")), () -> report.findings().toString());
+    }
+
+    @Test
+    void anotherFirstDayOfThePeriodIsNamed() {
+        PageCheckReport report = period(List.of("Rechnungsdatum 25.03.2027",
+                "Leistungszeitraum vom 02.03.2026 bis 20.03.2027"));
+        PageCheck start = value(report, PageCheck.Kind.PERIOD_START);
+        assertEquals(PageCheck.Status.MISSING, start.status());
+        assertEquals(List.of("2026-03-02"), onPage(start));
+        assertEquals(PageCheck.Status.FOUND, value(report, PageCheck.Kind.PERIOD_END).status());
+    }
+
+    /** Without a word for the period, a range of other days names nothing. */
+    @ParameterizedTest
+    @ValueSource(strings = {"01.03.2026 bis 31.03.2027", "Bestellung 01.03.2026 - 31.03.2027",
+        "Leistungszeitraum 01.03.2026, Bestellung 31.03.2027"})
+    void aRangeWithoutAWordForThePeriodNamesNothing(String printed) {
+        PageCheck end = value(period(List.of("Rechnungsdatum 25.03.2027", printed)),
+                PageCheck.Kind.PERIOD_END);
+        assertEquals(PageCheck.Status.MISSING, end.status(), printed);
+        assertTrue(end.onPage().isEmpty(), () -> printed + ": " + onPage(end));
+    }
+
     // ---- the invoice number with a word joined to it -------------------------------------
 
     @ParameterizedTest

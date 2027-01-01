@@ -37,9 +37,10 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  *   <li>the invoice number with more joined to it than a short word of letters, such as
  *       {@code 4711008/2}, which may be another invoice, and a number behind a word for the
  *       invoice number;</li>
- *   <li>a date behind a word for the invoice date, the delivery date or the due date in the
- *       same line, such as {@code Leistungsdatum ist der 15.05.2026}, or below such a word
- *       as the head of its column; a date that may mean two days is none;</li>
+ *   <li>a date behind a word for the invoice date, the delivery date, the due date or the
+ *       invoicing period in the same line, such as {@code Leistungsdatum ist der 15.05.2026},
+ *       or below such a word as the head of its column, and the last day of a period behind
+ *       {@code bis} or a dash; a date that may mean two days is none;</li>
  *   <li>the days a page grants beside a cash discount the due date of the XML ends, and the
  *       day they end on, because somebody who books by the XML books the invoice as overdue
  *       too early.</li>
@@ -48,7 +49,9 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * <p>A short word of letters joined to an invoice number of four digits or more leaves it the
  * same number, {@code 4711008/T} and {@code RE-4711008}, as it does for a person; an invoice
  * number of the XML with such a word is found without it where a word for the invoice number
- * stands right before it. {@link PageCheck#onPage()} has what the pages name; where they
+ * stands right before it. A day of an invoicing period that is not made of whole months is
+ * found by the month it lies in, as a delivery date is: {@code 03/2026 – 03/2027} for 1 March
+ * 2026 to 20 March 2027. {@link PageCheck#onPage()} has what the pages name; where they
  * leave any doubt, it is empty.
  *
  * <p>The check finds mistakes: a page made from other data than the XML, an old account in a

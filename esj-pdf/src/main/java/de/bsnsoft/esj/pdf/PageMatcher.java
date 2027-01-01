@@ -1378,7 +1378,13 @@ final class PageMatcher {
     // ---- what a word names -----------------------------------------------------------------
 
     /** What a word of the page says the value behind it or below it is. */
-    enum Label { NUMBER, INVOICE_DATE, DELIVERY_DATE, DUE_DATE }
+    enum Label {
+        NUMBER, INVOICE_DATE, DELIVERY_DATE, DUE_DATE,
+        /** The invoicing period, whose first day follows the word. */
+        PERIOD,
+        /** The last day of the invoicing period: the end of a range behind the word for it. */
+        PERIOD_END
+    }
 
     /**
      * The words that name a value, as the words of a page are read here: in small letters,
@@ -1488,6 +1494,9 @@ final class PageMatcher {
             return;
         }
         List<Head> heads = anyDate ? heads(text) : List.of();
+        // Where the last date named the invoicing period, the end of it: a date that follows
+        // behind a dash or a word for "to" is its last day.
+        int periodEnd = -1;
         for (int i = 0; i < text.length(); i++) {
             budget.step();
             boolean starts = text.apart(i) || !text.letterOrDigit(i - 1);
@@ -1499,13 +1508,15 @@ final class PageMatcher {
                 LocalDate date = end > 0 ? reading.one(text.at(digits(text, i, 4)) == '.')
                         : null;
                 if (date != null) {
-                    Label label = labelBefore(text, i, false);
+                    Label label = periodEnd >= 0 && untilHere(text, periodEnd, i)
+                            ? Label.PERIOD_END : labelBefore(text, i, false);
                     if (label == null) {
                         label = below(heads, text, i, end - 1);
                     }
                     if (label != null && label != Label.NUMBER) {
                         dated(label, date, text, i, end - 1);
                     }
+                    periodEnd = label == Label.PERIOD ? end : -1;
                     i = end - 1;
                     continue;
                 }
@@ -1514,6 +1525,19 @@ final class PageMatcher {
                 numbered(text, i);
             }
         }
+    }
+
+    /**
+     * Tells whether the end of a range begins here, behind a date that ends at {@code after}:
+     * {@code 01.03.2026 bis 31.03.2027}, {@code 01.03.2026 – 31.03.2027}.
+     */
+    private static boolean untilHere(PageText text, int after, int here) {
+        int at = after;
+        while (at < here && at - after < 3 && !text.letterOrDigit(at) && text.at(at) != '-'
+                && text.at(at) != '\u2013' && text.at(at) != '\u2014') {
+            at++;
+        }
+        return at < here && until(text, at) == here;
     }
 
     /** Notes a date behind a word for a date of the invoice on each value of that kind. */
@@ -1559,6 +1583,8 @@ final class PageMatcher {
             case INVOICE_DATE -> Label.INVOICE_DATE;
             case DELIVERY_DATE -> Label.DELIVERY_DATE;
             case DUE_DATE -> Label.DUE_DATE;
+            case PERIOD_START -> Label.PERIOD;
+            case PERIOD_END -> Label.PERIOD_END;
             default -> null;
         };
     }
@@ -1668,7 +1694,12 @@ final class PageMatcher {
                         + "|delivered on",
                 Label.DUE_DATE, "falligkeitsdatum|faelligkeitsdatum|falligkeit|faelligkeit"
                         + "|fallig am|fallig|faellig am|faellig|zahlbar bis|zahlbar bis zum"
-                        + "|zahlungsziel|due date|due on|due|payable by|payment due");
+                        + "|zahlungsziel|due date|due on|due|payable by|payment due",
+                Label.PERIOD, "leistungszeitraum|abrechnungszeitraum|lieferzeitraum"
+                        + "|leistungszeitraum vom|abrechnungszeitraum vom|zeitraum vom"
+                        + "|leistungszeitraum von|zeitraum von|leistung von"
+                        + "|billing period|invoicing period|invoice period|service period"
+                        + "|period of service|period of supply|supply period|period from");
         Map<List<String>, Label> all = new HashMap<>();
         phrases.forEach((label, list) -> {
             for (String phrase : list.split("\\|")) {
