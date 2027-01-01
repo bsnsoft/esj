@@ -159,6 +159,57 @@ class ViewActiveContentTest {
         assertTrue(json.text().contains("\"severity\": \"warning\""), json.text());
     }
 
+    /**
+     * Scripts and actions are a point of the answer; a link a person has to click is
+     * information and no point.
+     */
+    @Test
+    void theAnswerAsksToClearScriptsAndLeavesALinkAlone() {
+        String plain = Fixtures.file(in, PLAIN);
+        String hostile = Fixtures.write(in, "answered.pdf", hostile(PLAIN, Field.NONE));
+        String linked = Fixtures.write(in, "linked.pdf", linked(PLAIN));
+
+        String before = Cli.run("validate", "--output", "json", plain).text();
+        String after = Cli.run("validate", "--output", "json", hostile).text();
+        String link = Cli.run("validate", "--output", "json", linked).text();
+
+        assertTrue(after.contains("\"rule\": \"PDF-ACTIVE-CONTENT\""), after);
+        assertTrue(after.contains("\"de\": \"PDF enthält aktive Inhalte\""), after);
+        assertTrue(after.contains("Die PDF-Datei enthält Skripte oder Aktionen, die ein"
+                + " Anzeigeprogramm ausführen könnte. Eine Rechnung braucht das nicht. Klären"
+                + " Sie den Absender, bevor Sie die Datei öffnen."), after);
+        assertTrue(after.contains("\"kind\": \"review\""), after);
+        assertFalse(before.contains("\"rule\": \"PDF-ACTIVE-CONTENT\""), before);
+        assertTrue(link.contains("\"code\": \"PDF-ACTIVE-CONTENT\""), link);
+        assertFalse(link.contains("\"rule\": \"PDF-ACTIVE-CONTENT\""), link);
+        assertEquals(kind(before), kind(link));
+    }
+
+    private static String kind(String json) {
+        Matcher matcher = Pattern.compile("\"kind\": \"([a-z-]+)\"").matcher(json);
+        assertTrue(matcher.find(), json);
+        return matcher.group(1);
+    }
+
+    /**
+     * Returns a fixture with one link over a corner of its first page, of a scheme a viewer
+     * follows only when it is clicked: information, and no web link, which is not counted.
+     */
+    private static byte[] linked(String fixture) {
+        try (PDDocument document = Loader.loadPDF(Fixtures.bytes(fixture))) {
+            PDPage page = document.getPage(0);
+            COSArray annotations = page.getCOSObject().getCOSArray(COSName.ANNOTS);
+            if (annotations == null) {
+                annotations = new COSArray();
+                page.getCOSObject().setItem(COSName.ANNOTS, annotations);
+            }
+            annotations.add(link(new PDRectangle(0, 0, 5, 5), uri("file:///tmp/invoice.txt")));
+            return save(document);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     // ------------------------------------------------------------------- helpers
 
     private static String line(String text, String start) {

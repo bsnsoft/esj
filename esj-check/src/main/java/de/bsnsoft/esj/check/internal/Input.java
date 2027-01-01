@@ -92,7 +92,8 @@ public record Input(String name, byte[] bytes) {
 
     private static Input nonEmpty(Input input) {
         if (input.bytes().length == 0) {
-            throw CheckException.input(input.name() + " is empty");
+            throw CheckException.refused(CheckException.Refusal.EMPTY,
+                    input.name() + " is empty", null);
         }
         return input;
     }

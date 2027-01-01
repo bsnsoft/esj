@@ -207,13 +207,57 @@ class AnswerWordsTest {
                 Optional.of(document), Optional.empty());
         String line = document.values().get(de.bsnsoft.esj.SemanticPath.of("/BG-25/0/BT-126"))
                 .canonicalContent();
-        assertEquals("In Position " + line + " hat der Betrag 250.125 mehr als zwei"
+        assertEquals("In Position " + line + " hat der Nettobetrag mit 250.125 mehr als zwei"
                 + " Nachkommastellen. Erlaubt sind zwei.", point.text().de());
-        assertEquals("In line " + line + " the amount 250.125 has more than two decimals."
-                + " Only two are allowed.", point.text().en());
+        assertEquals("In line " + line + ", the net amount is 250.125, with more than two"
+                + " decimals. Only two are allowed.", point.text().en());
         AnswerPoint total = Answers.rule("BR-DEC-09", List.of("/BG-22/BT-106"), "words",
                 Optional.of(document), Optional.empty());
-        assertTrue(total.text().de().startsWith("Der Betrag "), total.text().de());
+        assertTrue(total.text().de().startsWith("Die Summe der Positionen hat mit "),
+                total.text().de());
+        assertTrue(total.text().en().startsWith("The sum of the lines is "),
+                total.text().en());
+    }
+
+    @Test
+    void aRuleOnDecimalsWithoutAPathFindsTheValueInTheDocument() throws IOException {
+        SemanticDocument document = example("standard-invoice.esj.json",
+                "\"/BG-22/BT-115\": \"2915.5\"", "\"/BG-22/BT-115\": \"2915.505\"");
+        AnswerPoint point = Answers.rule("BR-DEC-18", List.of(), "words",
+                Optional.of(document), Optional.empty());
+        assertTrue(point.text().de().startsWith("Der Zahlbetrag hat mit "), point.text().de());
+        assertTrue(point.text().de().endsWith(" mehr als zwei Nachkommastellen. Erlaubt sind"
+                + " zwei."), point.text().de());
+        assertTrue(point.text().en().startsWith("The amount due is "), point.text().en());
+        assertEquals(List.of("/BG-22/BT-115"), point.paths());
+    }
+
+    @Test
+    void aLineOfWhichNoValueIsFoundIsNamedAsALine() {
+        AnswerPoint point = Answers.rule("BR-DEC-23", List.of("/BG-25/*/BT-131"), "words",
+                Optional.empty(), Optional.empty());
+        assertEquals("Der Nettobetrag einer Position hat zu viele Nachkommastellen.",
+                point.text().de());
+        assertEquals("The net amount of a line has too many decimals.", point.text().en());
+    }
+
+    @Test
+    void everyTermOfARuleOnDecimalsHasANameInBothLanguages() {
+        for (String edition : de.bsnsoft.esj.model.Registry.editionKeys()) {
+            de.bsnsoft.esj.model.Registry registry =
+                    de.bsnsoft.esj.model.Registry.forEdition(edition);
+            de.bsnsoft.esj.rules.RulePackSources.forRegistry(registry).orElseThrow().pack()
+                    .rules().stream()
+                    .filter(rule -> rule.id().startsWith("BR-DEC-"))
+                    .map(rule -> rule.terms().get(0))
+                    .forEach(term -> {
+                        for (de.bsnsoft.esj.check.AnswerLanguage language
+                                : de.bsnsoft.esj.check.AnswerLanguage.values()) {
+                            assertTrue(AnswerValues.amountName(term, language, false)
+                                    .isPresent(), edition + " " + term + " " + language);
+                        }
+                    });
+        }
     }
 
     @Test

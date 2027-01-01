@@ -105,8 +105,9 @@ named here under *Format*.
   invoice attachment to the pages, and that a hybrid invoice marks it as `Alternative`. It read as
   if the name of the attachment were wrong.
 - `esj validate --output json` prints one JSON object also for a file it refuses (exit code 2, 4
-  or 7): the member `answer` and the member `error`, the message that goes to the error stream. The
-  exit code and the error stream are unchanged. The refusal of `validate` in `esj serve` and `esj mcp`
+  or 7): the member `answer` and the member `error`, the message that goes to the error stream.
+  So it does for an empty file and for one over the bound of its kind, which are refused while
+  they are read, and `--badge` draws their badge. The exit code is unchanged. The refusal of `validate` in `esj serve` and `esj mcp`
   carries the same `answer`.
 - `esj view` shows the answer in a small card at the top right and its points in the left column
   under the facts of the invoice; the tabs move up, and a narrow screen shows one column, the card
@@ -118,7 +119,24 @@ named here under *Format*.
   paid. Their codes, the status of the value and `checks.status` stay. `esj validate`, `esj embed`
   and the reports count them as information; `esj view` marks the value in a quiet colour.
 - The sentence of a rule on decimals names the number its edition allows: two for an amount of
-  2017, the minor unit of the currency for 2026, none where it is not known.
+  2017, the minor unit of the currency for 2026, none where it is not known. It names the business
+  term in words and its value, and the line where it is one: "In Position 3 hat der Nettobetrag
+  mit 250.125 mehr als zwei Nachkommastellen." Where the finding names no path, the value is
+  looked up in the document.
+- A rule of EN 16931 that the named profile allows to be broken is no point. Where the profile
+  checks a rule of its own in its place and that one is broken too (`BR-FXEXT-CO-10` for
+  `BR-CO-10` in ZUGFeRD EXTENDED), it is one point, worded as the core rule, with both rules in
+  `rules`. A ZUGFeRD EXTENDED invoice with one wrong sum had four points.
+- A PDF whose scripts or actions a viewer may run (`PDF-ACTIVE-CONTENT` at warning) is a point of
+  *Please review*, after accounts and amounts: *PDF enthält aktive Inhalte* / *PDF with active
+  content*. A link a person has to click stays information and no point.
+- The answer says what kind of file it is. An empty file, also one of blanks only: "Die Datei ist
+  leer." An XML file of ZUGFeRD 1.0, and a PDF that carries one: "Die Rechnung hat das alte Format
+  ZUGFeRD 1.0 von 2014. Es entspricht nicht EN 16931." An XML invoice in FatturaPA, KSeF FA or
+  Facturae is named by its format (`other-format`), XML of any other kind is "keine Rechnung in
+  einem Format, das EN 16931 kennt" (`other-xml`). `NoInvoiceReason` has `EMPTY`, `OTHER_FORMAT`
+  and `OTHER_XML`, `InvoiceCheckException.Reason` has `EMPTY`, `OTHER_FORMAT` and `OTHER_XML`, and
+  `InvoiceCheckException.format()` names the format.
 - The native image carries the German and the English locale, so that the names of countries are
   the same as on the JVM.
 

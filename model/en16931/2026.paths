@@ -65,4 +65,6 @@ conformance/fixtures/version-0.1/edition-2026.canonical.esj.json
 esj-cli/src/test/resources/golden/text-edition-2026-de.txt
 esj-cli/src/test/resources/golden/text-edition-2026-en.txt
 esj-check/src/main/resources/de/bsnsoft/esj/check/answer/term-names-de-2026.properties
+esj-check/src/main/resources/de/bsnsoft/esj/check/answer/amount-names-de-2026.properties
+esj-check/src/main/resources/de/bsnsoft/esj/check/answer/amount-names-en-2026.properties
 esj-check/src/test/java/de/bsnsoft/esj/check/internal/DecimalsOfBothEditionsTest.java

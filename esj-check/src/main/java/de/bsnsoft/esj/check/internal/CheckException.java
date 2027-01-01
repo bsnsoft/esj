@@ -53,12 +53,25 @@ public class CheckException extends RuntimeException {
         PASSWORD,
 
         /** A file of a known kind that cannot be read for another reason. */
-        UNREADABLE
+        UNREADABLE,
+
+        /** A file with no bytes, or with nothing but blanks. */
+        EMPTY,
+
+        /** An XML file of ZUGFeRD 1.0, a format older than EN 16931. */
+        ZUGFERD_1,
+
+        /** An XML invoice of a format of its own that this tool names and does not read. */
+        OTHER_FORMAT,
+
+        /** An XML file of any other kind. */
+        OTHER_XML
     }
 
     private final transient Kind kind;
     private final transient Refusal refusal;
     private final transient boolean outOfTime;
+    private final transient String format;
 
     /**
      * Creates a condition.
@@ -69,9 +82,15 @@ public class CheckException extends RuntimeException {
      * @param cause   the exception that reported it, or {@code null}
      */
     protected CheckException(Kind kind, Refusal refusal, String message, Throwable cause) {
+        this(kind, refusal, null, message, cause);
+    }
+
+    private CheckException(Kind kind, Refusal refusal, String format, String message,
+                           Throwable cause) {
         super(message, cause);
         this.kind = Objects.requireNonNull(kind, "kind");
         this.refusal = refusal;
+        this.format = format;
         this.outOfTime = false;
     }
 
@@ -79,6 +98,7 @@ public class CheckException extends RuntimeException {
         super(message, cause);
         this.kind = Kind.LIMIT;
         this.refusal = null;
+        this.format = null;
         this.outOfTime = true;
     }
 
@@ -114,6 +134,19 @@ public class CheckException extends RuntimeException {
     public static CheckException refused(Refusal refusal, String message, Throwable cause) {
         return new CheckException(Kind.INPUT, Objects.requireNonNull(refusal, "refusal"),
                 message, cause);
+    }
+
+    /**
+     * Returns a condition of the input that is an invoice of a format this tool names and
+     * does not read.
+     *
+     * @param format  the name of the format, such as {@code FatturaPA}
+     * @param message the sentence
+     * @return the condition, whose refusal is {@link Refusal#OTHER_FORMAT}
+     */
+    public static CheckException otherFormat(String format, String message) {
+        return new CheckException(Kind.INPUT, Refusal.OTHER_FORMAT,
+                Objects.requireNonNull(format, "format"), message, null);
     }
 
     /**
@@ -166,7 +199,7 @@ public class CheckException extends RuntimeException {
      */
     public CheckException as(Refusal found) {
         CheckException said = outOfTime ? new CheckException(getMessage(), getCause())
-                : new CheckException(kind, found, getMessage(), getCause());
+                : new CheckException(kind, found, format, getMessage(), getCause());
         said.setStackTrace(getStackTrace());
         return said;
     }
@@ -196,5 +229,15 @@ public class CheckException extends RuntimeException {
      */
     public Optional<Refusal> refusal() {
         return Optional.ofNullable(refusal);
+    }
+
+    /**
+     * Returns the name of the format the input was found to be, where the refusal is
+     * {@link Refusal#OTHER_FORMAT}.
+     *
+     * @return the name, or an empty optional
+     */
+    public Optional<String> format() {
+        return Optional.ofNullable(format);
     }
 }

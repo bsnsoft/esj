@@ -43,6 +43,18 @@ class PointOrderTest {
     }
 
     @Test
+    void activeContentComesAfterAccountsAndAmountsAndBeforeTax() {
+        AnswerPoint active = point(AnswerPoint.Topic.CONTAINER, "PDF-ACTIVE-CONTENT");
+        AnswerPoint container = point(AnswerPoint.Topic.CONTAINER, "PDF-EMBEDDED-SEVERAL");
+        AnswerPoint tax = point(AnswerPoint.Topic.RULE, "BR-CO-17", "/BG-23/0/BT-117");
+        AnswerPoint amount = point(AnswerPoint.Topic.RULE, "BR-CO-15", "/BG-22/BT-112");
+        AnswerPoint otherAccount = point(AnswerPoint.Topic.PAGE_ACCOUNT, "PAGE-IBAN-OTHER");
+
+        assertEquals(List.of(otherAccount, amount, active, tax, container),
+                PointOrder.sort(List.of(container, tax, active, amount, otherAccount)));
+    }
+
+    @Test
     void theGroupsAreNumberedInThatOrder() {
         assertEquals(0, PointOrder.rank(point(AnswerPoint.Topic.PAGE_ACCOUNT, "x")));
         assertEquals(1, PointOrder.rank(point(AnswerPoint.Topic.RULE, "BR-CO-10")));

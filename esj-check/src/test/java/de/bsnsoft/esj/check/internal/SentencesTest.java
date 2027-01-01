@@ -85,9 +85,11 @@ class SentencesTest {
                                     + " words");
                         }
                     }
-                    // The warning of an account abroad says what is seen, what it means and
-                    // what to do; it is the one text that needs three sentences.
-                    int most = key.startsWith("page.abroad.") ? 3 : 2;
+                    // The warning of an account abroad, and the one of a PDF with active
+                    // content, say what is seen, what it means and what to do; they are the
+                    // texts that need three sentences.
+                    int most = key.startsWith("page.abroad.")
+                            || key.equals("active-content.text") ? 3 : 2;
                     if (words.split(SENTENCE_END).length > most) {
                         broken.add(language + " " + key + ": more than " + most + " sentences");
                     }

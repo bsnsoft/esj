@@ -63,6 +63,23 @@ class FacturXVerdictTest {
         assertTrue(run.text().contains("BR-FXEXT-CO-10 [fatal]"), run.text());
     }
 
+    /**
+     * One wrong sum is one point: the core rules the profile levels down are no points, and
+     * the profile's own rule in place of the core rule joins the point of that rule.
+     */
+    @Test
+    void oneWrongSumIsOnePointWithTheRuleOfTheProfile() {
+        String json = Cli.run("validate", Fixtures.file(directory,
+                "conformance/factur-x/extended-wrong-sum.xml"), "--output", "json").text();
+
+        assertTrue(json.contains("\"kind\": \"correction\""), json);
+        assertEquals(1, json.split("\"topic\": ").length - 1, json);
+        assertTrue(json.replaceAll("\\s+", "").contains(
+                "\"rules\":[\"BR-CO-10\",\"BR-FXEXT-CO-10\"]"), json);
+        assertFalse(json.contains("\"rule\": \"BR-27\""), json);
+        assertFalse(json.contains("\"rule\": \"BR-CO-13\""), json);
+    }
+
     @Test
     void aBasicInvoiceIsJudgedByTheRulesOfItsProfile() {
         Cli.Run run = Cli.run("validate", Fixtures.file(directory, BASIC));

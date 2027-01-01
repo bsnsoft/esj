@@ -322,9 +322,9 @@ class ViewCommandTest {
                         TestPdfs.ZUGFERD_1_INVOICE, "BASIC")));
         assertEquals(ExitCode.UNSUPPORTED, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<span>No e-invoice found</span></p>\n<p>The file holds data in"
-                + " the format ZUGFeRD 1.0 that software can read (esj extract). Under EN 16931"
-                + " it is no e-invoice.</p>\n<p>Ask the sender for an EN 16931 e-invoice.</p>"),
+        assertTrue(page.contains("<span>No e-invoice found</span></p>\n<p>The invoice uses the"
+                + " old format ZUGFeRD 1.0 of 2014. It does not meet EN 16931.</p>\n<p>Ask the"
+                + " sender for an EN 16931 e-invoice.</p>"),
                 page);
         assertTrue(Files.isRegularFile(directory.resolve("received/old.pdf")),
                 "the received file is shown");

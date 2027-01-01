@@ -42,12 +42,13 @@ confirm that what it wrote is right.
 | File | What ESJ does |
 |---|---|
 | ZUGFeRD / Factur-X MINIMUM and BASIC WL | reads the values, and says that the file is not an EN 16931 invoice: it holds the data for a booking, not a whole invoice |
-| ZUGFeRD 1.0 in a PDF | recognises it and does not read it: it is older than the standard. `esj extract` hands you the XML |
+| ZUGFeRD 1.0, in a PDF or as XML | recognises it and does not read it: it is older than the standard. `esj extract` hands you the XML of a PDF |
 
 ## Not read
 
 EDIFACT, FatturaPA, KSeF FA, Facturae and other formats of their own; a PDF without an embedded
-invoice; an image; paper. ESJ never guesses an invoice from a page.
+invoice; an image; paper. ESJ never guesses an invoice from a page. The answer names FatturaPA,
+KSeF FA and Facturae by the root element of the XML ([`answer.md`](answer.md)).
 
 EN 16931-1:2026, and XRechnung 4.0 with it, waits for bindings and rules that are published for
 anyone to use. An XML invoice that names this edition in BT-24 is read by the terms of 2017, and its

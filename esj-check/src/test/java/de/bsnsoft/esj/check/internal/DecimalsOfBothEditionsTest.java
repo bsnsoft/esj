@@ -64,7 +64,7 @@ class DecimalsOfBothEditionsTest {
         AnswerPoint whole = rule(yen, "/BG-25/0/BT-131");
         assertTrue(whole.text().de().endsWith("Nachkommastellen. Erlaubt sind keine."),
                 whole.text().de());
-        assertTrue(whole.text().en().endsWith("has decimals. None are allowed."),
+        assertTrue(whole.text().en().endsWith("with decimals. None are allowed."),
                 whole.text().en());
     }
 

@@ -113,8 +113,12 @@ public final class Answers {
             case NOT_WELL_FORMED -> InvoiceCheckException.Reason.NOT_WELL_FORMED;
             case PASSWORD -> InvoiceCheckException.Reason.PASSWORD;
             case UNREADABLE -> InvoiceCheckException.Reason.UNREADABLE;
+            case EMPTY -> InvoiceCheckException.Reason.EMPTY;
+            case ZUGFERD_1 -> InvoiceCheckException.Reason.UNSUPPORTED;
+            case OTHER_FORMAT -> InvoiceCheckException.Reason.OTHER_FORMAT;
+            case OTHER_XML -> InvoiceCheckException.Reason.OTHER_XML;
         };
-        return refused(reason, refused.getMessage());
+        return refused(reason, refused.format(), refused.getMessage());
     }
 
     /**
@@ -126,12 +130,30 @@ public final class Answers {
      * @return the answer
      */
     public static Answer refused(InvoiceCheckException.Reason reason, String message) {
+        return refused(reason, Optional.empty(), message);
+    }
+
+    /**
+     * Returns the answer to an input the check refused to judge, by the reason of the
+     * refusal and the format the input was found to be.
+     *
+     * @param reason  why there was nothing to judge
+     * @param format  the name of the format, for an invoice of a format that is not read
+     * @param message what was found, in English; the words of a point where there is one
+     * @return the answer
+     */
+    public static Answer refused(InvoiceCheckException.Reason reason, Optional<String> format,
+                                 String message) {
         AnswerText nothing = Sentences.text("checked.nothing");
         return switch (reason) {
             case NO_INVOICE_IN_PDF ->
                     noInvoice(NoInvoiceReason.NO_INVOICE_IN_PDF, Optional.empty());
             case UNKNOWN_KIND -> noInvoice(NoInvoiceReason.OTHER_KIND, Optional.empty());
             case UNREADABLE -> noInvoice(NoInvoiceReason.UNREADABLE, Optional.empty());
+            case EMPTY -> noInvoice(NoInvoiceReason.EMPTY, Optional.empty());
+            case OTHER_XML -> noInvoice(NoInvoiceReason.OTHER_XML, Optional.empty());
+            case OTHER_FORMAT -> noInvoice(NoInvoiceReason.OTHER_FORMAT,
+                    format.map(AnswerValues::safe));
             case PASSWORD -> noInvoice(NoInvoiceReason.PASSWORD, Optional.empty());
             case UNSUPPORTED -> noInvoice(NoInvoiceReason.ZUGFERD_1, Optional.empty());
             case NOT_WELL_FORMED -> new Answer(AnswerKind.CORRECTION, Optional.empty(),
@@ -168,7 +190,8 @@ public final class Answers {
     private static Answer noInvoice(NoInvoiceReason reason, Optional<String> profile) {
         String key = "detail.no-invoice." + reason.token();
         AnswerText detail = Sentences.fillOrPlain(key, (name, language) ->
-                "profile".equals(name) ? profile : Optional.empty()).orElseThrow();
+                "profile".equals(name) || "format".equals(name) ? profile : Optional.empty())
+                .orElseThrow();
         return new Answer(AnswerKind.NO_INVOICE, Optional.of(reason), List.of(),
                 List.of(detail), Sentences.text("checked.nothing"));
     }
@@ -382,8 +405,10 @@ public final class Answers {
             List<AnswerPoint> unreadable = unreadable();
             Map<String, Rule> core = new LinkedHashMap<>();
             Map<String, Rule> profileRules = new LinkedHashMap<>();
-            rules(core, profileRules);
-            List<AnswerPoint> corePoints = joined(core.values(), false, false);
+            Map<String, String> replaced = new LinkedHashMap<>();
+            rules(core, profileRules, replaced);
+            List<AnswerPoint> corePoints = withPartners(joined(core.values(), false, false),
+                    replaced);
             List<AnswerPoint> profilePoints = joined(profileRules.values(), true, false);
             List<AnswerPoint> profileAlone = joined(profileRules.values(), true, true);
             Optional<AnswerPoint> extension = report.coreFindingsOpen() && !report.editionOpen()
@@ -522,16 +547,21 @@ public final class Answers {
         /**
          * Collects the broken rules, one per rule number: the native finding brings the paths,
          * the published one the words of the rule.
+         *
+         * <p>Where the rules of the profile the invoice names ran, a rule of EN 16931 is a
+         * point only at the level of that profile: a profile may allow what the core model
+         * forbids, as EXTENDED allows a negative price. A core rule the profile levels down
+         * is still a point where the profile checks a rule of its own in its place and that
+         * one is broken too; the two are one point, worded as the core rule, which has the
+         * amounts. {@code replaced} receives those pairs, core rule to rule of the profile,
+         * and the rule of the profile leaves {@code ofProfile}.
          */
-        private void rules(Map<String, Rule> core, Map<String, Rule> ofProfile) {
-            for (RuleCheck.Levelled levelled : report.ruleCheck().findings()) {
-                RuleFinding finding = levelled.finding();
-                if (levelled.standard() == Severity.ERROR) {
-                    core.computeIfAbsent(finding.code(),
-                            code -> new Rule(code, false, values, profile))
-                            .native_(finding.paths(), finding.message());
-                }
-            }
+        private void rules(Map<String, Rule> core, Map<String, Rule> ofProfile,
+                           Map<String, String> replaced) {
+            VerdictFacts.State state = VerdictFacts.of(report).profile();
+            boolean levelled = state == VerdictFacts.State.MET
+                    || state == VerdictFacts.State.VIOLATED;
+            List<SyntaxFinding> published = new ArrayList<>();
             for (SyntaxReport syntax : reports()) {
                 for (SyntaxFinding finding : syntax.findings()) {
                     if (syntax.knownDefect(finding).isPresent()
@@ -540,11 +570,7 @@ public final class Answers {
                         continue;
                     }
                     if (CORE.contains(finding.category())) {
-                        if (finding.flag() == Severity.ERROR) {
-                            core.computeIfAbsent(finding.code(),
-                            code -> new Rule(code, false, values, profile))
-                                    .published(finding.message());
-                        }
+                        published.add(finding);
                     } else if (finding.severity() == Severity.ERROR) {
                         ofProfile.computeIfAbsent(finding.code(),
                             code -> new Rule(code, true, values, profile))
@@ -552,6 +578,60 @@ public final class Answers {
                     }
                 }
             }
+            Map<String, String> partners = new LinkedHashMap<>();
+            if (levelled) {
+                for (String code : ofProfile.keySet()) {
+                    ProfileRules.partner(code).ifPresent(partner ->
+                            partners.putIfAbsent(partner, code));
+                }
+            }
+            for (RuleCheck.Levelled found : report.ruleCheck().findings()) {
+                RuleFinding finding = found.finding();
+                if (found.standard() == Severity.ERROR && (!levelled
+                        || found.severity() == Severity.ERROR
+                        || partners.containsKey(finding.code()))) {
+                    core.computeIfAbsent(finding.code(),
+                            code -> new Rule(code, false, values, profile))
+                            .native_(finding.paths(), finding.message());
+                }
+            }
+            for (SyntaxFinding finding : published) {
+                if (finding.flag() == Severity.ERROR && (!levelled
+                        || finding.severity() == Severity.ERROR
+                        || partners.containsKey(finding.code()))) {
+                    core.computeIfAbsent(finding.code(),
+                            code -> new Rule(code, false, values, profile))
+                            .published(finding.message());
+                }
+            }
+            partners.forEach((coreRule, profileRule) -> {
+                if (core.containsKey(coreRule)) {
+                    replaced.put(coreRule, profileRule);
+                    ofProfile.remove(profileRule);
+                }
+            });
+        }
+
+        /** Adds the rule of the profile to the point of the core rule it stands in for. */
+        private static List<AnswerPoint> withPartners(List<AnswerPoint> points,
+                                                      Map<String, String> replaced) {
+            if (replaced.isEmpty()) {
+                return points;
+            }
+            List<AnswerPoint> out = new ArrayList<>();
+            for (AnswerPoint point : points) {
+                List<String> rules = new ArrayList<>(point.rules());
+                for (String rule : point.rules()) {
+                    String partner = replaced.get(rule);
+                    if (partner != null && !rules.contains(partner)) {
+                        rules.add(partner);
+                    }
+                }
+                out.add(rules.equals(point.rules()) ? point : new AnswerPoint(point.topic(),
+                        point.rule(), rules, point.paths(), point.title(), point.text(),
+                        point.request(), point.values(), point.ruleText()));
+            }
+            return out;
         }
 
         private AnswerPoint extension(int open) {
@@ -866,6 +946,17 @@ public final class Answers {
                                 Sentences.text("container.text"), Optional.empty(),
                                 List.of(), Optional.of(ruleText(finding.message()))));
                     }
+                } else if (PointOrder.ACTIVE_CONTENT.equals(finding.code())) {
+                    // Scripts or actions a viewer may run: a point to clear before the file
+                    // is opened. A link a person has to click is information, and no point.
+                    if (finding.severity() == Severity.WARNING && points.stream()
+                            .noneMatch(point -> point.rule().equals(Optional.of(finding.code())))) {
+                        points.add(new AnswerPoint(AnswerPoint.Topic.CONTAINER,
+                                Optional.of(finding.code()), List.of(),
+                                Sentences.text("active-content.title"),
+                                Sentences.text("active-content.text"), Optional.empty(),
+                                List.of(), Optional.of(ruleText(finding.message()))));
+                    }
                 } else if (finding.severity() == Severity.ERROR) {
                     metadata = true;
                 }
@@ -956,20 +1047,43 @@ public final class Answers {
             // The decimals a rule allows are a fact of the edition: two for every amount of
             // 2017, the minor unit of the currency in 2026. Where it is not known, the
             // sentence names no number.
-            OptionalInt places = "rule.BR-DEC".equals(key) ? values.fractionDigits(paths)
-                    : OptionalInt.empty();
+            boolean decimals = "rule.BR-DEC".equals(key);
+            // A rule on decimals names the term it is about, and the value: that of the
+            // path the finding names, else the first value of the term with too many
+            // decimals, looked up in the document where a layer gives no path.
+            Optional<String> term = decimals ? values.decimalTerm(code, paths)
+                    : Optional.empty();
+            List<String> at = new ArrayList<>(paths);
+            term.flatMap(found -> values.decimalPath(found, paths))
+                    .filter(found -> !at.contains(found))
+                    .ifPresent(found -> at.add(0, found));
+            OptionalInt places = decimals ? values.fractionDigits(at) : OptionalInt.empty();
             String sentence = places.isEmpty() ? key : key + "." + switch (places.getAsInt()) {
                 case 0 -> "0";
                 case 1 -> "1";
                 default -> "n";
             };
-            BiFunction<String, AnswerLanguage, Optional<String>> fill =
-                    (name, language) -> "places".equals(name) && places.isPresent()
-                            ? Optional.of(number(places.getAsInt(), language))
-                            : value(name, language, sums);
+            BiFunction<String, AnswerLanguage, Optional<String>> fill = (name, language) ->
+                    switch (name) {
+                        case "places" -> places.isPresent()
+                                ? Optional.of(number(places.getAsInt(), language))
+                                : Optional.empty();
+                        case "term" -> term.flatMap(found ->
+                                AnswerValues.amountName(found, language, true));
+                        case "subject" -> term.flatMap(found ->
+                                AnswerValues.amountName(found, language, false))
+                                .map(Rule::capital);
+                        case "value" -> values.first(at);
+                        case "line" -> values.line(at);
+                        default -> value(name, language, sums);
+                    };
             AnswerText title = Sentences.fill(key + ".title", fill).orElseThrow();
             String general = profileRule ? "profile.general" : "rule.general";
-            AnswerText text = Sentences.fill(sentence + ".line", fill)
+            String named = sentence + ".named";
+            AnswerText text = Sentences.fill(named + ".line", fill)
+                    .or(() -> Sentences.fill(named + ".text", fill))
+                    .or(() -> Sentences.fill(named + ".plain", fill))
+                    .or(() -> Sentences.fill(sentence + ".line", fill))
                     .or(() -> Sentences.fill(sentence + ".text", fill))
                     .or(() -> Sentences.fill(sentence + ".plain", fill))
                     .or(() -> Sentences.fill(general + ".text", fill))
@@ -997,8 +1111,14 @@ public final class Answers {
                 shown.add(new AnswerValue(AnswerValue.Role.COMPUTED, found.computed()));
             });
             return new AnswerPoint(profileRule ? AnswerPoint.Topic.PROFILE_RULE
-                    : AnswerPoint.Topic.RULE, Optional.of(code), paths, title, text,
+                    : AnswerPoint.Topic.RULE, Optional.of(code), at, title, text,
                     request, shown, published.or(() -> own).map(Answers::ruleText));
+        }
+
+        /** Writes the first letter of a name in capitals, for the start of a sentence. */
+        private static String capital(String name) {
+            return name.isEmpty() ? name
+                    : name.substring(0, 1).toUpperCase(Locale.ROOT) + name.substring(1);
         }
 
         /** The key of the sentences of this rule. */

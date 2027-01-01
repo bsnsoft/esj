@@ -156,7 +156,7 @@ public final class InvoiceCheck {
                 ? InvoiceCheckException.Reason.UNSUPPORTED
                 : e.refusal().map(InvoiceCheck::reason)
                         .orElse(InvoiceCheckException.Reason.UNREADABLE);
-        throw new InvoiceCheckException(reason, e.getMessage(), e);
+        throw new InvoiceCheckException(reason, e.format().orElse(null), e.getMessage(), e);
     }
 
     private static InvoiceCheckException.Reason reason(CheckException.Refusal refusal) {
@@ -167,6 +167,10 @@ public final class InvoiceCheck {
             case NOT_WELL_FORMED -> InvoiceCheckException.Reason.NOT_WELL_FORMED;
             case PASSWORD -> InvoiceCheckException.Reason.PASSWORD;
             case UNREADABLE -> InvoiceCheckException.Reason.UNREADABLE;
+            case EMPTY -> InvoiceCheckException.Reason.EMPTY;
+            case ZUGFERD_1 -> InvoiceCheckException.Reason.UNSUPPORTED;
+            case OTHER_FORMAT -> InvoiceCheckException.Reason.OTHER_FORMAT;
+            case OTHER_XML -> InvoiceCheckException.Reason.OTHER_XML;
         };
     }
 

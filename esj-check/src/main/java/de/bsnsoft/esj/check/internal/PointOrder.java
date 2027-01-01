@@ -16,6 +16,7 @@ import java.util.regex.Pattern;
  * <ol>
  *   <li>another account on the pages, or an account that is missing there or in the data;</li>
  *   <li>amounts: totals, line amounts, prices, decimals;</li>
+ *   <li>a PDF with active content, which is to be cleared before the file is opened;</li>
  *   <li>tax: the VAT breakdown, rates, categories, VAT numbers;</li>
  *   <li>mandatory data: a missing field, a missing party, date or number;</li>
  *   <li>the rest: the file, the profile, the signature, the container.</li>
@@ -37,6 +38,9 @@ public final class PointOrder {
     private static final int TAX = 2;
     private static final int MANDATORY = 3;
     private static final int REST = 4;
+
+    /** The finding of a PDF that carries scripts or actions. */
+    static final String ACTIVE_CONTENT = "PDF-ACTIVE-CONTENT";
 
     /** The rules about the account a transfer is paid to. */
     private static final Set<String> ACCOUNT_RULES = Set.of("BR-50", "BR-61");
@@ -81,8 +85,20 @@ public final class PointOrder {
      */
     public static List<AnswerPoint> sort(List<AnswerPoint> points) {
         List<AnswerPoint> sorted = new ArrayList<>(points);
-        sorted.sort(Comparator.comparingInt(PointOrder::rank));
+        sorted.sort(Comparator.comparingInt(PointOrder::key));
         return sorted;
+    }
+
+    /**
+     * The place of a point in the order: twice its group, and a PDF with active content
+     * right behind the amounts, before tax.
+     */
+    private static int key(AnswerPoint point) {
+        if (point.topic() == AnswerPoint.Topic.CONTAINER
+                && point.rule().filter(ACTIVE_CONTENT::equals).isPresent()) {
+            return 2 * AMOUNT + 1;
+        }
+        return 2 * rank(point);
     }
 
     /**

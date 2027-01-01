@@ -328,6 +328,66 @@ public final class InputDetector {
         }
     }
 
+    /**
+     * The root element of an XML document: its namespace, empty where it has none, and its
+     * local name.
+     *
+     * @param namespace the namespace
+     * @param localName the local name
+     */
+    public record Root(String namespace, String localName) {
+    }
+
+    /**
+     * Returns the root element of the bytes, where they are an XML document whose root
+     * element can be read: the same question {@link #detect(byte[])} asks, for an input
+     * it did not recognize.
+     *
+     * @param content the bytes that were read
+     * @return the root element, or an empty optional where the bytes are no XML or the
+     *         root element cannot be read
+     */
+    public static Optional<Root> root(byte[] content) {
+        Optional<String> wide = wideText(content);
+        if (wide.isPresent()) {
+            try (Reader reader = new Reader(wide.orElseThrow())) {
+                return Optional.of(new Root(reader.namespace(), reader.localName()));
+            } catch (XMLStreamException e) {
+                return Optional.empty();
+            }
+        }
+        int start = skipByteOrderMark(content);
+        int first = firstSignificant(content, start);
+        if (first < 0 || content[first] != '<') {
+            return Optional.empty();
+        }
+        try (Reader reader = new Reader(content, start)) {
+            return Optional.of(new Root(reader.namespace(), reader.localName()));
+        } catch (XMLStreamException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Tells whether the bytes hold nothing but a byte order mark and blanks.
+     *
+     * @param content the bytes that were read
+     * @return whether nothing significant is there
+     */
+    public static boolean isBlank(byte[] content) {
+        Optional<String> wide = wideText(content);
+        if (wide.isPresent()) {
+            return content.length <= WIDE_PREFIX
+                    && wide.orElseThrow().chars().allMatch(InputDetector::isBlankChar);
+        }
+        return firstSignificant(content, skipByteOrderMark(content)) < 0;
+    }
+
+    /** The blanks of XML: space, tab, carriage return and line feed. */
+    private static boolean isBlankChar(int c) {
+        return c == ' ' || c == '\t' || c == '\r' || c == '\n';
+    }
+
     private static Optional<InputSyntax> rootElement(byte[] content, int start) {
         try (Reader reader = new Reader(content, start)) {
             return InputSyntax.ofRootElement(reader.namespace(), reader.localName());

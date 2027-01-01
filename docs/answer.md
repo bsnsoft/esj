@@ -26,17 +26,17 @@ later rules are still added.
 
 | # | What the check found | Answer |
 |---|---|---|
-| 1 | No e-invoice: a PDF with pages only, a PDF with a password, another kind of file, MINIMUM or BASIC WL, ZUGFeRD 1.0 | No e-invoice found; for the last three the details say that the data can be read |
+| 1 | No e-invoice: an empty file, a PDF with pages only, a PDF with a password, another kind of file, XML of another kind, an invoice in FatturaPA, KSeF FA or Facturae, MINIMUM or BASIC WL, ZUGFeRD 1.0 | No e-invoice found; the details name the format where ESJ recognises it, and for the last two they say that the data can be read |
 | 2 | The page names an account in another country than the data, or the data one in another country than the page | Do not pay: check the account; the points of rules 3 to 11 stand below it |
 | 3 | XML that is not well-formed or that its schema refuses; an ESJ document whose format or values are wrong | Ask for a correction |
-| 4 | A rule of EN 16931 is broken and the named profile allows it | no point |
+| 4 | A rule of EN 16931 is broken and the named profile allows it | no point, unless the profile checks a rule of its own in its place and that one is broken too: then one point, with both rules |
 | 5 | A rule of EN 16931 is broken and the invoice names an extension ESJ has no rules for | one point |
 | 6 | A rule of EN 16931 is broken otherwise | Ask for a correction, one point per rule |
 | 7 | A PDF holds several invoices | one point |
 | 8 | EN 16931 is met and a rule of the named profile is broken | one point per rule |
 | 9 | The pages name another account in the same country or none, or an amount or the invoice number of the data is not on the pages | one point each; another account comes first |
 | 10 | A signature was asked for and is broken, missing or could not be checked | one point |
-| 11 | An attachment of the PDF is unsafe or ambiguous | one point; wrong metadata of the PDF is only a detail |
+| 11 | An attachment of the PDF is unsafe or ambiguous, or the PDF carries scripts or actions a viewer may run | one point each; wrong metadata of the PDF is only a detail, a link a person has to click is none |
 | 12 | Points were found | Please review |
 | 13 | A limit stopped the check, or a part was left out (`--no-syntax`, `--schema-only`, `--rules none`), or the invoice names another edition of EN 16931 | Only partly checked; an answer of 2 to 12 stands |
 | 14 | Anything else | No issues found; a profile without rules here is named in the details |
@@ -81,7 +81,10 @@ information; its code, the status of the value and `checks.status` stay as they 
 ## Verdict and answer
 
 - Wrong metadata of a PDF make the verdict INVALID; the invoice inside is fine: *No issues found*.
-- ZUGFeRD EXTENDED replaces rules of EN 16931: `conformance.core` is `violated`; no point.
+- ZUGFeRD EXTENDED replaces rules of EN 16931: `conformance.core` is `violated`; no point. Where
+  its own rule in the place of a core rule is broken as well (`BR-FXEXT-CO-10` for `BR-CO-10`),
+  that is one point worded as the core rule, and `rules` names both. The pairs are read from the
+  numbers; `BR-FXEXT-CII-DT-097` and `BR-FXEXT-CO-32` have no partner.
 - A page that names another account leaves the verdict VALID; the answer asks to review it, or
   says *Do not pay* where the account is in another country.
 - A PDF with a password is refused (exit code 2); the answer says so and asks for a file without
@@ -99,11 +102,17 @@ page*. An answer that asks for a correction gives every point a text to send:
 > In Ihrer Rechnung 4711 passt der Steuerbetrag von 190,00 EUR nicht zu 19 % auf 1.100,00 EUR.
 > Bitte senden Sie uns eine berichtigte E-Rechnung.
 
-The points come money first: another account, amounts, tax, mandatory data, the rest. Of more than
+The points come money first: another account, amounts, a PDF with active content, tax, mandatory
+data, the rest. Of more than
 five, the page and the report show the first three and fold the rest.
 
 About 40 rules have sentences of their own, filled with the values of the invoice. A missing
-mandatory entry is named in plain words, never by its number. The others get
+mandatory entry is named in plain words, never by its number. A rule on decimals names the value
+and the business term it is, and the line where it is one:
+
+> In Position 3 hat der Nettobetrag mit 250.125 mehr als zwei Nachkommastellen. Erlaubt sind zwei.
+
+Where a finding names no path, the value is looked up in the document. The others get
 a general sentence, and the words of the rule set stand in `ruleText`; their text to send names the
 rule, because the supplier does not see the details. The sentences are data, one
 file per language, in `esj-check`.
@@ -121,7 +130,8 @@ INVALID
   `details`, `checked` and `neverChecked`, every text in `de` and `en`. A remark has the shape of
   a point. The text output prints each remark under the answer as `small difference:`. A file that is refused (exit code 2,
   4 or 7) prints one object with `answer` and `error`, the message that also goes to the error
-  stream.
+  stream; an empty file too. A file that does not exist, a folder and a wrong option print the
+  error only.
 - `esj validate --badge answer.svg` writes the badge, whatever the verdict and also for a file
   without an e-invoice. `--badge-lang de|en` (default: `--report-lang`), `--badge-dark`.
 - `esj view` shows the answer in a small card at the top right, the verdict in a line under it,

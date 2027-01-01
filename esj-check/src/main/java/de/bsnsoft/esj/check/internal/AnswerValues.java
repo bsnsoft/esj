@@ -141,6 +141,109 @@ public final class AnswerValues {
         return registry.term(id).map(Term::name).map(AnswerValues::plainName).orElse(id);
     }
 
+    /** The names of the terms a rule on decimals is about, in both languages. */
+    private static final Map<AnswerLanguage, Properties> AMOUNT_NAMES = amountNames();
+
+    /**
+     * Returns the names of the terms a rule on decimals is about: those of the 2017 edition,
+     * and those the 2026 edition adds where the build carries that edition, which lie in
+     * files of their own.
+     */
+    private static Map<AnswerLanguage, Properties> amountNames() {
+        Map<AnswerLanguage, Properties> names = new java.util.EnumMap<>(AnswerLanguage.class);
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            String tag = language.name().toLowerCase(Locale.ROOT);
+            Properties found = properties("amount-names-" + tag + ".properties");
+            if (Registry.editionKeys().contains("2026")) {
+                found.putAll(properties("amount-names-" + tag + "-2026.properties"));
+            }
+            names.put(language, found);
+        }
+        return names;
+    }
+
+    /**
+     * Returns the name of a term a rule on decimals is about, as a sentence writes it after
+     * a verb: {@code der Nettobetrag einer Position}, or within one line just
+     * {@code der Nettobetrag}.
+     *
+     * @param id       the term, such as {@code BT-131}
+     * @param language the language
+     * @param inLine   whether the sentence has already named the line
+     * @return the name, empty where this module names the term not
+     */
+    static Optional<String> amountName(String id, AnswerLanguage language, boolean inLine) {
+        Properties names = AMOUNT_NAMES.get(language);
+        String name = inLine ? names.getProperty(id + ".line", names.getProperty(id))
+                : names.getProperty(id);
+        return Optional.ofNullable(name);
+    }
+
+    /**
+     * Returns the term a rule on decimals is about: the last term of the paths it names,
+     * else the first term the rule pack of the edition states for the rule; a second one,
+     * where the rule has it, is the currency the amount is bound by.
+     *
+     * @param code  the rule, such as {@code BR-DEC-23}
+     * @param paths the paths of the finding
+     * @return the term, empty where neither names one
+     */
+    Optional<String> decimalTerm(String code, List<String> paths) {
+        for (String path : paths) {
+            String last = path.substring(path.lastIndexOf('/') + 1);
+            if (last.matches("BT-[0-9]+")) {
+                return Optional.of(last);
+            }
+        }
+        Optional<Registry> registry = document.flatMap(found -> Registry.forSemanticModel(
+                found.semanticModel()));
+        try {
+            return registry.flatMap(RulePackSources::forRegistry)
+                    .flatMap(source -> source.pack().rules().stream()
+                            .filter(rule -> rule.id().equals(code))
+                            .filter(rule -> !rule.terms().isEmpty())
+                            .map(rule -> rule.terms().get(0))
+                            .findFirst());
+        } catch (RuntimeException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Finds the value a rule on decimals is about: the one of the paths a finding names that
+     * the document has, else the first value of the term in the document that has more
+     * decimals than its edition allows.
+     *
+     * @param term  the term, such as {@code BT-131}
+     * @param paths the paths of the finding
+     * @return the path, empty where none is found
+     */
+    Optional<String> decimalPath(String term, List<String> paths) {
+        for (String path : paths) {
+            if (!path.contains("*") && path.endsWith("/" + term) && raw(path).isPresent()) {
+                return Optional.of(path);
+            }
+        }
+        if (document.isEmpty()) {
+            return Optional.empty();
+        }
+        for (Map.Entry<SemanticPath, SemanticValue> entry
+                : document.orElseThrow().values().entrySet()) {
+            SemanticPath path = entry.getKey();
+            if (path.isRoot() || !path.isValuePath() || !term.equals(path.term())
+                    || path.hasExtensionSegment()) {
+                continue;
+            }
+            Optional<BigDecimal> number = decimal(entry.getValue().canonicalContent());
+            OptionalInt allowed = fractionDigits(List.of(path.toString()));
+            if (number.isPresent() && allowed.isPresent()
+                    && Math.max(0, number.orElseThrow().scale()) > allowed.getAsInt()) {
+                return Optional.of(path.toString());
+            }
+        }
+        return Optional.empty();
+    }
+
     /** Whether a term has a German name in this module, for the test of completeness. */
     static boolean hasGermanName(String id) {
         return GERMAN_NAMES.containsKey(id);

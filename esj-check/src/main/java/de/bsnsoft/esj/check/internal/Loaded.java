@@ -441,10 +441,10 @@ public record Loaded(String name,
         if (syntax.isPresent()) {
             return syntax.orElseThrow();
         }
-        throw CheckException.refused(CheckException.Refusal.UNKNOWN_KIND,
+        throw ForeignXml.refusal(input,
                 input.name() + " is neither an ESJ document nor a UBL invoice, a UBL credit"
                         + " note or a cross industry invoice; name the syntax with --from if"
-                        + " it is one of them" + why(input), null);
+                        + " it is one of them" + why(input));
     }
 
     /**

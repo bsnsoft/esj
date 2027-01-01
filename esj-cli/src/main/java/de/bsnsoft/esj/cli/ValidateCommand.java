@@ -311,8 +311,10 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                 !noPageCheck), deadline);
         PackChoice chosen = run.chosen();
 
-        Input input = deadline.within(Input.label(file) + ": reading the input",
-                () -> Inputs.read(file, console));
+        // An empty file, or one over the bound of its kind, is refused while it is read; it
+        // has an answer as well.
+        Input input = refusedWithBadge(() -> deadline.within(Input.label(file)
+                + ": reading the input", () -> Inputs.read(file, console)));
         Loaded loaded = refusedWithBadge(() -> run.load(input, deadline));
         loaded.reportNotes(console);
         signatureRun.ifPresent(any -> SignatureRun.requireXml(loaded));
