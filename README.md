@@ -17,7 +17,29 @@ Where does it say what you have to pay?
 | CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount` |
 | **ESJ, whatever came in** | **`/BG-22/BT-115`** |
 
-Try it with an invoice of yours:
+## What ESJ does for you
+
+| | For example |
+|---|---|
+| **[Translation](docs/bindings.md)** | Your supplier sends UBL, your customer wants CII: `esj convert invoice.xml --to cii`. |
+| **[One&nbsp;model](SPEC.md)** | You ask for `/BT-1` and get the invoice number, whatever file came in. |
+| **[Database](docs/storage.md)** | "All invoices of this supplier over 1,000 euros" is one query, in SQL or NoSQL. |
+| **[Fingerprint](SPEC.md#8-digests)** | The same invoice comes by mail as a PDF and from a portal as XML: same digest, so you book it once. |
+| **[Check](docs/answer.md)** | "In the invoice 200.00 EUR, correct 190.00 EUR." ESJ says what is wrong, not only which rule. |
+| **[Fraud&nbsp;warning](docs/page-checks.md)** | The PDF shows an account in Lithuania, the data one in Germany: you know before you pay. |
+| **[Viewer](docs/view.md)** | Somebody mails you an XML file: `esj view invoice.xml` shows the invoice in it. |
+| **[Sending](docs/letter-layout.md)** | Your data goes in, a PDF on your letterhead comes out, with the e-invoice inside. |
+| **[Signature](docs/signature.md)** | Your customer sees that the invoice comes from your domain and that nobody changed it. |
+| **[Command&nbsp;line](docs/cli.md)** | `esj get invoice.pdf /BG-22/BT-115` prints what you have to pay. |
+| **API** | `invoice.value(SemanticPath.of("/BT-1"))` in [Java](docs/java-api.md), the same in [TypeScript](docs/bindings-ts.md) and [C#](docs/bindings-csharp.md), or [REST](docs/serve.md) from anywhere. |
+| **[AI](docs/serve.md)** | "Which invoices in this folder are wrong?" Your agent finds out with `esj mcp`. |
+| **Private** | It runs on your machine, and no invoice leaves it. |
+| **Editor** | You write an e-invoice without any other software. Soon. |
+
+New here? [The first hour](docs/getting-started.md) · [FAQ](docs/faq.md) · [auf Deutsch](docs/faq-de.md) ·
+[all pages](docs/README.md)
+
+## Try it
 
 ```shell
 brew install bsnsoft/tap/esj
@@ -59,16 +81,6 @@ SELECT id,
 ```
 
 PostgreSQL, step by step: [`docs/storage.md`](docs/storage.md).
-
-## What do you want to do?
-
-| | Start here |
-|---|---|
-| **Store** invoices and search them | [PostgreSQL, step by step](docs/storage.md) |
-| **Build it in** | [Java](docs/java-api.md) · [TypeScript](docs/bindings-ts.md) · [C#](docs/bindings-csharp.md) · [REST and AI agents](docs/serve.md) |
-| **Send** e-invoices: ESJ writes the UBL, the CII or the PDF | [the first hour](docs/getting-started.md) · [your letterhead](docs/letter-layout.md) |
-| **Check** an invoice you received | `esj view invoice.pdf` · [what the answers mean](docs/answer.md) |
-| **Find** one answer | [FAQ](docs/faq.md) · [auf Deutsch](docs/faq-de.md) · [all pages](docs/README.md) |
 
 ## And is the invoice fine?
 
