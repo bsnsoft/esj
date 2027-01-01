@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 
 /**
@@ -106,6 +107,26 @@ final class PageValue {
     private PageCheck.Reason nearbyReason;
     /** Whether the pages show a complete date that belongs to no value of the invoice. */
     private boolean otherDate;
+
+    /**
+     * Of an invoice number with a short word of letters joined to it, {@code 4711008/T}, the
+     * folded number without it, which a page may print behind a word for the invoice number;
+     * {@code null} for none.
+     */
+    private int[] core;
+    /** Where the pages name the longer period beside a cash discount. */
+    private PageOccurrence grantedAt;
+    /** What the pages name in the place of the value, at most {@link #MOST_READINGS}. */
+    private final List<PageReading> readings = new ArrayList<>();
+
+    /** How many different values the pages may name in the place of one. */
+    static final int MOST_READINGS = 3;
+
+    /** The fewest digits of an invoice number that lets letters be joined to it. */
+    static final int FEWEST_DIGITS = 4;
+
+    /** The most letters joined to an invoice number that leave it the same number. */
+    static final int MOST_LETTERS = 3;
 
     private final List<PageOccurrence> occurrences = new ArrayList<>();
     private final Set<Long> places = new HashSet<>();
@@ -274,6 +295,7 @@ final class PageValue {
                                 .map(Character::toLowerCase).toArray();
                 value.number = number.length == 0 || number.length > LONGEST_NUMBER ? null
                         : number;
+                value.core = value.number == null ? null : core(value.number);
             }
             case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE ->
                     // No date, so none to look for: the structural layers say so.
@@ -287,6 +309,44 @@ final class PageValue {
             }
         }
         return value;
+    }
+
+    /**
+     * Returns an invoice number without a short word of letters joined to either end of it,
+     * {@code 4711008} of {@code 4711008/t} and of {@code re-4711008}; {@code null} where it has
+     * no such word or too few digits to be told from other numbers without it.
+     */
+    private static int[] core(int[] number) {
+        int from = 0;
+        int to = number.length;
+        int letters = 0;
+        while (letters < number.length && Character.isLetter(number[letters])) {
+            letters++;
+        }
+        if (letters >= 1 && letters <= MOST_LETTERS && letters + 1 < number.length
+                && isJoint(number[letters]) && Character.isLetterOrDigit(number[letters + 1])) {
+            from = letters + 1;
+        }
+        int back = 0;
+        while (back < to - from && Character.isLetter(number[to - 1 - back])) {
+            back++;
+        }
+        if (back >= 1 && back <= MOST_LETTERS && to - back - 1 > from
+                && isJoint(number[to - back - 1])
+                && Character.isLetterOrDigit(number[to - back - 2])) {
+            to = to - back - 1;
+        }
+        if (from == 0 && to == number.length) {
+            return null;
+        }
+        int[] core = Arrays.copyOfRange(number, from, to);
+        return Arrays.stream(core).filter(Character::isDigit).count() >= FEWEST_DIGITS
+                && Arrays.stream(core).noneMatch(Character::isLetter) ? core : null;
+    }
+
+    /** Tells whether a sign joins the parts of an invoice number: {@code / - _ .}. */
+    static boolean isJoint(int c) {
+        return c == '/' || c == '-' || c == '_' || c == '.';
     }
 
     /** Returns an amount without its sign, {@code null} for what no page writes out. */
@@ -322,6 +382,39 @@ final class PageValue {
 
     int[] number() {
         return number;
+    }
+
+    /** Returns the invoice number without the letters joined to it, {@code null} for none. */
+    int[] core() {
+        return core;
+    }
+
+    /**
+     * Tells whether the invoice number has digits enough that a short word of letters joined
+     * to it on a page leaves it the same number.
+     */
+    boolean takesLetters() {
+        return number != null
+                && Arrays.stream(number).filter(Character::isDigit).count() >= FEWEST_DIGITS;
+    }
+
+    /**
+     * Notes what the pages name in the place of the value. The value itself, and one that was
+     * named before, is not noted again.
+     */
+    void reading(PageReading reading) {
+        if (readings.size() >= MOST_READINGS || reading.value().equals(value)
+                || readings.stream().anyMatch(other -> other.value().equals(reading.value()))) {
+            return;
+        }
+        readings.add(reading);
+    }
+
+    /** Notes where the pages name the longer period beside a cash discount. */
+    void grantedAt(PageOccurrence occurrence) {
+        if (grantedAt == null) {
+            grantedAt = occurrence;
+        }
     }
 
     LocalDate date() {
@@ -571,6 +664,45 @@ final class PageValue {
                 status == PageCheck.Status.FOUND ? occurrences : List.of());
         inOrder.sort((one, other) -> Integer.compare(one.page(), other.page()));
         return new PageCheck(kind, path, value, status, Optional.ofNullable(reason),
-                status == PageCheck.Status.FOUND ? count : 0, inOrder, List.copyOf(otherIbans));
+                status == PageCheck.Status.FOUND ? count : 0, inOrder, List.copyOf(otherIbans),
+                status == PageCheck.Status.FOUND ? List.of() : onPage(reason),
+                kind == PageCheck.Kind.DUE_DATE && days >= 0 ? OptionalInt.of(days)
+                        : OptionalInt.empty(),
+                pageDays(status, reason));
+    }
+
+    /**
+     * Returns what the pages name in the place of a value that was not found: of a due date
+     * that ends a cash discount first the day the pages grant without it, then what a word
+     * for the value names, in the order of the pages.
+     */
+    private List<PageReading> onPage(PageCheck.Reason reason) {
+        List<PageReading> named = new ArrayList<>(MOST_READINGS);
+        if (reason == PageCheck.Reason.CASH_DISCOUNT && grantedAt != null && days >= 0
+                && date != null) {
+            named.add(new PageReading(date.minusDays(days).plusDays(granted).toString(),
+                    grantedAt.text(), grantedAt.page(), grantedAt.boxes()));
+        }
+        List<PageReading> inOrder = new ArrayList<>(readings);
+        inOrder.sort((one, other) -> Integer.compare(one.page(), other.page()));
+        for (PageReading reading : inOrder) {
+            if (named.size() < MOST_READINGS && named.stream()
+                    .noneMatch(other -> other.value().equals(reading.value()))) {
+                named.add(reading);
+            }
+        }
+        return List.copyOf(named);
+    }
+
+    /** Returns the days of the period the pages name for a due date, where they name one. */
+    private OptionalInt pageDays(PageCheck.Status status, PageCheck.Reason reason) {
+        if (kind != PageCheck.Kind.DUE_DATE) {
+            return OptionalInt.empty();
+        }
+        if (status == PageCheck.Status.FOUND && reason == PageCheck.Reason.PAYMENT_PERIOD) {
+            return OptionalInt.of(days);
+        }
+        return reason == PageCheck.Reason.CASH_DISCOUNT ? OptionalInt.of(granted)
+                : OptionalInt.empty();
     }
 }

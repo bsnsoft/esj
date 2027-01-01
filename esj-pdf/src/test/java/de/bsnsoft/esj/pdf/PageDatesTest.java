@@ -72,7 +72,11 @@ class PageDatesTest {
         assertEquals(PageCheck.Status.MISSING, delivery.status());
         assertEquals(PageCheckReport.Status.MISMATCH, report.status());
         assertEquals("WARNING PAGE-VALUE-MISSING: the delivery date 2026-12-03 is not in the"
-                + " text of the pages", report.findings().get(0).toString());
+                + " text of the pages; the pages name 2026-12-04",
+                report.findings().get(0).toString());
+        assertEquals(List.of("2026-12-04"),
+                delivery.onPage().stream().map(PageReading::value).toList());
+        assertEquals("04.12.2026", delivery.onPage().get(0).text());
     }
 
     /** One date on the page is both, where the invoice was written on the day of delivery. */
@@ -475,8 +479,16 @@ class PageDatesTest {
         assertEquals(PageCheckReport.Status.MISMATCH, report.status(), printed);
         assertEquals(List.of("WARNING PAGE-DUE-DATE-DISCOUNT: the due date 2026-12-11 is the"
                 + " last day of the cash discount: the XML is due after 10 days, the pages grant"
-                + " 30 days without discount"),
+                + " 30 days without discount, until 2026-12-31"),
                 report.findings().stream().map(PageFinding::toString).toList(), printed);
+        assertEquals(java.util.OptionalInt.of(10), check.days(), printed);
+        assertEquals(java.util.OptionalInt.of(30), check.pageDays(), printed);
+        assertEquals(List.of("2026-12-31"),
+                check.onPage().stream().map(PageReading::value).toList(), printed);
+        PageReading granted = check.onPage().get(0);
+        assertTrue(granted.text().startsWith("30"), printed);
+        assertEquals(1, granted.page(), printed);
+        assertFalse(granted.boxes().isEmpty(), printed);
     }
 
     /** A statement may go over two lines, and two lines may be one statement. */

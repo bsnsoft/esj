@@ -127,6 +127,38 @@ class InvoiceCheckTest {
         assertTrue(result.limit().isEmpty());
     }
 
+    /**
+     * The page of a letter heads the delivery date in its line of references; where the XML
+     * names another day, the result says which day the page names.
+     */
+    @Test
+    void theResultSaysWhatThePageNamesInPlaceOfAValue(@org.junit.jupiter.api.io.TempDir
+                                                      Path directory) throws IOException {
+        String example = Fixtures.text("examples/standard-invoice.esj.json");
+        String moved = example.replace("\"/BG-13/BT-72\": \"2026-01-30\"",
+                "\"/BG-13/BT-72\": \"2026-01-29\"");
+        assertFalse(moved.equals(example));
+        Path original = directory.resolve("original.esj.json");
+        Path other = directory.resolve("other.esj.json");
+        Files.writeString(original, example);
+        Files.writeString(other, moved);
+        String page = directory.resolve("page.pdf").toString();
+        String hybrid = directory.resolve("hybrid.pdf").toString();
+        Cli.Run rendered = Cli.run("render", original.toString(), "--layout", "letter",
+                "--out", page);
+        assertEquals(ExitCode.SUCCESS, rendered.exitCode(), rendered.err());
+        Cli.Run embedded = Cli.run("embed", page, other.toString(), "--out", hybrid,
+                "--no-page-check");
+        assertEquals(ExitCode.SUCCESS, embedded.exitCode(), embedded.err());
+        CheckResult result = CHECK.check(Files.readAllBytes(Path.of(hybrid)));
+        de.bsnsoft.esj.pdf.PageCheck delivery = result.pages().orElseThrow().values().stream()
+                .filter(check -> check.kind() == de.bsnsoft.esj.pdf.PageCheck.Kind.DELIVERY_DATE)
+                .findFirst().orElseThrow();
+        assertEquals(de.bsnsoft.esj.pdf.PageCheck.Status.MISSING, delivery.status());
+        assertEquals(List.of("2026-01-30"), delivery.onPage().stream()
+                .map(de.bsnsoft.esj.pdf.PageReading::value).toList());
+    }
+
     @Test
     void leavesWhatTheOptionsLeaveOut() {
         InvoiceCheck fast = InvoiceCheck.with(CheckOptions.defaults()

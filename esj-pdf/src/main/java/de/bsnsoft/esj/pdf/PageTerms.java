@@ -109,10 +109,16 @@ final class PageTerms {
 
         /** Returns the longest period it grants without a discount, {@code 0} for none. */
         int longestNet() {
-            int longest = 0;
+            Period longest = longestNetPeriod();
+            return longest == null ? 0 : longest.days();
+        }
+
+        /** Returns the longest period it grants without a discount, {@code null} for none. */
+        Period longestNetPeriod() {
+            Period longest = null;
             for (Period period : periods) {
-                if (!period.discount()) {
-                    longest = Math.max(longest, period.days());
+                if (!period.discount() && (longest == null || period.days() > longest.days())) {
+                    longest = period;
                 }
             }
             return longest;

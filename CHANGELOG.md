@@ -15,6 +15,23 @@ named here under *Format*.
   pages and, on request, the domain signature. A bound or the time limit gives a result without a
   verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
   runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
+- **The esj checks say what a person sees on the page in place of a value.** `PageCheck.onPage()`
+  (preview) names, for a value that is missing, what the pages show instead, with text, page and
+  boxes: a delivery, invoice or due date right behind its label or below a column head, and an
+  invoice number behind its label, or the number of the XML with more joined to it than up to three
+  letters (`4711008/2`, `2026-4711008`). A due date has `days()` and `pageDays()`, and one that ends a cash
+  discount names the last day of the discount the page grants. The finding ends with
+  `; the pages name 2026-05-15`, `--output json` has `onPage`, `days` and `pageDays`, and
+  `esj validate`, the report, `esj view`, `esj serve` and `esj-check` show it as
+  *On the page: 15.05.2026*. ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
+
+### Changed
+
+- An invoice number of four digits or more is found on the page with up to three letters joined to
+  it by `/`, `-`, `_` or `.` (`4711008/T`, `RE-4711008`), and the place covers all of it. A number of
+  the XML that carries such letters is found without them only behind a label such as
+  *Rechnungsnummer*. Before, neither counted: `RE-4711008` was not `4711008`, and `4711008` was not
+  `4711008/T`.
 
 ## [1.6.0] — 2027-01-01
 
