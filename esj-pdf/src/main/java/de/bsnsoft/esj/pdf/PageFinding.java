@@ -14,8 +14,8 @@ import java.util.Optional;
  * somebody pays. So no finding of this kind takes part in a verdict.
  *
  * @param code     a stable, machine-readable identifier: {@code PAGE-IBAN-OTHER},
- *                 {@code PAGE-IBAN-MISSING}, {@code PAGE-VALUE-MISSING} or
- *                 {@code PAGE-NOT-COMPARED}
+ *                 {@code PAGE-IBAN-MISSING}, {@code PAGE-VALUE-MISSING},
+ *                 {@code PAGE-DUE-DATE-DISCOUNT} or {@code PAGE-NOT-COMPARED}
  * @param severity {@link Severity#WARNING}, or {@link Severity#INFO} for what was not
  *                 compared
  * @param path     the value the finding is about, empty where it is about all of them
@@ -38,6 +38,12 @@ public record PageFinding(String code,
 
     /** The pages do not show a number, a date, an amount or a rate of the invoice. */
     public static final String VALUE_MISSING = "PAGE-VALUE-MISSING";
+
+    /**
+     * The due date of the invoice is the last day of a cash discount, and the pages grant a
+     * longer period without it in the same statement about payment.
+     */
+    public static final String DUE_DATE_DISCOUNT = "PAGE-DUE-DATE-DISCOUNT";
 
     /** Some or all of the values were not compared. */
     public static final String NOT_COMPARED = "PAGE-NOT-COMPARED";

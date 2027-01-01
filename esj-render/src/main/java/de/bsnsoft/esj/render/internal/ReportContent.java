@@ -7,6 +7,9 @@ import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.render.RenderLanguage;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -471,7 +474,7 @@ final class ReportContent {
         List<PageLine> lines = new ArrayList<>();
         for (PageComparison.Value value : pages.values()) {
             lines.add(new PageLine(name(value.kind()).in(language),
-                    shown(value, pages.currency(), language), result(value, language),
+                    shown(value, pages.currency(), language), result(value, pages, language),
                     value.pages().stream().map(String::valueOf)
                             .collect(Collectors.joining(", ")),
                     value.state(), also(value, language)));
@@ -528,6 +531,10 @@ final class ReportContent {
             case VAT_TOTAL -> ReportWord.PAGES_VAT_TOTAL;
             case VAT_AMOUNT -> ReportWord.PAGES_VAT;
             case VAT_RATE -> ReportWord.PAGES_RATE;
+            case DELIVERY_DATE -> ReportWord.PAGES_DELIVERY;
+            case PERIOD_START -> ReportWord.PAGES_PERIOD_START;
+            case PERIOD_END -> ReportWord.PAGES_PERIOD_END;
+            case DUE_DATE -> ReportWord.PAGES_DUE_DATE;
         };
     }
 
@@ -547,6 +554,10 @@ final class ReportContent {
             case IN_A_PICTURE -> ReportWord.PAGES_PICTURE;
             case FORM_FIELDS -> ReportWord.PAGES_FIELDS;
             case INVISIBLE -> ReportWord.PAGES_INVISIBLE;
+            case PAYMENT_PERIOD -> ReportWord.PAGES_PAYMENT_PERIOD;
+            case CASH_DISCOUNT -> ReportWord.PAGES_CASH_DISCOUNT;
+            case NO_PAYMENT_PERIOD -> ReportWord.PAGES_NO_PAYMENT_PERIOD;
+            case INVOICE_DAY -> ReportWord.PAGES_INVOICE_DAY;
         };
     }
 
@@ -556,7 +567,8 @@ final class ReportContent {
         String shown = switch (value.kind()) {
             case IBAN -> LetterLayout.grouped(value.value());
             case INVOICE_NUMBER -> value.value();
-            case INVOICE_DATE -> Formats.date(value.value(), language);
+            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE ->
+                    Formats.date(value.value(), language);
             case VAT_RATE -> Formats.percentageAsWritten(value.value(), language);
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     Formats.value(SemanticType.AMOUNT, value.value(), language)
@@ -565,9 +577,14 @@ final class ReportContent {
         return cut(Characters.oneLine(plain(shown)), language);
     }
 
-    private static String result(PageComparison.Value value, RenderLanguage language) {
+    private static String result(PageComparison.Value value, PageComparison pages,
+                                 RenderLanguage language) {
         return switch (value.state()) {
-            case MATCH -> ReportWord.PAGES_FOUND.in(language);
+            case MATCH -> value.reason().filter(PageComparison.Reason.PAYMENT_PERIOD::equals)
+                    .flatMap(how -> days(value, pages))
+                    .map(days -> ReportWord.PAGES_FOUND_DAYS.in(language,
+                            List.of(Long.toString(days))))
+                    .orElseGet(() -> ReportWord.PAGES_FOUND.in(language));
             case NOT_COMPARED -> ReportWord.PAGES_NOT_COMPARED.in(language, List.of(
                     value.reason().map(why -> reason(why).in(language)).orElse("–")));
             case MISMATCH -> value.others().isEmpty()
@@ -577,6 +594,22 @@ final class ReportContent {
                             : ReportWord.PAGES_OTHER_IBANS).in(language,
                                     List.of(others(value)));
         };
+    }
+
+    /**
+     * Returns the days from the invoice date to a due date, which is how the page wrote it;
+     * empty where the comparison holds no invoice date to count from.
+     */
+    private static Optional<Long> days(PageComparison.Value due, PageComparison pages) {
+        try {
+            LocalDate until = LocalDate.parse(due.value());
+            return pages.values().stream()
+                    .filter(value -> value.kind() == PageComparison.Kind.INVOICE_DATE)
+                    .findFirst().map(issued -> ChronoUnit.DAYS.between(
+                            LocalDate.parse(issued.value()), until));
+        } catch (DateTimeException e) {
+            return Optional.empty();
+        }
     }
 
     private static String others(PageComparison.Value value) {

@@ -184,6 +184,12 @@ enum ReportWord {
     /** A value that is on a page. */
     PAGES_FOUND("found", "gefunden"),
 
+    /**
+     * A due date that is on a page as a payment period. One argument: the number of days.
+     */
+    PAGES_FOUND_DAYS("found as %1$s days from the invoice date",
+            "gefunden als %1$s Tage ab Rechnungsdatum"),
+
     /** A value that is on none. */
     PAGES_MISSING("not on the page", "nicht auf der Seite"),
 
@@ -233,6 +239,18 @@ enum ReportWord {
 
     /** A VAT rate. */
     PAGES_RATE("VAT rate", "Steuersatz"),
+
+    /** The date of the delivery. */
+    PAGES_DELIVERY("Delivery date", "Lieferdatum"),
+
+    /** The first day of the invoicing period. */
+    PAGES_PERIOD_START("Invoicing period from", "Leistungszeitraum von"),
+
+    /** The last day of the invoicing period. */
+    PAGES_PERIOD_END("Invoicing period to", "Leistungszeitraum bis"),
+
+    /** The due date. */
+    PAGES_DUE_DATE("Due date", "Fälligkeitsdatum"),
 
     /** Why: a scan, or an empty page. */
     PAGES_NO_TEXT("a page carries no text", "eine Seite enthält keinen Text"),
@@ -287,6 +305,22 @@ enum ReportWord {
     /** Why a value in the file counts as missing. */
     PAGES_INVISIBLE("the text is there and nobody sees it",
             "der Text ist da, aber unsichtbar"),
+
+    /** How a due date was found: as a number of days. */
+    PAGES_PAYMENT_PERIOD("as a number of days from the invoice date",
+            "als Zahl von Tagen ab Rechnungsdatum"),
+
+    /** Why a due date counts as missing: it ends the cash discount. */
+    PAGES_CASH_DISCOUNT("it is the last day of the cash discount, and the page grants longer"
+            + " without it", "es ist der letzte Tag der Skontofrist, und die Seite gewährt"
+                    + " ohne Skonto länger"),
+
+    /** Why a due date was not compared: the page words the terms another way. */
+    PAGES_NO_PAYMENT_PERIOD("the page states the terms of payment in other words",
+            "die Seite nennt die Zahlungsbedingungen in anderen Worten"),
+
+    /** Why a due date was not compared: it is the invoice date. */
+    PAGES_INVOICE_DAY("it is the invoice date", "es ist das Rechnungsdatum"),
 
     /** The heading over what was done to the bytes before they were read. */
     PROVENANCE("Before the check", "Vor der Prüfung"),

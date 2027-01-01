@@ -79,12 +79,17 @@ final class PageMatcher {
 
     private static final Map<String, Integer> MONTHS = months();
 
+    /** The words between the two days of a range. */
+    private static final Set<String> RANGE_WORDS = Set.of("bis", "to", "until", "till");
+
     private final List<PageValue> all;
     private final List<PageValue> ibans = new ArrayList<>();
     /** The accounts of the invoice, those that are no IBAN included. */
     private final List<PageValue> accounts;
     private final List<PageValue> numbers = new ArrayList<>();
     private final List<PageValue> dates = new ArrayList<>();
+    /** The due dates that may stand on a page as a number of days. */
+    private final List<PageValue> dues = new ArrayList<>();
     private final Map<String, List<PageValue>> amounts = new HashMap<>();
     private final Map<String, List<PageValue>> rates = new HashMap<>();
     private final Set<String> knownIbans;
@@ -115,7 +120,15 @@ final class PageMatcher {
             switch (value.kind()) {
                 case IBAN -> ibans.add(value);
                 case INVOICE_NUMBER -> numbers.add(value);
-                case INVOICE_DATE -> dates.add(value);
+                case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END -> dates.add(value);
+                case DUE_DATE -> {
+                    if (!value.isInvoiceDay()) {
+                        dates.add(value);
+                    }
+                    if (value.days() > 0) {
+                        dues.add(value);
+                    }
+                }
                 case VAT_RATE -> rates.computeIfAbsent(plain(value.amount()),
                         key -> new ArrayList<>()).add(value);
                 default -> amounts.computeIfAbsent(plain(value.amount()),
@@ -148,9 +161,11 @@ final class PageMatcher {
         unreadable = Math.max(unreadable, blind.longest());
         mixed |= blind.mixed();
         scan(row);
+        terms(row);
         boolean complete = !row.cut();
         row = PageText.read(read, budget);
         scan(row);
+        terms(row);
         complete &= !row.cut();
         visible = false;
         scan(PageText.drawn(read, false, budget));
@@ -816,11 +831,200 @@ final class PageMatcher {
             if (end == 0) {
                 end = inWords(text, from, value);
             }
+            if (end == 0) {
+                end = range(text, from, value);
+            }
+            if (end == 0 && value.months()) {
+                end = monthInDigits(text, from, value.date());
+            }
         } else {
             end = monthFirst(text, from, date);
+            if (end == 0 && value.months()) {
+                end = monthInWords(text, from, value);
+            }
         }
         if (end > 0) {
+            if (visible) {
+                value.dated();
+            }
             found(value, text, from, end - 1);
+        }
+    }
+
+    // ---- periods -------------------------------------------------------------------------
+
+    /**
+     * The first day of an invoicing period as the beginning of a range whose end carries the
+     * year: {@code 01.12. – 31.12.2026}, {@code 1.12. bis 31.12.2026}. The end has to be the
+     * last day of the period, and both days have to be in one year.
+     */
+    private int range(PageText text, int from, PageValue value) {
+        LocalDate until = value.partner();
+        if (value.kind() != PageCheck.Kind.PERIOD_START || until == null
+                || until.getYear() != value.date().getYear()) {
+            return 0;
+        }
+        LocalDate date = value.date();
+        int dayEnd = digits(text, from, 2);
+        if (dayEnd == from || text.at(dayEnd) != '.' || text.gap(dayEnd) != PageText.NONE
+                || value(text, from, dayEnd) != date.getDayOfMonth()) {
+            return 0;
+        }
+        int month = dayEnd + 1;
+        int monthEnd = digits(text, month, 2);
+        if (monthEnd == month || text.gap(month) != PageText.NONE
+                || value(text, month, monthEnd) != date.getMonthValue()) {
+            return 0;
+        }
+        int at = monthEnd;
+        if (text.at(at) == '.' && text.gap(at) == PageText.NONE) {
+            at++;
+        } else if (text.digit(at + 1) && isDateSign(text.at(at))) {
+            // A date with its year, which the other spellings look at.
+            return 0;
+        }
+        int end = until(text, at);
+        return end > at && numeric(text, end, until) > 0 ? numeric(text, end, until) : 0;
+    }
+
+    /**
+     * Returns where the end of a range begins, behind a dash or the word for it; {@code 0}
+     * where no range goes on here.
+     */
+    private static int until(PageText text, int at) {
+        if (text.gap(at) > PageText.NARROW) {
+            return 0;
+        }
+        int c = text.at(at);
+        int end;
+        if (c == '-' || c == '\u2013' || c == '\u2014' || c == '\u2012') {
+            end = at + 1;
+        } else {
+            end = word(text, at);
+            String word = letters(text, at, end);
+            if (!RANGE_WORDS.contains(word)) {
+                return 0;
+            }
+        }
+        return text.gap(end) <= PageText.NARROW && text.digit(end) || Character.isLetter(
+                text.at(end)) && text.gap(end) <= PageText.NARROW ? end : 0;
+    }
+
+    /**
+     * A whole month as digits, {@code 12/2026}, {@code 12.2026} or {@code 2026-12}, where the
+     * invoicing period is made of whole months: the first of them for its first day, the
+     * last for its last.
+     */
+    private static int monthInDigits(PageText text, int from, LocalDate date) {
+        int firstEnd = digits(text, from, 4);
+        int sign = text.at(firstEnd);
+        if (sign != '/' && sign != '.' && sign != '-' || text.gap(firstEnd) != PageText.NONE) {
+            return 0;
+        }
+        int second = firstEnd + 1;
+        int secondEnd = digits(text, second, 4);
+        if (secondEnd == second || text.gap(second) != PageText.NONE
+                || text.digit(secondEnd) && text.gap(secondEnd) == PageText.NONE
+                || isDateSign(text.at(secondEnd)) && text.gap(secondEnd) == PageText.NONE
+                        && text.digit(secondEnd + 1)
+                || joined(text, secondEnd, secondEnd, 1)) {
+            return 0;
+        }
+        int a = value(text, from, firstEnd);
+        int b = value(text, second, secondEnd);
+        boolean monthFirst = firstEnd - from <= 2 && secondEnd - second == 4 && sign != '-'
+                && a == date.getMonthValue() && b == date.getYear();
+        boolean yearFirst = firstEnd - from == 4 && secondEnd - second == 2 && sign == '-'
+                && a == date.getYear() && b == date.getMonthValue();
+        return monthFirst || yearFirst ? secondEnd : 0;
+    }
+
+    /**
+     * A whole month as a word with its year, {@code Dezember 2026}, {@code Dec. 2026}, where
+     * the invoicing period is made of whole months. Where a day stands before the month the
+     * text is a date, and the other spellings look at it. For the first day the month may
+     * stand without its year before a range that ends in the last month:
+     * {@code November – Dezember 2026}.
+     */
+    private int monthInWords(PageText text, int from, PageValue value) {
+        LocalDate date = value.date();
+        int before = from - 1;
+        if (text.gap(from) <= PageText.NARROW && text.at(before) == '.'
+                && text.gap(before) == PageText.NONE) {
+            before--;
+        }
+        if (text.gap(from) <= PageText.NARROW && text.digit(before)) {
+            return 0;
+        }
+        int end = word(text, from);
+        Integer month = end - from < 3 ? null : MONTHS.get(letters(text, from, end));
+        if (month == null || month != date.getMonthValue()) {
+            return 0;
+        }
+        int at = text.at(end) == '.' && text.gap(end) == PageText.NONE ? end + 1 : end;
+        int year = yearAlone(text, at, date.getYear());
+        if (year > 0) {
+            return year;
+        }
+        LocalDate until = value.partner();
+        if (value.kind() != PageCheck.Kind.PERIOD_START || until == null
+                || until.getYear() != date.getYear()) {
+            return 0;
+        }
+        int last = until(text, at);
+        if (last == 0 || !Character.isLetter(text.at(last))) {
+            return 0;
+        }
+        int lastEnd = word(text, last);
+        Integer lastMonth = lastEnd - last < 3 ? null : MONTHS.get(letters(text, last, lastEnd));
+        if (lastMonth == null || lastMonth != until.getMonthValue()) {
+            return 0;
+        }
+        at = text.at(lastEnd) == '.' && text.gap(lastEnd) == PageText.NONE ? lastEnd + 1
+                : lastEnd;
+        return yearAlone(text, at, until.getYear());
+    }
+
+    /**
+     * Returns the end of a year of four digits behind a month, where no other number goes
+     * on behind it; {@code 0} for none.
+     */
+    private static int yearAlone(PageText text, int at, int wanted) {
+        int end = digits(text, at, 4);
+        boolean more = text.digit(end) && text.gap(end) <= PageText.NARROW
+                || (text.at(end) == ',' || text.at(end) == '.')
+                        && text.gap(end) == PageText.NONE && text.digit(end + 1);
+        return end - at == 4 && text.gap(at) == PageText.NARROW && !more
+                && value(text, at, end) == wanted ? end : 0;
+    }
+
+    // ---- terms of payment ----------------------------------------------------------------
+
+    /**
+     * Looks at the statements about payment for the due dates: a period of so many days from
+     * the invoice date that ends on one is a way to write it, and a cash discount that ends
+     * on it, where a longer period without the discount stands beside, is a different due
+     * date than the one the page grants.
+     */
+    private void terms(PageText text) {
+        if (dues.isEmpty()) {
+            return;
+        }
+        for (PageTerms.Statement statement : PageTerms.statements(text, budget)) {
+            int longest = statement.longestNet();
+            for (PageValue value : dues) {
+                for (PageTerms.Period period : statement.periods()) {
+                    if (period.days() != value.days()) {
+                        continue;
+                    }
+                    if (longest <= period.days()) {
+                        value.byDays();
+                        found(value, text, period.from(), period.to());
+                    } else if (period.discount()) {
+                        value.discounted(longest);
+                    }
+                }
+            }
         }
     }
 

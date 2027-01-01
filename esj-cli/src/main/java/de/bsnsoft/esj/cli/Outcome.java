@@ -156,6 +156,10 @@ final class Outcome {
             case VAT_TOTAL -> PageComparison.Kind.VAT_TOTAL;
             case VAT_AMOUNT -> PageComparison.Kind.VAT_AMOUNT;
             case VAT_RATE -> PageComparison.Kind.VAT_RATE;
+            case DELIVERY_DATE -> PageComparison.Kind.DELIVERY_DATE;
+            case PERIOD_START -> PageComparison.Kind.PERIOD_START;
+            case PERIOD_END -> PageComparison.Kind.PERIOD_END;
+            case DUE_DATE -> PageComparison.Kind.DUE_DATE;
         };
     }
 
@@ -175,6 +179,10 @@ final class Outcome {
             case IN_A_PICTURE -> PageComparison.Reason.IN_A_PICTURE;
             case FORM_FIELDS -> PageComparison.Reason.FORM_FIELDS;
             case INVISIBLE -> PageComparison.Reason.INVISIBLE;
+            case PAYMENT_PERIOD -> PageComparison.Reason.PAYMENT_PERIOD;
+            case CASH_DISCOUNT -> PageComparison.Reason.CASH_DISCOUNT;
+            case NO_PAYMENT_PERIOD -> PageComparison.Reason.NO_PAYMENT_PERIOD;
+            case INVOICE_DAY -> PageComparison.Reason.INVOICE_DAY;
         };
     }
 

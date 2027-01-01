@@ -81,7 +81,8 @@ public record PageCheck(Kind kind,
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     DECIMAL.matcher(value).matches() ? twoDecimals(value) : plain(value);
             case VAT_RATE -> plain(value) + " %";
-            case INVOICE_NUMBER, INVOICE_DATE -> plain(value);
+            case INVOICE_NUMBER, INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END,
+                    DUE_DATE -> plain(value);
         };
     }
 
@@ -123,7 +124,19 @@ public record PageCheck(Kind kind,
         /** The VAT of one rate, BT-117. */
         VAT_AMOUNT("vat-amount", "VAT amount"),
         /** A VAT rate, BT-119. */
-        VAT_RATE("vat-rate", "VAT rate");
+        VAT_RATE("vat-rate", "VAT rate"),
+        /** The date of the delivery, BT-72. */
+        DELIVERY_DATE("delivery-date", "delivery date"),
+        /** The first day of the invoicing period, BT-73. */
+        PERIOD_START("period-start", "invoicing period from"),
+        /** The last day of the invoicing period, BT-74. */
+        PERIOD_END("period-end", "invoicing period to"),
+        /**
+         * The due date, BT-9. It is found as a date, or as the number of days of a payment
+         * period counted from the invoice date. Where the pages state it in no such way, it
+         * is not compared, and that weighs nothing for the answer of the file.
+         */
+        DUE_DATE("due-date", "due date");
 
         private final String id;
         private final String label;
@@ -227,7 +240,30 @@ public record PageCheck(Kind kind,
         FORM_FIELDS("form-fields",
                 "the pages have form fields or notes that a viewer draws, not the file"),
         /** The value is in the file and no reader of the page sees it. */
-        INVISIBLE("invisible", "it stands in text of the page that nobody sees");
+        INVISIBLE("invisible", "it stands in text of the page that nobody sees"),
+        /**
+         * Of a due date that was found: the pages do not show the date, they name a payment
+         * period of so many days from the invoice date, and it ends on the due date.
+         */
+        PAYMENT_PERIOD("payment-period",
+                "the pages name a period of payment in days from the invoice date that ends on"
+                        + " it"),
+        /**
+         * Of a due date that is missing: it is the last day of a cash discount, and the pages
+         * grant a longer period without the discount in the same statement about payment.
+         */
+        CASH_DISCOUNT("cash-discount",
+                "it is the last day of a cash discount, and the pages grant a longer period"
+                        + " without it"),
+        /**
+         * Of a due date that was not compared: the pages state neither the date nor a number
+         * of days from the invoice date that ends on it, as they are free to.
+         */
+        NO_PAYMENT_PERIOD("no-payment-period",
+                "the pages state the terms of payment in other words than this date or a"
+                        + " number of days"),
+        /** Of a due date that was not compared: it is the invoice date. */
+        INVOICE_DAY("invoice-day", "it is the invoice date, which is looked for as such");
 
         private final String id;
         private final String description;

@@ -6,6 +6,18 @@ named here under *Format*.
 
 ## [1.5.1] — unreleased
 
+### Added
+
+- The esj checks compare the delivery date (BT-72), both days of the invoicing period (BT-73,
+  BT-74) and the due date (BT-9) with the pages. The dates are looked for like the invoice date; a
+  period of whole months is also found as the month, `Dezember 2026` or `12/2026`. A due date is found
+  as a date, or as a payment period in days from the invoice date (`Zahlbar innerhalb von 30 Tagen`).
+  Where the due date of the XML is the last day of a cash discount and the same statement of the page
+  grants a longer period without it, the new warning `PAGE-DUE-DATE-DISCOUNT` says so: the XML is due
+  after 10 days, the page grants 30. A due date the page words otherwise is not compared and weighs
+  nothing. `PageCheck.Kind` has four more constants, `PageCheck.Reason` four more
+  ([`docs/page-checks.md`](docs/page-checks.md#the-due-date)).
+
 ## [1.5.0] — 2026-12-31
 
 ### Added

@@ -1038,7 +1038,7 @@ specifications remain the authority on the rules.
 ## Does the page show the invoice
 
 A hybrid PDF is the invoice twice: the XML and the page a person approves. `PageChecks` of
-`esj-pdf` looks for the IBAN, the number, the date, the totals and the VAT of the XML in the text of
+`esj-pdf` looks for the IBAN, the number, the dates, the totals and the VAT of the XML in the text of
 the pages ([`page-checks.md`](page-checks.md)). It is a preview.
 
 ```java
@@ -1067,6 +1067,11 @@ text as printed and its boxes in points of that page. Before you approve a payme
 
 `NOT_COMPARED` is no match: an account, the total with VAT or the amount due was not compared, or the
 pages could not be read, and `pages.reason()` says why. `PageCheck.Kind.isPayment()` names these three.
+
+The dates are `INVOICE_DATE`, `DELIVERY_DATE`, `PERIOD_START`, `PERIOD_END` and `DUE_DATE`. A due date
+found as a payment period in days is `FOUND` with the reason `PAYMENT_PERIOD`, the one found value with a
+reason. One that ends a cash discount the page extends is `MISSING` with `CASH_DISCOUNT` and the finding
+`PageFinding.DUE_DATE_DISCOUNT`. A due date that is `NOT_COMPARED` never makes the file `NOT_COMPARED`.
 
 Where the heap is nearly full, the check asks the JVM to collect garbage before it gives up, and that
 stops the whole application for a moment. It does so at most once per check, and `MarkedCopy` once per

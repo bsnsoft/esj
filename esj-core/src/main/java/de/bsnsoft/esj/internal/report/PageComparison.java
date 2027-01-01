@@ -108,7 +108,19 @@ public record PageComparison(State state,
         VAT_AMOUNT,
 
         /** The VAT rate of one breakdown (BT-119). */
-        VAT_RATE
+        VAT_RATE,
+
+        /** The delivery date (BT-72). */
+        DELIVERY_DATE,
+
+        /** The first day of the invoicing period (BT-73). */
+        PERIOD_START,
+
+        /** The last day of the invoicing period (BT-74). */
+        PERIOD_END,
+
+        /** The due date (BT-9). */
+        DUE_DATE
     }
 
     /** Why a value, or all of them, could not be compared. */
@@ -154,7 +166,19 @@ public record PageComparison(State state,
         FORM_FIELDS,
 
         /** The value stands on a page where nobody sees it. */
-        INVISIBLE
+        INVISIBLE,
+
+        /** Of a due date that was found: as a number of days from the invoice date. */
+        PAYMENT_PERIOD,
+
+        /** Of a due date: it ends a cash discount, and the pages grant longer without it. */
+        CASH_DISCOUNT,
+
+        /** Of a due date: the pages state the terms of payment in other words. */
+        NO_PAYMENT_PERIOD,
+
+        /** Of a due date: it is the invoice date. */
+        INVOICE_DAY
     }
 
     /**

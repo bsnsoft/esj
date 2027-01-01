@@ -151,6 +151,8 @@ class PageCheckCommandsTest {
                   IBAN                       DE89 3704 0044 0532 0130 00: page 1
                   invoice number             RE-2026-0042: page 1
                   invoice date               2026-02-03: page 1
+                  delivery date              2026-01-30: page 1
+                  due date                   2026-03-05: page 1
                   total without VAT          100.00: page 1
                   total with VAT             119.00: page 1
                   amount due                 119.00: page 1
@@ -409,6 +411,8 @@ class PageCheckCommandsTest {
                 content.newLineAtOffset(50, 700);
                 content.showText("RE-2026-0042 03.02.2026 " + SHOWN);
                 content.newLineAtOffset(0, -30);
+                content.showText("Lieferdatum 30.01.2026");
+                content.newLineAtOffset(0, -30);
                 content.showText("100,00 EUR + 19 % 19,00 EUR");
                 content.newLineAtOffset(0, -30);
                 content.showText("Total 1 119,00 EUR");
@@ -429,6 +433,100 @@ class PageCheckCommandsTest {
         String json = Cli.run("validate", file, "--output", "json").text();
         assertTrue(json.contains("\"status\": \"not-compared\""), json);
         assertTrue(json.contains("\"reason\": \"number-before\""), json);
+    }
+
+    /** Writes the invoice of {@code same.pdf} under one page of lines of its own. */
+    private static String pageOf(String name, String... lines) throws IOException {
+        String file = path(name);
+        try (PDDocument document = Loader.loadPDF(bytes(same))) {
+            while (document.getNumberOfPages() > 1) {
+                document.removePage(1);
+            }
+            try (PDPageContentStream content = new PDPageContentStream(document,
+                    document.getPage(0))) {
+                content.beginText();
+                content.setFont(new PDType1Font(Standard14Fonts.FontName.HELVETICA), 11);
+                content.newLineAtOffset(50, 700);
+                content.showText("RE-2026-0042 03.02.2026 " + SHOWN);
+                content.newLineAtOffset(0, -20);
+                content.showText("Lieferdatum 30.01.2026");
+                content.newLineAtOffset(0, -20);
+                content.showText("100,00 EUR + 19 % 19,00 EUR = 119,00 EUR");
+                for (String line : lines) {
+                    content.newLineAtOffset(0, -20);
+                    content.showText(line);
+                }
+                content.endText();
+            }
+            document.save(file);
+        }
+        return file;
+    }
+
+    /** Thirty days from the 3rd of February are the due date of the invoice. */
+    @Test
+    void aDueDateInDaysIsFoundAndSaidSo() throws IOException {
+        String file = pageOf("days.pdf", "Zahlbar innerhalb von 30 Tagen ohne Abzug.");
+        Cli.Run run = Cli.run("validate", file);
+        done(run);
+        assertTrue(run.text().contains("\n  due date                   2026-03-05: page 1, as 30"
+                + " days from the invoice date\n"), run.text());
+        assertFalse(run.text().contains("PAGE-"), run.text());
+        assertTrue(run.text().endsWith("Invoice:          VALID\n"), run.text());
+        String json = Cli.run("validate", file, "--output", "json").text();
+        assertTrue(json.contains("\"reason\": \"payment-period\""), json);
+        assertTrue(json.contains("\"text\": \"30 Tagen\""), json);
+        for (String language : List.of("de", "en")) {
+            String html = path("days-" + language + ".html");
+            done(Cli.run("validate", file, "--report", html, "--report-lang", language));
+            String report = Files.readString(Path.of(html));
+            assertTrue(report.contains(language.equals("de")
+                    ? "gefunden als 30 Tage ab Rechnungsdatum"
+                    : "found as 30 days from the invoice date"), report);
+        }
+    }
+
+    /** The XML asks for payment on the last day of the discount; the page grants longer. */
+    @Test
+    void aDueDateAtTheEndOfTheDiscountIsAWarning() throws IOException {
+        String file = pageOf("discount.pdf", "Zahlbar innerhalb von 30 Tagen mit 2 % Skonto,",
+                "60 Tage netto.");
+        Cli.Run run = Cli.run("validate", file);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.text().contains("""
+                  due date                   2026-03-05: not on the page
+                    PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-03-05 is the last day of\
+                 the cash discount: the XML is due after 30 days, the pages grant 60 days without\
+                 discount
+                """), run.text());
+        assertTrue(run.text().endsWith("Pages:            MISMATCH (not on the page: due date)\n"),
+                run.text());
+        String json = Cli.run("validate", file, "--output", "json").text();
+        assertTrue(json.contains("\"reason\": \"cash-discount\""), json);
+        assertTrue(json.contains("\"code\": \"PAGE-DUE-DATE-DISCOUNT\""), json);
+        for (String language : List.of("de", "en")) {
+            String html = path("discount-" + language + ".html");
+            Cli.Run report = Cli.run("validate", file, "--report", html, "--report-lang",
+                    language);
+            assertEquals(ExitCode.SUCCESS, report.exitCode(), report.err());
+            String shown = Files.readString(Path.of(html));
+            assertTrue(shown.contains(language.equals("de")
+                    ? "es ist der letzte Tag der Skontofrist, und die Seite gewährt ohne Skonto"
+                            + " länger"
+                    : "it is the last day of the cash discount, and the page grants longer"
+                            + " without it"), shown);
+        }
+    }
+
+    /** A page that says nothing of the due date says nothing against it. */
+    @Test
+    void aDueDateThePageDoesNotStateLeavesAMatch() throws IOException {
+        String file = pageOf("terms.pdf", "Zahlbar nach Erhalt der Rechnung.");
+        Cli.Run run = Cli.run("validate", file);
+        done(run);
+        assertTrue(run.text().contains("\n  due date                   2026-03-05: not compared\n"),
+                run.text());
+        assertFalse(run.text().contains("Pages:"), run.text());
     }
 
     private static byte[] replace(byte[] in, String from, String to) {

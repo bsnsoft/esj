@@ -4,7 +4,7 @@
 
 A hybrid PDF is one invoice twice: an XML document a program books, and pages a person approves.
 Nothing in the file keeps the two alike. The esj checks ask whether the page shows what the XML
-says: the IBAN, the invoice number, the date, the totals and the VAT, and on which page.
+says: the IBAN, the invoice number, the dates, the totals and the VAT, and on which page.
 
 ```console
 $ esj validate dist/pages/differs.pdf
@@ -30,7 +30,8 @@ somebody pays.
 
 **ESJ takes no value from the page.** It holds the value of the XML and asks whether the text of
 the page contains it. It does no optical character recognition and no layout analysis, and it does
-not guess what a number means. The one thing it reports from a page is another IBAN.
+not guess what a number means. It reports two things from a page: another IBAN, and the number of
+days a page grants beside a cash discount that the due date of the XML ends.
 
 **The checks cannot cost a run its verdict.** They have a budget and a clock of their own, and they
 look for room on the heap before they take it. Whatever a page does to them ends in *not compared*,
@@ -57,12 +58,15 @@ and the run goes on.
 | IBAN | every BT-84 that is an IBAN: country, length, check digits | the same letters and digits, whatever spaces, table cells or line breaks stand between them, in capitals or not. One sign out of `-` `.` `/` `_` `·` may stand between two blocks of four |
 | invoice number | BT-1 | the same characters, in capitals or not. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number |
 | invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like, `19 11 2025` and `20251119` where no other number stands beside them; months in German and English |
+| delivery date | BT-72 | a date, as the invoice date. Where it is the invoice date, one date on the page is both |
+| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026` |
+| due date | BT-9 | a date, or a payment period in days; [below](#the-due-date) |
 | totals | BT-109, BT-112, BT-115 | an amount, below |
 | VAT | BT-110, and per VAT breakdown BT-117 | an amount, below. One breakdown with the amount of the total is listed once, as the total |
 | VAT rate | per VAT breakdown BT-119 | `19 %`, `19%`, `19,00 %`: the percent sign has to be there |
 
-A zero is not looked for. Neither are the due date (pages say "14 days"), names, lines, and the
-account a direct debit is drawn from (BT-91).
+A zero is not looked for. Neither are names, lines, the periods of single lines (BT-134, BT-135) and
+the account a direct debit is drawn from (BT-91).
 
 **An amount** is found in every usual spelling and in no other. For 1190.00:
 
@@ -96,6 +100,46 @@ Nobody knows the other account beforehand, so it has to look like one in every r
 A VAT number and the digits of the next column are therefore no account. An account written in another
 way goes unreported.
 
+## The due date
+
+A page seldom prints the due date. It says `Zahlbar innerhalb von 30 Tagen`, and the XML states the
+invoice date and 30 days. So the due date is looked for in this order:
+
+| | The page | Answer |
+|---|---|---|
+| 1 | shows the date | found |
+| 2 | names a payment period of N days, the invoice date and N days on the calendar are the due date, and the same statement names no longer period without discount | found, as N days from the invoice date |
+| 3 | grants a cash discount for N days and a longer period without it in the same statement, and the due date is the end of the discount | not on the page: `PAGE-DUE-DATE-DISCOUNT` |
+| 4 | anything else | not compared, for information |
+
+Case 3 is the one to look at. The XML says the invoice is due after 10 days, the page grants 30:
+
+```text
+  due date                   2026-12-11: not on the page
+    PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-12-11 is the last day of the cash discount: the XML is due after 10 days, the pages grant 30 days without discount
+```
+
+Case 4 weighs nothing: the file stays a match. A page may give its terms in words no check reads,
+and a due date on the invoice date is not compared at all (`invoice-day`).
+
+A period is N days where the page writes `30 Tage`, `30 Tagen`, `30 T.`, `30 Kalendertage`, `30 days`,
+`30 calendar days` or `net 30`. It counts only in a statement about payment: a clause with a word such
+as *Zahlung*, *zahlbar*, *Zahlungsziel*, *netto*, *ohne Abzug*, *Skonto*, *fällig*, *payment*,
+*payable*, *net*, *discount* or *due*, and the clauses that stand next to it with nothing but numbers,
+days and percentages, as `10 Tage 2 %` on a line of its own. A statement goes over commas and line
+breaks; a clause about something else ends it. A clause that speaks of complaints, withdrawal, return,
+warranty or delivery is never one about payment, so `Reklamationen innerhalb von 30 Tagen` beside
+`10 Tage 2 % Skonto` raises no warning. A period grants a discount where a percent sign, *Skonto* or
+*discount* belongs to it and *netto*, *net* or *ohne Abzug* does not.
+
+With `10 Tage 3 %, 20 Tage 2 %, 30 Tage netto` a due date after 30 days is found, one after 10 or 20
+days is case 3, and any other is case 4.
+
+**Measured on the invoices of one program.** There the delivery date was on the page in 130 invoices
+of 130, both days of the period in 110 of 110, and the due date as a date in 1. In the other 129 the due
+date was the invoice date and the longest period the page names. Pages of other programs may word
+their terms otherwise; then the due date is *not compared*.
+
 ## What the answers mean
 
 | Answer | When |
@@ -126,7 +170,8 @@ What was found counts in every case, also on a page that was not read to its end
 
 **The answer for the file** is `mismatch` where a value is missing. Otherwise it is `not-compared` where
 a value may stand on what was not read of the pages, and always where something a payment depends on was
-not compared, whatever the reason: an account, the total with VAT or the amount due. The last lines of
+not compared, whatever the reason: an account, the total with VAT or the amount due. A due date that
+was not compared never counts. The last lines of
 `esj validate`, the report and the header of `esj view` name it and say why. In every other case it is
 `match`, also where a rate has no percent sign beside it.
 
@@ -145,6 +190,7 @@ neither do the words on a button.
 | `PAGE-IBAN-OTHER` | warning | the pages name another account |
 | `PAGE-IBAN-MISSING` | warning | the pages name no valid account, or another one of the invoice, which the message names |
 | `PAGE-VALUE-MISSING` | warning | another value is not on the pages |
+| `PAGE-DUE-DATE-DISCOUNT` | warning | the due date ends the cash discount, and the pages grant longer without it |
 | `PAGE-NOT-COMPARED` | info | a value was not compared, and why; one finding for all of them where none was |
 
 ## What it does not notice
@@ -167,7 +213,9 @@ question, and the [domain signature](signature.md) answers it. It does not cover
 - If the XML names no account and the page does, nothing is said: there is nothing to compare it with.
 - A font can say that it draws a 7 where it draws a 1. ESJ reads what the font says.
 - Cents set as a superscript (119⁹⁰) are not read as cents: the total counts as missing.
-- Everything the table above does not list: names, addresses, line items, the due date, discounts.
+- Everything the table above does not list: names, addresses, line items, the amount of a discount.
+- A due date that ends a cash discount the page does not mention, or terms of payment written in
+  other words than a date or days.
 - A mismatch does not say which of the two is right.
 
 ## The marked copy
@@ -232,10 +280,10 @@ be written, or the input is no PDF, the run ends with exit code 6 unless the ver
 | Member | |
 |---|---|
 | `status` | `match`, `mismatch` or `not-compared`; of a value `found`, `missing` or `not-compared` |
-| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`, and `not-an-iban` where only that kept an account from being compared; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `number-before`, `unknown-month`, and `invisible` for a missing one; else `null` |
+| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`, and `not-an-iban` where only that kept an account from being compared; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `number-before`, `unknown-month`, and `invisible` for a missing one. Of a due date: `payment-period` where it was found as days, `cash-discount` where it is missing, `no-payment-period` and `invoice-day` where it was not compared; else `null` |
 | `detail` | the reason in words about this file, or `null` |
-| `kind` | `iban`, `invoice-number`, `invoice-date`, `net-total`, `gross-total`, `amount-due`, `vat-total`, `vat-amount`, `vat-rate` |
-| `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters |
+| `kind` | `iban`, `invoice-number`, `invoice-date`, `delivery-date`, `period-start`, `period-end`, `due-date`, `net-total`, `gross-total`, `amount-due`, `vat-total`, `vat-amount`, `vat-rate`, in this order |
+| `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters; for a due date found as days the words of the period, such as `30 Tagen` |
 | `boxes` | in points of the PDF user space of that page, before any `/Rotate`; more than one where the value goes over a line break or several cells, at most 40 |
 | `otherIbans` | of an IBAN, the other valid ones on the pages, at most 10, whether or not its own is there |
 

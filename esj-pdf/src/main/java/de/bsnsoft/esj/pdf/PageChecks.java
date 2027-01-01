@@ -22,14 +22,16 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  *
  * <p>A hybrid invoice is one invoice twice: an XML document a program books, and pages a
  * person approves. Nothing in the file keeps the two alike. This class asks whether the
- * account number, the invoice number, the date, the totals and the VAT of the XML stand in
+ * account number, the invoice number, the dates, the totals and the VAT of the XML stand in
  * the text of the pages, and where.
  *
  * <p><strong>It takes no value from the page.</strong> The values come out of the invoice,
  * and the page is asked whether it shows them. There is no optical character recognition
- * here, no analysis of the layout and no guess at what a number on a page means. The one
- * thing that is reported from a page is another account number, because it is what somebody
- * who pays by the page would pay to.
+ * here, no analysis of the layout and no guess at what a number on a page means. Two things
+ * are reported from a page: another account number, because it is what somebody who pays by
+ * the page would pay to, and the days a page grants beside a cash discount the due date of
+ * the XML ends, because somebody who books by the XML books the invoice as overdue too
+ * early.
  *
  * <p>The check finds mistakes: a page made from other data than the XML, an old account in a
  * letterhead, a total that was corrected in one of the two. It is no protection against
@@ -291,7 +293,12 @@ public final class PageChecks {
                         && check.status() == PageCheck.Status.NOT_COMPARED) {
                     payment = check.reason().orElseThrow();
                 }
-                if (met == null && why != null && check.reason().orElse(null) == why) {
+                // A due date that is not compared is information only: a page may state the
+                // terms of payment in words no check reads, and that is no difference.
+                boolean weighs = !(check.kind() == PageCheck.Kind.DUE_DATE
+                        && check.status() == PageCheck.Status.NOT_COMPARED);
+                if (met == null && why != null && weighs
+                        && check.reason().orElse(null) == why) {
                     met = why;
                 }
             }
@@ -324,13 +331,20 @@ public final class PageChecks {
         private List<PageFinding> findings(List<PageCheck> checks, Optional<String> unread) {
             List<PageFinding> findings = new ArrayList<>();
             for (int i = 0; i < checks.size(); i++) {
-                if (checks.get(i).status() == PageCheck.Status.MISSING) {
-                    findings.add(missing(checks.get(i), values.values().get(i).siblings(),
-                            unread));
+                PageCheck check = checks.get(i);
+                PageValue value = values.values().get(i);
+                if (check.status() == PageCheck.Status.MISSING
+                        && check.reason().orElse(null) == PageCheck.Reason.CASH_DISCOUNT) {
+                    findings.add(discount(check, value));
+                } else if (check.status() == PageCheck.Status.MISSING) {
+                    findings.add(missing(check, value.siblings(), unread));
                 }
             }
             for (PageCheck check : checks) {
-                if (check.status() == PageCheck.Status.NOT_COMPARED) {
+                // A due date on the invoice date is the invoice date, which is compared as
+                // such: there is nothing to tell anybody about it.
+                if (check.status() == PageCheck.Status.NOT_COMPARED
+                        && check.reason().orElse(null) != PageCheck.Reason.INVOICE_DAY) {
                     PageCheck.Reason why = check.reason().orElseThrow();
                     findings.add(new PageFinding(PageFinding.NOT_COMPARED, Severity.INFO,
                             Optional.of(check.path()), "the " + named(check)
@@ -379,6 +393,24 @@ public final class PageChecks {
                             : PageFinding.IBAN_OTHER;
             return new PageFinding(code, Severity.WARNING, Optional.of(check.path()),
                     message.toString());
+        }
+
+        /**
+         * Returns the finding for a due date that ends a cash discount, where the same
+         * statement of the pages grants a longer period without it. A bookkeeper who pays by
+         * the XML pays early and loses nothing; one who books it as overdue after the
+         * discount is wrong, and a reminder sent on it is.
+         */
+        private static PageFinding discount(PageCheck check, PageValue value) {
+            return new PageFinding(PageFinding.DUE_DATE_DISCOUNT, Severity.WARNING,
+                    Optional.of(check.path()), "the due date " + check.shownValue()
+                            + " is the last day of the cash discount: the XML is due after "
+                            + days(value.days()) + ", the pages grant " + days(value.granted())
+                            + " without discount");
+        }
+
+        private static String days(int days) {
+            return days + (days == 1 ? " day" : " days");
         }
 
         private static String blocks(List<String> ibans) {
