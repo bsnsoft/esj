@@ -58,6 +58,8 @@ import java.util.Optional;
  * @param conformance whether the invoice meets the rules of the core model of EN 16931 and
  *                   the rules of the profile it names, empty where the run reached no
  *                   verdict. It takes no part in the verdict
+ * @param answer     the answer for the person who received the invoice, in both languages,
+ *                   empty where the run made none. It takes no part in the verdict
  */
 public record ValidationOutcome(Identity identity,
                                 List<Block> blocks,
@@ -66,7 +68,8 @@ public record ValidationOutcome(Identity identity,
                                 List<Subject> subjects,
                                 List<Text> provenance,
                                 Optional<PageComparison> pages,
-                                Optional<Conformance> conformance) {
+                                Optional<Conformance> conformance,
+                                Optional<Answer> answer) {
 
     /**
      * What a report writes in place of a verdict where {@link #verdict()} is empty.
@@ -115,8 +118,10 @@ public record ValidationOutcome(Identity identity,
      *                   came in, empty where they were not compared
      * @param conformance the rules of the core model and of the profile, empty where the
      *                   run reached no verdict
+     * @param answer     the answer for the person who received the invoice, empty for none
      */
     public ValidationOutcome {
+        Objects.requireNonNull(answer, "answer");
         Objects.requireNonNull(conformance, "conformance");
         Objects.requireNonNull(identity, "identity");
         Objects.requireNonNull(verdict, "verdict");
@@ -125,6 +130,28 @@ public record ValidationOutcome(Identity identity,
         subjects = List.copyOf(subjects);
         provenance = List.copyOf(provenance);
         Objects.requireNonNull(pages, "pages");
+    }
+
+    /**
+     * Creates the outcome of a run that made no answer for the person who received the
+     * invoice.
+     *
+     * @param identity    what was judged, and by which artefacts
+     * @param blocks      the check table, one block per engine that had something to say
+     * @param verdict     the verdict over every engine, empty where a bound stopped the run
+     * @param detail      what the verdict line says beyond the word
+     * @param subjects    the verdicts of the subjects a run judged apart
+     * @param provenance  what was done to the bytes before they were read
+     * @param pages       whether the values of the invoice stand on the pages of the PDF
+     * @param conformance the rules of the core model and of the profile
+     */
+    public ValidationOutcome(Identity identity, List<Block> blocks,
+                             Optional<ValidationStatus> verdict, Optional<Text> detail,
+                             List<Subject> subjects, List<Text> provenance,
+                             Optional<PageComparison> pages,
+                             Optional<Conformance> conformance) {
+        this(identity, blocks, verdict, detail, subjects, provenance, pages, conformance,
+                Optional.empty());
     }
 
     /**
@@ -168,7 +195,94 @@ public record ValidationOutcome(Identity identity,
      */
     public ValidationOutcome withoutPages() {
         return new ValidationOutcome(identity, blocks, verdict, detail, subjects, provenance,
-                Optional.empty(), conformance);
+                Optional.empty(), conformance, answer);
+    }
+
+    /**
+     * Returns this outcome with an answer for the person who received the invoice.
+     *
+     * @param given the answer
+     * @return the outcome, everything else of it unchanged
+     */
+    public ValidationOutcome withAnswer(Answer given) {
+        return new ValidationOutcome(identity, blocks, verdict, detail, subjects, provenance,
+                pages, conformance, Optional.of(given));
+    }
+
+    /**
+     * A text of the answer in both languages the answer is made in.
+     *
+     * @param de the German words
+     * @param en the English words
+     */
+    public record Said(String de, String en) {
+
+        /**
+         * Refuses a missing text.
+         *
+         * @param de the German words
+         * @param en the English words
+         */
+        public Said {
+            Objects.requireNonNull(de, "de");
+            Objects.requireNonNull(en, "en");
+        }
+
+        /**
+         * Returns the words in one language.
+         *
+         * @param german whether the German words are wanted, else the English
+         * @return the words
+         */
+        public String in(boolean german) {
+            return german ? de : en;
+        }
+    }
+
+    /**
+     * One point of the answer a reader should look at.
+     *
+     * @param title the point in a few words
+     * @param text  the point in one or two sentences
+     */
+    public record AnswerPoint(Said title, Said text) {
+
+        /**
+         * Refuses a missing member.
+         *
+         * @param title the point in a few words
+         * @param text  the point in one or two sentences
+         */
+        public AnswerPoint {
+            Objects.requireNonNull(title, "title");
+            Objects.requireNonNull(text, "text");
+        }
+    }
+
+    /**
+     * The answer for the person who received the invoice, as a report shows it: which of the
+     * five it is, its headline and its points. It is derived from the verdict and the other
+     * checks of the run, and changes none of them.
+     *
+     * @param kind     {@code clear}, {@code review}, {@code correction}, {@code no-invoice}
+     *                 or {@code partial}
+     * @param headline the headline
+     * @param points   the points, the most important first
+     */
+    public record Answer(String kind, Said headline, List<AnswerPoint> points) {
+
+        /**
+         * Copies the list and refuses a missing member.
+         *
+         * @param kind     the kind of the answer
+         * @param headline the headline
+         * @param points   the points
+         */
+        public Answer {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(headline, "headline");
+            points = List.copyOf(points);
+        }
     }
 
     /**

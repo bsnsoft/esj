@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.check;
 
+import de.bsnsoft.esj.check.internal.Answers;
 import de.bsnsoft.esj.check.internal.Coverage;
 import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.check.internal.RuleCheck;
@@ -40,7 +41,7 @@ final class Outcomes {
     static CheckResult limited(CheckLimit limit) {
         return new CheckResult(Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.of(limit));
+                Optional.of(limit), Answers.limited());
     }
 
     /**
@@ -63,7 +64,8 @@ final class Outcomes {
                 facts.map(found -> new ProfileFacts(found.named().id(), found.named().name(),
                         state(found.profile()))),
                 findings(report), loaded.document(), report.pageChecks(), signature,
-                limit.map(found -> new CheckLimit(false, found.message(), Optional.empty())));
+                limit.map(found -> new CheckLimit(false, found.message(), Optional.empty())),
+                Answers.of(report, loaded.document(), signature));
     }
 
     /** The rows the {@code reasons} array of the JSON output carries. */

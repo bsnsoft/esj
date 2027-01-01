@@ -71,7 +71,7 @@ class ReadmeCliExamplesTest {
     /** The pages whose transcripts are run, in the order a reader meets them. */
     private static final List<String> PAGES = List.of("README.md",
             "docs/getting-started.md", "docs/cli.md", "docs/b2c.md", "docs/signature.md",
-            "docs/page-checks.md");
+            "docs/page-checks.md", "docs/answer.md");
 
     /** The page that carries the complete reference, the exit codes included. */
     private static final String REFERENCE = "docs/cli.md";

@@ -239,6 +239,12 @@ final class OpenApi {
                                 .build())
                         .build())
                 .put("ValidationReport", validationReport())
+                .put("AnswerText", Jv.object().put("type", "object")
+                        .put("properties", Jv.object()
+                                .put("de", Jv.object().put("type", "string").build())
+                                .put("en", Jv.object().put("type", "string").build())
+                                .build())
+                        .build())
                 .put("EsjChecks", esjChecks())
                 .build());
         if (token) {
@@ -283,6 +289,27 @@ final class OpenApi {
                                                                 .build())
                                                         .build())
                                                 .build())
+                                        .build())
+                                .build())
+                        .put("answer", Jv.object()
+                                .put("description", "The answer for the person who received"
+                                        + " the invoice, derived from the verdict and the other"
+                                        + " checks, in German (de) and English (en). It never"
+                                        + " changes the verdict; docs/answer.md has the table."
+                                        + " Absent where the file was refused.")
+                                .put("type", "object")
+                                .put("properties", Jv.object()
+                                        .put("kind", Jv.object().put("enum", Jv.array(List.of(
+                                                Jv.of("clear"), Jv.of("review"),
+                                                Jv.of("correction"), Jv.of("no-invoice"),
+                                                Jv.of("partial")))).build())
+                                        .put("headline", ref("AnswerText"))
+                                        .put("points", Jv.object().put("type", "array")
+                                                .build())
+                                        .put("details", Jv.object().put("type", "array")
+                                                .put("items", ref("AnswerText")).build())
+                                        .put("checked", ref("AnswerText"))
+                                        .put("neverChecked", ref("AnswerText"))
                                         .build())
                                 .build())
                         .put("checks", Jv.object()

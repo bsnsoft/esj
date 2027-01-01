@@ -1,0 +1,156 @@
+package de.bsnsoft.esj.cli;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/**
+ * The answer for the person who received an invoice in {@code esj validate}: the member
+ * {@code answer} of the JSON output, the line before the verdict, and {@code --badge}. None of
+ * them changes the verdict or the exit code.
+ */
+class AnswerCommandTest {
+
+    private static final String UBL = "conformance/kosit/business-cases/standard/"
+            + "01.01a-INVOICE_ubl.xml";
+
+    private static final String INVALID = "examples/invalid/arithmetic-mismatch.esj.json";
+
+    private static final String DIFFERS = "dist/pages/differs.pdf";
+
+    private static final String NO_INVOICE = "examples/templates/letterhead.pdf";
+
+    private static final String TRUNCATED = "dist/inputs/truncated.xml";
+
+    @TempDir
+    private Path directory;
+
+    @Test
+    void eachKindOfAnswerStandsInTheJsonBesideAnUnchangedVerdict() {
+        assertAnswer("clear", ExitCode.SUCCESS, "validate", "--output", "json", in(UBL));
+        assertAnswer("correction", ExitCode.VALIDATION, "validate", "--output", "json",
+                in(INVALID));
+        assertAnswer("review", ExitCode.SUCCESS, "validate", "--output", "json", in(DIFFERS));
+        assertAnswer("partial", ExitCode.INDETERMINATE, "validate", "--output", "json",
+                "--no-syntax", in(UBL));
+        assertAnswer("review", ExitCode.VALIDATION, "validate", "--output", "json",
+                write("no-buyer-reference.xml", Fixtures.text(UBL).replace(
+                        "<cbc:BuyerReference>04011000-12345-03</cbc:BuyerReference>", "")));
+    }
+
+    @Test
+    void aBrokenTotalIsWordedWithBothAmountsAndATextForTheSupplier() {
+        String json = compact(Cli.run("validate", "--output", "json", in(INVALID)).text());
+        assertTrue(json.contains("\"rule\":\"BR-CO-16\""), json);
+        assertTrue(json.contains("\"role\":\"stated\""), json);
+        assertTrue(json.contains("\"role\":\"computed\""), json);
+        assertTrue(json.contains("Bitte senden Sie uns eine berichtigte E-Rechnung."), json);
+        assertTrue(json.contains("\"neverChecked\""), json);
+    }
+
+    @Test
+    void theTextNamesTheAnswerOnALineBeforeTheVerdict() {
+        Cli.Run run = Cli.run("validate", in(INVALID));
+        String[] lines = run.text().strip().split("\n");
+        assertEquals("Answer:                    Ask for a correction", lines[lines.length - 2]);
+        assertEquals("INVALID", lines[lines.length - 1]);
+    }
+
+    @Test
+    void theBadgeIsWrittenWhateverTheVerdictAndTheExitCodeStays() throws IOException {
+        badge("clear", ExitCode.SUCCESS, "Keine Auffälligkeiten", in(UBL));
+        badge("correction", ExitCode.VALIDATION, "Berichtigung anfordern", in(INVALID));
+        badge("no-invoice", ExitCode.INPUT, "Keine E-Rechnung gefunden", in(NO_INVOICE));
+        badge("not-well-formed", ExitCode.INPUT, "Berichtigung anfordern", in(TRUNCATED));
+    }
+
+    @Test
+    void theBadgeTakesItsLanguageAndItsAppearance() throws IOException {
+        Path file = directory.resolve("en.svg");
+        Cli.Run run = Cli.run("validate", "--badge", file.toString(), "--badge-lang", "en",
+                "--badge-dark", in(INVALID));
+        assertEquals(ExitCode.VALIDATION, run.exitCode(), run.err());
+        String svg = Files.readString(file, StandardCharsets.UTF_8);
+        assertTrue(svg.contains("<title id=\"t\">Ask for a correction (ESJ)</title>"), svg);
+        assertTrue(svg.contains("#3a1717"), svg);
+
+        Path german = directory.resolve("de.svg");
+        Cli.run("validate", "--badge", german.toString(), "--report-lang", "en", in(UBL));
+        assertTrue(Files.readString(german, StandardCharsets.UTF_8)
+                .contains("No issues found"), "--report-lang sets the language of the badge");
+    }
+
+    @Test
+    void aBadgeWithoutAPlaceOfItsOwnIsRefused() {
+        assertEquals(ExitCode.INPUT, Cli.run("validate", "--badge", "-", in(UBL)).exitCode());
+        String copy = Fixtures.file(directory, UBL);
+        Cli.Run same = Cli.run("validate", "--badge", copy, copy);
+        assertEquals(ExitCode.INPUT, same.exitCode(), same.err());
+        Path report = directory.resolve("both");
+        Cli.Run clash = Cli.run("validate", "--badge", report.toString(), "--report",
+                report.toString(), "--report-format", "html", in(UBL));
+        assertEquals(ExitCode.INPUT, clash.exitCode(), clash.err());
+        assertEquals(ExitCode.INPUT, Cli.run("validate", "--badge",
+                directory.resolve("x.svg").toString(), "--badge-lang", "fr", in(UBL))
+                .exitCode());
+    }
+
+    @Test
+    void aBadgeThatCannotBeWrittenLeavesCodeSixButAnInvalidVerdictKeepsOne() {
+        String nowhere = directory.resolve("missing/dir/badge.svg").toString();
+        assertEquals(ExitCode.OUTPUT,
+                Cli.run("validate", "--badge", nowhere, in(UBL)).exitCode());
+        assertEquals(ExitCode.VALIDATION,
+                Cli.run("validate", "--badge", nowhere, in(INVALID)).exitCode());
+    }
+
+    @Test
+    void theReportShowsTheAnswerAboveItsTables() throws IOException {
+        Path report = directory.resolve("report.html");
+        Cli.run("validate", "--report", report.toString(), "--report-format", "html",
+                "--report-lang", "de", in(INVALID));
+        String html = Files.readString(report, StandardCharsets.UTF_8);
+        int answer = html.indexOf("Berichtigung anfordern");
+        assertTrue(answer > 0, html);
+        assertTrue(answer < html.indexOf("<table>"), "the answer stands above the table");
+        assertFalse(html.contains("<script"), html);
+    }
+
+    private void assertAnswer(String kind, int exit, String... args) {
+        Cli.Run run = Cli.run(args);
+        assertEquals(exit, run.exitCode(), run.err());
+        String json = compact(run.text());
+        assertTrue(json.contains("\"answer\":{\"kind\":\"" + kind + "\""), json);
+    }
+
+    private void badge(String name, int exit, String headline, String input)
+            throws IOException {
+        Path file = directory.resolve(name + ".svg");
+        Cli.Run run = Cli.run("validate", "--badge", file.toString(), input);
+        assertEquals(exit, run.exitCode(), run.err());
+        assertEquals(exit, Cli.run("validate", input).exitCode(),
+                "the badge does not change the exit code");
+        String svg = Files.readString(file, StandardCharsets.UTF_8);
+        assertTrue(svg.contains("<title id=\"t\">" + headline + " (ESJ)</title>"), svg);
+    }
+
+    /** Copies a file of the test classpath into the directory of this test. */
+    private String in(String resource) {
+        return Fixtures.file(directory, resource);
+    }
+
+    private String write(String name, String content) {
+        return Fixtures.write(directory, name, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String compact(String json) {
+        return json.replaceAll("\\s*([:,{}\\[\\]])\\s*", "$1");
+    }
+}

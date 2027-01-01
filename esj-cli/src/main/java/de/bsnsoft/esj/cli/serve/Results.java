@@ -86,7 +86,7 @@ final class Results {
 
     /** The members of a validation report a result carries as they are. */
     private static final Set<String> REPORT = Set.of("verdict", "detected", "semanticModel",
-            "reasons", "notChecked", "conformance");
+            "reasons", "notChecked", "conformance", "answer");
 
     /** The members of the container block a result carries. */
     private static final List<String> CONTAINER = List.of("ok", "attachment", "kind", "profile");
@@ -309,6 +309,7 @@ final class Results {
                 .put("notChecked", validation.report.getOrDefault("notChecked",
                         Jv.array(List.of())))
                 .put("conformance", validation.report.getOrDefault("conformance", Jv.NULL))
+                .put("answer", validation.report.getOrDefault("answer", Jv.NULL))
                 .put("findingCounts", countObject.build())
                 .put("findingsTotal", validation.total)
                 .put("findings", Jv.array(shown));
@@ -377,6 +378,33 @@ final class Results {
             int weight = SEVERITIES.indexOf(severity);
             validation.offer(new Finding(weight < 0 ? SEVERITIES.size() : weight, checkIndex,
                     validation.sequence++, condensed));
+        }
+    }
+
+    /**
+     * Writes the answer for the person who received the invoice: its headline, and the title
+     * of every point, in English, as the report gives it.
+     */
+    private static void answerText(StringBuilder text, Jv answer) {
+        if (!(answer instanceof Jv.Obj object)) {
+            return;
+        }
+        String headline = object.get("headline").orElse(null) instanceof Jv.Obj words
+                ? words.string("en").orElse("") : "";
+        if (headline.isEmpty()) {
+            return;
+        }
+        text.append("\nAnswer for the recipient: ").append(headline).append('.');
+        if (object.get("points").orElse(null) instanceof Jv.Arr points) {
+            for (Jv point : points.items()) {
+                if (point instanceof Jv.Obj one
+                        && one.get("text").orElse(null) instanceof Jv.Obj words) {
+                    text.append("\n* ");
+                    // The rule is named for whoever reads on into the findings below.
+                    one.string("rule").ifPresent(rule -> text.append(rule).append(": "));
+                    text.append(words.string("en").orElse(""));
+                }
+            }
         }
     }
 
@@ -493,6 +521,7 @@ final class Results {
         if (validation.container.get("ok") instanceof Jv.Bool ok && !ok.value()) {
             text.append(" The PDF container has a fatal finding of its own.");
         }
+        answerText(text, validation.report.get("answer"));
         int shown = 0;
         for (Finding entry : validation.heaviest) {
             if (shown == FINDINGS_IN_TEXT) {

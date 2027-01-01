@@ -82,6 +82,23 @@
   </dependencies>
 
   <build>
+    <resources>
+      <resource>
+        <!-- The version the badge names is the version the build carries. -->
+        <directory>${project.basedir}/src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>**/version.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/src/main/resources</directory>
+        <excludes>
+          <exclude>**/version.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
+
     <testResources>
       <!-- The hybrid invoice the snippet of docs/java-api.md checks. -->
       <testResource>

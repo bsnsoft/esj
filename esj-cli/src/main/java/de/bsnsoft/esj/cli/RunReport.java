@@ -2,6 +2,7 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.Answers;
 import de.bsnsoft.esj.check.internal.Deadline;
 import de.bsnsoft.esj.check.internal.Editions;
 import de.bsnsoft.esj.check.internal.Extensions;
@@ -90,8 +91,11 @@ final class RunReport {
         try {
             return deadline.within(input.name() + ": writing the report",
                     () -> PageCheckStep.written(validation.pageChecks(), checks -> {
-                        ValidationOutcome judged =
-                                Outcome.of(input, loaded, validation.withPageChecks(checks));
+                        Validation.Report checked = validation.withPageChecks(checks);
+                        ValidationOutcome judged = Outcome.answered(
+                                Outcome.of(input, loaded, checked),
+                                Answers.of(checked, loaded.document(),
+                                        signature.map(SignatureOutcome::result)));
                         ValidationOutcome outcome = signature
                                 .map(found -> Outcome.with(judged, found.block()))
                                 .orElse(judged);

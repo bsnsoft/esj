@@ -268,6 +268,7 @@ Semantic
 EN 16931 core rules:       met
 Profile rules:             met — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
 
+Answer:                    No issues found
 VALID
 $ echo $?
 0
@@ -347,6 +348,7 @@ Semantic
 EN 16931 core rules:       not decided
 Profile rules:             none; the invoice names EN 16931 alone
 
+Answer:                    Ask for a correction
 INVALID
 $ echo $?
 1
@@ -563,9 +565,21 @@ $ esj validate examples/invalid/unknown-term.esj.json --output json
       "status": "none"
     }
   },
-  "verdict": "INVALID"
+  "verdict": "INVALID",
+  "answer": {
+    "kind": "correction",
+    "headline": {
+      "de": "Berichtigung anfordern",
+      "en": "Ask for a correction"
+    },
+...
+  }
 }
 ```
+
+`answer` is the answer for the person who received the invoice, with its points and their texts
+in German and English ([`answer.md`](answer.md)). It follows from the report and does not change
+the verdict.
 
 `conformance` says which rules the invoice meets, beside the verdict and without changing it
 ([`validation.md`](validation.md#core-rules-and-profile-rules)). `core` is `met`, `violated` or
@@ -844,6 +858,7 @@ Semantic
 EN 16931 core rules:       met
 Profile rules:             met — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
 
+Answer:                    No issues found
 VALID
 
 Container:        OK
@@ -960,6 +975,30 @@ stands there on a mismatch, and where the IBAN, the total with VAT or the amount
 `--output json` has them as `checks`, with the place of every value, and `null` for an input that is
 no PDF. [`page-checks.md`](page-checks.md) is the reference: every spelling a value is found in,
 what stays unnoticed, the JSON, the bounds.
+
+### The answer for the person who received the invoice
+
+Every run also gives one of five answers: *No issues found*, *Please review: n points*, *Ask for
+a correction*, *No e-invoice found* or *Only partly checked*. It is derived from the verdict and the
+other checks and changes neither the verdict nor the exit code. The text output names it on the
+line before the verdict:
+
+```text
+Answer:                    Ask for a correction
+INVALID
+```
+
+`--output json` has it as `answer`, with its points and every text in `de` and `en`
+([`answer.md`](answer.md) has the table and the members). A file that is refused has no JSON
+output.
+
+| Option | |
+|---|---|
+| `--badge <file.svg>` | also write the answer as a small SVG picture. It is written whatever the verdict, and also for a file without an e-invoice. It needs a name of its own, not `-` and not the one of the invoice, of `--report` or of `--marked`. A picture that was not written leaves exit code 6 unless the verdict is INVALID |
+| `--badge-lang de\|en` | the language of the badge. Default: the language of `--report-lang` |
+| `--badge-dark` | draw the badge for a dark ground |
+
+The answer is a preview.
 
 ### Validating the PDF/A claim
 
@@ -1754,7 +1793,7 @@ Write your scripts against the exit codes; their meanings do not change:
 | 3 | not this tool's: the out-of-memory abort under `-XX:+ExitOnOutOfMemoryError`; its notice goes to the standard output, or to the error stream from the native executable, so it is a crash and no verdict |
 | 4 | a feature this version does not implement, such as a ZUGFeRD 1.0 attachment |
 | 5 | an internal error |
-| 6 | the output could not be written in full: a full disk, or a `--report` or `--marked` the run could not deliver |
+| 6 | the output could not be written in full: a full disk, or a `--report`, `--marked` or `--badge` the run could not deliver |
 | 7 | a resource or time limit of this run was reached; no verdict on the document |
 | 8 | the conversion cannot be completed as constrained: `esj convert --fail-on-loss` found part of the document the target syntax has no place for, and nothing was written |
 | 9 | nothing fatal was found and a component of the complete check did not run or did not complete: no verdict, and the report names which and why |

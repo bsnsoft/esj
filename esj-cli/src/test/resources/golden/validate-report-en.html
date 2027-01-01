@@ -55,6 +55,17 @@ iframe { width: 100%; height: 1400px; border: 1px solid var(--rule);
   .card, .finding, section { break-inside: avoid; }
   iframe { height: 24cm; page-break-before: always; }
 }
+.answer { margin-top: 1rem; }
+.answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
+               font-size: 1.2rem; font-weight: 700; }
+.answer-clear .answer-head { color: var(--ok); }
+.answer-review .answer-head { color: var(--warn); }
+.answer-correction .answer-head { color: var(--bad); }
+.answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
+.answer-icon { flex: none; }
+.answer ol { margin: .6rem 0 0; padding-left: 1.4rem; }
+.answer li { margin: .25rem 0; }
+.answer li b { display: block; }
 </style>
 </head>
 <body>
@@ -74,6 +85,9 @@ iframe { width: 100%; height: 1400px; border: 1px solid var(--rule);
 <dt>Packs</dt><dd class="mono">rules: en16931/1.3.17 (bundled)</dd>
 <dt>Tool</dt><dd class="mono">esj ${version}</dd>
 </dl>
+</section>
+<section class="card answer answer-clear">
+<p class="answer-head"><svg class="answer-icon" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.6 6.2 12.3 13.5 4.2"/></g></svg><span>No issues found</span></p>
 </section>
 <section>
 <h2>Checks</h2>

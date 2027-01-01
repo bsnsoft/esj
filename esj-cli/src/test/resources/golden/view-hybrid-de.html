@@ -159,6 +159,23 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   .card, .finding, tr, .facts { break-inside: avoid; }
   .pages { display: block; }
 }
+.answer { margin-top: 1rem; }
+.answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
+               font-size: 1.2rem; font-weight: 700; }
+.answer-clear .answer-head { color: var(--ok); }
+.answer-review .answer-head { color: var(--warn); }
+.answer-correction .answer-head { color: var(--bad); }
+.answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
+.answer-icon { flex: none; }
+.answer ol { margin: .6rem 0 0; padding-left: 1.4rem; }
+.answer li { margin: .25rem 0; }
+.answer li b { display: block; }
+.result .answer-head { font-size: 1.25rem; }
+.result ol { margin: .5rem 0 0; padding-left: 1.3rem; }
+.result li { margin: .3rem 0; }
+.result li b { display: block; }
+.result .technical { margin-top: .5rem; color: var(--soft); font-size: .85rem; }
+.result .technical b { font-size: inherit; letter-spacing: .03em; }
 </style>
 </head>
 <body>
@@ -174,9 +191,9 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <div class="due"><dt>Fälliger Betrag</dt><dd>336,90 EUR</dd></div>
 </dl>
 </div>
-<section class="card result" aria-label="Urteil">
-<p class="verdict verdict-VALID"><b>GÜLTIG</b></p>
-<p class="counts">2 Hinweise</p>
+<section class="card result answer answer-clear" aria-label="Keine Auffälligkeiten">
+<p class="answer-head"><svg class="answer-icon" width="22" height="22" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.6 6.2 12.3 13.5 4.2"/></g></svg><span>Keine Auffälligkeiten</span></p>
+<p class="technical verdict-VALID">Urteil: <b>GÜLTIG</b> · 2 Hinweise</p>
 <p class="open">Nicht mit dem PDF verglichen: eine Seite enthält keinen Text.</p>
 </section>
 </div>

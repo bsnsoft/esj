@@ -213,6 +213,13 @@ builds their pack on your machine from a pinned recipe
 | `INDETERMINATE` | 9 | a component did not run; the output names it and the reason |
 | none | 7 | a limit was reached |
 
+Beside the verdict, every check gives the person who received the invoice one of five answers,
+such as *No issues found* or *Ask for a correction*, with its points in German and English.
+`--badge answer.svg` draws it, and it never changes the verdict
+([`docs/answer.md`](docs/answer.md), a preview).
+
+![Ask for a correction](docs/answer/correction-light.svg)
+
 `--check-signature` also says which domain signed the file and whether it was changed on the way, by
 a key the issuer publishes in its own DNS ([`docs/signature.md`](docs/signature.md), a preview).
 
@@ -264,6 +271,8 @@ Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report a vulnerability as
 - [`docs/formats.md`](docs/formats.md) — which invoices ESJ reads and checks: XRechnung, ZUGFeRD,
   Peppol, old versions, other countries
 - [`docs/validation.md`](docs/validation.md) — what each engine checks, what a verdict commits to
+- [`docs/answer.md`](docs/answer.md) — the answer for the person who received the invoice, and
+  the badge
 - [`docs/signature.md`](docs/signature.md) — sign an invoice with a domain of yours, and check one
 - [`docs/b2c.md`](docs/b2c.md) — the gross figures a consumer was shown, and the policies over them
 - [`docs/editions.md`](docs/editions.md) — the editions of EN 16931-1, and `esj upgrade`

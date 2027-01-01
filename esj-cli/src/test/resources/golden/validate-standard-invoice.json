@@ -117,5 +117,22 @@
       "status": "none"
     }
   },
-  "verdict": "VALID"
+  "verdict": "VALID",
+  "answer": {
+    "kind": "clear",
+    "headline": {
+      "de": "Keine Auffälligkeiten",
+      "en": "No issues found"
+    },
+    "points": [],
+    "details": [],
+    "checked": {
+      "de": "Geprüft: der Aufbau der Datei und die Regeln der EN 16931.",
+      "en": "Checked: the structure of the file and the rules of EN 16931."
+    },
+    "neverChecked": {
+      "de": "Nie geprüft: ob die Ware bestellt und geliefert wurde und ob das Konto dem Lieferanten gehört.",
+      "en": "Never checked: whether the goods were ordered and delivered, and whether the account belongs to the supplier."
+    }
+  }
 }

@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.render.internal;
 
+import de.bsnsoft.esj.internal.report.AnswerIcon;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
@@ -113,6 +114,25 @@ final class ReportHtml {
             }
             """;
 
+    /**
+     * The rules of the answer for the person who received the invoice, written after
+     * {@link #STYLE} only where the outcome carries one, so that a report without it keeps
+     * its bytes.
+     */
+    static final String ANSWER_STYLE = """
+            .answer { margin-top: 1rem; }
+            .answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
+                           font-size: 1.2rem; font-weight: 700; }
+            .answer-clear .answer-head { color: var(--ok); }
+            .answer-review .answer-head { color: var(--warn); }
+            .answer-correction .answer-head { color: var(--bad); }
+            .answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
+            .answer-icon { flex: none; }
+            .answer ol { margin: .6rem 0 0; padding-left: 1.4rem; }
+            .answer li { margin: .25rem 0; }
+            .answer li b { display: block; }
+            """;
+
     /** The heading level of the sections of the report page, under its one h1. */
     private static final int REPORT_LEVEL = 2;
 
@@ -194,10 +214,13 @@ final class ReportHtml {
                 .append("\">\n<head>\n<meta charset=\"UTF-8\">\n")
                 .append("<meta name=\"viewport\" content=\"width=device-width,")
                 .append(" initial-scale=1\">\n<title>").append(escape(title))
-                .append("</title>\n<style>\n").append(STYLE).append("</style>\n</head>\n")
+                .append("</title>\n<style>\n").append(STYLE)
+                .append(outcome.answer().isPresent() ? ANSWER_STYLE : "")
+                .append("</style>\n</head>\n")
                 .append("<body>\n<main>\n<h1>").append(escape(ReportWord.TITLE.in(language)))
                 .append("</h1>\n");
         verdict(true, UnaryOperator.identity());
+        answer(out, outcome, language);
         checks();
         pages();
         findings();
@@ -227,6 +250,36 @@ final class ReportHtml {
                 .append("</p>\n");
         if (identity) {
             identity();
+        }
+        out.append("</section>\n");
+    }
+
+    /**
+     * Writes the answer for the person who received the invoice, where the run made one:
+     * its icon, its headline and its points, in the language of the report.
+     *
+     * @param out      where the card is written
+     * @param outcome  what the run came to
+     * @param language the language
+     */
+    static void answer(StringBuilder out, ValidationOutcome outcome, RenderLanguage language) {
+        if (outcome.answer().isEmpty()) {
+            return;
+        }
+        ValidationOutcome.Answer answer = outcome.answer().get();
+        boolean german = language == RenderLanguage.GERMAN;
+        out.append("<section class=\"card answer answer-").append(answer.kind())
+                .append("\">\n<p class=\"answer-head\">")
+                .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
+                .append(escape(answer.headline().in(german))).append("</span></p>\n");
+        if (!answer.points().isEmpty()) {
+            out.append("<ol>\n");
+            for (ValidationOutcome.AnswerPoint point : answer.points()) {
+                out.append("<li><b>").append(escape(point.title().in(german)))
+                        .append("</b> ").append(escape(point.text().in(german)))
+                        .append("</li>\n");
+            }
+            out.append("</ol>\n");
         }
         out.append("</section>\n");
     }

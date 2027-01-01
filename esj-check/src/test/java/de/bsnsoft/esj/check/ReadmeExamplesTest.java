@@ -2,6 +2,7 @@ package de.bsnsoft.esj.check;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.validate.Severity;
 import java.io.ByteArrayOutputStream;
@@ -16,7 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
- * The snippet of <b>Checking an invoice</b> in {@code docs/java-api.md}. The lines between
+ * The snippets of <b>Checking an invoice</b> in {@code docs/java-api.md}. The lines between
  * the comment and the assertions are the snippet as the page prints it; a change to one is a
  * change to the other.
  */
@@ -55,6 +56,49 @@ class ReadmeExamplesTest {
         }
         List<String> lines = printed.toString(StandardCharsets.UTF_8).lines().toList();
         assertEquals(List.of("VALID"), lines);
+    }
+
+    @Test
+    void theAnswerForThePersonWhoReceivedTheInvoice() throws IOException {
+        Path invoice = directory.resolve("invoice.pdf");
+        Files.write(invoice, bytes("/conformance/pdf/factur-x.pdf"));
+        Path broken = directory.resolve("broken.xml");
+        Files.writeString(broken, "<Invoice xmlns=\"urn:oasis:names:specification:ubl:"
+                + "schema:xsd:Invoice-2\"><cbc:ID", StandardCharsets.UTF_8);
+
+        assertEquals(List.of("Keine Auffälligkeiten"), answer(invoice));
+        assertEquals(List.of("Berichtigung anfordern", "- Datei nicht lesbar: Die Datei ist"
+                + " beschädigt oder unvollständig und lässt sich nicht lesen."), answer(broken));
+        assertTrue(Files.readString(directory.resolve("answer.svg"), StandardCharsets.UTF_8)
+                .contains("<title id=\"t\">Berichtigung anfordern (ESJ)</title>"));
+    }
+
+    private List<String> answer(Path file) throws IOException {
+        Path badgeFile = directory.resolve("answer.svg");
+        PrintStream console = System.out;
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        try {
+            // docs/java-api.md: Checking an invoice, the answer
+            InvoiceCheck check = InvoiceCheck.with(CheckOptions.defaults());
+            Answer answer;
+            try {
+                answer = check.check(Files.readAllBytes(file)).answer();
+            } catch (InvoiceCheckException e) {
+                answer = e.answer();
+            }
+            System.out.println(answer.headline().in(AnswerLanguage.DE));
+            for (AnswerPoint point : answer.points()) {
+                System.out.println("- " + point.title().in(AnswerLanguage.DE) + ": "
+                        + point.text().in(AnswerLanguage.DE));
+            }
+            Files.writeString(badgeFile,
+                    Badge.svg(answer, AnswerLanguage.DE, Badge.Appearance.LIGHT));
+            // end
+        } finally {
+            System.setOut(console);
+        }
+        return printed.toString(StandardCharsets.UTF_8).lines().toList();
     }
 
     private static byte[] bytes(String resource) throws IOException {

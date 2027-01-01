@@ -254,5 +254,138 @@
       "status": "none"
     }
   },
-  "verdict": "INVALID"
+  "verdict": "INVALID",
+  "answer": {
+    "kind": "correction",
+    "headline": {
+      "de": "Berichtigung anfordern",
+      "en": "Ask for a correction"
+    },
+    "points": [
+      {
+        "topic": "rule",
+        "rule": "BR-48",
+        "paths": [
+          "/BG-23/0/BT-118",
+          "/BG-23/0/BT-119"
+        ],
+        "title": {
+          "de": "Steuersatz fehlt",
+          "en": "VAT rate missing"
+        },
+        "text": {
+          "de": "In der Aufteilung der Umsatzsteuer fehlt ein Steuersatz.",
+          "en": "A VAT rate is missing in the breakdown of the VAT."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. In der Aufteilung der Umsatzsteuer fehlt ein Steuersatz. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. A VAT rate is missing in the breakdown of the VAT. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "[BR-48]-Each VAT breakdown (BG-23) shall have a VAT category rate (BT-119), except if the Invoice is not subject to VAT."
+      },
+      {
+        "topic": "rule",
+        "rule": "BR-CO-25",
+        "paths": [
+          "/BG-22/BT-115",
+          "/BT-9",
+          "/BT-20"
+        ],
+        "title": {
+          "de": "Fälligkeit fehlt",
+          "en": "Due date missing"
+        },
+        "text": {
+          "de": "Ein Betrag ist zu zahlen, aber Fälligkeit und Zahlungsbedingungen fehlen.",
+          "en": "An amount is due, but both due date and payment terms are missing."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Ein Betrag ist zu zahlen, aber Fälligkeit und Zahlungsbedingungen fehlen. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. An amount is due, but both due date and payment terms are missing. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "The amount due for payment (BT-115) is 100, and the invoice states neither a payment due date (BT-9) nor payment terms (BT-20) to pay it by."
+      },
+      {
+        "topic": "rule",
+        "rule": "BR-CO-26",
+        "paths": [
+          "/BG-4/BT-29/*",
+          "/BG-4/BT-30",
+          "/BG-4/BT-31"
+        ],
+        "title": {
+          "de": "Kennung des Lieferanten fehlt",
+          "en": "Supplier identifier missing"
+        },
+        "text": {
+          "de": "Der Lieferant ist ohne Kennung, Registernummer oder USt-IdNr. angegeben.",
+          "en": "The supplier is given without identifier, registration number or VAT number."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Der Lieferant ist ohne Kennung, Registernummer oder USt-IdNr. angegeben. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. The supplier is given without identifier, registration number or VAT number. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "[BR-CO-26]-In order for the buyer to automatically identify a supplier, the Seller identifier (BT-29), the Seller legal registration identifier (BT-30) and/or the Seller VAT identifier (BT-31) shall be present."
+      },
+      {
+        "topic": "rule",
+        "rule": "BR-Z-02",
+        "paths": [
+          "/BG-25/*",
+          "/BG-25/0/BG-30/BT-151",
+          "/BG-4/BT-31",
+          "/BG-4/BT-32",
+          "/BG-11/BT-63"
+        ],
+        "title": {
+          "de": "Steuernummer des Lieferanten fehlt",
+          "en": "Supplier tax number missing"
+        },
+        "text": {
+          "de": "Eine Position hat den Steuersatz null, aber USt-IdNr. und Steuernummer des Lieferanten fehlen.",
+          "en": "A line is zero rated, but the supplier gives neither VAT number nor tax number."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Eine Position hat den Steuersatz null, aber USt-IdNr. und Steuernummer des Lieferanten fehlen. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. A line is zero rated, but the supplier gives neither VAT number nor tax number. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "[BR-Z-02]-An Invoice that contains an Invoice line where the Invoiced item VAT category code (BT-151) is \"Zero rated\" shall contain the Seller VAT Identifier (BT-31), the Seller tax registration identifier (BT-32) and/or the Seller tax representative VAT identifier (BT-63)."
+      },
+      {
+        "topic": "rule",
+        "rule": "BR-Z-05",
+        "paths": [
+          "/BG-25/0/BG-30/BT-151",
+          "/BG-25/0/BG-30/BT-152"
+        ],
+        "title": {
+          "de": "Steuersatz null fehlt",
+          "en": "Zero rate missing"
+        },
+        "text": {
+          "de": "Eine Position hat die Steuerart Nullsatz, nennt aber nicht den Satz null.",
+          "en": "A line is of the zero rated category but does not state the rate zero."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Eine Position hat die Steuerart Nullsatz, nennt aber nicht den Satz null. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. A line is of the zero rated category but does not state the rate zero. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "[BR-Z-05]-In an Invoice line (BG-25) where the Invoiced item VAT category code (BT-151) is \"Zero rated\" the Invoiced item VAT rate (BT-152) shall be 0 (zero)."
+      }
+    ],
+    "details": [],
+    "checked": {
+      "de": "Geprüft: der Aufbau der Datei und die Regeln der EN 16931.",
+      "en": "Checked: the structure of the file and the rules of EN 16931."
+    },
+    "neverChecked": {
+      "de": "Nie geprüft: ob die Ware bestellt und geliefert wurde und ob das Konto dem Lieferanten gehört.",
+      "en": "Never checked: whether the goods were ordered and delivered, and whether the account belongs to the supplier."
+    }
+  }
 }

@@ -310,6 +310,7 @@
           <include>docs/faq.md</include>
           <include>docs/faq-de.md</include>
           <include>docs/page-checks.md</include>
+          <include>docs/answer.md</include>
           <include>docs/java-api.md</include>
           <include>docs/storage.md</include>
           <include>docs/bindings-ts.md</include>

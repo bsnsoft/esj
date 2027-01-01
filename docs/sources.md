@@ -258,7 +258,10 @@ under `esj-render/src/main/resources/de/bsnsoft/esj/render/`, the fifth under
 stylesheets of `esj-xr` and the artefacts under `packs/`.
 
 - **Liberation Sans**, regular and bold, in `fonts/`: SIL Open Font License 1.1, whose text is
-  beside the files. Subset-embedded in every PDF.
+  beside the files. Subset-embedded in every PDF. The outlines of the characters the badge of
+  `esj-check` draws are read from the same two faces by `dist/artwork/Glyphs.java` into
+  `esj-check/src/main/resources/de/bsnsoft/esj/check/badge/glyphs.txt`; a test reruns the
+  program and compares.
 - **sRGB v2 ICC profile** `sRGB2014.icc`, in `icc/`: International Color Consortium,
   <https://registry.color.org/rgb-registry/profiles/sRGB2014.icc>, byte-identical (SHA-256) on
   2026-10-07. The ICC issues no licence file; that `README.md` and `NOTICE` quote its terms.

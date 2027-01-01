@@ -1,0 +1,796 @@
+package de.bsnsoft.esj.check.internal;
+
+import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.AnswerKind;
+import de.bsnsoft.esj.check.AnswerLanguage;
+import de.bsnsoft.esj.check.AnswerPoint;
+import de.bsnsoft.esj.check.AnswerText;
+import de.bsnsoft.esj.check.AnswerValue;
+import de.bsnsoft.esj.check.InvoiceCheckException;
+import de.bsnsoft.esj.check.NoInvoiceReason;
+import de.bsnsoft.esj.check.RuleState;
+import de.bsnsoft.esj.pdf.ContainerFinding;
+import de.bsnsoft.esj.pdf.FacturXProfile;
+import de.bsnsoft.esj.pdf.PageCheck;
+import de.bsnsoft.esj.pdf.PageCheckReport;
+import de.bsnsoft.esj.pdf.PageFinding;
+import de.bsnsoft.esj.rules.RuleFinding;
+import de.bsnsoft.esj.sign.SignatureResult;
+import de.bsnsoft.esj.syntax.Engine;
+import de.bsnsoft.esj.syntax.FindingCategory;
+import de.bsnsoft.esj.syntax.SyntaxFinding;
+import de.bsnsoft.esj.syntax.SyntaxReport;
+import de.bsnsoft.esj.validate.Finding;
+import de.bsnsoft.esj.validate.Severity;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.BiFunction;
+
+/**
+ * Words the answer of a check: collects the facts of a report, words one point per cause,
+ * lets {@link AnswerRules} choose among them, and words the details.
+ *
+ * <p>The command line and the library reach the answer through this class, so that both give
+ * the same words for the same run.
+ */
+public final class Answers {
+
+    /** The categories of the rules of the core model and of its syntax binding. */
+    private static final Set<FindingCategory> CORE = Set.of(FindingCategory.EN_BR,
+            FindingCategory.EN_CL, FindingCategory.EN_DEC, FindingCategory.UBL_BINDING,
+            FindingCategory.CII_BINDING);
+
+    /** The findings of a container that make its invoice unsafe or ambiguous to read. */
+    private static final Set<String> CONTAINER_POINTS = Set.of("PDF-EMBEDDED-DUPLICATE-NAME",
+            "PDF-EMBEDDED-TRUNCATED", "PDF-EMBEDDED-NOT-IN-TREE", "PDF-EMBEDDED-SEVERAL");
+
+    private Answers() {
+    }
+
+    /**
+     * Returns the answer of a run that reached a report.
+     *
+     * @param report    what every engine found
+     * @param document  the document that was read, where one was
+     * @param signature what the check of the signature found, where it was asked for
+     * @return the answer
+     */
+    public static Answer of(Validation.Report report, Optional<SemanticDocument> document,
+                            Optional<SignatureResult> signature) {
+        Words words = new Words(report, document);
+        AnswerRules.Facts facts = words.facts(signature);
+        return words.answer(AnswerRules.derive(facts), checked(report, signature));
+    }
+
+    /**
+     * Returns the answer of a check that a bound or the time limit stopped before any engine
+     * reported.
+     *
+     * @return the answer
+     */
+    public static Answer limited() {
+        return new Answer(AnswerKind.PARTIAL, Optional.empty(), List.of(),
+                List.of(Sentences.text(AnswerRules.Gap.LIMIT.key())),
+                Sentences.text("checked.nothing"));
+    }
+
+    /**
+     * Returns the answer to an input the check refused to judge.
+     *
+     * @param refused the refusal
+     * @return the answer
+     */
+    public static Answer refused(CheckException refused) {
+        if (refused.kind() == CheckException.Kind.LIMIT) {
+            return limited();
+        }
+        if (refused.kind() == CheckException.Kind.UNSUPPORTED) {
+            return refused(InvoiceCheckException.Reason.UNSUPPORTED, refused.getMessage());
+        }
+        InvoiceCheckException.Reason reason = switch (refused.refusal()
+                .orElse(CheckException.Refusal.UNREADABLE)) {
+            case NO_INVOICE_IN_PDF -> InvoiceCheckException.Reason.NO_INVOICE_IN_PDF;
+            case SEVERAL_INVOICES -> InvoiceCheckException.Reason.SEVERAL_INVOICES;
+            case UNKNOWN_KIND -> InvoiceCheckException.Reason.UNKNOWN_KIND;
+            case NOT_WELL_FORMED -> InvoiceCheckException.Reason.NOT_WELL_FORMED;
+            case UNREADABLE -> InvoiceCheckException.Reason.UNREADABLE;
+        };
+        return refused(reason, refused.getMessage());
+    }
+
+    /**
+     * Returns the answer to an input the check refused to judge, by the reason of the
+     * refusal.
+     *
+     * @param reason  why there was nothing to judge
+     * @param message what was found, in English; the words of a point where there is one
+     * @return the answer
+     */
+    public static Answer refused(InvoiceCheckException.Reason reason, String message) {
+        AnswerText nothing = Sentences.text("checked.nothing");
+        return switch (reason) {
+            case NO_INVOICE_IN_PDF ->
+                    noInvoice(NoInvoiceReason.NO_INVOICE_IN_PDF, Optional.empty());
+            case UNKNOWN_KIND -> noInvoice(NoInvoiceReason.OTHER_KIND, Optional.empty());
+            case UNREADABLE -> noInvoice(NoInvoiceReason.UNREADABLE, Optional.empty());
+            case UNSUPPORTED -> noInvoice(NoInvoiceReason.ZUGFERD_1, Optional.empty());
+            case NOT_WELL_FORMED -> new Answer(AnswerKind.CORRECTION, Optional.empty(),
+                    List.of(point(AnswerPoint.Topic.NOT_WELL_FORMED, "not-well-formed",
+                            Optional.empty(), Optional.ofNullable(message), Optional.empty())),
+                    List.of(), nothing);
+            case SEVERAL_INVOICES -> new Answer(AnswerKind.REVIEW, Optional.empty(),
+                    List.of(point(AnswerPoint.Topic.SEVERAL_INVOICES, "several",
+                            Optional.empty(), Optional.empty(), Optional.empty())
+                            .withoutRequest()),
+                    List.of(Sentences.text("detail.several-invoices")), nothing);
+        };
+    }
+
+    /**
+     * Words the point of one broken rule over a document, as an answer words it.
+     *
+     * @param code     the identifier of the rule
+     * @param paths    the paths the finding names
+     * @param message  the words of the rule
+     * @param document the document
+     * @param profile  the name of the profile, where the rule is one of it
+     * @return the point, with the text for the supplier
+     */
+    public static AnswerPoint rule(String code, List<String> paths, String message,
+                                   Optional<SemanticDocument> document,
+                                   Optional<String> profile) {
+        Rule rule = new Rule(code, profile.isPresent(), new AnswerValues(document), profile);
+        rule.published(message);
+        rule.native_(paths, message);
+        return rule.point(profile.isPresent(), false);
+    }
+
+    private static Answer noInvoice(NoInvoiceReason reason, Optional<String> profile) {
+        String key = "detail.no-invoice." + reason.token();
+        AnswerText detail = Sentences.fillOrPlain(key, (name, language) ->
+                "profile".equals(name) ? profile : Optional.empty()).orElseThrow();
+        return new Answer(AnswerKind.NO_INVOICE, Optional.of(reason), List.of(),
+                List.of(detail), Sentences.text("checked.nothing"));
+    }
+
+    /** A point of a fixed sentence, with the words of the rule behind it. */
+    private static AnswerPoint point(AnswerPoint.Topic topic, String key, Optional<String> rule,
+                                     Optional<String> ruleText, Optional<String> number) {
+        AnswerText text = Sentences.text(key + ".text");
+        return new AnswerPoint(topic, rule, List.of(), Sentences.text(key + ".title"), text,
+                Optional.of(request(text, number)), List.of(), ruleText.map(Answers::ruleText));
+    }
+
+    /** The text for the supplier, with the words of the point in it. */
+    private static AnswerText request(AnswerText text, Optional<String> number) {
+        BiFunction<String, AnswerLanguage, Optional<String>> values = (name, language) ->
+                switch (name) {
+                    case "number" -> number;
+                    case "text" -> Optional.of(text.in(language));
+                    default -> Optional.empty();
+                };
+        return Sentences.fillOrPlain("request", values).orElseThrow();
+    }
+
+    /** The words of a rule as its rule set gives them, on one line and cut where long. */
+    private static String ruleText(String message) {
+        String line = ValueText.oneLine(message.strip());
+        return line.length() <= 600 ? line : line.substring(0, 599) + "…";
+    }
+
+    /** What was checked, as one sentence. */
+    private static AnswerText checked(Validation.Report report,
+                                      Optional<SignatureResult> signature) {
+        if (report.limit().isPresent()) {
+            return Sentences.text("checked.nothing");
+        }
+        Coverage coverage = report.coverage();
+        List<String> keys = new ArrayList<>();
+        boolean schema = coverage.rows().stream().anyMatch(row -> row.cause().isEmpty()
+                && (row.component().equals(Coverage.SYNTAX_BINDING)
+                        || row.component().equals(Coverage.WRITTEN_SYNTAX)))
+                || report.l1().checked();
+        if (schema) {
+            keys.add("checked.schema");
+        }
+        VerdictFacts.Facts facts = VerdictFacts.of(report);
+        if (facts.core() == VerdictFacts.State.MET || facts.core() == VerdictFacts.State.VIOLATED) {
+            keys.add("checked.core");
+        }
+        if (facts.profile() == VerdictFacts.State.MET
+                || facts.profile() == VerdictFacts.State.VIOLATED) {
+            keys.add("checked.profile");
+        }
+        if (report.pageChecks().filter(pages -> pages.status()
+                != PageCheckReport.Status.NOT_COMPARED).isPresent()) {
+            keys.add("checked.pages");
+        }
+        if (signature.isPresent()) {
+            keys.add("checked.signature");
+        }
+        if (report.container().isPresent()) {
+            keys.add("checked.container");
+        }
+        if (keys.isEmpty()) {
+            return Sentences.text("checked.nothing");
+        }
+        // Only a name a pack knows: this sentence goes into the badge, and nothing the invoice
+        // says may.
+        Optional<String> profile = report.named().name().filter(name -> !name.isBlank())
+                .map(AnswerValues::safe);
+        BiFunction<String, AnswerLanguage, Optional<String>> values =
+                (name, language) -> "profile".equals(name) ? profile : Optional.empty();
+        List<AnswerText> items = new ArrayList<>();
+        for (String key : keys) {
+            items.add(Sentences.fillOrPlain(key, values).orElseThrow());
+        }
+        AnswerText list = new AnswerText(join(items, AnswerLanguage.DE),
+                join(items, AnswerLanguage.EN));
+        return Sentences.fill("checked", (name, language) -> "list".equals(name)
+                ? Optional.of(list.in(language)) : Optional.empty()).orElseThrow();
+    }
+
+    private static String join(List<AnswerText> items, AnswerLanguage language) {
+        String and = Sentences.template(language, "checked.and").orElseThrow();
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < items.size(); i++) {
+            if (i > 0) {
+                out.append(i == items.size() - 1 ? " " + and + " " : ", ");
+            }
+            out.append(items.get(i).in(language));
+        }
+        return out.toString();
+    }
+
+    /** The name of the profile the invoice names, for a person. */
+    private static Optional<String> profileName(Validation.Report report) {
+        return report.named().name().or(() -> report.named().id())
+                .filter(name -> !name.isBlank()).map(AnswerValues::safe);
+    }
+
+    /** Words the points of one report. */
+    private static final class Words {
+
+        private final Validation.Report report;
+        private final AnswerValues values;
+        private final Optional<String> number;
+        private final Optional<String> profile;
+        private Optional<String> domain = Optional.empty();
+
+        Words(Validation.Report report, Optional<SemanticDocument> document) {
+            this.report = report;
+            this.values = new AnswerValues(report.limit().isPresent() ? Optional.empty()
+                    : document);
+            this.number = values.number();
+            this.profile = profileName(report);
+        }
+
+        AnswerRules.Facts facts(Optional<SignatureResult> signature) {
+            if (booking().isPresent()) {
+                return withNoInvoice();
+            }
+            if (report.limit().isPresent()) {
+                return new AnswerRules.Facts(Optional.empty(), List.of(), Optional.empty(),
+                        Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(),
+                        Optional.empty(), List.of(), List.of(), Optional.empty(), List.of(),
+                        List.of(AnswerRules.Gap.LIMIT), Optional.empty(), List.of());
+            }
+            VerdictFacts.Facts states = VerdictFacts.of(report);
+            List<AnswerPoint> unreadable = unreadable();
+            Map<String, Rule> core = new LinkedHashMap<>();
+            Map<String, Rule> profileRules = new LinkedHashMap<>();
+            rules(core, profileRules);
+            List<AnswerPoint> corePoints = new ArrayList<>();
+            core.values().forEach(rule -> corePoints.add(rule.point(false, false)));
+            List<AnswerPoint> profilePoints = new ArrayList<>();
+            List<AnswerPoint> profileAlone = new ArrayList<>();
+            profileRules.values().forEach(rule -> {
+                profilePoints.add(rule.point(true, false));
+                profileAlone.add(rule.point(true, true));
+            });
+            Optional<AnswerPoint> extension = report.coreFindingsOpen() && !report.editionOpen()
+                    ? Optional.of(extension(report.openFindings())) : Optional.empty();
+            List<AnswerPoint> accounts = new ArrayList<>();
+            List<AnswerPoint> pageValues = new ArrayList<>();
+            report.pageChecks().ifPresent(pages -> pages(pages, accounts, pageValues));
+            List<String> notes = new ArrayList<>();
+            Optional<AnswerPoint> signed = signature.flatMap(found -> signature(found, notes));
+            List<AnswerPoint> container = new ArrayList<>();
+            container(container, notes);
+            List<AnswerRules.Gap> gaps = gaps();
+            if (gaps.isEmpty() && report.coverage().gaps().stream().anyMatch(row ->
+                    row.cause().orElseThrow() == Coverage.Cause.NO_RULES_FOR_PROFILE)) {
+                notes.add(0, "detail.profile-unchecked");
+            }
+            return new AnswerRules.Facts(Optional.empty(), unreadable,
+                    Optional.of(state(states.core())), Optional.of(state(states.profile())),
+                    extension, corePoints, profilePoints, profileAlone, Optional.empty(),
+                    accounts, pageValues, signed, container, gaps,
+                    Optional.of("detail.relaxed"), notes);
+        }
+
+        /**
+         * Returns the profile that carries booking data rather than an invoice — MINIMUM or
+         * BASIC WL — where the container or BT-24 names one. A bare XML names it only in
+         * BT-24; the verdict does not read it there, the answer does.
+         */
+        private Optional<FacturXProfile> booking() {
+            Optional<FacturXProfile> named = report.profile().or(() -> values
+                    .raw("/BG-2/BT-24").flatMap(FacturXProfile::ofSpecificationIdentifier));
+            return named.filter(found -> !found.isEn16931Invoice());
+        }
+
+        private AnswerRules.Facts withNoInvoice() {
+            AnswerRules.Facts none = AnswerRules.Facts.none();
+            return new AnswerRules.Facts(Optional.of(NoInvoiceReason.BOOKING_DATA),
+                    none.unreadable(), none.core(), none.profile(), none.extension(),
+                    none.coreRules(), none.profileRules(), none.profileAlone(), none.several(),
+                    none.accounts(), none.pageValues(), none.signature(), none.container(),
+                    none.gaps(), none.relaxed(), none.notes());
+        }
+
+        Answer answer(AnswerRules.Derived derived, AnswerText checked) {
+            Optional<String> level = booking().map(FacturXProfile::conformanceLevel);
+            BiFunction<String, AnswerLanguage, Optional<String>> fill = (name, language) ->
+                    switch (name) {
+                        case "profile" -> derived.kind() == AnswerKind.NO_INVOICE
+                                ? level : profile;
+                        case "domain" -> domain;
+                        default -> Optional.empty();
+                    };
+            List<AnswerText> details = new ArrayList<>();
+            for (String key : derived.details()) {
+                Sentences.fillOrPlain(key, fill).ifPresent(text -> {
+                    if (!details.contains(text)) {
+                        details.add(text);
+                    }
+                });
+            }
+            Optional<NoInvoiceReason> reason = derived.kind() == AnswerKind.NO_INVOICE
+                    ? Optional.of(NoInvoiceReason.BOOKING_DATA) : Optional.empty();
+            return new Answer(derived.kind(), reason, derived.points(), details,
+                    derived.kind() == AnswerKind.NO_INVOICE ? Sentences.text("checked.nothing")
+                            : checked);
+        }
+
+        private static RuleState state(VerdictFacts.State state) {
+            return switch (state) {
+                case MET -> RuleState.MET;
+                case VIOLATED -> RuleState.VIOLATED;
+                case NOT_DECIDED -> RuleState.NOT_DECIDED;
+                case NONE -> RuleState.NONE;
+            };
+        }
+
+        /** The points of bytes that are no XML in their encoding, and of a refusing schema. */
+        private List<AnswerPoint> unreadable() {
+            List<AnswerPoint> points = new ArrayList<>();
+            if (!report.syntaxFindings().isEmpty()) {
+                points.add(point(AnswerPoint.Topic.NOT_WELL_FORMED, "encoding",
+                        Optional.of(report.syntaxFindings().get(0).code()),
+                        Optional.of(report.syntaxFindings().get(0).message()), number));
+            }
+            Optional<SyntaxFinding> schema = reports().stream()
+                    .flatMap(found -> found.findings().stream()
+                            .filter(finding -> found.knownDefect(finding).isEmpty()))
+                    .filter(finding -> finding.flag() == Severity.ERROR
+                            && (finding.engine() == Engine.XSD
+                                    || finding.engine() == Engine.PARSER))
+                    .findFirst();
+            schema.ifPresent(finding -> points.add(point(AnswerPoint.Topic.SCHEMA, "schema",
+                    Optional.empty(), Optional.of(finding.message()), number)));
+            // The errors of the layers of the format: an ESJ document that is no document,
+            // or whose values have the wrong form or count. The rules could not decide over
+            // them, and the supplier has to send the data anew all the same.
+            if (!report.l1().errors().isEmpty() && report.errors().size() > 0) {
+                Finding first = report.l1().errors().get(0);
+                points.add(point(AnswerPoint.Topic.NOT_WELL_FORMED, "not-well-formed",
+                        Optional.of(first.code().code()), Optional.of(first.message()),
+                        number));
+            }
+            Map<String, Rule> layers = new LinkedHashMap<>();
+            for (Finding finding : report.errors()) {
+                if (report.l1().errors().contains(finding)) {
+                    continue;
+                }
+                String code = finding.code().code();
+                layers.computeIfAbsent(code, any -> new Rule(code, false, values, profile)
+                        .layer()).native_(List.of(finding.path().toString()),
+                        finding.message());
+            }
+            layers.values().forEach(rule -> points.add(rule.point(false, false)));
+            return points;
+        }
+
+        private List<SyntaxReport> reports() {
+            List<SyntaxReport> reports = new ArrayList<>();
+            report.syntaxCheck().report().ifPresent(reports::add);
+            report.written().check().flatMap(SyntaxCheck::report).ifPresent(reports::add);
+            return reports;
+        }
+
+        /**
+         * Collects the broken rules, one per rule number: the native finding brings the paths,
+         * the published one the words of the rule.
+         */
+        private void rules(Map<String, Rule> core, Map<String, Rule> ofProfile) {
+            for (RuleCheck.Levelled levelled : report.ruleCheck().findings()) {
+                RuleFinding finding = levelled.finding();
+                if (levelled.standard() == Severity.ERROR) {
+                    core.computeIfAbsent(finding.code(),
+                            code -> new Rule(code, false, values, profile))
+                            .native_(finding.paths(), finding.message());
+                }
+            }
+            for (SyntaxReport syntax : reports()) {
+                for (SyntaxFinding finding : syntax.findings()) {
+                    if (syntax.knownDefect(finding).isPresent()
+                            || finding.engine() == Engine.XSD
+                            || finding.engine() == Engine.PARSER) {
+                        continue;
+                    }
+                    if (CORE.contains(finding.category())) {
+                        if (finding.flag() == Severity.ERROR) {
+                            core.computeIfAbsent(finding.code(),
+                            code -> new Rule(code, false, values, profile))
+                                    .published(finding.message());
+                        }
+                    } else if (finding.severity() == Severity.ERROR) {
+                        ofProfile.computeIfAbsent(finding.code(),
+                            code -> new Rule(code, true, values, profile))
+                                .published(finding.message());
+                    }
+                }
+            }
+        }
+
+        private AnswerPoint extension(int open) {
+            String key = open == 1 ? "extension.text.one" : "extension.text.many";
+            String count = Integer.toString(open);
+            AnswerText text = Sentences.fill(key, (name, language) -> "n".equals(name)
+                    ? Optional.of(count) : Optional.empty()).orElseThrow();
+            return new AnswerPoint(AnswerPoint.Topic.EXTENSION, Optional.empty(), List.of(),
+                    Sentences.text("extension.title"), text, Optional.empty(), List.of(),
+                    report.named().id().map(AnswerValues::safe));
+        }
+
+        private void pages(PageCheckReport pages, List<AnswerPoint> accounts,
+                           List<AnswerPoint> missing) {
+            for (PageFinding finding : pages.findings()) {
+                if (finding.severity() != Severity.WARNING || finding.path().isEmpty()) {
+                    continue;
+                }
+                Optional<PageCheck> check = pages.values().stream()
+                        .filter(value -> value.path().equals(finding.path().orElseThrow()))
+                        .findFirst();
+                if (check.isEmpty()) {
+                    continue;
+                }
+                PageCheck value = check.orElseThrow();
+                String path = value.path().toString();
+                Optional<String> currency = values.currency(
+                        value.kind() == PageCheck.Kind.VAT_TOTAL ? "BT-110" : "BT-112");
+                AnswerText data = new AnswerText(
+                        shown(value, currency, AnswerLanguage.DE),
+                        shown(value, currency, AnswerLanguage.EN));
+                if (PageFinding.IBAN_OTHER.equals(finding.code())) {
+                    String others = AnswerValues.safe(String.join(", ", value.shownOtherIbans()));
+                    AnswerText page = new AnswerText(others, others);
+                    AnswerText text = Sentences.fill("page.account.text", (name, language) ->
+                            switch (name) {
+                                case "page" -> Optional.of(page.in(language));
+                                case "data" -> Optional.of(data.in(language));
+                                default -> Optional.empty();
+                            }).orElseThrow();
+                    accounts.add(new AnswerPoint(AnswerPoint.Topic.PAGE_ACCOUNT,
+                            Optional.of(finding.code()), List.of(path),
+                            Sentences.text("page.account.title"), text, Optional.empty(),
+                            List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data),
+                                    new AnswerValue(AnswerValue.Role.ON_PAGE, page)),
+                            Optional.empty()));
+                    continue;
+                }
+                String key = PageFinding.DUE_DATE_DISCOUNT.equals(finding.code())
+                        ? "page.discount" : "page.value";
+                AnswerText label = Sentences.text("page.label." + value.kind().id());
+                AnswerText text = Sentences.fill(key + ".text", (name, language) ->
+                        switch (name) {
+                            case "data" -> Optional.of(data.in(language));
+                            case "label" -> Optional.of(label.in(language));
+                            default -> Optional.empty();
+                        }).orElseThrow();
+                missing.add(new AnswerPoint(AnswerPoint.Topic.PAGE_VALUE,
+                        Optional.of(finding.code()), List.of(path),
+                        Sentences.text(key + ".title"), text, Optional.empty(),
+                        List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data)),
+                        Optional.empty()));
+            }
+        }
+
+        private static String shown(PageCheck value, Optional<String> currency,
+                                    AnswerLanguage language) {
+            if (value.kind() == PageCheck.Kind.IBAN) {
+                return AnswerValues.safe(value.shownValue());
+            }
+            return AnswerValues.pageValue(value.kind().id(), value.value(), currency, language);
+        }
+
+        private Optional<AnswerPoint> signature(SignatureResult found, List<String> notes) {
+            domain = found.domain().map(AnswerValues::safe);
+            String key = switch (found.status()) {
+                case INTACT -> {
+                    if (domain.isPresent()) {
+                        notes.add("detail.signature.intact");
+                    }
+                    yield null;
+                }
+                case UNSIGNED -> {
+                    notes.add("detail.signature.unsigned");
+                    yield null;
+                }
+                case BROKEN -> "signature.broken";
+                case MISSING -> "signature.missing";
+                case KEY_UNKNOWN -> "signature.key-unknown";
+                case KEY_NOT_VALID -> "signature.key-not-valid";
+                case NOT_CHECKED -> "signature.not-checked";
+            };
+            if (key == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new AnswerPoint(AnswerPoint.Topic.SIGNATURE,
+                    Optional.empty(), List.of(), Sentences.text(key + ".title"),
+                    Sentences.text(key + ".text"), Optional.empty(), List.of(),
+                    Optional.of(ruleText(found.message()))));
+        }
+
+        private void container(List<AnswerPoint> points, List<String> notes) {
+            if (report.container().isEmpty()) {
+                return;
+            }
+            boolean metadata = report.pdfaValidation().map(result -> !result.compliant())
+                    .orElse(Boolean.FALSE);
+            for (ContainerFinding finding : report.container().orElseThrow().findings()) {
+                if (CONTAINER_POINTS.contains(finding.code())) {
+                    if (points.stream().noneMatch(point -> point.rule()
+                            .equals(Optional.of(finding.code())))) {
+                        points.add(new AnswerPoint(AnswerPoint.Topic.CONTAINER,
+                                Optional.of(finding.code()), List.of(),
+                                Sentences.text("container.title"),
+                                Sentences.text("container.text"), Optional.empty(),
+                                List.of(), Optional.of(ruleText(finding.message()))));
+                    }
+                } else if (finding.severity() == Severity.ERROR) {
+                    metadata = true;
+                }
+            }
+            if (metadata) {
+                notes.add("detail.metadata");
+            }
+        }
+
+        /** What the check left out, from the rows of the coverage that did not run. */
+        private List<AnswerRules.Gap> gaps() {
+            List<AnswerRules.Gap> gaps = new ArrayList<>();
+            if (report.editionOpen()) {
+                gaps.add(AnswerRules.Gap.EDITION);
+            }
+            for (Coverage.Row row : report.coverage().gaps()) {
+                AnswerRules.Gap gap = switch (row.cause().orElseThrow()) {
+                    case SKIPPED_BY_CALLER -> AnswerRules.Gap.LEFT_OUT;
+                    case LIMIT_REACHED, WRITTEN_OVER_BOUND -> AnswerRules.Gap.LIMIT;
+                    case EDITION_UNKNOWN, NO_PACK_FOR_EDITION, NO_ARTEFACTS_FOR_EDITION,
+                            EXTENSION_FOR_ANOTHER_EDITION -> AnswerRules.Gap.EDITION;
+                    case EXTENSION_REGISTRY_MISSING -> AnswerRules.Gap.EXTENSION_REGISTRY;
+                    case NO_RULES_FOR_PROFILE -> null;
+                    case NOT_RUN_BY_THIS_COMMAND, NOT_IN_THIS_VERSION, TERM_NOT_IN_SYNTAX,
+                            ELEMENT_NOT_IN_MODEL, TERM_NOT_STATED -> AnswerRules.Gap.NOT_RUN;
+                };
+                if (gap != null && !gaps.contains(gap)) {
+                    gaps.add(gap);
+                }
+            }
+            return gaps;
+        }
+    }
+
+    /** One broken rule, with what the native and the published findings said of it. */
+    static final class Rule {
+        private final String code;
+        private final boolean ofProfile;
+        private boolean ofLayer;
+        private final List<String> paths = new ArrayList<>();
+        private Optional<String> published = Optional.empty();
+        private Optional<String> own = Optional.empty();
+
+        private final AnswerValues values;
+        private final Optional<String> number;
+        private final Optional<String> profile;
+
+        Rule(String code, boolean ofProfile, AnswerValues values, Optional<String> profile) {
+            this.code = code;
+            this.ofProfile = ofProfile;
+            this.values = values;
+            this.number = values.number();
+            this.profile = profile;
+        }
+
+        Rule layer() {
+            ofLayer = true;
+            return this;
+        }
+
+        void native_(List<String> found, String message) {
+            found.stream().filter(path -> !paths.contains(path)).forEach(paths::add);
+            if (own.isEmpty()) {
+                own = Optional.of(message);
+            }
+        }
+
+        void published(String message) {
+            if (published.isEmpty()) {
+                published = Optional.of(message);
+            }
+        }
+
+        AnswerPoint point(boolean profileRule, boolean alone) {
+            String key = key();
+            Optional<Arithmetic.Sums> sums = Arithmetic.of(code, paths, values);
+            BiFunction<String, AnswerLanguage, Optional<String>> fill =
+                    (name, language) -> value(name, language, sums);
+            AnswerText title = Sentences.fill(key + ".title", fill).orElseThrow();
+            String general = profileRule ? "profile.general" : "rule.general";
+            AnswerText text = Sentences.fill(key + ".text", fill)
+                    .or(() -> Sentences.fill(key + ".plain", fill))
+                    .or(() -> Sentences.fill(general + ".text", fill))
+                    .orElseGet(() -> Sentences.fill(general + ".plain", fill).orElseThrow());
+            if (alone) {
+                AnswerText context = Sentences.text("profile.context");
+                text = new AnswerText(text.de() + " " + context.de(),
+                        text.en() + " " + context.en());
+            }
+            AnswerText said = text;
+            // The general sentence points to the details of this page, which the supplier
+            // does not see; the text for the supplier names the rule instead.
+            Optional<AnswerText> request = Sentences.fill(key + ".request", fill)
+                    .or(() -> "rule.general".equals(key)
+                            ? Sentences.fillOrPlain("rule.general.request", (name, language) ->
+                                    switch (name) {
+                                        case "number" -> number;
+                                        case "rule" -> Optional.of(AnswerValues.safe(code));
+                                        default -> Optional.empty();
+                                    })
+                            : Optional.of(request(said, number)));
+            List<AnswerValue> shown = new ArrayList<>();
+            sums.ifPresent(found -> {
+                shown.add(new AnswerValue(AnswerValue.Role.STATED, found.stated()));
+                shown.add(new AnswerValue(AnswerValue.Role.COMPUTED, found.computed()));
+            });
+            return new AnswerPoint(profileRule ? AnswerPoint.Topic.PROFILE_RULE
+                    : AnswerPoint.Topic.RULE, Optional.of(code), paths, title, text,
+                    request, shown, published.or(() -> own).map(Answers::ruleText));
+        }
+
+        private String key() {
+            if (ofLayer) {
+                return "layer";
+            }
+            if (Sentences.has("rule." + code + ".title")) {
+                return "rule." + code;
+            }
+            if (code.startsWith("BR-CL-")) {
+                return "rule.BR-CL";
+            }
+            if (code.startsWith("BR-DEC-")) {
+                return "rule.BR-DEC";
+            }
+            return ofProfile ? "profile.general" : "rule.general";
+        }
+
+        private Optional<String> value(String name, AnswerLanguage language,
+                                       Optional<Arithmetic.Sums> sums) {
+            switch (name) {
+                case "number":
+                    return number;
+                case "profile":
+                    return profile;
+                case "value":
+                    return values.first(paths);
+                case "stated":
+                    return sums.map(found -> found.stated().in(language));
+                case "computed":
+                    return sums.map(found -> found.computed().in(language));
+                default:
+                    int colon = name.indexOf(':');
+                    if (colon < 0) {
+                        return Optional.empty();
+                    }
+                    return values.placeholder(name.substring(0, colon),
+                            List.of(name.substring(colon + 1).split("\\|")), paths,
+                            language);
+            }
+        }
+    }
+
+    /** The two amounts of a rule that computes one value from others. */
+    static final class Arithmetic {
+
+        /**
+         * The value the invoice states and the one the rule computes, formatted.
+         *
+         * @param stated   the value the invoice states
+         * @param computed the value the rule computes
+         */
+        record Sums(AnswerText stated, AnswerText computed) {
+        }
+
+        private Arithmetic() {
+        }
+
+        static Optional<Sums> of(String code, List<String> paths, AnswerValues values) {
+            return switch (code) {
+                case "BR-CO-10" -> pair(values, "BT-106", values.decimal("/BG-22/BT-106", false),
+                        values.sum("BG-25", "BT-131"));
+                case "BR-CO-11" -> pair(values, "BT-107", values.decimal("/BG-22/BT-107", false),
+                        values.sum("BG-20", "BT-92"));
+                case "BR-CO-12" -> pair(values, "BT-108", values.decimal("/BG-22/BT-108", false),
+                        values.sum("BG-21", "BT-99"));
+                case "BR-CO-13" -> pair(values, "BT-109", values.decimal("/BG-22/BT-109", false),
+                        values.decimal("/BG-22/BT-106", false).flatMap(net ->
+                                values.decimal("/BG-22/BT-107", true).flatMap(allowances ->
+                                        values.decimal("/BG-22/BT-108", true).map(charges ->
+                                                net.subtract(allowances).add(charges)))));
+                case "BR-CO-14" -> pair(values, "BT-110", values.decimal("/BG-22/BT-110", false),
+                        values.sum("BG-23", "BT-117"));
+                case "BR-CO-15" -> pair(values, "BT-112", values.decimal("/BG-22/BT-112", false),
+                        values.decimal("/BG-22/BT-109", false).flatMap(net ->
+                                values.decimal("/BG-22/BT-110", true).map(net::add)));
+                case "BR-CO-16" -> pair(values, "BT-115", values.decimal("/BG-22/BT-115", false),
+                        values.decimal("/BG-22/BT-112", false).flatMap(total ->
+                                values.decimal("/BG-22/BT-113", true).flatMap(paid ->
+                                        values.decimal("/BG-22/BT-114", true).map(rounding ->
+                                                total.subtract(paid).add(rounding)))));
+                case "BR-CO-17", "BR-S-09" -> breakdown(paths, values);
+                default -> Optional.empty();
+            };
+        }
+
+        /** The VAT of one breakdown: the taxable amount times the rate. */
+        private static Optional<Sums> breakdown(List<String> paths, AnswerValues values) {
+            Optional<String> amount = values.path("BT-117", paths);
+            Optional<String> base = values.path("BT-116", paths);
+            Optional<String> rate = values.path("BT-119", paths);
+            if (amount.isEmpty() || base.isEmpty() || rate.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<BigDecimal> computed = values.decimal(base.orElseThrow(), false)
+                    .flatMap(taxable -> values.decimal(rate.orElseThrow(), false).map(percent ->
+                            taxable.multiply(percent).movePointLeft(2)
+                                    .setScale(2, RoundingMode.HALF_UP)));
+            return pair(values, "BT-117", values.decimal(amount.orElseThrow(), false), computed);
+        }
+
+        private static Optional<Sums> pair(AnswerValues values, String term,
+                                           Optional<BigDecimal> stated,
+                                           Optional<BigDecimal> computed) {
+            if (stated.isEmpty() || computed.isEmpty()) {
+                return Optional.empty();
+            }
+            Optional<String> currency = values.currency(term);
+            return Optional.of(new Sums(
+                    new AnswerText(AnswerValues.amount(stated.orElseThrow(), currency,
+                                    AnswerLanguage.DE),
+                            AnswerValues.amount(stated.orElseThrow(), currency, AnswerLanguage.EN)),
+                    new AnswerText(AnswerValues.amount(computed.orElseThrow(), currency,
+                                    AnswerLanguage.DE),
+                            AnswerValues.amount(computed.orElseThrow(), currency,
+                                    AnswerLanguage.EN))));
+        }
+    }
+}

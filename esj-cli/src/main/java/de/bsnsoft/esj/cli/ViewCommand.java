@@ -10,6 +10,8 @@ import de.bsnsoft.esj.check.internal.Extensions;
 import de.bsnsoft.esj.check.internal.Input;
 import de.bsnsoft.esj.check.internal.InputDetector;
 import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.internal.Answers;
 import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.check.internal.PackChoice;
 import de.bsnsoft.esj.check.internal.SyntaxCheck;
@@ -496,7 +498,15 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         console.line();
         console.line("-".repeat(columns));
         console.line();
-        ValidateCommand.lines(console, validation, syntax);
+        ValidateCommand.lines(console, validation, syntax, Optional.of(answer()));
+    }
+
+    /**
+     * Returns the answer for the person who received the invoice, from what the validation
+     * of {@code --report} and the check of the signature found.
+     */
+    private Answer answer() {
+        return Answers.of(validation, loaded.document(), signature.map(SignatureOutcome::result));
     }
 
     // ------------------------------------------------------------------- dead ends
@@ -784,7 +794,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private boolean reports(ViewPage.Content content, Path directory, String stem,
                             Extensions extensions, Deadline deadline, RenderLanguage language) {
         ReportOptions options = ReportOptions.defaults().withLanguage(language);
-        ValidationOutcome judged = Outcome.of(input, loaded, validation);
+        ValidationOutcome judged = Outcome.answered(Outcome.of(input, loaded, validation),
+                answer());
         ValidationOutcome outcome = signature
                 .map(found -> Outcome.with(judged, found.block())).orElse(judged);
         String html = stem + ".report.html";

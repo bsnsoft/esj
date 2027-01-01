@@ -176,7 +176,7 @@ class SignatureCommandsTest {
     @Test
     void theJsonReportHasOneMemberMore() {
         String signed = file("signed-by-another.xml");
-        String without = Cli.run("validate", "--output", "json", signed).text();
+        String without = withoutAnswer(Cli.run("validate", "--output", "json", signed).text());
         assertFalse(without.contains("signature"), without);
         try (TestDns dns = new TestDns(Map.of("k1._esj.other.example", List.of(RECORD)))) {
             Cli.Run run = validate(dns, signed, "--output", "json");
@@ -193,7 +193,7 @@ class SignatureCommandsTest {
                         "reason": "other.example signed exactly these bytes"
                       }
                     }
-                    """, run.text());
+                    """, withoutAnswer(run.text()));
             assertEquals(List.of("k1._esj.other.example", POLICY_NAME), dns.asked);
         }
         try (TestDns dns = new TestDns(Map.of())) {
@@ -206,6 +206,16 @@ class SignatureCommandsTest {
                         "time": null,
                     """), unsigned);
         }
+    }
+
+    /**
+     * The report without its last member, the answer for the person who received the
+     * invoice; the answer names the signature among what was checked, so it differs too.
+     */
+    private static String withoutAnswer(String json) {
+        int answer = json.lastIndexOf(",\n  \"answer\": {");
+        assertTrue(answer > 0, json);
+        return json.substring(0, answer) + "\n}\n";
     }
 
     /** Without the switch a signed file is a file with a comment, and nobody is asked. */

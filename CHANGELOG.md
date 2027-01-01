@@ -15,6 +15,21 @@ named here under *Format*.
   pages and, on request, the domain signature. A bound or the time limit gives a result without a
   verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
   runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
+- **An answer for the person who received the invoice** (preview). Beside the verdict, every
+  check gives one of five answers: *No issues found*, *Please review: n points*, *Ask for a
+  correction*, *No e-invoice found* or *Only partly checked*, with its points in German and
+  English, what was checked, and what ESJ never checks. A point names the rule and the business
+  terms apart from its words; where two amounts disagree, both stand as values; an answer that asks
+  for a correction gives every point a text to send to the supplier. The answer changes neither the
+  verdict nor the exit code. `esj validate --output json` has the member `answer`, the text output
+  the line `Answer:` before the verdict, `esj view` and the reports show it at the top, and
+  `esj serve` and `esj mcp` return it from `validate`. `CheckResult.answer()` and
+  `InvoiceCheckException.answer()` give it in Java. ([`docs/answer.md`](docs/answer.md))
+- **The badge** (preview): `esj validate --badge answer.svg` draws the answer as one line of SVG,
+  also where the exit code is not 0 and for a file without an e-invoice; `--badge-lang de|en`,
+  `--badge-dark`, and `badge=light|dark` in `esj serve` and `esj mcp`. It holds nothing of the
+  invoice and loads nothing: its text is drawn as outlines of Liberation Sans, made by
+  `dist/artwork/Glyphs.java`. `Badge.svg` draws it in Java.
 
 ## [1.6.0] — 2027-01-01
 

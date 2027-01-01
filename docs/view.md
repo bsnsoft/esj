@@ -17,8 +17,11 @@ The header shows seller → buyer, the invoice number, its date and the amount d
 but a commercial invoice it names the type. For a credit note it shows the credit note's number,
 its date and the amount credited. On the right you see the result: *GÜLTIG* / *VALID*,
 *UNGÜLTIG* / *INVALID*, *NICHT ENTSCHIEDEN* / *UNDECIDED*, or *NICHT GEPRÜFT* / *NOT CHECKED*
-without `--report`. Under it, the findings are counted by severity. Under the header sits one tab
-per view. A tab appears only where it has content, and the first one is selected:
+without `--report`. Under it, the findings are counted by severity. With `--report` the card
+leads with the answer for the person who received the invoice instead: its icon, its headline,
+such as *Berichtigung anfordern* / *Ask for a correction*, and its points; the verdict and the
+counts stand under it, small ([`answer.md`](answer.md)). The report shows the answer above its
+tables. Under the header sits one tab per view. A tab appears only where it has content, and the first one is selected:
 
 | Tab (de / en) | Shows |
 |---|---|
@@ -68,7 +71,7 @@ and is refused with exit code 2 before a page is written.
 does: seller, buyer, number and dates, the lines as a table, totals, payment, notes and
 attachments, and with `--details all` every value besides. It is plain UTF-8 text, `--width`
 characters wide (default: `COLUMNS` where it is at least 60, otherwise 100). With `--report`, the
-lines of `esj validate` follow under a rule. With `--check-signature` the sentences of the page about
+lines of `esj validate` follow under a rule, the answer on the line before the verdict. With `--check-signature` the sentences of the page about
 the signature stand first, above anything the invoice itself can say. For a PDF it prints the
 embedded invoice, never the page. Without `--report`, a value that is not on the pages is a warning
 on the error stream. For a file that leads nowhere it prints the line the page would show, with the

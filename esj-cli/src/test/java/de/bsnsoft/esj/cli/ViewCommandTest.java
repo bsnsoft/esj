@@ -702,7 +702,7 @@ class ViewCommandTest {
     /** The lines of the result card, without the markup. */
     private static String card(Path directory) throws IOException {
         String page = Files.readString(directory.resolve("index.html"));
-        int card = page.indexOf("<section class=\"card result\"");
+        int card = page.indexOf("<section class=\"card result");
         return page.substring(card, page.indexOf("</section>", card))
                 .replaceAll("<[^>]*>", "");
     }

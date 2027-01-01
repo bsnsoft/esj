@@ -75,6 +75,7 @@ final class ReportLayout {
     /** Draws the report, leaving the sheet open for whatever follows it. */
     void draw() {
         title();
+        answer();
         identity();
         checks();
         pages();
@@ -167,6 +168,31 @@ final class ReportLayout {
         sheet.down(2f);
         sheet.block(ReportWord.SCOPE.in(language), sheet.left(), sheet.width(),
                 sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
+    }
+
+    /**
+     * Writes the answer for the person who received the invoice, where the run made one: the
+     * headline and the points under it, above every table of the report.
+     */
+    private void answer() {
+        if (outcome.answer().isEmpty()) {
+            return;
+        }
+        ValidationOutcome.Answer answer = outcome.answer().get();
+        boolean german = language == RenderLanguage.GERMAN;
+        sheet.down(SECTION_GAP);
+        sheet.require(Sheet.lineHeight(VERDICT_SIZE) + Sheet.lineHeight(FIELD_SIZE) * 2);
+        sheet.block(answer.headline().in(german), sheet.left(), sheet.width(),
+                sheet.fonts().bold(), VERDICT_SIZE, sheet.palette().text());
+        int number = 1;
+        for (ValidationOutcome.AnswerPoint point : answer.points()) {
+            sheet.down(FINDING_GAP);
+            sheet.require(Sheet.lineHeight(FIELD_SIZE) * 2);
+            sheet.block(number++ + ". " + point.title().in(german), sheet.left(),
+                    sheet.width(), sheet.fonts().bold(), FIELD_SIZE, sheet.palette().text());
+            sheet.block(point.text().in(german), sheet.left(), sheet.width(),
+                    sheet.fonts().regular(), FIELD_SIZE, sheet.palette().text());
+        }
     }
 
     private void identity() {

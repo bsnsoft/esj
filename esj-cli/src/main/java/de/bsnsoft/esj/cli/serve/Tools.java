@@ -178,15 +178,22 @@ final class Tools {
                         + " text of its pages, on which page, and which other IBAN the pages name"
                         + " instead; it never changes the verdict. report=pdf or html adds the"
                         + " validation report as a file. The verdict is about the bytes of the"
-                        + " file: give the unchanged original, never a retyped invoice.",
+                        + " file: give the unchanged original, never a retyped invoice."
+                        + " answer gives the answer for the person who received the invoice:"
+                        + " No issues found, Please review, Ask for a correction, No e-invoice"
+                        + " found or Only partly checked, with its points in German and"
+                        + " English. badge=light or dark adds it as a small SVG picture.",
                 List.of(Param.choice("report", "Also write the validation report as a file.",
                                 "none", "none", "pdf", "html"),
+                        Param.choice("badge", "Also write the answer for the person who"
+                                + " received the invoice as a small SVG picture, in the"
+                                + " language of lang.", "none", "none", "light", "dark"),
                         LANG, EXTENSION,
                         Param.flag("as_published", "Keep every finding of the official"
                                 + " artefacts at the level the artefact gives it. Without it, a"
                                 + " finding a pack names as a known defect of the published"
                                 + " rule is a warning.")),
-                true, false, List.of("report")));
+                true, false, List.of("report", "badge")));
         tools.add(new Tool("summary", "Summarise an e-invoice",
                 "The key facts of an e-invoice as the document states them: number, issue"
                         + " date, type code, currency, seller, buyer, the totals and the number"
@@ -302,6 +309,15 @@ final class Tools {
                     command.addAll(List.of("--report", file, "--report-format", report,
                             "--report-lang", arguments.string("lang")));
                     outputs.add(new Output("report", file, mediaType(report)));
+                }
+                String badge = arguments.string("badge");
+                if (!"none".equals(badge)) {
+                    command.addAll(List.of("--badge", "badge.svg", "--badge-lang",
+                            arguments.string("lang")));
+                    if ("dark".equals(badge)) {
+                        command.add("--badge-dark");
+                    }
+                    outputs.add(new Output("badge", "badge.svg", "image/svg+xml"));
                 }
                 if (arguments.flag("as_published")) {
                     command.add("--as-published");

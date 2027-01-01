@@ -95,7 +95,7 @@ minor release. **Internal** is public only because another module needs it ([`co
 | `.sign` | `esj-sign` | preview | the domain signature: `InvoiceSigner`, `SignatureCheck`, `SignatureKeys`, `DomainRecords` |
 | `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `PageChecks`, `MarkedCopy`, `EmbedOptions.withSigner` preview) |
 | `.render` | `esj-render` | API | HTML and PDF rendering |
-| `.check` | `esj-check` | preview | the complete check: `InvoiceCheck`, `CheckOptions`, `CheckResult` |
+| `.check` | `esj-check` | preview | the complete check: `InvoiceCheck`, `CheckOptions`, `CheckResult`, `Answer`, `Badge` |
 | `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal`, `.check.internal` | | internal | |
 
 Every snippet below is a test, in the `ReadmeExamplesTest.java` of the module it shows.
@@ -1110,6 +1110,31 @@ what was met. Bytes that carry no invoice throw `InvoiceCheckException`; its `re
 `NO_INVOICE_IN_PDF`, `SEVERAL_INVOICES`, `UNKNOWN_KIND`, `NOT_WELL_FORMED`, `UNSUPPORTED` or
 `UNREADABLE`. The check runs in the caller's process: for input from strangers, run the command
 line as a process of its own ([`deployment.md`](deployment.md)).
+
+### The answer
+
+`result.answer()` is the answer for the person who received the invoice: one of five, its points
+and what was checked, in German and English ([`answer.md`](answer.md)). `e.answer()` is the answer
+to bytes that carry no invoice. `Badge.svg` draws it. Both are a preview.
+
+```java
+InvoiceCheck check = InvoiceCheck.with(CheckOptions.defaults());
+Answer answer;
+try {
+    answer = check.check(Files.readAllBytes(file)).answer();
+} catch (InvoiceCheckException e) {
+    answer = e.answer();
+}
+System.out.println(answer.headline().in(AnswerLanguage.DE));
+for (AnswerPoint point : answer.points()) {
+    System.out.println("- " + point.title().in(AnswerLanguage.DE) + ": "
+            + point.text().in(AnswerLanguage.DE));
+}
+Files.writeString(badgeFile,
+        Badge.svg(answer, AnswerLanguage.DE, Badge.Appearance.LIGHT));
+```
+
+The answer changes neither the verdict nor the findings.
 
 ## Does the page show the invoice
 

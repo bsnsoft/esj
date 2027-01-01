@@ -181,6 +181,16 @@ fonts/)
   esj-render embeds a subset of these two faces in every document it writes, which
   the licence permits; nothing here modifies them and nothing sells them.
 
+Outlines of Liberation Sans (esj-check/src/main/resources/de/bsnsoft/esj/check/
+badge/glyphs.txt)
+  The outlines and advance widths of the characters the badge of esj-check draws,
+  read from the two faces above by dist/artwork/Glyphs.java and written as path
+  data, so that a badge carries its text without a font. They are data of the
+  faces under the SIL Open Font License, Version 1.1, with the copyright and the
+  Reserved Font Names stated above; the badge draws them as shapes and embeds no
+  font. A test of esj-check runs that program and compares what it prints with the
+  file.
+
 sRGB ICC profile (esj-render/src/main/resources/de/bsnsoft/esj/render/
 icc/sRGB2014.icc)
   An unmodified copy of the v2 sRGB profile of the profile library of the
@@ -559,6 +569,8 @@ The self-contained jar of the command line tool (esj-cli/target/esj.jar)
       each under the entry above.
     - The files of esj-syntax, with that module's classes: the validation packs,
       the pack recipes and the ISO Schematron skeleton, each under the entry above.
+    - The outlines of Liberation Sans of esj-check, with that module's classes,
+      under the SIL Open Font License, Version 1.1, as in the entry above.
     - xmlresolver, published by Norman Walsh under the Apache License, Version 2.0;
       source at https://github.com/xmlresolver/xmlresolver. It is a dependency of
       Saxon-HE.

@@ -99,6 +99,14 @@ esj validate invoice.pdf --marked marked.pdf   # the pages with a green box arou
 esj validate invoice.pdf --report proof.pdf # or proof.html: digests, packs, findings, the invoice
 ```
 
+**What should I do with an invoice I received?** Beside the verdict, ESJ gives one of five answers,
+such as *No issues found* or *Ask for a correction*, with its points in German and English. A
+preview ([`answer.md`](answer.md)).
+```sh
+esj validate invoice.xml                    # Answer: No issues found, on the line before the verdict
+esj validate invoice.xml --badge answer.svg   # the answer as a small SVG picture; --badge-lang en for English
+```
+
 **How do I show that an invoice comes from me, and check one I received?** The key is your own,
 and its public half stands in the DNS of your domain. The recipient sees which domain signed and
 whether the file was changed. A preview ([`signature.md`](signature.md)).

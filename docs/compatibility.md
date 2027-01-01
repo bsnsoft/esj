@@ -34,7 +34,9 @@ covered: the REST API, the MCP tools and the JSON they answer with ([`serve.md`]
 body of `POST /api/validate` is the report of `esj validate --output json` and is covered as that.
 The domain signature is a preview and not covered either: the comment and the DNS records it is made
 of, `esj sign`, `esj keys`, the `--sign-…` options, `--check-signature` with its two options, exit
-code 10 and the member `signature` ([`signature.md`](signature.md)).
+code 10 and the member `signature` ([`signature.md`](signature.md)). The answer for the person who
+received the invoice is a preview and not covered: the member `answer`, the line `Answer:`, its
+sentences, `--badge` with its two options and the picture ([`answer.md`](answer.md)).
 
 ## The Java libraries
 

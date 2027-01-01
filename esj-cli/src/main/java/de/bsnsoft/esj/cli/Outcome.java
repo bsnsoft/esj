@@ -3,6 +3,8 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.AnswerText;
 import de.bsnsoft.esj.check.internal.Container;
 import de.bsnsoft.esj.check.internal.Coverage;
 import de.bsnsoft.esj.check.internal.Input;
@@ -213,6 +215,26 @@ final class Outcome {
     }
 
     /**
+     * Returns an outcome with the answer for the person who received the invoice, as a
+     * report shows it: its kind, its headline and its points, in both languages.
+     *
+     * @param outcome the outcome of the run
+     * @param answer  the answer
+     * @return the outcome with the answer
+     */
+    static ValidationOutcome answered(ValidationOutcome outcome, Answer answer) {
+        return outcome.withAnswer(new ValidationOutcome.Answer(answer.kind().token(),
+                said(answer.headline()), answer.points().stream()
+                        .map(point -> new ValidationOutcome.AnswerPoint(said(point.title()),
+                                said(point.text())))
+                        .toList()));
+    }
+
+    private static ValidationOutcome.Said said(AnswerText text) {
+        return new ValidationOutcome.Said(text.de(), text.en());
+    }
+
+    /**
      * Returns an outcome with one more block behind the others.
      *
      * @param outcome the outcome
@@ -224,7 +246,7 @@ final class Outcome {
         blocks.add(block);
         return new ValidationOutcome(outcome.identity(), blocks, outcome.verdict(),
                 outcome.detail(), outcome.subjects(), outcome.provenance(), outcome.pages(),
-                outcome.conformance());
+                outcome.conformance(), outcome.answer());
     }
 
     /** Returns what was judged and what judged it. */

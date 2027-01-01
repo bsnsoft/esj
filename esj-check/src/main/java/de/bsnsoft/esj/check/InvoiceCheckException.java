@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.check;
 
 import de.bsnsoft.esj.Preview;
+import de.bsnsoft.esj.check.internal.Answers;
 import java.util.Objects;
 
 /**
@@ -63,5 +64,16 @@ public final class InvoiceCheckException extends RuntimeException {
      */
     public Reason reason() {
         return reason;
+    }
+
+    /**
+     * Returns the answer for the person who received the file: no e-invoice for a file
+     * without one, a correction for XML that is not well-formed, a point to look at for a PDF
+     * with several invoices.
+     *
+     * @return the answer
+     */
+    public Answer answer() {
+        return Answers.refused(reason, getMessage());
     }
 }

@@ -1,0 +1,57 @@
+package de.bsnsoft.esj.check;
+
+import de.bsnsoft.esj.Preview;
+
+/**
+ * Why an answer is {@link AnswerKind#NO_INVOICE}. Two of them say that nothing is there, two
+ * that data is there which is no e-invoice under EN 16931; {@link #dataThere()} tells them
+ * apart without a sentence.
+ */
+@Preview
+public enum NoInvoiceReason {
+
+    /** A PDF that carries no e-invoice. */
+    NO_INVOICE_IN_PDF("no-invoice-in-pdf", false),
+
+    /** A file of another kind: no PDF, no XML invoice and no ESJ document. */
+    OTHER_KIND("other-kind", false),
+
+    /** A file that could not be read at all, such as an empty file or a damaged PDF. */
+    UNREADABLE("unreadable", false),
+
+    /**
+     * A ZUGFeRD or Factur-X file of the profile MINIMUM or BASIC WL: structured data that
+     * software can read, which is no e-invoice under EN 16931.
+     */
+    BOOKING_DATA("booking-data", true),
+
+    /** A ZUGFeRD 1.0 file: structured data of a format older than EN 16931. */
+    ZUGFERD_1("zugferd-1", true);
+
+    private final String token;
+    private final boolean dataThere;
+
+    NoInvoiceReason(String token, boolean dataThere) {
+        this.token = token;
+        this.dataThere = dataThere;
+    }
+
+    /**
+     * Returns the word the JSON output writes.
+     *
+     * @return the word, for example {@code zugferd-1}
+     */
+    public String token() {
+        return token;
+    }
+
+    /**
+     * Tells whether the file carries structured data that software can read, though no
+     * e-invoice under EN 16931.
+     *
+     * @return {@code true} for {@link #BOOKING_DATA} and {@link #ZUGFERD_1}
+     */
+    public boolean dataThere() {
+        return dataThere;
+    }
+}

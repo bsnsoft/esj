@@ -3,6 +3,7 @@ package de.bsnsoft.esj.cli;
 import com.fasterxml.jackson.core.JsonGenerator;
 import de.bsnsoft.esj.bindings.WriteNote;
 import de.bsnsoft.esj.bindings.WriteReport;
+import de.bsnsoft.esj.check.Answer;
 import de.bsnsoft.esj.check.internal.Container;
 import de.bsnsoft.esj.check.internal.Coverage;
 import de.bsnsoft.esj.check.internal.Editions;
@@ -478,6 +479,18 @@ final class Reports {
      * @param report  what both engines found
      */
     static void text(Console console, Validation.Report report) {
+        text(console, report, Optional.empty());
+    }
+
+    /**
+     * Writes the two blocks, their findings, the answer for the person who received the
+     * invoice and the verdict.
+     *
+     * @param console the streams of the process
+     * @param report  what both engines found
+     * @param answer  the answer, in a line of its own before the verdict; empty for none
+     */
+    static void text(Console console, Validation.Report report, Optional<Answer> answer) {
         console.line(SYNTAX_HEADING);
         bytes(console, report);
         syntax(console, report.syntaxCheck());
@@ -491,6 +504,9 @@ final class Reports {
             console.line(pad("EN 16931 core rules:") + VerdictFacts.coreWords(facts));
             console.line(pad("Profile rules:") + VerdictFacts.profileWords(facts));
             console.line();
+        }
+        if (answer.isPresent()) {
+            console.line(pad("Answer:") + answer.get().headline().en());
         }
         console.line(verdict(report));
     }
@@ -925,7 +941,21 @@ final class Reports {
      */
     static void json(Console console, Validation.Report report,
                      Optional<SignatureOutcome> signature) {
-        Json.write(console, generator -> json(generator, report, signature));
+        json(console, report, signature, Optional.empty());
+    }
+
+    /**
+     * Writes the validation report as a JSON object, with the members {@code signature} and
+     * {@code answer} where they are given.
+     *
+     * @param console   the streams of the process
+     * @param report    what both engines found
+     * @param signature what the check of the signature found, empty where it was not asked for
+     * @param answer    the answer for the person who received the invoice, empty for none
+     */
+    static void json(Console console, Validation.Report report,
+                     Optional<SignatureOutcome> signature, Optional<Answer> answer) {
+        Json.write(console, generator -> json(generator, report, signature, answer));
     }
 
     /**
@@ -938,11 +968,12 @@ final class Reports {
      * @throws IOException if the generator cannot write
      */
     static void json(JsonGenerator generator, Validation.Report report) throws IOException {
-        json(generator, report, Optional.empty());
+        json(generator, report, Optional.empty(), Optional.empty());
     }
 
     private static void json(JsonGenerator generator, Validation.Report report,
-                             Optional<SignatureOutcome> signature) throws IOException {
+                             Optional<SignatureOutcome> signature, Optional<Answer> answer)
+            throws IOException {
         generator.writeStartObject();
         generator.writeStringField("input", report.input());
         generator.writeStringField("detected", report.syntax().token());
@@ -984,6 +1015,9 @@ final class Reports {
         }
         if (signature.isPresent()) {
             signature.get().json(generator);
+        }
+        if (answer.isPresent()) {
+            AnswerJson.member(generator, answer.get());
         }
         generator.writeEndObject();
     }

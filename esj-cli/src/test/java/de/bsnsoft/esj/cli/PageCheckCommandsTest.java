@@ -224,7 +224,14 @@ class PageCheckCommandsTest {
         String text = with.text();
         int from = text.indexOf("esj checks\n");
         String block = text.substring(from, text.indexOf("Detected syntax:"));
-        assertEquals(text.replace(block, "").replaceAll("Pages: .*\n", ""), without.text());
+        // The answer for the person who received the invoice counts the values the pages
+        // lack, so it is the one line besides the block that the check changes.
+        assertTrue(text.contains("Answer:                    Please review: 5 points\n"), text);
+        assertTrue(without.text().contains("Answer:                    No issues found\n"),
+                without.text());
+        assertEquals(text.replace(block, "").replaceAll("Pages: .*\n", "")
+                        .replaceAll("Answer: .*\n", ""),
+                without.text().replaceAll("Answer: .*\n", ""));
         String json = Cli.run("validate", differs, "--no-page-check", "--output", "json").text();
         assertTrue(checks(json).startsWith("null,"), json);
     }
@@ -808,7 +815,7 @@ class PageCheckCommandsTest {
         assertTrue(page.contains("<p class=\"mismatch\">Im PDF steht ein anderes Konto. Nicht"
                 + " auf der PDF-Seite: Gesamtbetrag netto, Gesamtbetrag brutto und 2"
                 + " weitere.</p>"), page);
-        assertTrue(page.contains("<p class=\"counts\">5 Warnungen</p>"),
+        assertTrue(page.contains(" · 5 Warnungen</p>"),
                 "what is missing is counted as every other finding is: " + page);
         assertTrue(page.contains("<div class=\"found\"><dt>Rechnungsnummer</dt>"
                 + "<dd>RE-2026-0042</dd><dd class=\"on\">Seite 1</dd></div>"), page);

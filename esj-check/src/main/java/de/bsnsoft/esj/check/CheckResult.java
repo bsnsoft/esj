@@ -30,6 +30,7 @@ public final class CheckResult {
     private final Optional<PageCheckReport> pages;
     private final Optional<SignatureResult> signature;
     private final Optional<CheckLimit> limit;
+    private final Answer answer;
 
     CheckResult(Optional<ValidationStatus> verdict,
                 List<CheckReason> reasons,
@@ -39,7 +40,8 @@ public final class CheckResult {
                 Optional<SemanticDocument> document,
                 Optional<PageCheckReport> pages,
                 Optional<SignatureResult> signature,
-                Optional<CheckLimit> limit) {
+                Optional<CheckLimit> limit,
+                Answer answer) {
         this.verdict = Objects.requireNonNull(verdict, "verdict");
         this.reasons = List.copyOf(reasons);
         this.core = Objects.requireNonNull(core, "core");
@@ -49,6 +51,7 @@ public final class CheckResult {
         this.pages = Objects.requireNonNull(pages, "pages");
         this.signature = Objects.requireNonNull(signature, "signature");
         this.limit = Objects.requireNonNull(limit, "limit");
+        this.answer = Objects.requireNonNull(answer, "answer");
     }
 
     /**
@@ -137,6 +140,16 @@ public final class CheckResult {
      */
     public Optional<CheckLimit> limit() {
         return limit;
+    }
+
+    /**
+     * Returns the answer for the person who received the invoice: is there something to do?
+     * It is derived from the facts above and changes none of them.
+     *
+     * @return the answer
+     */
+    public Answer answer() {
+        return answer;
     }
 
     @Override

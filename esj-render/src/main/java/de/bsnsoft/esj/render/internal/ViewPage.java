@@ -4,6 +4,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.internal.report.AnswerIcon;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Phrase;
 import de.bsnsoft.esj.internal.report.Text;
@@ -165,6 +166,16 @@ public final class ViewPage {
               .card, .finding, tr, .facts { break-inside: avoid; }
               .pages { display: block; }
             }
+            """;
+
+    /** The rules of the answer in the result card, on a page that carries one. */
+    private static final String ANSWER_STYLE = """
+            .result .answer-head { font-size: 1.25rem; }
+            .result ol { margin: .5rem 0 0; padding-left: 1.3rem; }
+            .result li { margin: .3rem 0; }
+            .result li b { display: block; }
+            .result .technical { margin-top: .5rem; color: var(--soft); font-size: .85rem; }
+            .result .technical b { font-size: inherit; letter-spacing: .03em; }
             """;
 
     /** The rules of the signature in the result card, on a page that carries one. */
@@ -333,6 +344,8 @@ public final class ViewPage {
                 .append("<title>").append(escape(title())).append("</title>\n<style>\n")
                 .append(ReportHtml.STYLE).append(STYLE)
                 .append(content.signature == null ? "" : SIGNATURE_STYLE)
+                .append(content.outcome != null && content.outcome.answer().isPresent()
+                        ? ReportHtml.ANSWER_STYLE + ANSWER_STYLE : "")
                 .append("</style>\n</head>\n")
                 .append("<body>\n<div class=\"view\">\n");
         header();
@@ -414,13 +427,21 @@ public final class ViewPage {
     private void result() {
         String kind = content.outcome == null ? "NONE"
                 : content.outcome.verdict().map(Enum::name).orElse("NONE");
-        out.append("<section class=\"card result\" aria-label=\"")
-                .append(escape(ReportWord.VERDICT.in(language))).append("\">\n")
-                .append("<p class=\"verdict verdict-").append(kind).append("\"><b>")
-                .append(escape(verdictWord())).append("</b></p>\n");
+        Optional<ValidationOutcome.Answer> answer = content.outcome == null ? Optional.empty()
+                : content.outcome.answer();
+        if (answer.isPresent()) {
+            answer(answer.get(), kind);
+        } else {
+            out.append("<section class=\"card result\" aria-label=\"")
+                    .append(escape(ReportWord.VERDICT.in(language))).append("\">\n")
+                    .append("<p class=\"verdict verdict-").append(kind).append("\"><b>")
+                    .append(escape(verdictWord())).append("</b></p>\n");
+            if (content.outcome != null) {
+                out.append("<p class=\"counts\">").append(escape(counts(content.outcome)))
+                        .append("</p>\n");
+            }
+        }
         if (content.outcome != null) {
-            out.append("<p class=\"counts\">").append(escape(counts(content.outcome)))
-                    .append("</p>\n");
             extensionOpen(content.outcome);
         }
         // The signature speaks for the data alone. Where the pages name another account, that
@@ -431,6 +452,33 @@ public final class ViewPage {
             signature(content.signature);
         }
         out.append("</section>\n");
+    }
+
+    /**
+     * Opens the result card with the answer for the person who received the invoice: its
+     * icon and headline, its points, and the technical verdict in a small line under them,
+     * where a reader who needs the word still finds it.
+     */
+    private void answer(ValidationOutcome.Answer answer, String kind) {
+        boolean german = language == RenderLanguage.GERMAN;
+        String headline = answer.headline().in(german);
+        out.append("<section class=\"card result answer answer-").append(answer.kind())
+                .append("\" aria-label=\"").append(escape(headline)).append("\">\n")
+                .append("<p class=\"answer-head\">").append(AnswerIcon.inline(answer.kind(), 22))
+                .append("<span>").append(escape(headline)).append("</span></p>\n");
+        if (!answer.points().isEmpty()) {
+            out.append("<ol>\n");
+            for (ValidationOutcome.AnswerPoint point : answer.points()) {
+                out.append("<li><b>").append(escape(point.title().in(german)))
+                        .append("</b> ").append(escape(point.text().in(german)))
+                        .append("</li>\n");
+            }
+            out.append("</ol>\n");
+        }
+        out.append("<p class=\"technical verdict-").append(kind).append("\">")
+                .append(escape(ReportWord.VERDICT.in(language))).append(": <b>")
+                .append(escape(verdictWord())).append("</b> · ")
+                .append(escape(counts(content.outcome))).append("</p>\n");
     }
 
     /**

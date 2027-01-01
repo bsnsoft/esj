@@ -99,6 +99,14 @@ esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Ka
 esj validate invoice.pdf --report proof.pdf # oder proof.html: Digests, Pakete, Befunde, die Rechnung
 ```
 
+**Was mache ich mit einer Rechnung, die ich bekommen habe?** Neben dem Urteil gibt ESJ eine von
+fünf Antworten, etwa *Keine Auffälligkeiten* oder *Berichtigung anfordern*, mit ihren Punkten auf
+Deutsch und Englisch. Eine Vorschau ([`answer.md`](answer.md)).
+```sh
+esj validate invoice.xml                    # Answer: No issues found, in der Zeile vor dem Urteil
+esj validate invoice.xml --badge answer.svg   # die Antwort als kleines SVG-Bild; --badge-lang en für Englisch
+```
+
 **Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Der Schlüssel
 gehört Ihnen, sein öffentlicher Teil steht im DNS Ihrer Domain. Der Empfänger sieht, welche Domain
 unterschrieben hat und ob die Datei verändert wurde. Eine Vorschau ([`signature.md`](signature.md)).
