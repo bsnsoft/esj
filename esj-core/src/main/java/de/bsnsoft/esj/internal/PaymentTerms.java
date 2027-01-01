@@ -25,8 +25,13 @@ import java.util.regex.Pattern;
  * The rule of both importers:
  *
  * <ol>
- *   <li>Where every element that states a due date states the same date, that date is
- *       BT-9.</li>
+ *   <li>Where every date is the deadline of a cash discount, and a further term without a
+ *       cash discount states a text but no date ("30 days net"), BT-9 is left out, and a
+ *       note of the level {@link ImportNote.Level#WARNING} names the dates. This holds for
+ *       one such date, and for several that are the same. A term with neither text nor date
+ *       does not count.</li>
+ *   <li>Otherwise, where every element that states a due date states the same date, that
+ *       date is BT-9.</li>
  *   <li>Otherwise, where exactly one of them carries no cash discount, and none of them is a
  *       partial payment, its date is BT-9, and a note of the level
  *       {@link ImportNote.Level#INFORMATION} names the others.</li>
@@ -34,8 +39,9 @@ import java.util.regex.Pattern;
  *       names the dates.</li>
  * </ol>
  *
- * <p>A document with one such element is read as before: its date is BT-9, whatever else
- * the element states. A date that is no date stays {@link ImportNote.Kind#MALFORMED}.
+ * <p>A document with one payment term is read as before: its date is BT-9, whatever else the
+ * term states. A date that is no date stays {@link ImportNote.Kind#MALFORMED}. A note names
+ * at most ten dates and says how many more there are.
  *
  * <p>The texts of payment terms are joined into one value of BT-20, in the order of the
  * document and one per line, so that no text is lost and none is changed: the structured
@@ -58,6 +64,9 @@ public final class PaymentTerms {
      * {@link ImportNote.Kind#DUPLICATE_PATH}.
      */
     public static final String MANDATE = "BT-89";
+
+    /** The dates a note names at most; a document of many terms gets no longer note. */
+    private static final int LISTED = 10;
 
     /** The eight-digit calendar date CII writes where the format qualifier is 102. */
     private static final Pattern DATE_102 = Pattern.compile("\\d{8}");
@@ -326,6 +335,9 @@ public final class PaymentTerms {
          */
         public void text(String raw) {
             texts.add(raw);
+            if (current != null && !raw.isBlank()) {
+                current.text = true;
+            }
         }
 
         /**
@@ -359,6 +371,22 @@ public final class PaymentTerms {
                     dated.add(container);
                 }
             }
+            if (isDiscountOnly(dated)) {
+                List<Container> stated = classify(dated, notes, malformed);
+                if (stated.isEmpty()) {
+                    return;
+                }
+                List<String> all = new ArrayList<>();
+                for (Container container : stated) {
+                    all.add(describe(container));
+                }
+                notes.add(new ImportNote(ImportNote.Kind.SEVERAL_VALUES, "/" + DUE_DATE,
+                        "every due date the " + layout.noun + " of the document state is the"
+                                + " deadline of a cash discount (" + listed(all) + "), and a"
+                                + " term without a cash discount states a text but no date,"
+                                + " so no date was written for " + DUE_DATE));
+                return;
+            }
             if (dated.size() <= 1) {
                 // One element states a due date, or the syntax binds it once: the reader
                 // writes what it always wrote.
@@ -368,32 +396,7 @@ public final class PaymentTerms {
                 dates.addAll(loose);
                 return;
             }
-            List<Container> stated = new ArrayList<>();
-            for (Container container : dated) {
-                for (int i = 1; i < container.dates.size(); i++) {
-                    notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, "/" + DUE_DATE,
-                            "a second element carrying " + DUE_DATE + " resolved to a path"
-                                    + " that is already taken, so it was skipped"));
-                }
-                String raw = dueDates.get(container.dates.get(0)).strip();
-                if (raw.isEmpty()) {
-                    notes.add(new ImportNote(ImportNote.Kind.EMPTY, "/" + DUE_DATE,
-                            "the element of " + DUE_DATE + " carries no content, so no value"
-                                    + " was written"));
-                    continue;
-                }
-                try {
-                    container.date = date(raw, layout.isFormat102());
-                } catch (EsjFormatException e) {
-                    malformed.add(container.dates.get(0));
-                }
-                stated.add(container);
-            }
-            for (int i = 0; i < loose.size(); i++) {
-                notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, "/" + DUE_DATE,
-                        "a second element carrying " + DUE_DATE + " resolved to a path"
-                                + " that is already taken, so it was skipped"));
-            }
+            List<Container> stated = classify(dated, notes, malformed);
             if (stated.size() <= 1) {
                 for (Container container : stated) {
                     if (container.date != null) {
@@ -434,7 +437,7 @@ public final class PaymentTerms {
                         + " " + layout.noun + " of the document state different due dates;"
                         + " " + DUE_DATE + " is " + chosen.date + ", the date of the only one"
                         + " without a cash discount, and the others state "
-                        + String.join(", ", others)));
+                        + listed(others)));
                 return;
             }
             List<String> all = new ArrayList<>();
@@ -454,8 +457,75 @@ public final class PaymentTerms {
                                                     + " discount";
             notes.add(new ImportNote(ImportNote.Kind.SEVERAL_VALUES, "/" + DUE_DATE,
                     stated.size() + " " + layout.noun + " of the document state"
-                            + " different due dates (" + String.join(", ", all) + "), and "
+                            + " different due dates (" + listed(all) + "), and "
                             + reason + ", so no date was written for " + DUE_DATE));
+        }
+
+        /**
+         * Tells whether a date is stated only by terms with a cash discount while another
+         * term, without a cash discount, states a text but no date: the net term of
+         * "30 days net" beside the deadline of a discount. A term with neither text nor date
+         * says nothing about when the invoice is due and does not count.
+         */
+        private boolean isDiscountOnly(List<Container> dated) {
+            if (dated.isEmpty()) {
+                return false;
+            }
+            for (Container container : dated) {
+                if (!container.discount) {
+                    return false;
+                }
+            }
+            for (Container container : containers) {
+                if (container.dates.isEmpty() && !container.discount && container.text) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Joins at most ten descriptions, and says how many more there are. */
+        private static String listed(List<String> items) {
+            if (items.size() <= LISTED) {
+                return String.join(", ", items);
+            }
+            return String.join(", ", items.subList(0, LISTED)) + " and "
+                    + (items.size() - LISTED) + " more";
+        }
+
+        /**
+         * Reads the first date of each element that states one, reports the further ones
+         * and those outside any element, and returns the elements whose date is not empty.
+         */
+        private List<Container> classify(List<Container> dated, List<ImportNote> notes,
+                                         List<Integer> malformed) {
+            List<Container> stated = new ArrayList<>();
+            for (Container container : dated) {
+                for (int i = 1; i < container.dates.size(); i++) {
+                    notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, "/" + DUE_DATE,
+                            "a second element carrying " + DUE_DATE + " resolved to a path"
+                                    + " that is already taken, so it was skipped"));
+                }
+                String raw = dueDates.get(container.dates.get(0)).strip();
+                if (raw.isEmpty()) {
+                    notes.add(new ImportNote(ImportNote.Kind.EMPTY, "/" + DUE_DATE,
+                            "the element of " + DUE_DATE + " carries no content, so no value"
+                                    + " was written"));
+                    continue;
+                }
+                try {
+                    container.date = date(raw, layout.isFormat102());
+                } catch (EsjFormatException e) {
+                    malformed.add(container.dates.get(0));
+                }
+                stated.add(container);
+            }
+            for (int i = 0; i < loose.size(); i++) {
+                notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, "/" + DUE_DATE,
+                        "a second element carrying " + DUE_DATE + " resolved to a path"
+                                + " that is already taken, so it was skipped"));
+            }
+            return stated;
         }
 
         private static String describe(Container container) {
@@ -566,6 +636,7 @@ public final class PaymentTerms {
         private final List<Integer> dates = new ArrayList<>();
         private boolean discount;
         private boolean partial;
+        private boolean text;
         private LocalDate date;
     }
 }

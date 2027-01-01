@@ -319,10 +319,12 @@ its identifier (BT-126) and its status.
 
 **Several payment terms give one due date, or none.** EN 16931 holds one due date (BT-9). CII may
 repeat its payment terms, and the profile EXTENDED writes one term per cash discount, each with a
-date. Where all dates are the same, that date is BT-9. Otherwise the date of the only term without
-a cash discount is BT-9, and an information-level `SEVERAL_VALUES` note names the other dates.
-Where no single term qualifies, or a term is a partial payment, BT-9 stays empty and a warning
-names every date. A UBL credit note states its due date in each payment means; the same rule
+date. Where every date belongs to a cash discount and another term without one states a text but
+no date ("30 days net"), BT-9 stays empty and a `SEVERAL_VALUES` warning names the dates: a
+discount deadline is no due date. Otherwise, where all dates are the same, that date is BT-9.
+Otherwise the date of the only term without a cash discount is BT-9, and an information-level
+`SEVERAL_VALUES` note names the other dates. Where no single term qualifies, or a term is a partial
+payment, BT-9 stays empty and a warning names every date. A note names at most ten dates. A UBL credit note states its due date in each payment means; the same rule
 applies. The texts of all terms (BT-20) are joined, one per line, in the order of the document.
 
 **A notation the semantic document cannot carry is reported.** The canonical decimal form writes no

@@ -24,10 +24,12 @@ named here under *Format*.
   profile EXTENDED of ZUGFeRD / Factur-X writes it, may state one payment term per cash discount,
   each with its own due date. Until now the streaming reader took the first date, often the cash
   discount deadline, and dropped the other texts; the XSLT path reported `MALFORMED` at `/BT-9` and
-  joined the texts with `;`. Now: where every date is the same, it is BT-9; otherwise the date of the
-  only term without a cash discount (`ApplicableTradePaymentDiscountTerms`) is BT-9, with an
-  information note; otherwise, or where a term is a partial payment, BT-9 stays empty with a
-  warning that names the dates. The same holds for a UBL credit note with a due date in several
+  joined the texts with `;`. Now: where every date belongs to a cash discount
+  (`ApplicableTradePaymentDiscountTerms`) and another term without one states a text but no date
+  ("30 days net"), BT-9 stays empty with a warning, because a discount deadline is no due date;
+  otherwise, where every date is the same, it is BT-9; otherwise the date of the only term without a
+  cash discount is BT-9, with an information note; otherwise, or where a term is a partial payment,
+  BT-9 stays empty with a warning that names the dates. A note names at most ten dates. The same holds for a UBL credit note with a due date in several
   payment means. One term is read as before. The texts of all terms (BT-20) arrive, joined one per
   line in the order of the document, in CII and in UBL; the structured cash discount of XRechnung
   (`#SKONTO#…`) stays intact. A mandate reference (BT-89) repeated unchanged in each term is one

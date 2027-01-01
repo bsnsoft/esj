@@ -98,7 +98,7 @@ class PaymentTermsTest {
     /** What the rule of {@code PaymentTerms} says, written out once more. */
     private static LocalDate expected(List<Term> terms) {
         List<Term> dated = terms.stream().filter(Term::dated).toList();
-        if (dated.isEmpty()) {
+        if (dated.isEmpty() || discountOnly(terms)) {
             return null;
         }
         if (dated.stream().map(Term::date).distinct().count() == 1) {
@@ -106,6 +106,16 @@ class PaymentTermsTest {
         }
         List<Term> without = dated.stream().filter(term -> !term.discount()).toList();
         return without.size() == 1 ? without.get(0).date() : null;
+    }
+
+    /**
+     * Whether every date is the deadline of a cash discount while a term without one states
+     * its text and no date. Every generated term states a text.
+     */
+    private static boolean discountOnly(List<Term> terms) {
+        List<Term> dated = terms.stream().filter(Term::dated).toList();
+        return !dated.isEmpty() && dated.stream().allMatch(Term::discount)
+                && terms.stream().anyMatch(term -> !term.dated() && !term.discount());
     }
 
     @ParameterizedTest
@@ -132,7 +142,12 @@ class PaymentTermsTest {
             List<ImportNote> several = result.report().notes(ImportNote.Kind.SEVERAL_VALUES);
             long distinct = terms.stream().filter(Term::dated).map(Term::date).distinct()
                     .count();
-            if (distinct <= 1) {
+            if (discountOnly(terms)) {
+                assertEquals(1, several.size(), terms.toString());
+                assertEquals(ImportNote.Level.WARNING, several.get(0).level());
+                assertTrue(several.get(0).message().contains("deadline of a cash discount"),
+                        several.get(0).message());
+            } else if (distinct <= 1) {
                 assertEquals(List.of(), several, terms.toString());
             } else {
                 assertEquals(1, several.size(), terms.toString());
@@ -192,16 +207,74 @@ class PaymentTermsTest {
         assertEquals(List.of(), result.report().notes(ImportNote.Kind.SEVERAL_VALUES));
     }
 
-    /** A term of text only says nothing against the date of the other. */
+    /**
+     * The deadline of a cash discount beside "30 days net" without a date is no due date of
+     * the invoice.
+     */
     @ParameterizedTest
     @MethodSource("readers")
-    void aTermOfTextOnlyLeavesTheOneDateAlone(InvoiceReader reader) {
+    void theDeadlineOfADiscountBesideANetTermWithoutADateIsNoDueDate(InvoiceReader reader) {
         ImportResult result = reader.read(extended(new Term(true, true, FIRST).xml(1)
                 + new Term(false, false, FIRST).xml(2)));
 
-        assertEquals("2027-01-24", content(result, "/BT-9"));
+        assertNull(content(result, "/BT-9"));
         assertEquals("Bedingung 1\nBedingung 2", content(result, "/BT-20"));
-        assertEquals(List.of(), result.report().notes(ImportNote.Kind.SEVERAL_VALUES));
+        assertEquals(List.of(new ImportNote(ImportNote.Kind.SEVERAL_VALUES, "/BT-9",
+                "every due date the payment terms of the document state is the deadline of a"
+                        + " cash discount (2027-01-24 with a cash discount), and a term without"
+                        + " a cash discount states a text but no date, so no date was written"
+                        + " for BT-9")),
+                result.report().notes(ImportNote.Kind.SEVERAL_VALUES));
+    }
+
+    /** So also where two discounts state the same deadline. */
+    @ParameterizedTest
+    @MethodSource("readers")
+    void twoDiscountsWithOneDeadlineBesideANetTermStateNoDueDate(InvoiceReader reader) {
+        ImportResult result = reader.read(extended(new Term(true, true, FIRST).xml(1)
+                + new Term(true, true, FIRST).xml(2) + new Term(false, false, FIRST).xml(3)));
+
+        assertNull(content(result, "/BT-9"));
+        assertEquals(ImportNote.Level.WARNING,
+                result.report().notes(ImportNote.Kind.SEVERAL_VALUES).get(0).level());
+    }
+
+    /**
+     * A term without text and date, here one of a mandate reference only, and a term of text
+     * with a cash discount of its own leave the one date alone.
+     */
+    @ParameterizedTest
+    @MethodSource("readers")
+    void aTermWithoutTextOrWithADiscountLeavesTheOneDateAlone(InvoiceReader reader) {
+        String mandate = "<ram:SpecifiedTradePaymentTerms>\n"
+                + "  <ram:DirectDebitMandateID>MANDAT-7</ram:DirectDebitMandateID>\n"
+                + "</ram:SpecifiedTradePaymentTerms>\n";
+        for (String beside : List.of(mandate, new Term(true, false, FIRST).xml(2))) {
+            ImportResult result = reader.read(withDirectDebit(
+                    new Term(true, true, FIRST).xml(1) + beside));
+
+            assertEquals("2027-01-24", content(result, "/BT-9"), beside);
+            assertEquals(List.of(), result.report().notes(ImportNote.Kind.SEVERAL_VALUES));
+        }
+    }
+
+    /** A note names at most ten dates, however many terms the document has. */
+    @ParameterizedTest
+    @MethodSource("readers")
+    void aNoteNamesAtMostTenDates(InvoiceReader reader) {
+        StringBuilder terms = new StringBuilder();
+        for (int i = 0; i < 12; i++) {
+            terms.append(new Term(false, true, FIRST.plusDays(i)).xml(i + 1));
+        }
+
+        ImportResult result = reader.read(extended(terms.toString()));
+
+        assertNull(content(result, "/BT-9"));
+        String message = result.report().notes(ImportNote.Kind.SEVERAL_VALUES).get(0).message();
+        assertTrue(message.startsWith("12 payment terms of the document state different due"
+                + " dates (2027-01-24, 2027-01-25, "), message);
+        assertTrue(message.contains("2027-02-02 and 2 more), "), message);
+        assertEquals(10, message.split("2027-", -1).length - 1, message);
     }
 
     /** A penalty is no cash discount. */
