@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -468,7 +469,7 @@ public final class XrImporter implements InvoiceReader {
             throw refuse(root, "the XR representation");
         }
         return collect(root, XR_PROVENANCE, xrXml, leading(decoded, List.of()), List.of(),
-                List.of());
+                List.of(), Set.of(), Map.of());
     }
 
     private ImportResult readAs(byte[] xml, Set<InvoiceSyntax> accepted, String expectation) {
@@ -488,8 +489,11 @@ public final class XrImporter implements InvoiceReader {
         List<ImportNote> unbound = new ArrayList<>(counted.notes());
         unbound.addAll(XrCoverage.notes(
                 XrTransformer.rootElement(counted.document()), syntax));
+        List<XrMapper.Outside> outside = new ArrayList<>(XrDirectDebit.outside(root, syntax));
+        outside.addAll(XrPartyIdentifiers.outside(root, syntax));
         return collect(xr, syntax.provenance(), xml, leading(decoded, unbound), terms.notes(),
-                XrDirectDebit.outside(root, syntax));
+                outside, XrPartyIdentifiers.fromSource(syntax),
+                XrSiblingSchemes.of(XrTransformer.rootElement(counted.document()), syntax));
     }
 
     /**
@@ -611,14 +615,16 @@ public final class XrImporter implements InvoiceReader {
      */
     private ImportResult collect(XdmNode xrRoot, String provenance, byte[] source,
                                  List<ImportNote> ahead, List<ImportNote> behind,
-                                 List<XrMapper.Outside> outside) {
+                                 List<XrMapper.Outside> outside,
+                                 Set<String> fromSource,
+                                 Map<String, String> siblingSchemes) {
         SemanticDocument.Source origin =
                 SemanticDocument.Source.of(provenance, sha256(source));
         DocumentCollector collector =
                 new DocumentCollector(SemanticDocument.builder().source(origin));
         ImportReport mapped = XrMapper.map(xrRoot, registry, readerLimits, envelopeBytes(origin),
                 splitsNoteSubjectCode(provenance), translatesTaxPointDateCode(provenance),
-                outside, collector);
+                outside, fromSource, siblingSchemes, collector);
         ImportReport report = ahead.isEmpty() && behind.isEmpty()
                 ? mapped : merged(ahead, mapped, behind);
         return new ImportResult(collector.document(), report);

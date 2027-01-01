@@ -328,7 +328,27 @@ payment, BT-9 stays empty and a warning names every date. A note names at most t
 applies. The texts of all terms (BT-20) are joined, one per line, in the order of the document.
 
 **A notation the semantic document cannot carry is reported.** The canonical decimal form writes no
-trailing zeros, so `319.860` is `319.86` in the document, and the importer warns at that path.
+trailing zeros, so `319.860` is `319.86` in the document, and the importer warns at that path
+(`SCALE_REDUCED`, from both readers).
+
+**A value said twice is one value; two different values are one value and a note.** Where a term
+that holds one value arrives twice with the same content — a CII party's `ram:ID` and
+`ram:GlobalID` alike, a repeated payment means — the document holds it once and nothing is
+reported. Where the contents differ, one is kept and a `DUPLICATE_PATH` warning names the other.
+For the identifier of a party the first in the order of the document is kept, unless a later one
+states a scheme and the first does not.
+
+**A scheme on a CII party's `ram:ID` is kept only where it is a code of ISO/IEC 6523.** The
+binding gives that element no scheme; `BR-CL-10` asks a party identifier's scheme to be such a
+code. Another scheme ESJ drops, keeping the identifier, and warns (`COMPONENT_DROPPED`); the
+official CII artefacts reject such a document anyway (`BR-CL-11` checks every `ram:ID` with a
+scheme against the same list), so the verdict does not hang on it. The scheme that only tells a tax registration from another —
+`VA`, `FC` or `VAT` at BT-31, BT-32, BT-48 and BT-63, `SEPA` at BT-90 — is dropped without a
+note; any other scheme there is noted.
+
+Both readers follow these rules and read the same document from every instance of the
+conformance corpus; the differences that stay by design are listed in
+[`readers.md`](../conformance/readers.md#differences-that-stay).
 
 A warning-level note means content of the source did not reach the document. An information-level
 note means ESJ lost nothing EN 16931 has a place for. Every command that imports prints the warnings

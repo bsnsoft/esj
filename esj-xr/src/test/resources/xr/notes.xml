@@ -17,7 +17,7 @@
    </xr:PROCESS_CONTROL>
    <xr:SELLER xr:id="BG-4">
       <xr:Seller_name xr:id="BT-27">Example GmbH</xr:Seller_name>
-      <xr:Seller_VAT_identifier xr:id="BT-31" scheme_identifier="VA">DE123456789</xr:Seller_VAT_identifier>
+      <xr:Seller_VAT_identifier xr:id="BT-31" scheme_identifier="XX">DE123456789</xr:Seller_VAT_identifier>
       <xr:Seller_electronic_address xr:id="BT-34">office@example.test</xr:Seller_electronic_address>
    </xr:SELLER>
    <xr:DOCUMENT_TOTALS xr:id="BG-22">
