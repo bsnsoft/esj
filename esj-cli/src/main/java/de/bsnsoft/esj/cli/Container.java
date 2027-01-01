@@ -107,7 +107,24 @@ final class Container {
      *                      several without one being named, or reaches a bound
      */
     static Container read(Input input, Console console) {
-        return open(input, console, true);
+        return open(input, console, Use.READ);
+    }
+
+    /**
+     * Opens a PDF and decodes the one attachment a caller wants as it is.
+     *
+     * <p>The difference to {@link #read} is ZUGFeRD 1.0. This project does not read that
+     * format, so {@link #read} refuses it; handing its bytes to a tool that does read it
+     * asks nothing of this project.
+     *
+     * @param input   the bytes of the file and the name to report them under
+     * @param console the console, for the bounds of this run and {@code --attachment}
+     * @return the container, with the chosen attachment decoded
+     * @throws CliException if the file cannot be opened, carries no invoice, carries
+     *                      several without one being named, or reaches a bound
+     */
+    static Container handOver(Input input, Console console) {
+        return open(input, console, Use.HAND_OVER);
     }
 
     /**
@@ -119,18 +136,31 @@ final class Container {
      * @throws CliException if the file cannot be opened or reaches a bound
      */
     static Container list(Input input, Console console) {
-        return open(input, console, false);
+        return open(input, console, Use.LIST);
     }
 
-    private static Container open(Input input, Console console, boolean decode) {
+    /** What a command wants of the attachment. */
+    private enum Use {
+
+        /** Nothing: the attachments are classified, and none is chosen. */
+        LIST,
+
+        /** Its bytes, whatever reads them next. */
+        HAND_OVER,
+
+        /** The invoice in it, which has to be in a syntax this project reads. */
+        READ
+    }
+
+    private static Container open(Input input, Console console, Use use) {
         Bounds bounds = console.options().bounds();
         PdfLimits limits = bounds.pdfLimits();
         return LimitRefusal.during(limit -> bounds.refusal(input.name(), limit.getMessage()),
                 () -> {
                     try (PdfContainer container = PdfContainer.open(input.bytes(), limits)) {
                         InvoiceAttachments located = InvoiceAttachments.locate(container);
-                        Invoice invoice = decode ? decode(located, input, console, limits)
-                                : null;
+                        Invoice invoice = use == Use.LIST ? null
+                                : decode(located, input, console, limits, use);
                         return new Container(located.all(), located.duplicateNames(),
                                 ContainerChecks.run(container, located), container.facturX(),
                                 container.pdfaIdentification(), invoice);
@@ -150,7 +180,8 @@ final class Container {
     private static Invoice decode(InvoiceAttachments located,
                                   Input input,
                                   Console console,
-                                  PdfLimits limits) {
+                                  PdfLimits limits,
+                                  Use use) {
         boolean picked = console.options().attachment() != null
                 || console.options().attachmentIndex() != null;
         LocatedAttachment chosen = choose(located, input, console);
@@ -158,7 +189,7 @@ final class Container {
         console.verbose(input.name() + ": reading the attachment at position " + position
                 + ", " + describe(chosen)
                 + (picked ? "" : " (the one electronic invoice it carries)"));
-        if (chosen.kind() == AttachmentKind.ZUGFERD_1) {
+        if (use == Use.READ && chosen.kind() == AttachmentKind.ZUGFERD_1) {
             throw CliException.unsupported(input.name() + " carries " + describe(chosen)
                     + ": ZUGFeRD 1.0 predates EN 16931 and is no binding of it, so this"
                     + " project does not read it");

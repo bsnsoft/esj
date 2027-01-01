@@ -52,6 +52,9 @@ named here under *Format*.
   `PageCheck.Kind` has four more constants, `PageCheck.Reason` seven more
   ([`docs/page-checks.md`](docs/page-checks.md#the-due-date),
   [the time of supply](docs/page-checks.md#the-time-of-supply)).
+- [`docs/formats.md`](docs/formats.md): which invoices ESJ reads and checks, by the name in BT-24, with
+  a mark for the core rules and one for those of the profile. A test runs every row. The page for Germany
+  names the formats the BMF takes for an e-invoice ([`docs/legal-de.md`](docs/legal-de.md#which-formats-are-an-e-invoice)).
 
 ### Changed
 
@@ -66,6 +69,9 @@ named here under *Format*.
   its rules".
 - In the text report of an ESJ document, the rows of the artefacts over the written XML are
   indented under their heading, as the lines around them are.
+- `esj extract` hands out the XML of a ZUGFeRD 1.0 invoice, for software that reads that format. It
+  ended with exit 4. Every other command still refuses the format, because it is no binding of
+  EN 16931.
 
 ### Fixed
 

@@ -86,6 +86,7 @@ this; somebody chose both strings. Where name and content disagree, ESJ reports
 
 ESJ refuses ZUGFeRD 1.0 rather than reading it: its root element belongs to CII D14B, which is
 no binding of EN 16931. That answer differs from "no invoice here" and has its own exit code.
+`esj extract` hands out the XML unchanged, for software that reads the old format.
 
 ## Several invoices are never chosen between
 

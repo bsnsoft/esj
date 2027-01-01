@@ -883,7 +883,7 @@ structured invoice; the run says so, with exit code 2.
 | an attachment this reader cannot decode, declared `/Alternative`, `/Data`, `/Source` or nothing | counted among the candidates, with `PDF-EMBEDDED-UNREADABLE` | 2 |
 | an object stream or a cross-reference stream that decodes past `--max-pdf-bytes`, that this reader cannot measure, or that declares with the others more objects than the container may | refused before the library decodes it, with no verdict | 7 |
 | none | `the PDF contains no structured invoice representation` | 2 |
-| a ZUGFeRD 1.0 invoice, root `CrossIndustryDocument` | refused as unsupported | 4 |
+| a ZUGFeRD 1.0 invoice, root `CrossIndustryDocument` | refused as unsupported; `esj extract` hands out its XML (exit 0) | 4 |
 | encrypted | refused wherever the parse sees the declaration; this tool never decrypts and takes no password, so a file that hides it is read as an ordinary container whose streams stay ciphertext and are reported as unreadable | 2 |
 | broken, truncated, or a `/Predictor` stage declaring values this format does not define | refused as malformed, before the row length is computed | 2 |
 | larger than a bound of this run | refused, naming the bound and the switch | 7 |
@@ -911,6 +911,7 @@ such a file, reports the container and says
 ordinary path; the rules of each are in [`validation.md`](validation.md#zugferd-and-factur-x).
 ZUGFeRD 1.0 is refused, not read: its root element is `CrossIndustryDocument` and it is no binding
 of EN 16931. Exit code 4 keeps that apart from the codes that say something about the document.
+Only `esj extract` takes it: it hands out the XML as it is.
 
 ### Does the page show the invoice
 

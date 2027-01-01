@@ -278,7 +278,8 @@
           declares to publish a released version again. The Maven repository docs/java-api.md names
           is held against .github/workflows/publish.yml, which writes it. docs/serve.md runs its curl
           lines against esj serve and names the tools, statuses and endpoints the server has,
-          and docs/compatibility.md names it as a preview.
+          and docs/compatibility.md names it as a preview. docs/formats.md marks which rules
+          run for which BT-24, and FormatsPageTest runs each of them.
         -->
         <directory>${project.basedir}/..</directory>
         <includes>
@@ -290,6 +291,7 @@
           <include>docs/serve.md</include>
           <include>docs/compatibility.md</include>
           <include>docs/validation.md</include>
+          <include>docs/formats.md</include>
           <include>docs/b2c.md</include>
           <include>docs/signature.md</include>
           <include>docs/install.md</include>
