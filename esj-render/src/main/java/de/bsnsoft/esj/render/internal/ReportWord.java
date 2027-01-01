@@ -207,6 +207,12 @@ enum ReportWord {
     PAGES_OTHER_IBANS("not on the page, which names other accounts: %1$s",
             "nicht auf der Seite, dort stehen andere Konten: %1$s"),
 
+    /**
+     * What the page names in the place of a value that is not on it. One argument: the
+     * values, as the layouts of an invoice write them.
+     */
+    PAGES_ON_PAGE("On the page: %1$s", "Auf der Seite: %1$s"),
+
     /** Other accounts beside the one of the invoice. One argument: the IBANs. */
     PAGES_ALSO("also on the page: %1$s", "außerdem auf der Seite: %1$s"),
 

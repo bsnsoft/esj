@@ -15,6 +15,17 @@ named here under *Format*.
   pages and, on request, the domain signature. A bound or the time limit gives a result without a
   verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
   runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
+- **The esj checks say what a person sees on the page in place of a value.** `PageCheck.onPage()`
+  (preview) names, for a value that is missing, what the pages show instead, with text, page and
+  boxes: a delivery, invoice or due date right behind its label or below a column head, and an
+  invoice number behind its label, or the number of the XML with more joined to it than up to three
+  letters (`4711008/2`, `2026-4711008`). A due date has `days()` and `pageDays()`. Where it is the
+  last day of a cash discount, the value names the later day the page grants. The finding ends with
+  `; the pages name 2026-05-15`, `--output json` has `onPage`, `days` and `pageDays`, and
+  `esj validate`, the report, `esj view`, `esj serve` and `esj-check` show it as
+  *On the page: 15.05.2026*. The same names another first or last day behind a word for the
+  invoicing period: `Leistungszeitraum 01.03.2026 bis 31.03.2027`.
+  ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
 - The import note `SEVERAL_VALUES` (`ImportNote.Kind`): the source states different due dates for
   BT-9, and the note says which one was written, or that none was.
 
@@ -33,9 +44,22 @@ named here under *Format*.
   holds for a UBL credit note with a due date in several payment means. One term is read as before.
   The texts of all terms (BT-20) arrive, joined one per line in the order of the document, in CII and
   in UBL; the structured cash discount of XRechnung (`#SKONTO#…`) stays intact. A mandate reference
-  (BT-89) repeated unchanged in each term is one value without a note. **The semantic digest of such invoices changes.** Documents with a single
-  payment term, among them the whole conformance corpus, read as before.
+  (BT-89) repeated unchanged in each term is one value without a note. **The semantic digest of such
+  invoices changes.** Documents with a single payment term, among them the whole conformance corpus,
+  read as before.
   ([`docs/validation.md`](docs/validation.md#what-the-import-reports))
+- An invoice number of four digits or more is found on the page with up to three letters joined to
+  it by `/`, `-`, `_` or `.` (`4711008/T`, `RE-4711008`), and the place covers all of it. A number of
+  the XML that carries such letters is found without them only behind a label such as
+  *Rechnungsnummer*. Before, neither counted: `RE-4711008` was not `4711008`, and `4711008` was not
+  `4711008/T`.
+- A day of an invoicing period that is not made of whole months is found by the month it lies in,
+  as a delivery date is (`month`): 1 March 2026 to 20 March 2027 on a page that says
+  `03/2026 – 03/2027`, the second month also in the next line of a cell. Before, a month counted
+  only where both days lay in it, and such a page missed both days.
+- The warning `PDF-AF-RELATIONSHIP` says what it is about: how the PDF marks the relation of the
+  invoice attachment to the pages, and that a hybrid invoice marks it as `Alternative`. It read as
+  if the name of the attachment were wrong.
 
 ## [1.6.0] — 2027-01-01
 

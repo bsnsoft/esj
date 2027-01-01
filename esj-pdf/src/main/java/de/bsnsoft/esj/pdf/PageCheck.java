@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.regex.Pattern;
 
 /**
@@ -26,6 +27,18 @@ import java.util.regex.Pattern;
  * @param otherIbans  for an account number, the other account numbers the pages show: valid
  *                    ones the invoice does not name anywhere, whether or not its own is
  *                    there
+ * @param onPage      of a value that was not found, what the pages name in its place, at
+ *                    most three different ones: an invoice number with more joined to it
+ *                    that may be another invoice, a date with a word for the same kind of
+ *                    date right before it or a column head of it right above it, and of a due
+ *                    date that ends a cash discount, the date the pages grant without it.
+ *                    Empty where the value was found or the pages name nothing that can be
+ *                    told apart from the rest of their text
+ * @param days        of a due date, the days from the invoice date to it; empty for other
+ *                    values and where there is no invoice date to count from
+ * @param pageDays    of a due date the pages state as a payment period, or that ends a cash
+ *                    discount the pages grant a longer period beside, the days of that
+ *                    period; empty otherwise
  */
 @Preview
 public record PageCheck(Kind kind,
@@ -35,7 +48,10 @@ public record PageCheck(Kind kind,
                         Optional<Reason> reason,
                         int count,
                         List<PageOccurrence> occurrences,
-                        List<String> otherIbans) {
+                        List<String> otherIbans,
+                        List<PageReading> onPage,
+                        OptionalInt days,
+                        OptionalInt pageDays) {
 
     /** A text that reads the same on every terminal and needs no quotes to be told apart. */
     private static final Pattern PLAIN = Pattern.compile("[A-Za-z0-9 ./:_+#-]{1,64}");
@@ -55,6 +71,9 @@ public record PageCheck(Kind kind,
      * @param count       how often the pages show it
      * @param occurrences where the pages show it
      * @param otherIbans  the other account numbers the pages show
+     * @param onPage      what the pages name in the place of a value that was not found
+     * @param days        of a due date, the days from the invoice date to it
+     * @param pageDays    of a due date, the days of the period the pages name for it
      * @throws NullPointerException if a member is {@code null}
      */
     public PageCheck {
@@ -65,6 +84,42 @@ public record PageCheck(Kind kind,
         Objects.requireNonNull(reason, "reason");
         occurrences = List.copyOf(Objects.requireNonNull(occurrences, "occurrences"));
         otherIbans = List.copyOf(Objects.requireNonNull(otherIbans, "otherIbans"));
+        onPage = List.copyOf(Objects.requireNonNull(onPage, "onPage"));
+        Objects.requireNonNull(days, "days");
+        Objects.requireNonNull(pageDays, "pageDays");
+    }
+
+    /**
+     * Creates a result that says nothing of what the pages name in place of the value, in the
+     * form of the versions before 1.7.0.
+     *
+     * @param kind        what the value is
+     * @param path        where the invoice states it
+     * @param value       the value as the invoice writes it
+     * @param status      whether the pages show it
+     * @param reason      why it was not compared or counts as missing, or how a value that
+     *                    was found is stated
+     * @param count       how often the pages show it
+     * @param occurrences where the pages show it
+     * @param otherIbans  the other account numbers the pages show
+     * @throws NullPointerException if a member is {@code null}
+     */
+    public PageCheck(Kind kind, SemanticPath path, String value, Status status,
+                     Optional<Reason> reason, int count, List<PageOccurrence> occurrences,
+                     List<String> otherIbans) {
+        this(kind, path, value, status, reason, count, occurrences, otherIbans, List.of(),
+                OptionalInt.empty(), OptionalInt.empty());
+    }
+
+    /**
+     * Returns what the pages name in place of the value as a line may carry it: each value
+     * of {@link #onPage()} once, a date as the invoice writes one, a text that is more than
+     * letters, digits and the usual signs of a number escaped and in quotes.
+     *
+     * @return the values, in the order of the pages
+     */
+    public List<String> shownOnPage() {
+        return onPage.stream().map(PageReading::value).map(PageCheck::plain).toList();
     }
 
     /**

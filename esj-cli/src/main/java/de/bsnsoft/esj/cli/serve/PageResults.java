@@ -90,6 +90,7 @@ final class PageResults {
         String why = null;
         Set<Long> on = new LinkedHashSet<>();
         List<Jv> ibans = new ArrayList<>();
+        List<Jv> named = new ArrayList<>();
         while (cursor.next() != JsonCursor.Token.END_OBJECT) {
             String name = cursor.name();
             JsonCursor.Token token = cursor.next();
@@ -100,6 +101,7 @@ final class PageResults {
                 case "status" -> state = text(cursor, token);
                 case "reason" -> why = text(cursor, token);
                 case "occurrences" -> places(cursor, token, on);
+                case "onPage" -> named(cursor, token, named);
                 case "otherIbans" -> {
                     if (token != JsonCursor.Token.BEGIN_ARRAY) {
                         cursor.skip();
@@ -134,7 +136,40 @@ final class PageResults {
         if (!ibans.isEmpty()) {
             json.put("otherIbans", Jv.array(ibans));
         }
+        if (!named.isEmpty()) {
+            json.put("onPage", Jv.array(named));
+        }
         list.add(new Value(at, json.build()));
+    }
+
+    /**
+     * Reads what the pages name in the place of one value: the value of each reading, and
+     * past everything else of them.
+     */
+    private void named(JsonCursor cursor, JsonCursor.Token opened, List<Jv> named)
+            throws IOException {
+        if (opened != JsonCursor.Token.BEGIN_ARRAY) {
+            cursor.skip();
+            return;
+        }
+        while (cursor.next() != JsonCursor.Token.END_ARRAY) {
+            if (cursor.current() != JsonCursor.Token.BEGIN_OBJECT) {
+                cursor.skip();
+                continue;
+            }
+            while (cursor.next() != JsonCursor.Token.END_OBJECT) {
+                String name = cursor.name();
+                JsonCursor.Token token = cursor.next();
+                if (!"value".equals(name)) {
+                    cursor.skip();
+                } else if (named.size() < PLACES) {
+                    named.add(Jv.of(orEmpty(text(cursor, token))));
+                } else {
+                    cut = true;
+                    cursor.skip();
+                }
+            }
+        }
     }
 
     /** Reads the pages of the places of one value, and past everything else of them. */

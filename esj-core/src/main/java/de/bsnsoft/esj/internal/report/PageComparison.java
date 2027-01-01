@@ -200,13 +200,17 @@ public record PageComparison(State state,
      * @param pages  the pages it is on, from 1, ascending and without repetition
      * @param others for an account, the other accounts the pages name, whether or not the
      *               account itself is on one
+     * @param onPage of a value that is not on the pages, what they name in its place, in the
+     *               form of the invoice: a date as {@code 2026-05-15}, a number as the page
+     *               writes it; empty for none
      */
     public record Value(Kind kind,
                         String value,
                         State state,
                         Optional<Reason> reason,
                         List<Integer> pages,
-                        List<String> others) {
+                        List<String> others,
+                        List<String> onPage) {
 
         /**
          * Copies the lists and refuses a missing member.
@@ -217,6 +221,7 @@ public record PageComparison(State state,
          * @param reason why it was not compared, or why what is there does not count
          * @param pages  the pages it is on
          * @param others the other accounts the pages name
+         * @param onPage what the pages name in the place of the value
          */
         public Value {
             Objects.requireNonNull(kind, "kind");
@@ -225,6 +230,22 @@ public record PageComparison(State state,
             Objects.requireNonNull(reason, "reason");
             pages = List.copyOf(pages);
             others = List.copyOf(others);
+            onPage = List.copyOf(onPage);
+        }
+
+        /**
+         * Creates a value of which the pages name nothing in its place.
+         *
+         * @param kind   what it is
+         * @param value  the value
+         * @param state  whether it is on a page
+         * @param reason why it was not compared, or why what is there does not count
+         * @param pages  the pages it is on
+         * @param others the other accounts the pages name
+         */
+        public Value(Kind kind, String value, State state, Optional<Reason> reason,
+                     List<Integer> pages, List<String> others) {
+            this(kind, value, state, reason, pages, others, List.of());
         }
     }
 }

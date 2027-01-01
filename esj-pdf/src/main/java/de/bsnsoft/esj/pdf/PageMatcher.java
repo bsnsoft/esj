@@ -216,6 +216,7 @@ final class PageMatcher {
         row = PageText.read(read, budget);
         scan(row);
         terms(row);
+        labels(row);
         complete &= !row.cut();
         visible = false;
         scan(PageText.drawn(read, false, budget));
@@ -425,13 +426,73 @@ final class PageMatcher {
     /**
      * Compares the invoice number: every character, in capitals or not, whatever spaces the
      * page puts between them. A number that goes on is another number, and so is one that
-     * began earlier. The digits of an account number are no invoice number, however alike
-     * they are.
+     * began earlier, with two exceptions a person makes as well: a short word of letters
+     * joined to a number of four digits or more leaves it the same number, as in
+     * {@code 4711008/T} and {@code RE-4711008}; and a number of the invoice that carries such
+     * a word is the same number without it, where the page says right before it that it is
+     * the invoice number. What else is joined to the number may make it another invoice, and
+     * the page is reported to name it. The digits of an account number are no invoice
+     * number, however alike they are.
      */
     private void invoiceNumber(PageText text, int from, PageValue value) {
-        int[] number = value.number();
-        if (Character.toLowerCase(text.at(from)) != number[0]) {
+        int at = spelledNumber(text, from, value.number());
+        if (at < 0) {
+            int[] core = value.core();
+            if (core != null) {
+                coreNumber(text, from, value, core);
+            }
             return;
+        }
+        if (at <= accountEnd) {
+            return;
+        }
+        long before = affix(text, from - 1, from, -1);
+        long after = affix(text, at, at, 1);
+        if (before == NOT_JOINED && after == NOT_JOINED) {
+            found(value, text, from, at - 1);
+            return;
+        }
+        if (before == GLUED || after == GLUED || !value.takesLetters()) {
+            return;
+        }
+        int first = before == NOT_JOINED ? from : (int) (before >>> 1);
+        int last = after == NOT_JOINED ? at - 1 : (int) (after >>> 1);
+        if ((before == NOT_JOINED || (before & 1) == 0)
+                && (after == NOT_JOINED || (after & 1) == 0)) {
+            found(value, text, first, last);
+        } else {
+            named(value, text, first, last);
+        }
+    }
+
+    /**
+     * Compares the invoice number of the invoice without the letters joined to it: the same
+     * number, where a word for the invoice number stands right before it.
+     */
+    private void coreNumber(PageText text, int from, PageValue value, int[] core) {
+        int at = spelledNumber(text, from, core);
+        if (at < 0 || at <= accountEnd) {
+            return;
+        }
+        long before = affix(text, from - 1, from, -1);
+        long after = affix(text, at, at, 1);
+        if (before == NOT_JOINED && after == NOT_JOINED) {
+            if (labelBefore(text, from, true) == Label.NUMBER) {
+                found(value, text, from, at - 1);
+            }
+        } else if (before != GLUED && after != GLUED) {
+            named(value, text, before == NOT_JOINED ? from : (int) (before >>> 1),
+                    after == NOT_JOINED ? at - 1 : (int) (after >>> 1));
+        }
+    }
+
+    /**
+     * Returns where the characters of a folded invoice number that begin here end, or
+     * {@code -1} where they are not the number.
+     */
+    private int spelledNumber(PageText text, int from, int[] number) {
+        if (Character.toLowerCase(text.at(from)) != number[0]) {
+            return -1;
         }
         int at = from;
         for (int i = 0; i < number.length; i++, at++) {
@@ -444,16 +505,97 @@ final class PageMatcher {
                     && Character.isLetterOrDigit(number[i - 1])) {
                 // A number may be broken behind a hyphen or a slash and nowhere else: two
                 // cells of a table side by side are no number.
-                return;
+                return -1;
             }
             if (Character.toLowerCase(text.at(at)) != number[i]
                     && !(number[i] == '-' && text.at(at) == GlyphText.SOFT_HYPHEN)) {
-                return;
+                return -1;
             }
         }
-        if (at > accountEnd && !joined(text, from - 1, from, -1) && !joined(text, at, at, 1)) {
-            found(value, text, from, at - 1);
+        return at;
+    }
+
+    /** Of {@link #affix}: nothing is joined to the number on this side. */
+    private static final long NOT_JOINED = -1;
+
+    /** Of {@link #affix}: a letter or a digit follows without any sign between. */
+    private static final long GLUED = -2;
+
+    /** The most characters joined to an invoice number that are looked at. */
+    private static final int LONGEST_AFFIX = 24;
+
+    /**
+     * Tells what is joined to an invoice number on one side: nothing, a letter or a digit
+     * right at it, or a sign that joins parts of a number with a word behind it. For the last
+     * it returns where the word ends, shifted by one bit, with the lowest bit set where the
+     * word is more than a short word of letters: digits, more letters or more parts.
+     *
+     * @param next where the character beyond the end of the number is
+     * @param gap  the position whose gap lies between the two
+     * @param step the direction to look in
+     */
+    private static long affix(PageText text, int next, int gap, int step) {
+        if (!joined(text, next, gap, step)) {
+            return NOT_JOINED;
         }
+        if (text.letterOrDigit(next)) {
+            return GLUED;
+        }
+        int at = next + step;
+        int end = next;
+        int letters = 0;
+        boolean more = false;
+        for (int count = 0; at >= 0 && at < text.length() && count < LONGEST_AFFIX;
+                count++, at += step) {
+            int between = step > 0 ? at : at + 1;
+            if (text.gap(between) != PageText.NONE) {
+                break;
+            }
+            int c = text.at(at);
+            if (text.letterOrDigit(at)) {
+                boolean letter = Character.isLetter(c);
+                more |= !letter || c >= 0x80;
+                letters += letter ? 1 : 0;
+                end = at;
+            } else if (PageValue.isJoint(c) && text.letterOrDigit(at + step)
+                    && text.gap(step > 0 ? at + 1 : at) == PageText.NONE) {
+                more = true;
+            } else {
+                break;
+            }
+        }
+        if (text.letterOrDigit(at) && text.gap(step > 0 ? at : at + 1) == PageText.NONE) {
+            // Longer than is looked at: no short word, and nothing to name.
+            return GLUED;
+        }
+        more |= letters > PageValue.MOST_LETTERS;
+        return (long) end << 1 | (more ? 1 : 0);
+    }
+
+    /**
+     * Notes an invoice number with more joined to it than a short word of letters, which may
+     * be another invoice. Only letters, digits and the signs between them are kept; a number
+     * that is the invoice number itself is none to name.
+     */
+    private void named(PageValue value, PageText text, int first, int last) {
+        if (!visible || last - first + 1 > 2 * LONGEST_AFFIX + value.number().length) {
+            return;
+        }
+        StringBuilder written = new StringBuilder(last - first + 1);
+        for (int i = first; i <= last; i++) {
+            int c = text.at(i);
+            if (c >= 0x80 || !(text.letterOrDigit(i) || PageValue.isJoint(c))) {
+                return;
+            }
+            written.append((char) c);
+        }
+        int[] folded = written.toString().toLowerCase(Locale.ROOT).chars().toArray();
+        if (java.util.Arrays.equals(folded, value.number())) {
+            return;
+        }
+        PageOccurrence occurrence = occurrence(text, first, last);
+        value.reading(new PageReading(written.toString(), occurrence.text(), occurrence.page(),
+                occurrence.boxes()));
     }
 
     /**
@@ -1032,6 +1174,24 @@ final class PageMatcher {
             return full - issued > 50 ? full - 100 : issued - full > 50 ? full + 100 : full;
         }
 
+        /**
+         * Returns the one date it is, {@code null} where it may be two: of {@code 03.04.2026}
+         * with dots the day comes first, as with dots it always does.
+         *
+         * @param dots whether the first number ends in a dot
+         */
+        LocalDate one(boolean dots) {
+            if (count == 0) {
+                return null;
+            }
+            for (int i = 1; i < count; i++) {
+                if (!dates[i].equals(dates[0]) && !dots) {
+                    return null;
+                }
+            }
+            return dates[0];
+        }
+
         /** Tells whether the date may be one the invoice states. */
         boolean belongs() {
             for (int i = 0; i < count; i++) {
@@ -1215,6 +1375,340 @@ final class PageMatcher {
                 && value(text, at, end) == wanted ? end : 0;
     }
 
+    // ---- what a word names -----------------------------------------------------------------
+
+    /** What a word of the page says the value behind it or below it is. */
+    enum Label {
+        NUMBER, INVOICE_DATE, DELIVERY_DATE, DUE_DATE,
+        /** The invoicing period, whose first day follows the word. */
+        PERIOD,
+        /** The last day of the invoicing period: the end of a range behind the word for it. */
+        PERIOD_END
+    }
+
+    /**
+     * The words that name a value, as the words of a page are read here: in small letters,
+     * with an umlaut as its plain vowel, the signs between them left out. {@code Lfd.} and
+     * {@code Lfs.-Nr.} name the date of a delivery note and no date of delivery, and are
+     * none of them.
+     */
+    private static final Map<List<String>, Label> LABELS = labels();
+
+    /** The words that may stand between a word for a value and the value itself. */
+    private static final Set<String> LINKS = Set.of("ist", "der", "den", "am", "is", "on",
+            "the");
+
+    /** The words that name the invoice number alone, where the number of the page is it. */
+    private static final Set<List<String>> BARE_NUMBER = Set.of(List.of("rechnung"),
+            List.of("invoice"));
+
+    /** How far back a word for a value is looked for, in characters and in words. */
+    private static final int LABEL_REACH = 60;
+    private static final int LABEL_WORDS = 6;
+
+    /** The most column heads of one page that are kept. */
+    private static final int MOST_HEADS = 32;
+
+    /** How far below a column head its value may stand, in the size of the text. */
+    private static final double HEAD_REACH = 2.5;
+
+    /** The longest invoice number behind a word for it that is named. */
+    private static final int LONGEST_NAMED = 40;
+
+    /**
+     * Returns what the words right before a place name, in the same line, with only signs
+     * and the words of {@link #LINKS} between: {@code Leistungsdatum ist der}, {@code fällig
+     * am}, {@code Rechnungs-Nr.:}. A digit between ends the search: {@code Lfs.-Nr. 815 vom}
+     * is no word for what follows.
+     *
+     * @param bare whether {@code Rechnung} and {@code Invoice} alone name the invoice number
+     * @return the label, {@code null} for none
+     */
+    private Label labelBefore(PageText text, int from, boolean bare) {
+        return label(text, from, bare, false);
+    }
+
+    /**
+     * Returns what the words that end right before a place name.
+     *
+     * @param head whether the place is the end of a line part of its own, as in a column
+     *             head, so that what follows on it is no matter
+     */
+    private Label label(PageText text, int from, boolean bare, boolean head) {
+        List<String> words = new ArrayList<>(LABEL_WORDS);
+        int i = from - 1;
+        while (i >= 0 && from - i <= LABEL_REACH && words.size() < LABEL_WORDS) {
+            budget.step();
+            if (text.gap(i + 1) == PageText.BREAK && !(head && i + 1 == from)) {
+                break;
+            }
+            int c = text.at(i);
+            if (Character.isLetter(c)) {
+                int start = i;
+                while (start > 0 && Character.isLetter(text.at(start - 1))
+                        && text.gap(start) == PageText.NONE && i - start < 24) {
+                    start--;
+                }
+                words.add(0, folded(text, start, i + 1));
+                i = start - 1;
+            } else if (c == ':' || c == '.' || c == '-' || c == '/' || c == '#'
+                    || c == '(' || c == ')' || c == '–') {
+                i--;
+            } else {
+                break;
+            }
+        }
+        for (int links = 0; links <= 2 && !words.isEmpty(); links++) {
+            for (int length = Math.min(4, words.size()); length >= 1; length--) {
+                List<String> end = words.subList(words.size() - length, words.size());
+                Label label = LABELS.get(end);
+                if (label != null) {
+                    return label;
+                }
+                if (bare && BARE_NUMBER.contains(end)) {
+                    return Label.NUMBER;
+                }
+            }
+            if (!LINKS.contains(words.get(words.size() - 1))) {
+                break;
+            }
+            words = words.subList(0, words.size() - 1);
+        }
+        return null;
+    }
+
+    /** A column head: what it names, and where its words stand. */
+    private record Head(Label label, double left, double right, double base, double size) {
+    }
+
+    /**
+     * Looks for what the words of a line name in the place of the values: a date behind a
+     * word for a date of the invoice or below a column head for it, and an invoice number
+     * behind a word for it. Nothing else of the page is read, and a date that may mean two
+     * days is none.
+     */
+    private void labels(PageText text) {
+        boolean anyDate = issued != 0 && all.stream().anyMatch(value -> value.date() != null
+                && label(value.kind()) != null);
+        if (!anyDate && numbers.isEmpty()) {
+            return;
+        }
+        List<Head> heads = anyDate ? heads(text) : List.of();
+        // Where the last date named the invoicing period, the end of it: a date that follows
+        // behind a dash or a word for "to" is its last day.
+        int periodEnd = -1;
+        for (int i = 0; i < text.length(); i++) {
+            budget.step();
+            boolean starts = text.apart(i) || !text.letterOrDigit(i - 1);
+            if (!starts || !text.letterOrDigit(i)) {
+                continue;
+            }
+            if (anyDate && (!text.digit(i) || !isMiddle(text, i))) {
+                int end = complete(text, i, reading);
+                LocalDate date = end > 0 ? reading.one(text.at(digits(text, i, 4)) == '.')
+                        : null;
+                if (date != null) {
+                    Label label = periodEnd >= 0 && untilHere(text, periodEnd, i)
+                            ? Label.PERIOD_END : labelBefore(text, i, false);
+                    if (label == null) {
+                        label = below(heads, text, i, end - 1);
+                    }
+                    if (label != null && label != Label.NUMBER) {
+                        dated(label, date, text, i, end - 1);
+                    }
+                    periodEnd = label == Label.PERIOD ? end : -1;
+                    i = end - 1;
+                    continue;
+                }
+            }
+            if (!numbers.isEmpty()) {
+                numbered(text, i);
+            }
+        }
+    }
+
+    /**
+     * Tells whether the end of a range begins here, behind a date that ends at {@code after}:
+     * {@code 01.03.2026 bis 31.03.2027}, {@code 01.03.2026 – 31.03.2027}.
+     */
+    private static boolean untilHere(PageText text, int after, int here) {
+        int at = after;
+        while (at < here && at - after < 3 && !text.letterOrDigit(at) && text.at(at) != '-'
+                && text.at(at) != '\u2013' && text.at(at) != '\u2014') {
+            at++;
+        }
+        return at < here && until(text, at) == here;
+    }
+
+    /** Notes a date behind a word for a date of the invoice on each value of that kind. */
+    private void dated(Label label, LocalDate date, PageText text, int from, int to) {
+        PageReading reading = null;
+        for (PageValue value : all) {
+            if (label(value.kind()) == label && value.date() != null
+                    && !value.date().equals(date)) {
+                if (reading == null) {
+                    PageOccurrence occurrence = occurrence(text, from, to);
+                    reading = new PageReading(date.toString(), occurrence.text(),
+                            occurrence.page(), occurrence.boxes());
+                }
+                value.reading(reading);
+            }
+        }
+    }
+
+    /** Notes an invoice number behind a word for it where it is not the number of the XML. */
+    private void numbered(PageText text, int from) {
+        int end = from;
+        boolean digit = false;
+        while (end < text.length() && end - from < LONGEST_NAMED
+                && (text.letterOrDigit(end) || PageValue.isJoint(text.at(end))
+                        && text.letterOrDigit(end + 1))
+                && (end == from || text.gap(end) == PageText.NONE)) {
+            digit |= text.digit(end);
+            end++;
+        }
+        if (!digit || end - from >= LONGEST_NAMED || text.letterOrDigit(end)
+                && text.gap(end) == PageText.NONE
+                || labelBefore(text, from, false) != Label.NUMBER) {
+            return;
+        }
+        for (PageValue value : numbers) {
+            named(value, text, from, end - 1);
+        }
+    }
+
+    /** Returns the label that names the values of a kind, {@code null} for none. */
+    private static Label label(PageCheck.Kind kind) {
+        return switch (kind) {
+            case INVOICE_DATE -> Label.INVOICE_DATE;
+            case DELIVERY_DATE -> Label.DELIVERY_DATE;
+            case DUE_DATE -> Label.DUE_DATE;
+            case PERIOD_START -> Label.PERIOD;
+            case PERIOD_END -> Label.PERIOD_END;
+            default -> null;
+        };
+    }
+
+    /**
+     * Returns the column heads of a page: words for a date that stand on a line of their own
+     * part, with the place of their glyphs. Only text that runs from left to right has them.
+     */
+    private List<Head> heads(PageText text) {
+        List<Head> heads = new ArrayList<>();
+        for (int i = 0; i < text.length() && heads.size() < MOST_HEADS; i++) {
+            budget.step();
+            boolean wordEnds = Character.isLetter(text.at(i))
+                    && !(Character.isLetter(text.at(i + 1)) && text.gap(i + 1) == PageText.NONE);
+            if (!wordEnds || text.gap(i + 1) < PageText.WIDE && text.letterOrDigit(i + 1)) {
+                continue;
+            }
+            Label label = label(text, i + 1, false, true);
+            if (label == null || label == Label.NUMBER) {
+                continue;
+            }
+            int first = i;
+            while (first > 0 && i - first < LABEL_REACH && text.gap(first) != PageText.BREAK
+                    && text.gap(first) < PageText.WIDE) {
+                first--;
+            }
+            double[] box = box(text, first, i);
+            if (box != null) {
+                heads.add(new Head(label, box[0], box[2], glyphs.y(text.glyph(i)),
+                        glyphs.size(text.glyph(i))));
+            }
+        }
+        return heads;
+    }
+
+    /** Returns the label of a column head right above a place, {@code null} for none. */
+    private Label below(List<Head> heads, PageText text, int from, int to) {
+        if (heads.isEmpty()) {
+            return null;
+        }
+        double[] box = box(text, from, to);
+        if (box == null) {
+            return null;
+        }
+        double base = glyphs.y(text.glyph(from));
+        double size = glyphs.size(text.glyph(from));
+        Label found = null;
+        for (Head head : heads) {
+            double above = head.base() - base;
+            double reach = HEAD_REACH * Math.max(size, head.size());
+            if (above > 0.3 * size && above <= reach && head.left() < box[2]
+                    && head.right() > box[0]) {
+                if (found != null && found != head.label()) {
+                    return null;
+                }
+                found = head.label();
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Returns the box around some characters of a line that runs from left to right,
+     * {@code null} where one of them runs in another direction.
+     */
+    private double[] box(PageText text, int from, int to) {
+        double[] box = {Double.POSITIVE_INFINITY, Double.POSITIVE_INFINITY,
+            Double.NEGATIVE_INFINITY, Double.NEGATIVE_INFINITY};
+        for (int i = from; i <= to; i++) {
+            int glyph = text.glyph(i);
+            float across = glyphs.acrossX(glyph);
+            if (!(across > 0) || Math.abs(glyphs.acrossY(glyph)) > across * 1e-3) {
+                return null;
+            }
+            glyphs.extend(box, glyph);
+        }
+        return box;
+    }
+
+    /** Returns a word in small letters, with an umlaut as its plain vowel. */
+    private static String folded(PageText text, int from, int to) {
+        StringBuilder word = new StringBuilder(to - from);
+        for (int i = from; i < to; i++) {
+            int c = Character.toLowerCase(text.at(i));
+            switch (c) {
+                case '\u00E4' -> word.append('a');
+                case '\u00F6' -> word.append('o');
+                case '\u00FC' -> word.append('u');
+                case '\u00DF' -> word.append("ss");
+                default -> word.appendCodePoint(c);
+            }
+        }
+        return word.toString();
+    }
+
+    private static Map<List<String>, Label> labels() {
+        Map<Label, String> phrases = Map.of(
+                Label.NUMBER, "rechnungsnummer|rechnungsnr|rechnungs nr|rechnung nr"
+                        + "|rechnungs nummer|rechnung nummer|belegnummer|belegnr|beleg nr"
+                        + "|invoice no|invoice number|invoice nr|invoice nbr",
+                Label.INVOICE_DATE, "rechnungsdatum|rechnungs datum|belegdatum|beleg datum"
+                        + "|datum der rechnung|invoice date|date of invoice",
+                Label.DELIVERY_DATE, "lieferdatum|leistungsdatum|liefertag|leistungstag"
+                        + "|datum der lieferung|datum der leistung|datum der lieferung leistung"
+                        + "|geliefert am|leistung vom|lieferung vom|leistung am|lieferung am"
+                        + "|delivery date|date of delivery|date of supply|supply date"
+                        + "|delivered on",
+                Label.DUE_DATE, "falligkeitsdatum|faelligkeitsdatum|falligkeit|faelligkeit"
+                        + "|fallig am|fallig|faellig am|faellig|zahlbar bis|zahlbar bis zum"
+                        + "|zahlungsziel|due date|due on|due|payable by|payment due",
+                Label.PERIOD, "leistungszeitraum|abrechnungszeitraum|lieferzeitraum"
+                        + "|leistungszeitraum vom|abrechnungszeitraum vom|zeitraum vom"
+                        + "|leistungszeitraum von|zeitraum von|leistung von"
+                        + "|billing period|invoicing period|invoice period|service period"
+                        + "|period of service|period of supply|supply period|period from");
+        Map<List<String>, Label> all = new HashMap<>();
+        phrases.forEach((label, list) -> {
+            for (String phrase : list.split("\\|")) {
+                all.put(List.of(phrase.split(" ")), label);
+            }
+        });
+        return Map.copyOf(all);
+    }
+
     // ---- terms of payment ----------------------------------------------------------------
 
     /**
@@ -1239,6 +1733,10 @@ final class PageMatcher {
                         found(value, text, period.from(), period.to());
                     } else if (period.discount()) {
                         value.discounted(longest);
+                        PageTerms.Period granted = statement.longestNetPeriod();
+                        if (visible) {
+                            value.grantedAt(occurrence(text, granted.from(), granted.to()));
+                        }
                     }
                 }
             }

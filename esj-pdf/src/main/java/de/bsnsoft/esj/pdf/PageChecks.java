@@ -25,13 +25,34 @@ import org.apache.pdfbox.pdmodel.PDDocument;
  * account number, the invoice number, the dates, the totals and the VAT of the XML stand in
  * the text of the pages, and where.
  *
- * <p><strong>It takes no value from the page.</strong> The values come out of the invoice,
- * and the page is asked whether it shows them. There is no optical character recognition
- * here, no analysis of the layout and no guess at what a number on a page means. Two things
- * are reported from a page: another account number, because it is what somebody who pays by
- * the page would pay to, and the days a page grants beside a cash discount the due date of
- * the XML ends, because somebody who books by the XML books the invoice as overdue too
- * early.
+ * <p><strong>It takes no value from the page unless the page says what it is.</strong> The
+ * values come out of the invoice, and the page is asked whether it shows them. There is no
+ * optical character recognition here, no analysis of the layout and no guess at what a number
+ * on a page means. What is reported from a page, it names itself, and only where a value of
+ * the invoice is not on it:
+ *
+ * <ul>
+ *   <li>another account number, because it is what somebody who pays by the page would pay
+ *       to;</li>
+ *   <li>the invoice number with more joined to it than a short word of letters, such as
+ *       {@code 4711008/2}, which may be another invoice, and a number behind a word for the
+ *       invoice number;</li>
+ *   <li>a date behind a word for the invoice date, the delivery date, the due date or the
+ *       invoicing period in the same line, such as {@code Leistungsdatum ist der 15.05.2026},
+ *       or below such a word as the head of its column, and the last day of a period behind
+ *       {@code bis} or a dash; a date that may mean two days is none;</li>
+ *   <li>the days a page grants beside a cash discount the due date of the XML ends, and the
+ *       day they end on, because somebody who books by the XML books the invoice as overdue
+ *       too early.</li>
+ * </ul>
+ *
+ * <p>A short word of letters joined to an invoice number of four digits or more leaves it the
+ * same number, {@code 4711008/T} and {@code RE-4711008}, as it does for a person; an invoice
+ * number of the XML with such a word is found without it where a word for the invoice number
+ * stands right before it. A day of an invoicing period that is not made of whole months is
+ * found by the month it lies in, as a delivery date is: {@code 03/2026 – 03/2027} for 1 March
+ * 2026 to 20 March 2027. {@link PageCheck#onPage()} has what the pages name; where they
+ * leave any doubt, it is empty.
  *
  * <p>The check finds mistakes: a page made from other data than the XML, an old account in a
  * letterhead, a total that was corrected in one of the two. It is no protection against
@@ -354,7 +375,8 @@ public final class PageChecks {
                                     + (why == reason ? unread : Optional.<String>empty())
                                             .orElse(why.description())
                                     + (check.otherIbans().isEmpty() ? "" : "; the pages name "
-                                            + blocks(check.otherIbans()))));
+                                            + blocks(check.otherIbans()))
+                                    + onPage(check.shownOnPage())));
                 }
             }
             return findings;
@@ -390,6 +412,7 @@ public final class PageChecks {
                         : "of the invoice they name ").append(blocks(siblings))
                         .append(check.otherIbans().isEmpty() ? " of the invoice" : "");
             }
+            message.append(onPage(check.shownOnPage()));
             String code = check.kind() != PageCheck.Kind.IBAN ? PageFinding.VALUE_MISSING
                     : check.otherIbans().isEmpty() ? PageFinding.IBAN_MISSING
                             : PageFinding.IBAN_OTHER;
@@ -408,7 +431,13 @@ public final class PageChecks {
                     Optional.of(check.path()), "the due date " + check.shownValue()
                             + " is the last day of the cash discount: the XML is due after "
                             + days(value.days()) + ", the pages grant " + days(value.granted())
-                            + " without discount");
+                            + " without discount" + check.shownOnPage().stream().findFirst()
+                                    .map(until -> ", until " + until).orElse(""));
+        }
+
+        /** Returns what the pages name in place of a value, as the end of a sentence. */
+        private static String onPage(List<String> onPage) {
+            return onPage.isEmpty() ? "" : "; the pages name " + String.join(", ", onPage);
         }
 
         private static String days(int days) {

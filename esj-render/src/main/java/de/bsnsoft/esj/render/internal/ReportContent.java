@@ -663,10 +663,38 @@ final class ReportContent {
                 .collect(Collectors.joining(", "));
     }
 
-    /** Returns the accounts beside the right one; those in its place the result names. */
+    /**
+     * Returns the accounts beside the right one, those in its place the result names, and
+     * what the pages name in the place of a value that is not on them.
+     */
     private static String also(PageComparison.Value value, RenderLanguage language) {
-        return value.others().isEmpty() || value.state() == PageComparison.State.MISMATCH ? ""
+        String accounts = value.others().isEmpty()
+                || value.state() == PageComparison.State.MISMATCH ? ""
                 : ReportWord.PAGES_ALSO.in(language, List.of(others(value)));
+        if (value.onPage().isEmpty() || value.state() == PageComparison.State.MATCH) {
+            return accounts;
+        }
+        String named = ReportWord.PAGES_ON_PAGE.in(language, List.of(value.onPage().stream()
+                .map(one -> onPage(value.kind(), one, language))
+                .collect(Collectors.joining(", "))));
+        return accounts.isEmpty() ? named : accounts + "; " + named;
+    }
+
+    /** Returns what a page names in place of a value, as the layouts write such a value. */
+    private static String onPage(PageComparison.Kind kind, String named,
+                                 RenderLanguage language) {
+        String shown = switch (kind) {
+            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE -> {
+                try {
+                    LocalDate.parse(named);
+                    yield Formats.date(named, language);
+                } catch (DateTimeException e) {
+                    yield named;
+                }
+            }
+            default -> named;
+        };
+        return cut(Characters.oneLine(plain(shown)), language);
     }
 
     /**

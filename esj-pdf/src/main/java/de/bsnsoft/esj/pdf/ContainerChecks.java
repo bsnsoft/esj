@@ -327,9 +327,10 @@ public final class ContainerChecks {
         if (relationship.isEmpty()) {
             findings.add(finding(ContainerFinding.Category.PDF_AF, "PDF-AF-RELATIONSHIP",
                     Severity.WARNING,
-                    "the invoice attachment " + Messages.quoted(file.name()) + " is an"
-                            + " associated file with no relationship, and a hybrid invoice"
-                            + " declares " + ALTERNATIVE));
+                    "the PDF does not say how the invoice attachment "
+                            + Messages.quoted(file.name()) + " relates to the pages"
+                            + " (AFRelationship); a hybrid invoice marks it as "
+                            + Messages.quoted(ALTERNATIVE)));
             return;
         }
         String value = relationship.get();
@@ -340,11 +341,11 @@ public final class ContainerChecks {
                 || OTHER_RELATIONSHIPS.contains(value);
         findings.add(finding(ContainerFinding.Category.PDF_AF, "PDF-AF-RELATIONSHIP",
                 Severity.WARNING,
-                "the invoice attachment " + Messages.quoted(file.name()) + " is an"
-                        + " associated file with the relationship "
-                        + Messages.quoted(value)
-                        + (known ? ", and a hybrid invoice declares " + ALTERNATIVE
-                                 : ", which PDF 32000-2 does not define")));
+                "the PDF marks the relation of the invoice attachment "
+                        + Messages.quoted(file.name()) + " to the pages as "
+                        + Messages.quoted(value) + " (AFRelationship)"
+                        + (known ? "" : ", which PDF 32000-2 does not define")
+                        + "; a hybrid invoice marks it as " + Messages.quoted(ALTERNATIVE)));
     }
 
     private static void xmp(PdfContainer container,
