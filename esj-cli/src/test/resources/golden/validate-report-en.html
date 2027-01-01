@@ -60,7 +60,8 @@ iframe { width: 100%; height: 1400px; border: 1px solid var(--rule);
                font-size: 1.2rem; font-weight: 700; }
 .answer-clear .answer-head { color: var(--ok); }
 .answer-review .answer-head { color: var(--warn); }
-.answer-correction .answer-head { color: var(--bad); }
+.answer-correction .answer-head, .answer-do-not-pay .answer-head {
+  color: var(--bad); }
 .answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
 .answer-icon { flex: none; }
 .answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
@@ -68,6 +69,11 @@ iframe { width: 100%; height: 1400px; border: 1px solid var(--rule);
 .answer li b, .points li b { display: block; }
 .points details { margin-top: .4rem; }
 .points summary { cursor: pointer; color: var(--soft); }
+.remarks { margin-top: .6rem; color: var(--soft); font-size: .9rem; }
+.remarks p { margin: .2rem 0; }
+.remarks .remarks-head { font-weight: 600; }
+.remarks ul { margin: .2rem 0 0; padding-left: 1.2rem; }
+.remarks li { margin: .15rem 0; }
 </style>
 </head>
 <body>

@@ -35,6 +35,8 @@ class AnswerRulesTest {
     private static final AnswerPoint SEVERAL = point(AnswerPoint.Topic.SEVERAL_INVOICES, "sev");
     private static final AnswerPoint ACCOUNT = point(AnswerPoint.Topic.PAGE_ACCOUNT, "account");
     private static final AnswerPoint VALUE = point(AnswerPoint.Topic.PAGE_VALUE, "value");
+    private static final AnswerPoint ABROAD = point(AnswerPoint.Topic.PAGE_ACCOUNT, "abroad");
+    private static final AnswerPoint REMARK = point(AnswerPoint.Topic.PAGE_VALUE, "remark");
     private static final AnswerPoint SIGNATURE = point(AnswerPoint.Topic.SIGNATURE, "sig");
     private static final AnswerPoint CONTAINER = point(AnswerPoint.Topic.CONTAINER, "cont");
 
@@ -53,7 +55,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row2XmlItsSchemaRefusesAsksForACorrection() {
+    void row3XmlItsSchemaRefusesAsksForACorrection() {
         AnswerRules.Derived derived = derive(b -> b.unreadable(SCHEMA).core(null)
                 .gaps(AnswerRules.Gap.LEFT_OUT));
         assertEquals(AnswerKind.CORRECTION, derived.kind());
@@ -62,7 +64,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row3AProfileThatAllowsTheDepartureMakesNoPoint() {
+    void row4AProfileThatAllowsTheDepartureMakesNoPoint() {
         AnswerRules.Derived derived = derive(b -> b.core(RuleState.VIOLATED)
                 .profile(RuleState.MET).coreRules(BR_CO_15).relaxed("relaxed"));
         assertEquals(AnswerKind.CLEAR, derived.kind());
@@ -71,7 +73,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row4AnExtensionWithoutRulesIsOnePointToReview() {
+    void row5AnExtensionWithoutRulesIsOnePointToReview() {
         AnswerRules.Derived derived = derive(b -> b.core(RuleState.VIOLATED)
                 .profile(RuleState.NOT_DECIDED).coreRules(BR_CO_15).extension(EXTENSION));
         assertEquals(AnswerKind.REVIEW, derived.kind());
@@ -79,7 +81,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row5ABrokenRuleOfTheStandardAsksForACorrectionOnePointPerRule() {
+    void row6ABrokenRuleOfTheStandardAsksForACorrectionOnePointPerRule() {
         AnswerRules.Derived derived = derive(b -> b.core(RuleState.VIOLATED)
                 .profile(RuleState.VIOLATED).coreRules(BR_CO_14, BR_CO_15)
                 .profileRules(PROFILE).profileAlone(PROFILE_ALONE));
@@ -91,14 +93,14 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row6SeveralInvoicesInOnePdfAreAPoint() {
+    void row7SeveralInvoicesInOnePdfAreAPoint() {
         AnswerRules.Derived derived = derive(b -> b.several(SEVERAL));
         assertEquals(AnswerKind.REVIEW, derived.kind());
         assertEquals(List.of(SEVERAL.withoutRequest()), derived.points());
     }
 
     @Test
-    void row7TheStandardKeptAndTheProfileBrokenIsAPointToReview() {
+    void row8TheStandardKeptAndTheProfileBrokenIsAPointToReview() {
         AnswerRules.Derived derived = derive(b -> b.profile(RuleState.VIOLATED)
                 .profileRules(PROFILE).profileAlone(PROFILE_ALONE));
         assertEquals(AnswerKind.REVIEW, derived.kind());
@@ -106,7 +108,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row8AnotherAccountComesFirstAndEveryMissingValueIsAPoint() {
+    void row9AnotherAccountComesFirstAndEveryMissingValueIsAPoint() {
         AnswerRules.Derived derived = derive(b -> b.core(RuleState.VIOLATED)
                 .coreRules(BR_CO_15).accounts(ACCOUNT).pageValues(VALUE));
         assertEquals(AnswerKind.CORRECTION, derived.kind());
@@ -115,14 +117,14 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row9ASignatureThatDoesNotHoldIsAPoint() {
+    void row10ASignatureThatDoesNotHoldIsAPoint() {
         AnswerRules.Derived derived = derive(b -> b.signature(SIGNATURE));
         assertEquals(AnswerKind.REVIEW, derived.kind());
         assertEquals(List.of(SIGNATURE.withoutRequest()), derived.points());
     }
 
     @Test
-    void row10AnUnsafeAttachmentIsAPointAndMetadataOnlyADetail() {
+    void row11AnUnsafeAttachmentIsAPointAndMetadataOnlyADetail() {
         assertEquals(List.of(CONTAINER.withoutRequest()),
                 derive(b -> b.container(CONTAINER)).points());
         AnswerRules.Derived metadata = derive(b -> b.notes("detail.metadata"));
@@ -131,7 +133,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row11PointsWithoutACorrectionAreToReviewAndCarryNoRequest() {
+    void row12PointsWithoutACorrectionAreToReviewAndCarryNoRequest() {
         AnswerRules.Derived derived = derive(b -> b.accounts(ACCOUNT).signature(SIGNATURE)
                 .container(CONTAINER));
         assertEquals(AnswerKind.REVIEW, derived.kind());
@@ -141,7 +143,7 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row12APartLeftOutMakesItPartialAndAnEarlierAnswerStands() {
+    void row13APartLeftOutMakesItPartialAndAnEarlierAnswerStands() {
         AnswerRules.Derived left = derive(b -> b.gaps(AnswerRules.Gap.LEFT_OUT));
         assertEquals(AnswerKind.PARTIAL, left.kind());
         assertEquals(List.of("detail.left-out"), left.details());
@@ -165,11 +167,39 @@ class AnswerRulesTest {
     }
 
     @Test
-    void row13NothingFoundIsClearAndAProfileWithoutRulesIsADetail() {
+    void row14NothingFoundIsClearAndAProfileWithoutRulesIsADetail() {
         AnswerRules.Derived derived = derive(b -> b.notes("detail.profile-unchecked"));
         assertEquals(AnswerKind.CLEAR, derived.kind());
         assertEquals(List.of(), derived.points());
         assertEquals(List.of("detail.profile-unchecked"), derived.details());
+    }
+
+    @Test
+    void row2AnAccountInAnotherCountryWarnsBeforeEveryOtherAnswer() {
+        AnswerRules.Derived derived = derive(b -> b.core(RuleState.VIOLATED)
+                .coreRules(BR_CO_15).alerts(ABROAD).pageValues(VALUE).remarks(REMARK));
+        assertEquals(AnswerKind.DO_NOT_PAY, derived.kind());
+        assertEquals(List.of(ABROAD.withoutRequest(), BR_CO_15.withoutRequest(),
+                VALUE.withoutRequest()), derived.points(), "the correction points stand below");
+        assertTrue(derived.points().stream().allMatch(p -> p.request().isEmpty()),
+                "no text for the supplier, who may be the one that forged it");
+        assertEquals(List.of(REMARK), derived.remarks());
+        assertEquals(AnswerKind.NO_INVOICE, derive(b -> b.noInvoice(NoInvoiceReason.ZUGFERD_1)
+                .alerts(ABROAD)).kind());
+        assertEquals(AnswerKind.DO_NOT_PAY, derive(b -> b.alerts(ABROAD)
+                .gaps(AnswerRules.Gap.LIMIT)).kind(), "a part left out does not hide it");
+    }
+
+    @Test
+    void smallDifferencesAloneLeaveTheAnswerClear() {
+        AnswerRules.Derived derived = derive(b -> b.remarks(REMARK));
+        assertEquals(AnswerKind.CLEAR, derived.kind());
+        assertEquals(List.of(), derived.points());
+        assertEquals(List.of(REMARK), derived.remarks());
+        assertEquals(List.of(REMARK), derive(b -> b.signature(SIGNATURE).remarks(REMARK))
+                .remarks());
+        assertEquals(List.of(), derive(b -> b.noInvoice(NoInvoiceReason.ZUGFERD_1)
+                .remarks(REMARK)).remarks());
     }
 
     /** Facts of a run that met everything, to change one fact at a time. */
@@ -183,8 +213,10 @@ class AnswerRulesTest {
         private List<AnswerPoint> profileRules = List.of();
         private List<AnswerPoint> profileAlone = List.of();
         private Optional<AnswerPoint> several = Optional.empty();
+        private List<AnswerPoint> alerts = List.of();
         private List<AnswerPoint> accounts = List.of();
         private List<AnswerPoint> pageValues = List.of();
+        private List<AnswerPoint> remarks = List.of();
         private Optional<AnswerPoint> signature = Optional.empty();
         private List<AnswerPoint> container = List.of();
         private List<AnswerRules.Gap> gaps = List.of();
@@ -236,6 +268,16 @@ class AnswerRulesTest {
             return this;
         }
 
+        Builder alerts(AnswerPoint... value) {
+            alerts = List.of(value);
+            return this;
+        }
+
+        Builder remarks(AnswerPoint... value) {
+            remarks = List.of(value);
+            return this;
+        }
+
         Builder accounts(AnswerPoint... value) {
             accounts = List.of(value);
             return this;
@@ -274,8 +316,8 @@ class AnswerRulesTest {
         AnswerRules.Facts facts() {
             return new AnswerRules.Facts(noInvoice, unreadable, Optional.ofNullable(core),
                     Optional.ofNullable(profile), extension, coreRules, profileRules,
-                    profileAlone, several, accounts, pageValues, signature, container, gaps,
-                    relaxed, notes);
+                    profileAlone, several, alerts, accounts, pageValues, remarks, signature,
+                    container, gaps, relaxed, notes);
         }
     }
 }

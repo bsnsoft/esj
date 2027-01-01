@@ -3,9 +3,9 @@ package de.bsnsoft.esj.check;
 import de.bsnsoft.esj.Preview;
 
 /**
- * Why an answer is {@link AnswerKind#NO_INVOICE}. Two of them say that nothing is there, two
- * that data is there which is no e-invoice under EN 16931; {@link #dataThere()} tells them
- * apart without a sentence.
+ * Why an answer is {@link AnswerKind#NO_INVOICE}. Four of them say that nothing was found or
+ * nothing could be read, two that data is there which is no e-invoice under EN 16931;
+ * {@link #dataThere()} tells them apart without a sentence.
  */
 @Preview
 public enum NoInvoiceReason {
@@ -18,6 +18,12 @@ public enum NoInvoiceReason {
 
     /** A file that could not be read at all, such as an empty file or a damaged PDF. */
     UNREADABLE("unreadable", false),
+
+    /**
+     * A PDF that is protected by a password. Nothing of it was read, so whether it carries an
+     * e-invoice is not known; ESJ takes no password.
+     */
+    PASSWORD("password", false),
 
     /**
      * A ZUGFeRD or Factur-X file of the profile MINIMUM or BASIC WL: structured data that

@@ -21,6 +21,14 @@ public enum AnswerKind {
     /** The invoice breaks a rule of the standard: the sender should send a corrected one. */
     CORRECTION("correction"),
 
+    /**
+     * The pages of the PDF name an account in another country than the data, or the data one
+     * in another country than the pages: a common sign of a forged invoice. Nobody should pay
+     * before the supplier confirmed the account on a number already known. It comes before
+     * every other answer except {@link #NO_INVOICE}, and no text for the supplier goes with it.
+     */
+    DO_NOT_PAY("do-not-pay"),
+
     /** The file holds no e-invoice. */
     NO_INVOICE("no-invoice"),
 

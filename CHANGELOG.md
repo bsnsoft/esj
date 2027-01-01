@@ -16,15 +16,32 @@ named here under *Format*.
   verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
   runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
 - **An answer for the person who received the invoice** (preview). Beside the verdict, every
-  check gives one of five answers: *No issues found*, *Please review: n points*, *Ask for a
-  correction*, *No e-invoice found* or *Only partly checked*, with its points in German and
-  English, what was checked, and what ESJ never checks. A point names the rule and the business
+  check gives one of six answers: *No issues found*, *Please review: n points*, *Ask for a
+  correction*, *Do not pay: check the account*, *No e-invoice found* or *Only partly checked*, with
+  its points in German and English, what was checked, and what ESJ never checks. A point names the rule and the business
   terms apart from its words; where two amounts disagree, both stand as values; an answer that asks
   for a correction gives every point a text to send to the supplier. The answer changes neither the
   verdict nor the exit code. `esj validate --output json` has the member `answer`, the text output
   the line `Answer:` before the verdict, `esj view` and the reports show it at the top, and
   `esj serve` and `esj mcp` return it from `validate`. `CheckResult.answer()` and
   `InvoiceCheckException.answer()` give it in Java. ([`docs/answer.md`](docs/answer.md))
+- **Do not pay: check the account.** Where the page names an account in another country than the
+  account of the data, or the data one in another country than every account on the page, the
+  answer is *Nicht zahlen: Konto prüfen* / *Do not pay: check the account*, before every other
+  answer but *No e-invoice found*. The point *Account in another country* names both accounts and
+  both countries and asks to call the supplier on a number already known; this answer gives no
+  text to send. The points of a correction stand below it. One table in `esj-check` weighs every
+  difference between page and data, with its reason
+  ([`docs/answer.md`](docs/answer.md#how-much-a-difference-between-page-and-data-weighs)).
+- **Small differences.** A date or a VAT rate that differs between page and data is a remark, no
+  point: `Answer.remarks()`, `answer.remarks` in `--output json`, `esj serve` and `esj mcp`, a line
+  `small difference:` under the answer in the text output, and a quiet list *Kleine Unterschiede* /
+  *Small differences* in `esj view` and both reports. An answer with remarks only is *No issues
+  found*. Where the page names another value, the remark gives both: "Die Daten nennen als
+  Lieferdatum 30.01.2026, die Seite 31.01.2026."
+- **A PDF with a password** has its own answer: *PDF mit Passwort* / *PDF with a password*, and
+  the request for a file without one, in `--output json`, the badge, `esj view`, the reports,
+  `esj serve` and `esj mcp`. The exit code stays 2.
 - **The badge** (preview): `esj validate --badge answer.svg` draws the answer as one line of SVG,
   also where the exit code is not 0 and for a file without an e-invoice; `--badge-lang de|en`,
   `--badge-dark`, and `badge=light|dark` in `esj serve` and `esj mcp`. It holds nothing of the
@@ -87,7 +104,15 @@ named here under *Format*.
   under the facts of the invoice; the tabs move up, and a narrow screen shows one column, the card
   first. The line that named another account and the values not on the page is gone: they are
   points of the answer. A file without an e-invoice, and one that was not read, opens with the
-  headline and the icon of its badge.
+  headline and the icon of its badge. So does a page for several invoices and for a limit.
+- The findings `PAGE-VALUE-MISSING` of a date or a VAT rate and `PAGE-DUE-DATE-DISCOUNT` have the
+  severity information instead of warning: such a difference changes neither whom nor how much is
+  paid. Their codes, the status of the value and `checks.status` stay. `esj validate`, `esj embed`
+  and the reports count them as information; `esj view` marks the value in a quiet colour.
+- The sentence of a rule on decimals names the number its edition allows: two for an amount of
+  2017, the minor unit of the currency for 2026, none where it is not known.
+- The native image carries the German and the English locale, so that the names of countries are
+  the same as on the JVM.
 
 ### Fixed
 

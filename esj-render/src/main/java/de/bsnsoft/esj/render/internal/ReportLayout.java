@@ -193,6 +193,25 @@ final class ReportLayout {
             sheet.block(point.text().in(german), sheet.left(), sheet.width(),
                     sheet.fonts().regular(), FIELD_SIZE, sheet.palette().text());
         }
+        if (answer.remarks().isEmpty()) {
+            return;
+        }
+        // The remarks weigh nothing for the answer: what was checked, then the small
+        // differences, in the quiet colour of the report.
+        sheet.down(FINDING_GAP);
+        sheet.require(Sheet.lineHeight(FIELD_SIZE) * 3);
+        if (!answer.checked().in(german).isEmpty()) {
+            sheet.block(answer.checked().in(german), sheet.left(), sheet.width(),
+                    sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
+        }
+        sheet.block(ReportWord.REMARKS.in(language), sheet.left(), sheet.width(),
+                sheet.fonts().bold(), FIELD_SIZE, sheet.palette().muted());
+        for (ValidationOutcome.AnswerPoint remark : answer.remarks()) {
+            sheet.require(Sheet.lineHeight(FIELD_SIZE));
+            sheet.block(remark.title().in(german) + ": " + remark.text().in(german),
+                    sheet.left(), sheet.width(), sheet.fonts().regular(), FIELD_SIZE,
+                    sheet.palette().muted());
+        }
     }
 
     private void identity() {

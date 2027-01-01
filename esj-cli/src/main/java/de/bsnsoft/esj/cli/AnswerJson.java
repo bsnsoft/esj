@@ -40,6 +40,11 @@ final class AnswerJson {
             point(generator, point);
         }
         generator.writeEndArray();
+        generator.writeArrayFieldStart("remarks");
+        for (AnswerPoint remark : answer.remarks()) {
+            point(generator, remark);
+        }
+        generator.writeEndArray();
         generator.writeArrayFieldStart("details");
         for (AnswerText detail : answer.details()) {
             text(generator, null, detail);

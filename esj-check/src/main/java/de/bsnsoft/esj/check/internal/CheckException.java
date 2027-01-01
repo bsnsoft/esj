@@ -49,6 +49,9 @@ public class CheckException extends RuntimeException {
         /** XML that is not well-formed. */
         NOT_WELL_FORMED,
 
+        /** A PDF protected by a password, which this tool does not take. */
+        PASSWORD,
+
         /** A file of a known kind that cannot be read for another reason. */
         UNREADABLE
     }

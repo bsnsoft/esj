@@ -27,7 +27,7 @@ import org.xml.sax.helpers.DefaultHandler;
  * The badge: the same picture for the same answer, self-contained, readable in both
  * appearances, and drawn from outlines that the program in {@code dist/artwork} makes.
  *
- * <p>{@code -Desj.badge.writeGoldens=true} writes the twenty goldens anew.
+ * <p>{@code -Desj.badge.writeGoldens=true} writes the twenty-four goldens anew.
  */
 class BadgeTest {
 
@@ -46,7 +46,7 @@ class BadgeTest {
         return switch (kind) {
             case CLEAR, PARTIAL -> new Answer(kind, Optional.empty(), List.of(), List.of(),
                     CHECKED);
-            case REVIEW, CORRECTION -> new Answer(kind, Optional.empty(),
+            case REVIEW, CORRECTION, DO_NOT_PAY -> new Answer(kind, Optional.empty(),
                     List.of(point, point), List.of(), CHECKED);
             case NO_INVOICE -> new Answer(kind, Optional.of(NoInvoiceReason.NO_INVOICE_IN_PDF),
                     List.of(), List.of(), CHECKED);

@@ -261,27 +261,47 @@ public record ValidationOutcome(Identity identity,
 
     /**
      * The answer for the person who received the invoice, as a report shows it: which of the
-     * five it is, its headline and its points. It is derived from the verdict and the other
-     * checks of the run, and changes none of them.
+     * six it is, its headline, its points and its remarks. It is derived from the verdict and
+     * the other checks of the run, and changes none of them.
      *
-     * @param kind     {@code clear}, {@code review}, {@code correction}, {@code no-invoice}
-     *                 or {@code partial}
+     * @param kind     {@code clear}, {@code review}, {@code correction}, {@code do-not-pay},
+     *                 {@code no-invoice} or {@code partial}
      * @param headline the headline
      * @param points   the points, the most important first
+     * @param remarks  the small differences between the pages and the data, which weigh
+     *                 nothing for the kind
+     * @param checked  what was checked, in one sentence
      */
-    public record Answer(String kind, Said headline, List<AnswerPoint> points) {
+    public record Answer(String kind, Said headline, List<AnswerPoint> points,
+                         List<AnswerPoint> remarks, Said checked) {
 
         /**
-         * Copies the list and refuses a missing member.
+         * Copies the lists and refuses a missing member.
          *
          * @param kind     the kind of the answer
          * @param headline the headline
          * @param points   the points
+         * @param remarks  the remarks
+         * @param checked  what was checked
          */
         public Answer {
             Objects.requireNonNull(kind, "kind");
             Objects.requireNonNull(headline, "headline");
             points = List.copyOf(points);
+            remarks = List.copyOf(remarks);
+            Objects.requireNonNull(checked, "checked");
+        }
+
+        /**
+         * Creates an answer without remarks, of which a report says nothing about what was
+         * checked.
+         *
+         * @param kind     the kind of the answer
+         * @param headline the headline
+         * @param points   the points
+         */
+        public Answer(String kind, Said headline, List<AnswerPoint> points) {
+            this(kind, headline, points, List.of(), new Said("", ""));
         }
     }
 

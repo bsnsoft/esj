@@ -38,6 +38,9 @@ public final class InvoiceCheckException extends RuntimeException {
          */
         UNSUPPORTED,
 
+        /** A PDF that is protected by a password, which ESJ does not take. */
+        PASSWORD,
+
         /** Any other input that cannot be read: an empty file, or a damaged PDF. */
         UNREADABLE
     }

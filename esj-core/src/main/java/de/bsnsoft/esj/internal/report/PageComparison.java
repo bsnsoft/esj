@@ -203,6 +203,9 @@ public record PageComparison(State state,
      * @param onPage of a value that is not on the pages, what they name in its place, in the
      *               form of the invoice: a date as {@code 2026-05-15}, a number as the page
      *               writes it; empty for none
+     * @param minor  of a value that is not on the pages, whether that weighs only as a remark
+     *               of the answer: a date or a rate, which changes neither whom nor how much
+     *               is paid
      */
     public record Value(Kind kind,
                         String value,
@@ -210,7 +213,8 @@ public record PageComparison(State state,
                         Optional<Reason> reason,
                         List<Integer> pages,
                         List<String> others,
-                        List<String> onPage) {
+                        List<String> onPage,
+                        boolean minor) {
 
         /**
          * Copies the lists and refuses a missing member.
@@ -222,6 +226,7 @@ public record PageComparison(State state,
          * @param pages  the pages it is on
          * @param others the other accounts the pages name
          * @param onPage what the pages name in the place of the value
+         * @param minor  whether a value that is not on the pages weighs only as a remark
          */
         public Value {
             Objects.requireNonNull(kind, "kind");
@@ -245,7 +250,23 @@ public record PageComparison(State state,
          */
         public Value(Kind kind, String value, State state, Optional<Reason> reason,
                      List<Integer> pages, List<String> others) {
-            this(kind, value, state, reason, pages, others, List.of());
+            this(kind, value, state, reason, pages, others, List.of(), false);
+        }
+
+        /**
+         * Creates a value whose absence from the pages weighs as a point, where it is absent.
+         *
+         * @param kind   what it is
+         * @param value  the value
+         * @param state  whether it is on a page
+         * @param reason why it was not compared, or why what is there does not count
+         * @param pages  the pages it is on
+         * @param others the other accounts the pages name
+         * @param onPage what the pages name in the place of the value
+         */
+        public Value(Kind kind, String value, State state, Optional<Reason> reason,
+                     List<Integer> pages, List<String> others, List<String> onPage) {
+            this(kind, value, state, reason, pages, others, onPage, false);
         }
     }
 }

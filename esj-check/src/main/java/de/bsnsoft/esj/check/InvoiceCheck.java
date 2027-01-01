@@ -165,6 +165,7 @@ public final class InvoiceCheck {
             case SEVERAL_INVOICES -> InvoiceCheckException.Reason.SEVERAL_INVOICES;
             case UNKNOWN_KIND -> InvoiceCheckException.Reason.UNKNOWN_KIND;
             case NOT_WELL_FORMED -> InvoiceCheckException.Reason.NOT_WELL_FORMED;
+            case PASSWORD -> InvoiceCheckException.Reason.PASSWORD;
             case UNREADABLE -> InvoiceCheckException.Reason.UNREADABLE;
         };
     }

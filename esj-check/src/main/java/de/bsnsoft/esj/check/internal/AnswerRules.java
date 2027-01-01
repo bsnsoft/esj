@@ -4,10 +4,14 @@ import de.bsnsoft.esj.check.AnswerKind;
 import de.bsnsoft.esj.check.AnswerPoint;
 import de.bsnsoft.esj.check.NoInvoiceReason;
 import de.bsnsoft.esj.check.RuleState;
+import de.bsnsoft.esj.pdf.PageCheck;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * How the kind of an answer is derived from the facts of a check, and which points it
@@ -53,6 +57,156 @@ public final class AnswerRules {
         }
     }
 
+    /** How much a difference between the pages of a PDF and its data weighs. */
+    public enum Weight {
+        /** The answer becomes {@link AnswerKind#DO_NOT_PAY}. */
+        ALERT,
+        /** A point of the answer. */
+        POINT,
+        /** A remark: it stands in the answer and weighs nothing for its kind. */
+        REMARK,
+        /** Nothing at all. */
+        NOTHING
+    }
+
+    /**
+     * The table of {@code docs/answer.md} that weighs what the page check found: one row
+     * per case, each with its weight and the reason for it. A person who pays invoices is
+     * given a point only where a payment could go wrong.
+     */
+    public enum PageRow {
+
+        /**
+         * An account of the data is not on the page, the page names at least one account,
+         * and none of them is in the country of this one.
+         */
+        ACCOUNT_ABROAD(Weight.ALERT, "an account moved to another country is the usual mark"
+                + " of a forged invoice, whichever side carries the foreign one"),
+
+        /**
+         * The account of the data is not on the page, and the page names another one in the
+         * same country, or none.
+         */
+        ACCOUNT_OTHER(Weight.POINT, "the money may go to an account the supplier does not"
+                + " use, and a person has to ask before paying"),
+
+        /** An amount of the data is not on the page: net, gross, due, VAT total, VAT amount. */
+        AMOUNT(Weight.POINT, "the amount that is paid or booked is not the one a person"
+                + " approved on the page"),
+
+        /** The invoice number is not on the page, also where the page names another one. */
+        INVOICE_NUMBER(Weight.POINT, "the number is what a payment and a reminder refer to,"
+                + " and another one may be another invoice"),
+
+        /**
+         * A date or a VAT rate is not on the page: the invoice date, the delivery date, a day
+         * of the invoicing period, the due date, also where it ends a cash discount.
+         */
+        DATE_OR_RATE(Weight.REMARK, "a date or a rate that differs changes neither whom nor"
+                + " how much is paid"),
+
+        /**
+         * The account of the data is on the page, and the page names others beside it, in
+         * the same country or in another.
+         */
+        ACCOUNT_BESIDE(Weight.NOTHING, "a supplier may have accounts in several countries,"
+                + " and the one of the data is there");
+
+        private final Weight weight;
+        private final String reason;
+
+        PageRow(Weight weight, String reason) {
+            this.weight = weight;
+            this.reason = reason;
+        }
+
+        /**
+         * Returns how much the row weighs.
+         *
+         * @return the weight
+         */
+        public Weight weight() {
+            return weight;
+        }
+
+        /**
+         * Returns why the row weighs what it does, in one line.
+         *
+         * @return the reason, in English
+         */
+        public String reason() {
+            return reason;
+        }
+    }
+
+    /**
+     * Returns the row of the table a value of the page check falls in.
+     *
+     * @param value  the value
+     * @param values every value of the same check, for the accounts the page names
+     * @return the row, empty for a value that was found without another account beside it,
+     *         or that was not compared
+     */
+    public static Optional<PageRow> row(PageCheck value, List<PageCheck> values) {
+        PageCheck.Status status = value.status();
+        if (value.kind() == PageCheck.Kind.IBAN) {
+            if (status == PageCheck.Status.FOUND) {
+                return value.otherIbans().isEmpty() ? Optional.empty()
+                        : Optional.of(PageRow.ACCOUNT_BESIDE);
+            }
+            if (status != PageCheck.Status.MISSING) {
+                return Optional.empty();
+            }
+            Set<String> page = pageAccounts(values);
+            String country = country(value.value());
+            boolean abroad = !page.isEmpty()
+                    && page.stream().noneMatch(account -> country(account).equals(country));
+            return Optional.of(abroad ? PageRow.ACCOUNT_ABROAD : PageRow.ACCOUNT_OTHER);
+        }
+        if (status != PageCheck.Status.MISSING) {
+            return Optional.empty();
+        }
+        return Optional.of(switch (value.kind()) {
+            case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT -> PageRow.AMOUNT;
+            case INVOICE_NUMBER -> PageRow.INVOICE_NUMBER;
+            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE, VAT_RATE ->
+                    PageRow.DATE_OR_RATE;
+            case IBAN -> throw new IllegalStateException("an account is weighed above");
+        });
+    }
+
+    /**
+     * Returns the accounts the pages name: those of the data that were found and the other
+     * ones, each once, in that order.
+     *
+     * @param values every value of one check
+     * @return the accounts, as the data or the page writes them
+     */
+    public static Set<String> pageAccounts(List<PageCheck> values) {
+        Set<String> accounts = new LinkedHashSet<>();
+        for (PageCheck value : values) {
+            if (value.kind() == PageCheck.Kind.IBAN && value.status() == PageCheck.Status.FOUND) {
+                accounts.add(value.value());
+            }
+        }
+        for (PageCheck value : values) {
+            accounts.addAll(value.otherIbans());
+        }
+        return accounts;
+    }
+
+    /**
+     * Returns the country of an account: the first two letters of its IBAN, in capitals.
+     *
+     * @param iban the IBAN, as the data or the page writes it
+     * @return the two letters, or the text as it is where it has no two
+     */
+    public static String country(String iban) {
+        String compact = iban.replaceAll("\\s", "");
+        return (compact.length() < 2 ? compact : compact.substring(0, 2))
+                .toUpperCase(Locale.ROOT);
+    }
+
     /**
      * The facts of one check, with the points that are already worded.
      *
@@ -69,8 +223,11 @@ public final class AnswerRules {
      *                       worded for an answer that asks for a correction
      * @param profileAlone   the same points, worded for an invoice that keeps the standard
      * @param several        the point of a PDF with several invoices
+     * @param alerts         the points of an account the pages name in another country
+     *                       ({@link PageRow#ACCOUNT_ABROAD})
      * @param accounts       the points of another account on the pages
      * @param pageValues     the points of values of the data missing on the pages
+     * @param remarks        the remarks: dates and rates that differ between page and data
      * @param signature      the point of a signature that is broken, missing or unchecked
      * @param container      the points of an unsafe or ambiguous attachment
      * @param gaps           what was left out or not finished
@@ -88,8 +245,10 @@ public final class AnswerRules {
                         List<AnswerPoint> profileRules,
                         List<AnswerPoint> profileAlone,
                         Optional<AnswerPoint> several,
+                        List<AnswerPoint> alerts,
                         List<AnswerPoint> accounts,
                         List<AnswerPoint> pageValues,
+                        List<AnswerPoint> remarks,
                         Optional<AnswerPoint> signature,
                         List<AnswerPoint> container,
                         List<Gap> gaps,
@@ -108,8 +267,10 @@ public final class AnswerRules {
          * @param profileRules the points of the rules of the profile
          * @param profileAlone the same, for an invoice that keeps the standard
          * @param several      the point of several invoices
+         * @param alerts       the points of an account in another country
          * @param accounts     the points of another account
          * @param pageValues   the points of missing values
+         * @param remarks      the remarks
          * @param signature    the point of the signature
          * @param container    the points of the container
          * @param gaps         what was left out
@@ -126,8 +287,10 @@ public final class AnswerRules {
             profileRules = List.copyOf(profileRules);
             profileAlone = List.copyOf(profileAlone);
             Objects.requireNonNull(several, "several");
+            alerts = List.copyOf(alerts);
             accounts = List.copyOf(accounts);
             pageValues = List.copyOf(pageValues);
+            remarks = List.copyOf(remarks);
             Objects.requireNonNull(signature, "signature");
             container = List.copyOf(container);
             gaps = List.copyOf(gaps);
@@ -143,8 +306,8 @@ public final class AnswerRules {
         public static Facts none() {
             return new Facts(Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                     Optional.empty(), List.of(), List.of(), List.of(), Optional.empty(),
-                    List.of(), List.of(), Optional.empty(), List.of(), List.of(),
-                    Optional.empty(), List.of());
+                    List.of(), List.of(), List.of(), List.of(), Optional.empty(), List.of(),
+                    List.of(), Optional.empty(), List.of());
         }
     }
 
@@ -153,20 +316,24 @@ public final class AnswerRules {
      *
      * @param kind    the kind
      * @param points  the points, money first ({@link PointOrder})
+     * @param remarks the remarks, in the order of the page check
      * @param details the keys of the details, or finished sentences, in order
      */
-    public record Derived(AnswerKind kind, List<AnswerPoint> points, List<String> details) {
+    public record Derived(AnswerKind kind, List<AnswerPoint> points, List<AnswerPoint> remarks,
+                          List<String> details) {
 
         /**
          * Copies the lists.
          *
          * @param kind    the kind
          * @param points  the points
+         * @param remarks the remarks
          * @param details the details
          */
         public Derived {
             Objects.requireNonNull(kind, "kind");
             points = List.copyOf(points);
+            remarks = List.copyOf(remarks);
             details = List.copyOf(details);
         }
     }
@@ -180,11 +347,12 @@ public final class AnswerRules {
     public static Derived derive(Facts facts) {
         // 1. No e-invoice: nothing else is asked.
         if (facts.noInvoice().isPresent()) {
-            return new Derived(AnswerKind.NO_INVOICE, List.of(),
+            return new Derived(AnswerKind.NO_INVOICE, List.of(), List.of(),
                     List.of("detail.no-invoice." + facts.noInvoice().orElseThrow().token()));
         }
         List<String> details = new ArrayList<>();
-        List<AnswerPoint> points = new ArrayList<>(facts.accounts());
+        List<AnswerPoint> points = new ArrayList<>(facts.alerts());
+        points.addAll(facts.accounts());
         boolean correction = false;
         RuleState core = facts.core().orElse(null);
         RuleState profile = facts.profile().orElse(null);
@@ -218,7 +386,11 @@ public final class AnswerRules {
         points.addAll(facts.container());
 
         AnswerKind kind;
-        if (correction) {
+        if (!facts.alerts().isEmpty()) {
+            // An account in another country: nobody pays before the supplier confirmed it, and
+            // no text goes to the supplier, whose address may be the forger's.
+            kind = AnswerKind.DO_NOT_PAY;
+        } else if (correction) {
             kind = AnswerKind.CORRECTION;
         } else if (!points.isEmpty()) {
             // 11. Points were found.
@@ -245,6 +417,6 @@ public final class AnswerRules {
             details.add(Gap.LIMIT.key());
         }
         details.addAll(facts.notes());
-        return new Derived(kind, points, details);
+        return new Derived(kind, points, facts.remarks(), details);
     }
 }

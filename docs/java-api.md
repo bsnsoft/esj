@@ -1113,8 +1113,8 @@ line as a process of its own ([`deployment.md`](deployment.md)).
 
 ### The answer
 
-`result.answer()` is the answer for the person who received the invoice: one of five, its points
-and what was checked, in German and English ([`answer.md`](answer.md)). `e.answer()` is the answer
+`result.answer()` is the answer for the person who received the invoice: one of six, its points,
+its small differences (`remarks()`) and what was checked, in German and English ([`answer.md`](answer.md)). `e.answer()` is the answer
 to bytes that carry no invoice. `Badge.svg` draws it. Both are a preview.
 
 ```java

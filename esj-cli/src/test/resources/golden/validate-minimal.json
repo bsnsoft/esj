@@ -393,6 +393,7 @@
         "ruleText": "[BR-CO-26]-In order for the buyer to automatically identify a supplier, the Seller identifier (BT-29), the Seller legal registration identifier (BT-30) and/or the Seller VAT identifier (BT-31) shall be present."
       }
     ],
+    "remarks": [],
     "details": [],
     "checked": {
       "de": "Geprüft: der Aufbau der Datei und die Regeln der EN 16931.",

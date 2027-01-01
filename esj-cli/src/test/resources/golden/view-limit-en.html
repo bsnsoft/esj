@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'none'; form-action 'none'">
-<title>01.01a-INVOICE_ubl.xml · The file is larger than this view allows · esj</title>
+<title>01.01a-INVOICE_ubl.xml · Only partly checked · esj</title>
 <style>
 :root {
   --ink: #16191d; --soft: #5b6470; --rule: #d7dce2; --panel: #f6f8fa;
@@ -86,7 +86,8 @@ h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
 .card.state p { margin: .5rem 0 0; }
 .card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
 .card.state.answer { margin-top: 0; border-left-color: var(--none); }
-.card.state.answer-correction { border-left-color: var(--bad); }
+.card.state.answer-correction, .card.state.answer-do-not-pay {
+  border-left-color: var(--bad); }
 .card.state.answer-review { border-left-color: var(--warn); }
 .card.state .answer-head { margin: 0; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -125,10 +126,11 @@ table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; 
 .values .found dd { grid-row: 2; grid-column: 1 / 3; }
 .values .found dd.on { grid-row: 1; grid-column: 2; }
 .values dl .missing { border-left-color: var(--warn); }
-.values dl .open { border-left-color: var(--rule); }
+.values dl .open, .values dl .minor { border-left-color: var(--rule); }
 .values dt { font-size: .8rem; }
 .values dd.on { color: var(--soft); font-size: .85rem; }
 .values .missing dd.on { color: var(--ink); font-weight: 600; }
+.values .minor dd.on { color: var(--soft); font-weight: 400; }
 .values dd.also { color: var(--soft); font-size: .8rem; }
 .values .found dd.also { grid-row: 3; }
 .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
@@ -166,14 +168,40 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   .card, .finding, tr, .facts { break-inside: avoid; }
   .pages { display: block; }
 }
+.answer { margin-top: 1rem; }
+.answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
+               font-size: 1.2rem; font-weight: 700; }
+.answer-clear .answer-head { color: var(--ok); }
+.answer-review .answer-head { color: var(--warn); }
+.answer-correction .answer-head, .answer-do-not-pay .answer-head {
+  color: var(--bad); }
+.answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
+.answer-icon { flex: none; }
+.answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
+.answer li, .points li { margin: .25rem 0; }
+.answer li b, .points li b { display: block; }
+.points details { margin-top: .4rem; }
+.points summary { cursor: pointer; color: var(--soft); }
+.remarks { margin-top: .6rem; color: var(--soft); font-size: .9rem; }
+.remarks p { margin: .2rem 0; }
+.remarks .remarks-head { font-weight: 600; }
+.remarks ul { margin: .2rem 0 0; padding-left: 1.2rem; }
+.remarks li { margin: .15rem 0; }
+.result.answer { margin-top: 0; padding: .7rem .9rem; }
+.result .answer-head { font-size: 1.1rem; }
+.points ol { margin: 0; }
+.points li { margin: 0 0 .5rem; }
+.result .technical { margin-top: .4rem; color: var(--soft); font-size: .85rem; }
+.result .technical b { font-size: inherit; letter-spacing: .03em; }
 </style>
 </head>
 <body>
 <div class="view">
 <header>
 <h1>01.01a-INVOICE_ubl.xml</h1>
-<section class="card state limit">
-<p class="state-head">The file is larger than this view allows.</p>
+<section class="card state limit answer answer-partial">
+<p class="answer-head"><svg class="answer-icon" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8L10.3 9.8"/></g></svg><span>Only partly checked</span></p>
+<p>The file is larger than this view allows.</p>
 <p><code>--max-input-bytes</code></p>
 </section>
 </header>

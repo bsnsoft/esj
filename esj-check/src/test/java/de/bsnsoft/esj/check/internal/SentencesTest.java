@@ -5,9 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.check.AnswerKind;
 import de.bsnsoft.esj.check.AnswerLanguage;
+import de.bsnsoft.esj.check.NoInvoiceReason;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
@@ -83,8 +85,11 @@ class SentencesTest {
                                     + " words");
                         }
                     }
-                    if (words.split(SENTENCE_END).length > 2) {
-                        broken.add(language + " " + key + ": more than two sentences");
+                    // The warning of an account abroad says what is seen, what it means and
+                    // what to do; it is the one text that needs three sentences.
+                    int most = key.startsWith("page.abroad.") ? 3 : 2;
+                    if (words.split(SENTENCE_END).length > most) {
+                        broken.add(language + " " + key + ": more than " + most + " sentences");
                     }
                 }
             }
@@ -129,6 +134,12 @@ class SentencesTest {
         assertEquals("Keine E-Rechnung gefunden",
                 Sentences.headline(AnswerKind.NO_INVOICE, 0).de());
         assertEquals("Only partly checked", Sentences.headline(AnswerKind.PARTIAL, 0).en());
+        assertEquals("Nicht zahlen: Konto prüfen", Sentences.headline(AnswerKind.DO_NOT_PAY,
+                Optional.empty(), 2).de());
+        assertEquals("Do not pay: check the account", Sentences.headline(AnswerKind.DO_NOT_PAY,
+                Optional.empty(), 1).en());
+        assertEquals("PDF mit Passwort", Sentences.headline(AnswerKind.NO_INVOICE,
+                Optional.of(NoInvoiceReason.PASSWORD), 0).de());
     }
 
     private static Set<String> places(String text) {
@@ -138,5 +149,26 @@ class SentencesTest {
             found.add(matcher.group(1));
         }
         return found;
+    }
+
+    @Test
+    void everyKeyStandsOnceInItsFile() throws java.io.IOException {
+        List<String> twice = new ArrayList<>();
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            Set<String> seen = new TreeSet<>();
+            java.nio.file.Path file = java.nio.file.Path.of("src", "main", "resources", "de",
+                    "bsnsoft", "esj", "check", "answer",
+                    "sentences-" + language.tag() + ".properties");
+            for (String line : java.nio.file.Files.readAllLines(file)) {
+                int equals = line.indexOf(" = ");
+                if (line.isBlank() || line.startsWith("#") || equals < 0) {
+                    continue;
+                }
+                if (!seen.add(line.substring(0, equals))) {
+                    twice.add(language + " " + line.substring(0, equals));
+                }
+            }
+        }
+        assertEquals(List.of(), twice, "a later line would silently win");
     }
 }

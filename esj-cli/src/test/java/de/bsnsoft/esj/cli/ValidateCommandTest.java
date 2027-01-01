@@ -700,7 +700,7 @@ class ValidateCommandTest {
                         "warnings", "information",
                         "conformance", "core", "profile", "id", "name", "status",
                         "verdict", "answer", "kind", "headline", "de", "en", "points",
-                        "details", "checked", "de", "en", "neverChecked", "de", "en"),
+                        "remarks", "details", "checked", "de", "en", "neverChecked", "de", "en"),
                 memberNames(run.out()),
                 "the members of the report are the ones the interface promises");
     }

@@ -3,6 +3,7 @@ package de.bsnsoft.esj.check.internal;
 import de.bsnsoft.esj.check.AnswerKind;
 import de.bsnsoft.esj.check.AnswerLanguage;
 import de.bsnsoft.esj.check.AnswerText;
+import de.bsnsoft.esj.check.NoInvoiceReason;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -153,11 +154,26 @@ public final class Sentences {
      * @return the headline
      */
     public static AnswerText headline(AnswerKind kind, int points) {
+        return headline(kind, Optional.empty(), points);
+    }
+
+    /**
+     * Returns the headline of a kind, with the words of its own for a PDF with a password.
+     *
+     * @param kind      the kind
+     * @param noInvoice why there is no e-invoice, where there is none
+     * @param points    how many points the answer has
+     * @return the headline
+     */
+    public static AnswerText headline(AnswerKind kind, Optional<NoInvoiceReason> noInvoice,
+                                      int points) {
         String key = switch (kind) {
             case CLEAR -> "headline.clear";
             case REVIEW -> points == 1 ? "headline.review.one" : "headline.review.many";
             case CORRECTION -> "headline.correction";
-            case NO_INVOICE -> "headline.no-invoice";
+            case DO_NOT_PAY -> "headline.do-not-pay";
+            case NO_INVOICE -> noInvoice.filter(reason -> reason == NoInvoiceReason.PASSWORD)
+                    .isPresent() ? "headline.no-invoice.password" : "headline.no-invoice";
             case PARTIAL -> "headline.partial";
         };
         String count = Integer.toString(points);

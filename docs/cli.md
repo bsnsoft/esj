@@ -966,7 +966,9 @@ page says what stands in its place — a date behind its label or below a column
 number behind its label — a line `on the page: 2026-05-15` follows the row, and the finding names it
 ([`page-checks.md`](page-checks.md#what-the-page-names-instead)).
 
-A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
+A missing account, amount or invoice number is a warning; a missing date or VAT rate is
+information, a small difference for the answer. **The verdict, the container and the exit code
+stay.** The line `Pages:`
 stands there on a mismatch, and where the IBAN, the total with VAT or the amount due was not compared:
 `NOT COMPARED (IBAN: …)` with the reason. Without that line the pages match.
 
@@ -981,17 +983,20 @@ what stays unnoticed, the JSON, the bounds.
 
 ### The answer for the person who received the invoice
 
-Every run also gives one of five answers: *No issues found*, *Please review: n points*, *Ask for
-a correction*, *No e-invoice found* or *Only partly checked*. It is derived from the verdict and the
-other checks and changes neither the verdict nor the exit code. The text output names it on the
-line before the verdict:
+Every run also gives one of six answers: *No issues found*, *Please review: n points*, *Ask for
+a correction*, *Do not pay: check the account*, *No e-invoice found* or *Only partly checked*. It
+is derived from the verdict and the other checks and changes neither the verdict nor the exit
+code. The text output names it on the line before the verdict, and each small difference between
+page and data under it:
 
 ```text
-Answer:                    Ask for a correction
-INVALID
+Answer:                    No issues found
+  small difference: Delivery date differs: The data give 2026-01-30 as the delivery date, the page 2026-01-31.
+VALID
 ```
 
-`--output json` has it as `answer`, with its points and every text in `de` and `en`
+`--output json` has it as `answer`, with its points, its small differences as `remarks` and every
+text in `de` and `en`
 ([`answer.md`](answer.md) has the table and the members). A file that is refused (exit code 2, 4 or 7)
 prints one object with `answer` and `error`, the message that also goes to the error stream.
 
@@ -1342,8 +1347,8 @@ $ echo $?
 ```
 
 **The command warns you before the invoice goes out.** It looks for the values of the invoice in the
-text of the pages. Each one that is not there is a warning on the error stream, with `--output json`
-as well. The file is written and the exit code stays 0 ([`page-checks.md`](page-checks.md)):
+text of the pages. An account, an amount or the invoice number that is not there is a warning on
+the error stream, a date or a VAT rate a line of information, with `--output json` as well. The file is written and the exit code stays 0 ([`page-checks.md`](page-checks.md)):
 
 ```console
 $ esj render examples/standard-invoice.esj.json --out pages.pdf

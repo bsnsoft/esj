@@ -4,7 +4,7 @@
 
 A verdict tells a program whether an invoice meets the rules. The person who received it wants to
 know something else: pay, look again, or ask for a correction. Every check of `esj validate` also
-gives that answer. It is one of five, it has points where there is something to look at, and it
+gives that answer. It is one of six, it has points where there is something to look at, and it
 says what was checked. It never changes the verdict or the exit code.
 
 | Answer (de / en) | Picture | What to do |
@@ -12,6 +12,7 @@ says what was checked. It never changes the verdict or the exit code.
 | Keine Auffälligkeiten / No issues found | ![No issues found](answer/clear-light.svg) | Nothing the check found. |
 | Bitte ansehen: n Punkte / Please review: n points | ![Please review](answer/review-light.svg) | Look at each point before paying. |
 | Berichtigung anfordern / Ask for a correction | ![Ask for a correction](answer/correction-light.svg) | Ask the supplier for a corrected e-invoice. |
+| Nicht zahlen: Konto prüfen / Do not pay: check the account | ![Do not pay](answer/do-not-pay-light.svg) | Call the supplier on a number you already know before you pay. |
 | Keine E-Rechnung gefunden / No e-invoice found | ![No e-invoice found](answer/no-invoice-light.svg) | The file holds no e-invoice. |
 | Nur teilweise geprüft / Only partly checked | ![Only partly checked](answer/partial-light.svg) | A part of the check did not run. |
 
@@ -25,28 +26,66 @@ later rules are still added.
 
 | # | What the check found | Answer |
 |---|---|---|
-| 1 | No e-invoice: a PDF with pages only, another kind of file, MINIMUM or BASIC WL, ZUGFeRD 1.0 | No e-invoice found; for the last three the details say that the data can be read |
-| 2 | XML that is not well-formed or that its schema refuses; an ESJ document whose format or values are wrong | Ask for a correction |
-| 3 | A rule of EN 16931 is broken and the named profile allows it | no point |
-| 4 | A rule of EN 16931 is broken and the invoice names an extension ESJ has no rules for | one point |
-| 5 | A rule of EN 16931 is broken otherwise | Ask for a correction, one point per rule |
-| 6 | A PDF holds several invoices | one point |
-| 7 | EN 16931 is met and a rule of the named profile is broken | one point per rule |
-| 8 | The pages name another account, or a value of the data is not on the pages | one point each; another account comes first |
-| 9 | A signature was asked for and is broken, missing or could not be checked | one point |
-| 10 | An attachment of the PDF is unsafe or ambiguous | one point; wrong metadata of the PDF is only a detail |
-| 11 | Points were found | Please review |
-| 12 | A limit stopped the check, or a part was left out (`--no-syntax`, `--schema-only`, `--rules none`), or the invoice names another edition of EN 16931 | Only partly checked; an answer of 2 to 11 stands |
-| 13 | Anything else | No issues found; a profile without rules here is named in the details |
+| 1 | No e-invoice: a PDF with pages only, a PDF with a password, another kind of file, MINIMUM or BASIC WL, ZUGFeRD 1.0 | No e-invoice found; for the last three the details say that the data can be read |
+| 2 | The page names an account in another country than the data, or the data one in another country than the page | Do not pay: check the account; the points of rules 3 to 11 stand below it |
+| 3 | XML that is not well-formed or that its schema refuses; an ESJ document whose format or values are wrong | Ask for a correction |
+| 4 | A rule of EN 16931 is broken and the named profile allows it | no point |
+| 5 | A rule of EN 16931 is broken and the invoice names an extension ESJ has no rules for | one point |
+| 6 | A rule of EN 16931 is broken otherwise | Ask for a correction, one point per rule |
+| 7 | A PDF holds several invoices | one point |
+| 8 | EN 16931 is met and a rule of the named profile is broken | one point per rule |
+| 9 | The pages name another account in the same country or none, or an amount or the invoice number of the data is not on the pages | one point each; another account comes first |
+| 10 | A signature was asked for and is broken, missing or could not be checked | one point |
+| 11 | An attachment of the PDF is unsafe or ambiguous | one point; wrong metadata of the PDF is only a detail |
+| 12 | Points were found | Please review |
+| 13 | A limit stopped the check, or a part was left out (`--no-syntax`, `--schema-only`, `--rules none`), or the invoice names another edition of EN 16931 | Only partly checked; an answer of 2 to 12 stands |
+| 14 | Anything else | No issues found; a profile without rules here is named in the details |
 
 Known defects of the published rules, warnings and information are no points. The same rule from
 the native pack and from the published artefact is one point.
+
+## How much a difference between page and data weighs
+
+| The data and the page | Weight | Why |
+|---|---|---|
+| An account of the data is not on the page, and none of the accounts the page names is in its country (first two letters of the IBAN, in any case) | alert: *Do not pay* | An account moved to another country is the usual mark of a forged invoice, whichever side carries the foreign one. |
+| An account of the data is not on the page, and the page names another in the same country, or none | point | The money may go to an account the supplier does not use. |
+| An amount is not on the page: without VAT, with VAT, due, the VAT total, a VAT amount | point | What is paid or booked is not what a person approved on the page. |
+| The invoice number is not on the page | point | A payment and a reminder refer to it. |
+| The invoice date, the delivery date, a day of the invoicing period, the due date (also the end of a cash discount), a VAT rate | small difference | It changes neither whom nor how much is paid. |
+| The account of the data is on the page, with others beside it | nothing | A supplier may have accounts in several countries. |
+
+The accounts a page names are those of the data it shows and the other ones it names. With two
+accounts in the data, one on the page and the other abroad, the answer is *Do not pay*.
+
+The point *Account in another country* names both accounts and both countries:
+
+> Die Seite nennt ein Konto aus dem Land Litauen, die Daten eines aus dem Land Deutschland. Das ist
+> ein häufiges Zeichen für Betrug. Rufen Sie den Lieferanten an, bevor Sie zahlen, unter einer
+> Nummer, die Sie schon kennen.
+
+This answer has no text to send: the supplier's address may be the forger's. The points of a
+correction still stand below it.
+
+Small differences are no points. They do not count in the headline, the number or the badge. An
+answer with small differences only is *No issues found*, and its checked sentence says that the
+values on the pages agree with the data but for small differences. Where the page names a value in
+the place of the data's, both are given:
+
+> Lieferdatum weicht ab: Die Daten nennen als Lieferdatum 30.01.2026, die Seite 31.01.2026.
+
+The finding of a small difference (`PAGE-VALUE-MISSING`, `PAGE-DUE-DATE-DISCOUNT`) has the severity
+information; its code, the status of the value and `checks.status` stay as they are
+([`page-checks.md`](page-checks.md)).
 
 ## Verdict and answer
 
 - Wrong metadata of a PDF make the verdict INVALID; the invoice inside is fine: *No issues found*.
 - ZUGFeRD EXTENDED replaces rules of EN 16931: `conformance.core` is `violated`; no point.
-- A page that names another account leaves the verdict VALID; the answer asks to review it.
+- A page that names another account leaves the verdict VALID; the answer asks to review it, or
+  says *Do not pay* where the account is in another country.
+- A PDF with a password is refused (exit code 2); the answer says so and asks for a file without
+  one.
 - Show a person the answer. Store the verdict, its findings and the version of ESJ.
 
 ## The points
@@ -78,15 +117,17 @@ Answer:                    Ask for a correction
 INVALID
 ```
 
-- `esj validate --output json` has the member `answer`: `kind`, `headline`, `points`, `details`,
-  `checked` and `neverChecked`, every text in `de` and `en`. A file that is refused (exit code 2,
+- `esj validate --output json` has the member `answer`: `kind`, `headline`, `points`, `remarks`,
+  `details`, `checked` and `neverChecked`, every text in `de` and `en`. A remark has the shape of
+  a point. The text output prints each remark under the answer as `small difference:`. A file that is refused (exit code 2,
   4 or 7) prints one object with `answer` and `error`, the message that also goes to the error
   stream.
 - `esj validate --badge answer.svg` writes the badge, whatever the verdict and also for a file
   without an e-invoice. `--badge-lang de|en` (default: `--report-lang`), `--badge-dark`.
 - `esj view` shows the answer in a small card at the top right, the verdict in a line under it,
-  and the points under the facts of the invoice. The report of `--report` shows the answer above
-  its tables.
+  and the points under the facts of the invoice, with the small differences in a quiet list
+  below them. The report of `--report` shows the answer above its tables. A page that refuses
+  the file (several invoices, a limit, a password) carries the headline and icon of the answer.
 - `esj serve` and `esj mcp`: the tool `validate` returns `answer`, and a refusal carries it too;
   `badge=light|dark` writes the badge as a file ([`serve.md`](serve.md)).
 - Java: `CheckResult.answer()`, `InvoiceCheckException.answer()` and `Badge.svg`; what the reading
@@ -108,6 +149,7 @@ checked it.
 | clear | ![](answer/clear-light.svg) | ![](answer/clear-dark.svg) |
 | review | ![](answer/review-light.svg) | ![](answer/review-dark.svg) |
 | correction | ![](answer/correction-light.svg) | ![](answer/correction-dark.svg) |
+| do not pay | ![](answer/do-not-pay-light.svg) | ![](answer/do-not-pay-dark.svg) |
 | no e-invoice | ![](answer/no-invoice-light.svg) | ![](answer/no-invoice-dark.svg) |
 | partly checked | ![](answer/partial-light.svg) | ![](answer/partial-dark.svg) |
 

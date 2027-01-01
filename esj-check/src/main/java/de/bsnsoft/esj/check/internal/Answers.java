@@ -15,6 +15,7 @@ import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PageFinding;
+import de.bsnsoft.esj.pdf.PageReading;
 import de.bsnsoft.esj.rules.RuleFinding;
 import de.bsnsoft.esj.sign.SignatureResult;
 import de.bsnsoft.esj.syntax.Engine;
@@ -28,9 +29,12 @@ import java.math.RoundingMode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.IllformedLocaleException;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.BiFunction;
 
@@ -67,7 +71,13 @@ public final class Answers {
                             Optional<SignatureResult> signature) {
         Words words = new Words(report, document);
         AnswerRules.Facts facts = words.facts(signature);
-        return words.answer(AnswerRules.derive(facts), checked(report, signature));
+        AnswerRules.Derived derived = AnswerRules.derive(facts);
+        // Where the pages differ from the data only in what weighs nothing, the sentence on
+        // what was checked says so.
+        boolean small = !derived.remarks().isEmpty() && derived.points().stream()
+                .noneMatch(point -> point.topic() == AnswerPoint.Topic.PAGE_ACCOUNT
+                        || point.topic() == AnswerPoint.Topic.PAGE_VALUE);
+        return words.answer(derived, checked(report, signature, small));
     }
 
     /**
@@ -101,6 +111,7 @@ public final class Answers {
             case SEVERAL_INVOICES -> InvoiceCheckException.Reason.SEVERAL_INVOICES;
             case UNKNOWN_KIND -> InvoiceCheckException.Reason.UNKNOWN_KIND;
             case NOT_WELL_FORMED -> InvoiceCheckException.Reason.NOT_WELL_FORMED;
+            case PASSWORD -> InvoiceCheckException.Reason.PASSWORD;
             case UNREADABLE -> InvoiceCheckException.Reason.UNREADABLE;
         };
         return refused(reason, refused.getMessage());
@@ -121,6 +132,7 @@ public final class Answers {
                     noInvoice(NoInvoiceReason.NO_INVOICE_IN_PDF, Optional.empty());
             case UNKNOWN_KIND -> noInvoice(NoInvoiceReason.OTHER_KIND, Optional.empty());
             case UNREADABLE -> noInvoice(NoInvoiceReason.UNREADABLE, Optional.empty());
+            case PASSWORD -> noInvoice(NoInvoiceReason.PASSWORD, Optional.empty());
             case UNSUPPORTED -> noInvoice(NoInvoiceReason.ZUGFERD_1, Optional.empty());
             case NOT_WELL_FORMED -> new Answer(AnswerKind.CORRECTION, Optional.empty(),
                     List.of(point(AnswerPoint.Topic.NOT_WELL_FORMED, "not-well-formed",
@@ -232,6 +244,36 @@ public final class Answers {
         return point.rule().filter(rule -> Sentences.has("rule." + rule + ".request"));
     }
 
+    /** An account in blocks of four, in capitals, as a page prints one. */
+    static String blocks(String iban) {
+        String compact = iban.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < compact.length(); i += 4) {
+            if (i > 0) {
+                out.append(' ');
+            }
+            out.append(compact, i, Math.min(compact.length(), i + 4));
+        }
+        return out.toString();
+    }
+
+    /**
+     * The name of a country in the language of the text, from the locale data of the Java
+     * runtime, or the two letters where it has none. The sentence names it bare, behind the
+     * word for country, so that no name needs an article.
+     */
+    static String countryName(String code, AnswerLanguage language) {
+        try {
+            Locale region = new Locale.Builder().setRegion(code).build();
+            String name = region.getDisplayCountry(language == AnswerLanguage.DE
+                    ? Locale.GERMAN : Locale.ENGLISH);
+            return name.isBlank() || name.equalsIgnoreCase(code) ? code
+                    : AnswerValues.safe(name);
+        } catch (IllformedLocaleException e) {
+            return AnswerValues.safe(code);
+        }
+    }
+
     /** The words of a rule as its rule set gives them, on one line and cut where long. */
     private static String ruleText(String message) {
         String line = ValueText.oneLine(message.strip());
@@ -240,7 +282,7 @@ public final class Answers {
 
     /** What was checked, as one sentence. */
     private static AnswerText checked(Validation.Report report,
-                                      Optional<SignatureResult> signature) {
+                                      Optional<SignatureResult> signature, boolean small) {
         if (report.limit().isPresent()) {
             return Sentences.text("checked.nothing");
         }
@@ -263,7 +305,7 @@ public final class Answers {
         }
         if (report.pageChecks().filter(pages -> pages.status()
                 != PageCheckReport.Status.NOT_COMPARED).isPresent()) {
-            keys.add("checked.pages");
+            keys.add(small ? "checked.pages.small" : "checked.pages");
         }
         if (signature.isPresent()) {
             keys.add("checked.signature");
@@ -332,8 +374,9 @@ public final class Answers {
             if (report.limit().isPresent()) {
                 return new AnswerRules.Facts(Optional.empty(), List.of(), Optional.empty(),
                         Optional.empty(), Optional.empty(), List.of(), List.of(), List.of(),
-                        Optional.empty(), List.of(), List.of(), Optional.empty(), List.of(),
-                        List.of(AnswerRules.Gap.LIMIT), Optional.empty(), List.of());
+                        Optional.empty(), List.of(), List.of(), List.of(), List.of(),
+                        Optional.empty(), List.of(), List.of(AnswerRules.Gap.LIMIT),
+                        Optional.empty(), List.of());
             }
             VerdictFacts.Facts states = VerdictFacts.of(report);
             List<AnswerPoint> unreadable = unreadable();
@@ -345,9 +388,12 @@ public final class Answers {
             List<AnswerPoint> profileAlone = joined(profileRules.values(), true, true);
             Optional<AnswerPoint> extension = report.coreFindingsOpen() && !report.editionOpen()
                     ? Optional.of(extension(report.openFindings())) : Optional.empty();
+            List<AnswerPoint> alerts = new ArrayList<>();
             List<AnswerPoint> accounts = new ArrayList<>();
             List<AnswerPoint> pageValues = new ArrayList<>();
-            report.pageChecks().ifPresent(pages -> pages(pages, accounts, pageValues));
+            List<AnswerPoint> remarks = new ArrayList<>();
+            report.pageChecks().ifPresent(pages -> pages(pages, alerts, accounts, pageValues,
+                    remarks));
             List<String> notes = new ArrayList<>();
             // A scan, or a page of drawn outlines: nothing to compare, and a clear answer
             // must not read as if the pages had been found to match.
@@ -367,7 +413,7 @@ public final class Answers {
             return new AnswerRules.Facts(Optional.empty(), unreadable,
                     Optional.of(state(states.core())), Optional.of(state(states.profile())),
                     extension, corePoints, profilePoints, profileAlone, Optional.empty(),
-                    accounts, pageValues, signed, container, gaps,
+                    alerts, accounts, pageValues, remarks, signed, container, gaps,
                     Optional.of("detail.relaxed"), notes);
         }
 
@@ -387,7 +433,8 @@ public final class Answers {
             return new AnswerRules.Facts(Optional.of(NoInvoiceReason.BOOKING_DATA),
                     none.unreadable(), none.core(), none.profile(), none.extension(),
                     none.coreRules(), none.profileRules(), none.profileAlone(), none.several(),
-                    none.accounts(), none.pageValues(), none.signature(), none.container(),
+                    none.alerts(), none.accounts(), none.pageValues(), none.remarks(),
+                    none.signature(), none.container(),
                     none.gaps(), none.relaxed(), none.notes());
         }
 
@@ -410,7 +457,7 @@ public final class Answers {
             }
             Optional<NoInvoiceReason> reason = derived.kind() == AnswerKind.NO_INVOICE
                     ? Optional.of(NoInvoiceReason.BOOKING_DATA) : Optional.empty();
-            return new Answer(derived.kind(), reason, derived.points(), details,
+            return new Answer(derived.kind(), reason, derived.points(), derived.remarks(), details,
                     derived.kind() == AnswerKind.NO_INVOICE ? Sentences.text("checked.nothing")
                             : checked);
         }
@@ -517,60 +564,248 @@ public final class Answers {
                     report.named().id().map(AnswerValues::safe));
         }
 
-        private void pages(PageCheckReport pages, List<AnswerPoint> accounts,
-                           List<AnswerPoint> missing) {
-            for (PageFinding finding : pages.findings()) {
-                if (finding.severity() != Severity.WARNING || finding.path().isEmpty()) {
+        /**
+         * Weighs what the page check found by the table of {@link AnswerRules}: an account in
+         * another country is an alert, another account, an amount and the invoice number are
+         * points, a date and a rate are remarks. Two days of one period that are both
+         * missing are one remark.
+         */
+        private void pages(PageCheckReport pages, List<AnswerPoint> alerts,
+                           List<AnswerPoint> accounts, List<AnswerPoint> missing,
+                           List<AnswerPoint> remarks) {
+            List<PageCheck> all = pages.values();
+            Optional<PageCheck> start = remark(all, PageCheck.Kind.PERIOD_START);
+            Optional<PageCheck> end = remark(all, PageCheck.Kind.PERIOD_END);
+            boolean period = start.isPresent() && end.isPresent();
+            for (PageCheck value : all) {
+                Optional<AnswerRules.PageRow> row = AnswerRules.row(value, all);
+                if (row.isEmpty()) {
                     continue;
                 }
-                Optional<PageCheck> check = pages.values().stream()
-                        .filter(value -> value.path().equals(finding.path().orElseThrow()))
-                        .findFirst();
-                if (check.isEmpty()) {
-                    continue;
+                String code = code(pages, value);
+                switch (row.orElseThrow().weight()) {
+                    case ALERT -> alerts.add(abroad(value, all, code));
+                    case POINT -> {
+                        if (value.kind() == PageCheck.Kind.IBAN
+                                && !value.otherIbans().isEmpty()) {
+                            accounts.add(another(value, code));
+                        } else {
+                            missing.add(missing(value, code));
+                        }
+                    }
+                    case REMARK -> {
+                        if (period && value.kind() == PageCheck.Kind.PERIOD_START) {
+                            remarks.add(period(start.orElseThrow(), end.orElseThrow(), code));
+                        } else if (!period || value.kind() != PageCheck.Kind.PERIOD_END) {
+                            remarks.add(missing(value, code));
+                        }
+                    }
+                    case NOTHING -> {
+                        // A supplier with accounts in several countries: nothing to say.
+                    }
                 }
-                PageCheck value = check.orElseThrow();
-                String path = value.path().toString();
-                Optional<String> currency = values.currency(
-                        value.kind() == PageCheck.Kind.VAT_TOTAL ? "BT-110" : "BT-112");
-                AnswerText data = new AnswerText(
-                        shown(value, currency, AnswerLanguage.DE),
-                        shown(value, currency, AnswerLanguage.EN));
-                if (PageFinding.IBAN_OTHER.equals(finding.code())) {
-                    String others = AnswerValues.safe(String.join(", ", value.shownOtherIbans()));
-                    AnswerText page = new AnswerText(others, others);
-                    AnswerText text = Sentences.fill("page.account.text", (name, language) ->
-                            switch (name) {
-                                case "page" -> Optional.of(page.in(language));
-                                case "data" -> Optional.of(data.in(language));
-                                default -> Optional.empty();
-                            }).orElseThrow();
-                    accounts.add(new AnswerPoint(AnswerPoint.Topic.PAGE_ACCOUNT,
-                            Optional.of(finding.code()), List.of(path),
-                            Sentences.text("page.account.title"), text, Optional.empty(),
-                            List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data),
-                                    new AnswerValue(AnswerValue.Role.ON_PAGE, page)),
-                            Optional.empty()));
-                    continue;
-                }
-                String key = PageFinding.DUE_DATE_DISCOUNT.equals(finding.code())
-                        ? "page.discount" : "page.value";
-                AnswerText label = Sentences.text("page.label." + value.kind().id());
-                AnswerText text = Sentences.fill(key + ".text", (name, language) ->
-                        switch (name) {
-                            case "data" -> Optional.of(data.in(language));
-                            case "label" -> Optional.of(label.in(language));
-                            default -> Optional.empty();
-                        }).orElseThrow();
-                AnswerText title = Sentences.fill(key + ".title", (name, language) ->
-                        "label".equals(name) ? Optional.of(capitalized(label.in(language)))
-                                : Optional.empty()).orElseThrow();
-                missing.add(new AnswerPoint(AnswerPoint.Topic.PAGE_VALUE,
-                        Optional.of(finding.code()), List.of(path), title, text,
-                        Optional.empty(),
-                        List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data)),
-                        Optional.empty()));
             }
+        }
+
+        /** The value of one kind, where it is a remark. */
+        private static Optional<PageCheck> remark(List<PageCheck> all, PageCheck.Kind kind) {
+            return all.stream().filter(value -> value.kind() == kind)
+                    .filter(value -> AnswerRules.row(value, all).map(AnswerRules.PageRow::weight)
+                            .orElse(AnswerRules.Weight.NOTHING) == AnswerRules.Weight.REMARK)
+                    .findFirst();
+        }
+
+        /** The code of the finding of the page check about a value. */
+        private static String code(PageCheckReport pages, PageCheck value) {
+            return pages.findings().stream()
+                    .filter(finding -> finding.path().equals(Optional.of(value.path())))
+                    .map(PageFinding::code).findFirst()
+                    .orElse(value.kind() == PageCheck.Kind.IBAN ? PageFinding.IBAN_MISSING
+                            : PageFinding.VALUE_MISSING);
+        }
+
+        /** The point of an account the page names in another country than the data. */
+        private AnswerPoint abroad(PageCheck value, List<PageCheck> all, String code) {
+            String country = AnswerRules.country(value.value());
+            List<String> page = new ArrayList<>(AnswerRules.pageAccounts(all));
+            List<String> countries = new ArrayList<>();
+            for (String account : page) {
+                String found = AnswerRules.country(account);
+                if (!countries.contains(found)) {
+                    countries.add(found);
+                }
+            }
+            AnswerText data = both(language -> AnswerValues.safe(blocks(value.value())));
+            AnswerText shown = both(language -> AnswerValues.safe(String.join(", ",
+                    page.stream().map(Answers::blocks).toList())));
+            AnswerText pageCountries = both(language -> list(countries.stream()
+                    .map(code2 -> countryName(code2, language)).toList(), language));
+            AnswerText dataCountry = both(language -> countryName(country, language));
+            String key = countries.size() == 1 ? "page.abroad.text.one" : "page.abroad.text.many";
+            AnswerText text = Sentences.fill(key, (name, language) -> switch (name) {
+                case "page" -> Optional.of(pageCountries.in(language));
+                case "data" -> Optional.of(dataCountry.in(language));
+                default -> Optional.empty();
+            }).orElseThrow();
+            return new AnswerPoint(AnswerPoint.Topic.PAGE_ACCOUNT, Optional.of(code),
+                    List.of(value.path().toString()), Sentences.text("page.abroad.title"), text,
+                    Optional.empty(), List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data),
+                            new AnswerValue(AnswerValue.Role.ON_PAGE, shown)),
+                    Optional.empty());
+        }
+
+        /** The point of another account on the page, in the same country. */
+        private AnswerPoint another(PageCheck value, String code) {
+            AnswerText data = both(language -> AnswerValues.safe(value.shownValue()));
+            String others = AnswerValues.safe(String.join(", ", value.shownOtherIbans()));
+            AnswerText page = new AnswerText(others, others);
+            AnswerText text = Sentences.fill("page.account.text", (name, language) ->
+                    switch (name) {
+                        case "page" -> Optional.of(page.in(language));
+                        case "data" -> Optional.of(data.in(language));
+                        default -> Optional.empty();
+                    }).orElseThrow();
+            return new AnswerPoint(AnswerPoint.Topic.PAGE_ACCOUNT, Optional.of(code),
+                    List.of(value.path().toString()), Sentences.text("page.account.title"),
+                    text, Optional.empty(),
+                    List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data),
+                            new AnswerValue(AnswerValue.Role.ON_PAGE, page)),
+                    Optional.empty());
+        }
+
+        /**
+         * The point or remark of a value that is not on the page: with what the page names in
+         * its place where it names something, and of a due date that ends a cash discount,
+         * with the days of both.
+         */
+        private AnswerPoint missing(PageCheck value, String code) {
+            Optional<String> currency = currency(value);
+            AnswerText data = both(language -> shown(value, currency, language));
+            AnswerText label = Sentences.text("page.label." + value.kind().id());
+            Optional<AnswerText> page = onPage(value, currency);
+            if (value.reason().orElse(null) == PageCheck.Reason.CASH_DISCOUNT) {
+                return discount(value, code, data, page);
+            }
+            return differs(value.kind(), List.of(value.path().toString()), code, label, data,
+                    page);
+        }
+
+        /** The remark of both days of a period that the page gives otherwise. */
+        private AnswerPoint period(PageCheck start, PageCheck end, String code) {
+            AnswerText data = both(language -> range(shown(start, Optional.empty(), language),
+                    shown(end, Optional.empty(), language), language));
+            Optional<AnswerText> from = onPage(start, Optional.empty());
+            Optional<AnswerText> to = onPage(end, Optional.empty());
+            Optional<AnswerText> page = from.isPresent() && to.isPresent()
+                    ? Optional.of(both(language -> range(from.orElseThrow().in(language),
+                            to.orElseThrow().in(language), language)))
+                    : Optional.empty();
+            return differs(PageCheck.Kind.PERIOD_START, List.of(start.path().toString(),
+                    end.path().toString()), code, Sentences.text("page.label.period"), data,
+                    page);
+        }
+
+        private static AnswerPoint differs(PageCheck.Kind kind, List<String> paths, String code,
+                                           AnswerText label, AnswerText data,
+                                           Optional<AnswerText> page) {
+            String key = page.isPresent() ? "page.differs" : "page.value";
+            AnswerText text = Sentences.fill(key + ".text", (name, language) ->
+                    switch (name) {
+                        case "data" -> Optional.of(data.in(language));
+                        case "label" -> Optional.of(label.in(language));
+                        case "page" -> page.map(found -> found.in(language));
+                        default -> Optional.empty();
+                    }).orElseThrow();
+            AnswerText title = Sentences.fill(key + ".title", (name, language) ->
+                    "label".equals(name) ? Optional.of(capitalized(label.in(language)))
+                            : Optional.empty()).orElseThrow();
+            List<AnswerValue> shown = new ArrayList<>();
+            shown.add(new AnswerValue(AnswerValue.Role.IN_DATA, data));
+            page.ifPresent(found -> shown.add(new AnswerValue(AnswerValue.Role.ON_PAGE, found)));
+            return new AnswerPoint(AnswerPoint.Topic.PAGE_VALUE, Optional.of(code), paths,
+                    title, text, Optional.empty(), shown, Optional.empty());
+        }
+
+        /** The remark of a due date that is the last day of a cash discount. */
+        private static AnswerPoint discount(PageCheck value, String code, AnswerText data,
+                                            Optional<AnswerText> page) {
+            Optional<AnswerText> days = days(value.days(), "page.days.after");
+            Optional<AnswerText> granted = days(value.pageDays(), "page.days");
+            BiFunction<String, AnswerLanguage, Optional<String>> fill = (name, language) ->
+                    switch (name) {
+                        case "data" -> Optional.of(data.in(language));
+                        case "days" -> days.map(found -> found.in(language));
+                        case "pageDays" -> granted.map(found -> found.in(language));
+                        case "page" -> page.map(found -> found.in(language));
+                        default -> Optional.empty();
+                    };
+            AnswerText text = Sentences.fillOrPlain("page.discount.text", fill)
+                    .or(() -> Sentences.fill("page.discount.plain", fill))
+                    .orElseGet(() -> Sentences.fill("page.discount.days", fill).orElseThrow());
+            List<AnswerValue> shown = new ArrayList<>();
+            shown.add(new AnswerValue(AnswerValue.Role.IN_DATA, data));
+            page.ifPresent(found -> shown.add(new AnswerValue(AnswerValue.Role.ON_PAGE, found)));
+            return new AnswerPoint(AnswerPoint.Topic.PAGE_VALUE, Optional.of(code),
+                    List.of(value.path().toString()), Sentences.text("page.discount.title"),
+                    text, Optional.empty(), shown, Optional.empty());
+        }
+
+        /** A number of days, as a sentence names it. */
+        private static Optional<AnswerText> days(OptionalInt days, String key) {
+            if (days.isEmpty()) {
+                return Optional.empty();
+            }
+            String count = Integer.toString(days.getAsInt());
+            return Sentences.fill(days.getAsInt() == 1 ? key + ".one" : key + ".many",
+                    (name, language) -> "n".equals(name) ? Optional.of(count) : Optional.empty());
+        }
+
+        /** What the page names in place of a value, formatted as the data are, joined by or. */
+        private static Optional<AnswerText> onPage(PageCheck value, Optional<String> currency) {
+            if (value.onPage().isEmpty()) {
+                return Optional.empty();
+            }
+            List<String> readings = value.onPage().stream().map(PageReading::value).toList();
+            return Optional.of(both(language -> {
+                List<String> shown = readings.stream().map(reading -> value.kind()
+                        == PageCheck.Kind.INVOICE_NUMBER ? AnswerValues.safe(reading)
+                        : AnswerValues.pageValue(value.kind().id(), reading, currency,
+                                language)).toList();
+                String or = Sentences.template(language, "page.or").orElseThrow();
+                return join(shown, or, language);
+            }));
+        }
+
+        private Optional<String> currency(PageCheck value) {
+            return values.currency(value.kind() == PageCheck.Kind.VAT_TOTAL ? "BT-110"
+                    : "BT-112");
+        }
+
+        /** A text in both languages, made by one function. */
+        private static AnswerText both(java.util.function.Function<AnswerLanguage, String> made) {
+            return new AnswerText(made.apply(AnswerLanguage.DE), made.apply(AnswerLanguage.EN));
+        }
+
+        private static String range(String from, String to, AnswerLanguage language) {
+            return Sentences.template(language, "page.range").orElseThrow()
+                    .replace("{from}", from).replace("{to}", to);
+        }
+
+        /** Names joined by commas and the last by and. */
+        private static String list(List<String> names, AnswerLanguage language) {
+            return join(names, Sentences.template(language, "checked.and").orElseThrow(),
+                    language);
+        }
+
+        private static String join(List<String> parts, String last, AnswerLanguage language) {
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < parts.size(); i++) {
+                if (i > 0) {
+                    out.append(i == parts.size() - 1 ? " " + last + " " : ", ");
+                }
+                out.append(parts.get(i));
+            }
+            return out.toString();
         }
 
         /** A label at the start of a title: {@code invoice date} becomes a title's word. */
@@ -718,13 +953,25 @@ public final class Answers {
         AnswerPoint point(boolean profileRule, boolean alone) {
             String key = key();
             Optional<Arithmetic.Sums> sums = Arithmetic.of(code, paths, values);
+            // The decimals a rule allows are a fact of the edition: two for every amount of
+            // 2017, the minor unit of the currency in 2026. Where it is not known, the
+            // sentence names no number.
+            OptionalInt places = "rule.BR-DEC".equals(key) ? values.fractionDigits(paths)
+                    : OptionalInt.empty();
+            String sentence = places.isEmpty() ? key : key + "." + switch (places.getAsInt()) {
+                case 0 -> "0";
+                case 1 -> "1";
+                default -> "n";
+            };
             BiFunction<String, AnswerLanguage, Optional<String>> fill =
-                    (name, language) -> value(name, language, sums);
+                    (name, language) -> "places".equals(name) && places.isPresent()
+                            ? Optional.of(number(places.getAsInt(), language))
+                            : value(name, language, sums);
             AnswerText title = Sentences.fill(key + ".title", fill).orElseThrow();
             String general = profileRule ? "profile.general" : "rule.general";
-            AnswerText text = Sentences.fill(key + ".line", fill)
-                    .or(() -> Sentences.fill(key + ".text", fill))
-                    .or(() -> Sentences.fill(key + ".plain", fill))
+            AnswerText text = Sentences.fill(sentence + ".line", fill)
+                    .or(() -> Sentences.fill(sentence + ".text", fill))
+                    .or(() -> Sentences.fill(sentence + ".plain", fill))
                     .or(() -> Sentences.fill(general + ".text", fill))
                     .orElseGet(() -> Sentences.fill(general + ".plain", fill).orElseThrow());
             if (alone) {
@@ -811,6 +1058,12 @@ public final class Answers {
                             List.of(name.substring(colon + 1).split("\\|")), paths,
                             language);
             }
+        }
+
+        /** A small number as a word, a larger one in digits. */
+        private static String number(int number, AnswerLanguage language) {
+            return Sentences.template(language, "number." + number)
+                    .orElseGet(() -> Integer.toString(number));
         }
 
         /** The names of the missing terms, in order, at most five and a count of the rest. */

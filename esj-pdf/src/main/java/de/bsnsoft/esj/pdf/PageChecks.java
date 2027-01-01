@@ -69,6 +69,15 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 @Preview
 public final class PageChecks {
 
+    /**
+     * The values whose absence from the pages is information rather than a warning: a date
+     * or a VAT rate changes neither whom nor how much is paid. The answer of esj-check weighs
+     * them as remarks, and a test there keeps its table and this set alike.
+     */
+    private static final Set<PageCheck.Kind> REMARKS = Set.of(PageCheck.Kind.INVOICE_DATE,
+            PageCheck.Kind.DELIVERY_DATE, PageCheck.Kind.PERIOD_START, PageCheck.Kind.PERIOD_END,
+            PageCheck.Kind.DUE_DATE, PageCheck.Kind.VAT_RATE);
+
     private PageChecks() {
         throw new AssertionError("no instances");
     }
@@ -416,8 +425,8 @@ public final class PageChecks {
             String code = check.kind() != PageCheck.Kind.IBAN ? PageFinding.VALUE_MISSING
                     : check.otherIbans().isEmpty() ? PageFinding.IBAN_MISSING
                             : PageFinding.IBAN_OTHER;
-            return new PageFinding(code, Severity.WARNING, Optional.of(check.path()),
-                    message.toString());
+            return new PageFinding(code, REMARKS.contains(check.kind()) ? Severity.INFO
+                    : Severity.WARNING, Optional.of(check.path()), message.toString());
         }
 
         /**
@@ -427,7 +436,7 @@ public final class PageChecks {
          * discount is wrong, and a reminder sent on it is.
          */
         private static PageFinding discount(PageCheck check, PageValue value) {
-            return new PageFinding(PageFinding.DUE_DATE_DISCOUNT, Severity.WARNING,
+            return new PageFinding(PageFinding.DUE_DATE_DISCOUNT, Severity.INFO,
                     Optional.of(check.path()), "the due date " + check.shownValue()
                             + " is the last day of the cash discount: the XML is due after "
                             + days(value.days()) + ", the pages grant " + days(value.granted())

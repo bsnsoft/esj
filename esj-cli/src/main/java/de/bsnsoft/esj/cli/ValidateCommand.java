@@ -254,7 +254,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
 
     @Option(order = 146, names = "--badge", paramLabel = "<file.svg>",
             description = "Also write the answer for the person who received the invoice as a"
-                    + " small SVG picture: one of five answers, such as No issues found or"
+                    + " small SVG picture: one of six answers, such as No issues found or"
                     + " Ask for a correction. It holds no script, no link and no font, and"
                     + " nothing of the invoice. It is written whatever the verdict, and also"
                     + " for a file that holds no e-invoice. A picture that was not written"

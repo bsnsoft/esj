@@ -676,7 +676,8 @@ public final class Container {
                     noInvoice(name, none), none);
         }
         if (e instanceof PdfAccessException) {
-            return CheckException.input("cannot open " + name + ": " + e.getMessage(), e);
+            return CheckException.refused(CheckException.Refusal.PASSWORD,
+                    "cannot open " + name + ": " + e.getMessage(), e);
         }
         // What is left is PdfFormatException: the bytes are no PDF this reader opens, or
         // its object structure is damaged past recovery. EmbedRefusedException is the one

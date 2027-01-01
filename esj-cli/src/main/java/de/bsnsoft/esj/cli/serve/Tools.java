@@ -180,9 +180,10 @@ final class Tools {
                         + " validation report as a file. The verdict is about the bytes of the"
                         + " file: give the unchanged original, never a retyped invoice."
                         + " answer gives the answer for the person who received the invoice:"
-                        + " No issues found, Please review, Ask for a correction, No e-invoice"
-                        + " found or Only partly checked, with its points in German and"
-                        + " English. badge=light or dark adds it as a small SVG picture.",
+                        + " No issues found, Please review, Ask for a correction, Do not pay:"
+                        + " check the account, No e-invoice found or Only partly checked, with"
+                        + " its points and its small differences in German and English."
+                        + " badge=light or dark adds it as a small SVG picture.",
                 List.of(Param.choice("report", "Also write the validation report as a file.",
                                 "none", "none", "pdf", "html"),
                         Param.choice("badge", "Also write the answer for the person who"

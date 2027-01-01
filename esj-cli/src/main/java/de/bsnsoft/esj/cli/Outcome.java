@@ -4,7 +4,9 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.AnswerPoint;
 import de.bsnsoft.esj.check.AnswerText;
+import de.bsnsoft.esj.check.internal.AnswerRules;
 import de.bsnsoft.esj.check.internal.Container;
 import de.bsnsoft.esj.check.internal.Coverage;
 import de.bsnsoft.esj.check.internal.Input;
@@ -156,7 +158,9 @@ final class Outcome {
                         case NOT_COMPARED -> PageComparison.State.NOT_COMPARED;
                     }, check.reason().map(Outcome::reason),
                     List.copyOf(PageLines.pageNumbers(check)), check.otherIbans(),
-                    check.onPage().stream().map(PageReading::value).toList()));
+                    check.onPage().stream().map(PageReading::value).toList(),
+                    AnswerRules.row(check, checks.values()).map(AnswerRules.PageRow::weight)
+                            .orElse(AnswerRules.Weight.NOTHING) == AnswerRules.Weight.REMARK));
         }
         List<ValidationOutcome.Finding> findings = new ArrayList<>();
         for (PageFinding finding : checks.findings()) {
@@ -227,10 +231,13 @@ final class Outcome {
      */
     static ValidationOutcome answered(ValidationOutcome outcome, Answer answer) {
         return outcome.withAnswer(new ValidationOutcome.Answer(answer.kind().token(),
-                said(answer.headline()), answer.points().stream()
-                        .map(point -> new ValidationOutcome.AnswerPoint(said(point.title()),
-                                said(point.text())))
-                        .toList()));
+                said(answer.headline()), shown(answer.points()), shown(answer.remarks()),
+                said(answer.checked())));
+    }
+
+    private static List<ValidationOutcome.AnswerPoint> shown(List<AnswerPoint> points) {
+        return points.stream().map(point -> new ValidationOutcome.AnswerPoint(
+                said(point.title()), said(point.text()))).toList();
     }
 
     /**
@@ -242,8 +249,8 @@ final class Outcome {
      */
     static ViewPage.DeadEndAnswer deadEnd(Answer answer) {
         List<ValidationOutcome.Said> sentences = new ArrayList<>();
-        answer.details().forEach(detail -> sentences.add(said(detail)));
         answer.points().forEach(point -> sentences.add(said(point.text())));
+        answer.details().forEach(detail -> sentences.add(said(detail)));
         return new ViewPage.DeadEndAnswer(answer.kind().token(), said(answer.headline()),
                 sentences);
     }

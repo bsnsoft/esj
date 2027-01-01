@@ -100,11 +100,19 @@ esj validate invoice.pdf --report proof.pdf # oder proof.html: Digests, Pakete, 
 ```
 
 **Was mache ich mit einer Rechnung, die ich bekommen habe?** Neben dem Urteil gibt ESJ eine von
-fünf Antworten, etwa *Keine Auffälligkeiten* oder *Berichtigung anfordern*, mit ihren Punkten auf
+sechs Antworten, etwa *Keine Auffälligkeiten* oder *Berichtigung anfordern*, mit ihren Punkten auf
 Deutsch und Englisch. Eine Vorschau ([`answer.md`](answer.md)).
 ```sh
 esj validate invoice.xml                    # Answer: No issues found, in der Zeile vor dem Urteil
 esj validate invoice.xml --badge answer.svg   # die Antwort als kleines SVG-Bild; --badge-lang en für Englisch
+```
+
+**Auf der Seite steht ein anderes Konto. Was nun?** Noch nicht zahlen. Steht das Konto der Seite in
+einem anderen Land als das der Daten, oder umgekehrt, lautet die Antwort *Nicht zahlen: Konto
+prüfen*: Rufen Sie den Lieferanten unter einer Nummer an, die Sie schon kennen. Ein anderes Konto im
+selben Land ist ein Punkt zum Ansehen ([`answer.md`](answer.md#how-much-a-difference-between-page-and-data-weighs)).
+```sh
+esj validate invoice.pdf                    # die Zeilen der esj checks, und die Antwort vor dem Urteil
 ```
 
 **Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Der Schlüssel

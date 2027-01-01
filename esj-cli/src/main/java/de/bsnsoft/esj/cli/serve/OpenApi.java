@@ -306,8 +306,9 @@ final class OpenApi {
                                 .put("properties", Jv.object()
                                         .put("kind", Jv.object().put("enum", Jv.array(List.of(
                                                 Jv.of("clear"), Jv.of("review"),
-                                                Jv.of("correction"), Jv.of("no-invoice"),
-                                                Jv.of("partial")))).build())
+                                                Jv.of("correction"), Jv.of("do-not-pay"),
+                                                Jv.of("no-invoice"), Jv.of("partial"))))
+                                                .build())
                                         .put("headline", ref("AnswerText"))
                                         .put("points", Jv.object().put("type", "array")
                                                 .put("description", "Money first: another"
@@ -315,6 +316,14 @@ final class OpenApi {
                                                         + " data, the rest. Every point has"
                                                         + " rule, the first of rules, and"
                                                         + " rules.")
+                                                .build())
+                                        .put("remarks", Jv.object().put("type", "array")
+                                                .put("description", "Small differences between"
+                                                        + " the pages and the data, a date or"
+                                                        + " a rate, in the shape of a point."
+                                                        + " They weigh nothing for the kind"
+                                                        + " and are not counted in the"
+                                                        + " headline.")
                                                 .build())
                                         .put("details", Jv.object().put("type", "array")
                                                 .put("items", ref("AnswerText")).build())

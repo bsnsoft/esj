@@ -99,12 +99,20 @@ esj validate invoice.pdf --marked marked.pdf   # the pages with a green box arou
 esj validate invoice.pdf --report proof.pdf # or proof.html: digests, packs, findings, the invoice
 ```
 
-**What should I do with an invoice I received?** Beside the verdict, ESJ gives one of five answers,
+**What should I do with an invoice I received?** Beside the verdict, ESJ gives one of six answers,
 such as *No issues found* or *Ask for a correction*, with its points in German and English. A
 preview ([`answer.md`](answer.md)).
 ```sh
 esj validate invoice.xml                    # Answer: No issues found, on the line before the verdict
 esj validate invoice.xml --badge answer.svg   # the answer as a small SVG picture; --badge-lang en for English
+```
+
+**The page names another account. What now?** Do not pay yet. Where the account on the page is in
+another country than the one in the data, or the other way round, the answer is *Do not pay: check
+the account*: call the supplier on a number you already know. Another account in the same country
+is a point to review ([`answer.md`](answer.md#how-much-a-difference-between-page-and-data-weighs)).
+```sh
+esj validate invoice.pdf                    # the rows of esj checks, and the answer before the verdict
 ```
 
 **How do I show that an invoice comes from me, and check one I received?** The key is your own,

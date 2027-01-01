@@ -5,7 +5,10 @@ import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.check.AnswerLanguage;
 import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.model.MinorUnits;
 import de.bsnsoft.esj.model.Term;
+import de.bsnsoft.esj.rules.RulePackSource;
+import de.bsnsoft.esj.rules.RulePackSources;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
@@ -24,6 +27,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Properties;
 import java.util.Set;
 import java.util.function.Function;
@@ -84,6 +88,9 @@ public final class AnswerValues {
 
     /** The form of a VAT number shown where the country of the party is not known. */
     private static final String DEFAULT_VAT_FORM = "DE123456789";
+
+    /** The code list of a term that names a currency, as the registry writes it. */
+    private static final String CURRENCIES = "ISO 4217 alpha-3";
 
     /** The VAT numbers of the three parties, with the path of each one's country. */
     private static final Map<String, String> VAT_COUNTRY = Map.of(
@@ -326,6 +333,56 @@ public final class AnswerValues {
     Optional<String> currency(String term) {
         Optional<String> tax = "BT-111".equals(term) ? raw("/BT-6") : Optional.empty();
         return tax.or(() -> raw("/BT-5")).filter(code -> code.matches("[A-Z]{3}"));
+    }
+
+    /**
+     * Returns how many fraction digits the term of the first path allows, as the registry of
+     * the document states it: a number of its own, or the minor unit of the currency in use,
+     * which the rule pack of the edition reads from its currency list. A value in a group
+     * that names a currency of its own, as a VAT breakdown of an edition may, is bound by
+     * that one, the VAT in accounting currency (BT-111) by BT-6, every other amount by BT-5.
+     *
+     * @param paths the paths a finding names
+     * @return the number, empty where the registry, the pack or the currency leaves it open
+     */
+    OptionalInt fractionDigits(List<String> paths) {
+        Optional<String> path = paths.stream().filter(found -> !found.contains("*")
+                && found.contains("BT-")).findFirst();
+        if (document.isEmpty() || path.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        String at = path.orElseThrow();
+        String id = at.substring(at.lastIndexOf('/') + 1);
+        Optional<Registry> registry = Registry.forSemanticModel(
+                document.orElseThrow().semanticModel());
+        Optional<Term> term = registry.flatMap(found -> found.term(id));
+        if (term.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        if (term.orElseThrow().maxDecimals().isPresent()) {
+            return term.orElseThrow().maxDecimals();
+        }
+        if (term.orElseThrow().maxDecimalsRule().isEmpty()) {
+            return OptionalInt.empty();
+        }
+        String group = at.substring(0, at.lastIndexOf('/'));
+        Optional<String> breakdown = term.orElseThrow().parent().stream()
+                .flatMap(parent -> registry.orElseThrow().children(parent).stream())
+                .filter(sibling -> sibling.codeList().filter(CURRENCIES::equals).isPresent())
+                .findFirst()
+                .flatMap(sibling -> raw(group + "/" + sibling.id()));
+        Optional<String> currency = breakdown.or(() -> currency(id))
+                .filter(code -> code.matches("[A-Z]{3}"));
+        Optional<MinorUnits> units = registry.flatMap(RulePackSources::forRegistry)
+                .flatMap(RulePackSource::currencyMinorUnits);
+        if (currency.isEmpty() || units.isEmpty()) {
+            return OptionalInt.empty();
+        }
+        try {
+            return units.orElseThrow().fractionDigits(term.orElseThrow(), currency.orElseThrow());
+        } catch (IllegalArgumentException e) {
+            return OptionalInt.empty();
+        }
     }
 
     /**

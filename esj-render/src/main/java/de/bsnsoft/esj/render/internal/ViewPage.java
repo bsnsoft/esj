@@ -90,7 +90,8 @@ public final class ViewPage {
             .card.state p { margin: .5rem 0 0; }
             .card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
             .card.state.answer { margin-top: 0; border-left-color: var(--none); }
-            .card.state.answer-correction { border-left-color: var(--bad); }
+            .card.state.answer-correction, .card.state.answer-do-not-pay {
+              border-left-color: var(--bad); }
             .card.state.answer-review { border-left-color: var(--warn); }
             .card.state .answer-head { margin: 0; }
             code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -129,10 +130,11 @@ public final class ViewPage {
             .values .found dd { grid-row: 2; grid-column: 1 / 3; }
             .values .found dd.on { grid-row: 1; grid-column: 2; }
             .values dl .missing { border-left-color: var(--warn); }
-            .values dl .open { border-left-color: var(--rule); }
+            .values dl .open, .values dl .minor { border-left-color: var(--rule); }
             .values dt { font-size: .8rem; }
             .values dd.on { color: var(--soft); font-size: .85rem; }
             .values .missing dd.on { color: var(--ink); font-weight: 600; }
+            .values .minor dd.on { color: var(--soft); font-weight: 400; }
             .values dd.also { color: var(--soft); font-size: .8rem; }
             .values .found dd.also { grid-row: 3; }
             .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
@@ -391,9 +393,10 @@ public final class ViewPage {
             result();
             facts();
             answer().ifPresent(found -> {
-                if (!found.points().isEmpty()) {
+                if (!found.points().isEmpty() || !found.remarks().isEmpty()) {
                     out.append("<div class=\"points\">\n");
                     ReportHtml.points(out, found.points(), language);
+                    ReportHtml.remarks(out, found, language);
                     out.append("</div>\n");
                 }
             });
@@ -608,11 +611,11 @@ public final class ViewPage {
                     .append("<p class=\"answer-head\">")
                     .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
                     .append(escape(answer.headline().in(german))).append("</span></p>\n");
-            // An encrypted PDF and one whose attachments were not classified are more than
-            // the answer can say, which knows only a file it could not read: the page keeps
-            // what it knows.
-            if (end.kind() == DeadEnd.Kind.ENCRYPTED
-                    || end.kind() == DeadEnd.Kind.NOT_ESTABLISHED) {
+            // A PDF whose attachments were not classified, and a bound that was met, are
+            // more than the answer can say: the page keeps what it knows, under the
+            // headline of the answer.
+            if (end.kind() == DeadEnd.Kind.NOT_ESTABLISHED
+                    || end.kind() == DeadEnd.Kind.LIMIT) {
                 out.append("<p>").append(escape(head(end, language, content.reportAsked)))
                         .append("</p>\n");
             } else {
@@ -627,8 +630,13 @@ public final class ViewPage {
         if (end.kind() == DeadEnd.Kind.SEVERAL) {
             candidates(end.candidates());
         }
-        ask(end.kind()).ifPresent(sentence -> out.append("<p>")
-                .append(escape(sentence.in(language))).append("</p>\n"));
+        // The answer to a PDF with a password and to one with several invoices says itself
+        // what to ask the sender.
+        if (answer == null || end.kind() != DeadEnd.Kind.ENCRYPTED
+                && end.kind() != DeadEnd.Kind.SEVERAL) {
+            ask(end.kind()).ifPresent(sentence -> out.append("<p>")
+                    .append(escape(sentence.in(language))).append("</p>\n"));
+        }
         if (end.kind() == DeadEnd.Kind.LIMIT) {
             option(end.limit());
         }
@@ -805,7 +813,7 @@ public final class ViewPage {
         String on = line.onPages(language);
         out.append(switch (line.state()) {
             case MATCH -> "<div class=\"found\">";
-            case MISMATCH -> "<div class=\"missing\">";
+            case MISMATCH -> line.minor() ? "<div class=\"minor\">" : "<div class=\"missing\">";
             case NOT_COMPARED -> "<div class=\"open\">";
         }).append("<dt>").append(escape(line.label())).append("</dt><dd>")
                 .append(escape(line.value())).append("</dd><dd class=\"on\">")

@@ -41,7 +41,7 @@ public final class Glyphs {
 
     /**
      * Every character a headline of the badge or its mark is written with: the letters of
-     * the ten headlines in German and English, the digits of a number of points, and the
+     * the fourteen headlines in German and English, the digits of a number of points, and the
      * punctuation between them.
      */
     private static final String CHARACTERS = "Keine Auffälligkeiten"
@@ -54,6 +54,10 @@ public final class Glyphs {
             + "Ask for a correction"
             + "No e-invoice found"
             + "Only partly checked"
+            + "Nicht zahlen: Konto prüfen"
+            + "Do not pay: check the account"
+            + "PDF mit Passwort"
+            + "PDF with a password"
             + "0123456789"
             + "ESJ";
 

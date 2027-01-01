@@ -215,8 +215,9 @@ builds their pack on your machine from a pinned recipe
 | `INDETERMINATE` | 9 | a component did not run; the output names it and the reason |
 | none | 7 | a limit was reached |
 
-Beside the verdict, every check gives the person who received the invoice one of five answers,
-such as *No issues found* or *Ask for a correction*, with its points in German and English.
+Beside the verdict, every check gives the person who received the invoice one of six answers,
+such as *No issues found*, *Ask for a correction* or *Do not pay: check the account*, with its
+points in German and English.
 `--badge answer.svg` draws it, and it never changes the verdict
 ([`docs/answer.md`](docs/answer.md), a preview).
 

@@ -503,7 +503,7 @@ class PageCheckCommandsTest {
 
     /** The XML asks for payment on the last day of the discount; the page grants longer. */
     @Test
-    void aDueDateAtTheEndOfTheDiscountIsAWarning() throws IOException {
+    void aDueDateAtTheEndOfTheDiscountIsNamed() throws IOException {
         String file = pageOf("discount.pdf", "Zahlbar innerhalb von 30 Tagen mit 2 % Skonto,",
                 "60 Tage netto.");
         Cli.Run run = Cli.run("validate", file);
@@ -511,7 +511,7 @@ class PageCheckCommandsTest {
         assertTrue(run.text().contains("""
                   due date                   2026-03-05: not on the page
                     on the page: 2026-04-04
-                    PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-03-05 is the last day of\
+                    PAGE-DUE-DATE-DISCOUNT [info] the due date 2026-03-05 is the last day of\
                  the cash discount: the XML is due after 30 days, the pages grant 60 days without\
                  discount, until 2026-04-04
                 """), run.text());
@@ -549,7 +549,7 @@ class PageCheckCommandsTest {
         assertTrue(run.text().contains("""
                   delivery date              2026-01-30: not on the page
                     on the page: 2026-01-31
-                    PAGE-VALUE-MISSING [warning] the delivery date 2026-01-30 is not in the text\
+                    PAGE-VALUE-MISSING [info] the delivery date 2026-01-30 is not in the text\
                  of the pages; the pages name 2026-01-31
                 """), run.text());
         String json = checks(Cli.run("validate", file, "--output", "json").text());

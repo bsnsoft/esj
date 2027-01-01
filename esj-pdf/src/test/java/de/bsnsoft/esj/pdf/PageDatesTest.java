@@ -71,7 +71,7 @@ class PageDatesTest {
         PageCheck delivery = value(report, PageCheck.Kind.DELIVERY_DATE);
         assertEquals(PageCheck.Status.MISSING, delivery.status());
         assertEquals(PageCheckReport.Status.MISMATCH, report.status());
-        assertEquals("WARNING PAGE-VALUE-MISSING: the delivery date 2026-12-03 is not in the"
+        assertEquals("INFO PAGE-VALUE-MISSING: the delivery date 2026-12-03 is not in the"
                 + " text of the pages; the pages name 2026-12-04",
                 report.findings().get(0).toString());
         assertEquals(List.of("2026-12-04"),
@@ -481,7 +481,7 @@ class PageDatesTest {
         assertEquals(PageCheck.Status.MISSING, check.status(), printed);
         assertEquals(PageCheck.Reason.CASH_DISCOUNT, check.reason().orElseThrow(), printed);
         assertEquals(PageCheckReport.Status.MISMATCH, report.status(), printed);
-        assertEquals(List.of("WARNING PAGE-DUE-DATE-DISCOUNT: the due date 2026-12-11 is the"
+        assertEquals(List.of("INFO PAGE-DUE-DATE-DISCOUNT: the due date 2026-12-11 is the"
                 + " last day of the cash discount: the XML is due after 10 days, the pages grant"
                 + " 30 days without discount, until 2026-12-31"),
                 report.findings().stream().map(PageFinding::toString).toList(), printed);

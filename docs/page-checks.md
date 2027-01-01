@@ -120,7 +120,7 @@ Case 3 is the one to look at. The XML says the invoice is due after 10 days, the
 ```text
   due date                   2026-12-11: not on the page
     on the page: 2026-12-31
-    PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-12-11 is the last day of the cash discount: the XML is due after 10 days, the pages grant 30 days without discount, until 2026-12-31
+    PAGE-DUE-DATE-DISCOUNT [info] the due date 2026-12-11 is the last day of the cash discount: the XML is due after 10 days, the pages grant 30 days without discount, until 2026-12-31
 ```
 
 Case 4 weighs nothing: the file stays a match. A page may give its terms in words no check reads,
@@ -133,7 +133,7 @@ as *Zahlung*, *zahlbar*, *Zahlungsziel*, *netto*, *ohne Abzug*, *Skonto*, *fäll
 days and percentages, as `10 Tage 2 %` on a line of its own. A statement goes over commas and line
 breaks; a clause about something else ends it. A clause that speaks of complaints, withdrawal, return,
 warranty or delivery is never one about payment, so `Reklamationen innerhalb von 30 Tagen` beside
-`10 Tage 2 % Skonto` raises no warning. A period grants a discount where a percent sign, *Skonto* or
+`10 Tage 2 % Skonto` raises no finding. A period grants a discount where a percent sign, *Skonto* or
 *discount* belongs to it and *netto*, *net* or *ohne Abzug* does not.
 
 With `10 Tage 3 %, 20 Tage 2 %, 30 Tage netto` a due date after 30 days is found, one after 10 or 20
@@ -258,9 +258,14 @@ neither do the words on a button.
 |---|---|---|
 | `PAGE-IBAN-OTHER` | warning | the pages name another account |
 | `PAGE-IBAN-MISSING` | warning | the pages name no valid account, or another one of the invoice, which the message names |
-| `PAGE-VALUE-MISSING` | warning | another value is not on the pages |
-| `PAGE-DUE-DATE-DISCOUNT` | warning | the due date ends the cash discount, and the pages grant longer without it |
+| `PAGE-VALUE-MISSING` | warning | an amount or the invoice number is not on the pages |
+| `PAGE-VALUE-MISSING` | info | a date or a VAT rate is not on the pages |
+| `PAGE-DUE-DATE-DISCOUNT` | info | the due date ends the cash discount, and the pages grant longer without it |
 | `PAGE-NOT-COMPARED` | info | a value was not compared, and why; one finding for all of them where none was |
+
+A date or a rate that differs is a small difference for the [answer](answer.md#how-much-a-difference-between-page-and-data-weighs):
+it is shown, and it makes no point. An account on the page in another country than the account of
+the data makes the answer *Do not pay: check the account*.
 
 ## What it does not notice
 
@@ -375,7 +380,7 @@ be written, or the input is no PDF, the run ends with exit code 6 unless the ver
   "findings": [
     {
       "code": "PAGE-VALUE-MISSING",
-      "severity": "warning",
+      "severity": "info",
       "path": "/BG-13/BT-72",
       "message": "the delivery date 2026-05-14 is not in the text of the pages; the pages name 2026-05-15"
     }

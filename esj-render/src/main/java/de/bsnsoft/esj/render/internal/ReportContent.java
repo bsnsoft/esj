@@ -518,7 +518,7 @@ final class ReportContent {
                     shown(value, pages.currency(), language), result(value, pages, language),
                     value.pages().stream().map(String::valueOf)
                             .collect(Collectors.joining(", ")),
-                    value.state(), also(value, language)));
+                    value.state(), also(value, language), value.minor()));
         }
         return List.copyOf(lines);
     }
@@ -835,9 +835,10 @@ final class ReportContent {
      * @param pages  the pages it is on, separated by commas, empty for none
      * @param state  whether it is on a page, for the form that marks a mismatch
      * @param also   what else a reader is told about it, empty for nothing
+     * @param minor  whether a value that is not on the pages weighs only as a remark
      */
     record PageLine(String label, String value, String result, String pages,
-                    PageComparison.State state, String also) {
+                    PageComparison.State state, String also, boolean minor) {
 
         /** Tells whether the line has to catch the eye. */
         boolean mismatch() {

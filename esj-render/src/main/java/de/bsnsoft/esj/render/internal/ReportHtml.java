@@ -125,7 +125,8 @@ final class ReportHtml {
                            font-size: 1.2rem; font-weight: 700; }
             .answer-clear .answer-head { color: var(--ok); }
             .answer-review .answer-head { color: var(--warn); }
-            .answer-correction .answer-head { color: var(--bad); }
+            .answer-correction .answer-head, .answer-do-not-pay .answer-head {
+              color: var(--bad); }
             .answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
             .answer-icon { flex: none; }
             .answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
@@ -133,6 +134,11 @@ final class ReportHtml {
             .answer li b, .points li b { display: block; }
             .points details { margin-top: .4rem; }
             .points summary { cursor: pointer; color: var(--soft); }
+            .remarks { margin-top: .6rem; color: var(--soft); font-size: .9rem; }
+            .remarks p { margin: .2rem 0; }
+            .remarks .remarks-head { font-weight: 600; }
+            .remarks ul { margin: .2rem 0 0; padding-left: 1.2rem; }
+            .remarks li { margin: .15rem 0; }
             """;
 
     /**
@@ -284,7 +290,37 @@ final class ReportHtml {
                 .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
                 .append(escape(answer.headline().in(german))).append("</span></p>\n");
         points(out, answer.points(), language);
+        remarks(out, answer, language);
         out.append("</section>\n");
+    }
+
+    /**
+     * Writes the remarks of an answer, where it has any: what was checked, and under it the
+     * small differences between the pages and the data as a quiet list, without the colour
+     * of a warning.
+     *
+     * @param out      where the list is written
+     * @param answer   the answer
+     * @param language the language of the page
+     */
+    static void remarks(StringBuilder out, ValidationOutcome.Answer answer,
+                        RenderLanguage language) {
+        if (answer.remarks().isEmpty()) {
+            return;
+        }
+        boolean german = language == RenderLanguage.GERMAN;
+        out.append("<div class=\"remarks\">\n");
+        if (!answer.checked().in(german).isEmpty()) {
+            out.append("<p>").append(escape(answer.checked().in(german))).append("</p>\n");
+        }
+        out.append("<p class=\"remarks-head\">").append(escape(ReportWord.REMARKS.in(language)))
+                .append("</p>\n<ul>\n");
+        for (ValidationOutcome.AnswerPoint remark : answer.remarks()) {
+            out.append("<li><b>").append(escape(remark.title().in(german)))
+                    .append("</b> ").append(escape(remark.text().in(german)))
+                    .append("</li>\n");
+        }
+        out.append("</ul>\n</div>\n");
     }
 
     /**

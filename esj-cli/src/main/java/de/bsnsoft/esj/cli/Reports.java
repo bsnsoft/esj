@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonGenerator;
 import de.bsnsoft.esj.bindings.WriteNote;
 import de.bsnsoft.esj.bindings.WriteReport;
 import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.AnswerPoint;
 import de.bsnsoft.esj.check.internal.Container;
 import de.bsnsoft.esj.check.internal.Coverage;
 import de.bsnsoft.esj.check.internal.Editions;
@@ -488,7 +489,8 @@ final class Reports {
      *
      * @param console the streams of the process
      * @param report  what both engines found
-     * @param answer  the answer, in a line of its own before the verdict; empty for none
+     * @param answer  the answer, in a line of its own before the verdict, with a line under it
+     *                for each remark; empty for none
      */
     static void text(Console console, Validation.Report report, Optional<Answer> answer) {
         console.line(SYNTAX_HEADING);
@@ -507,6 +509,12 @@ final class Reports {
         }
         if (answer.isPresent()) {
             console.line(pad("Answer:") + answer.get().headline().en());
+            // A remark weighs nothing for the answer; it stands under it with a word of its
+            // own, so that nobody counts it as a point.
+            for (AnswerPoint remark : answer.get().remarks()) {
+                console.line("  small difference: " + remark.title().en() + ": "
+                        + remark.text().en());
+            }
         }
         console.line(verdict(report));
     }

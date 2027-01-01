@@ -365,9 +365,10 @@ class ViewCommandTest {
                 write("five.pdf", several(5)));
         assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<p class=\"state-head\">This PDF contains more than one"
-                + " possible e-invoice.</p>\n<table class=\"candidates\">"), page);
-        assertTrue(page.contains("</table>\n<p>Ask the sender which one applies.</p>"), page);
+        assertTrue(page.contains("<span>Please review: 1 point</span></p>\n<p>The PDF holds"
+                + " more than one invoice. Ask the sender which one counts.</p>"), page);
+        assertTrue(page.contains("</p>\n<table class=\"candidates\">"), page);
+        assertFalse(page.contains("class=\"state-head\""), "no head of its own: " + page);
         assertFalse(page.contains("<details"), "the table is the guidance and stands open");
         for (int position = 1; position <= 5; position++) {
             assertTrue(page.contains("esj view --report --attachment-index " + position + " "),

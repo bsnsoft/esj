@@ -38,6 +38,9 @@ enum ReportWord {
     /** The points of an answer behind the first three. One argument: how many. */
     MORE_POINTS("%1$s more points", "%1$s weitere Punkte"),
 
+    /** The heading of the remarks of an answer, which weigh nothing for it. */
+    REMARKS("Small differences", "Kleine Unterschiede"),
+
     /**
      * The line under the verdict that says which question it answers: conformance with the
      * standard and the official artefacts, which the German VAT classification of an invoice

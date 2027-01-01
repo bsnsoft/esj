@@ -192,7 +192,8 @@ class AnswerWordsTest {
         String json = Files.readString(Path.of("..", "examples", "standard-invoice.esj.json"))
                 .replace("\"/BG-7/BG-8/BT-55\": \"DE\"", "\"/BG-7/BG-8/BT-55\": \"AT\"")
                 .replace("\"/BG-7/BT-48\": \"DE987654321\"", "\"/BG-7/BT-48\": \"U1234\"");
-        SemanticDocument austrian = EsjReader.strict().read(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        SemanticDocument austrian = EsjReader.strict()
+                .read(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
         assertTrue(Answers.rule("BR-CO-09", List.of("/BG-4/BT-31", "/BG-7/BT-48"), "words",
                 Optional.of(austrian), Optional.empty()).text().de()
                 .endsWith("„ATU12345678“."));
@@ -209,7 +210,7 @@ class AnswerWordsTest {
         assertEquals("In Position " + line + " hat der Betrag 250.125 mehr als zwei"
                 + " Nachkommastellen. Erlaubt sind zwei.", point.text().de());
         assertEquals("In line " + line + " the amount 250.125 has more than two decimals."
-                + " Two are allowed.", point.text().en());
+                + " Only two are allowed.", point.text().en());
         AnswerPoint total = Answers.rule("BR-DEC-09", List.of("/BG-22/BT-106"), "words",
                 Optional.of(document), Optional.empty());
         assertTrue(total.text().de().startsWith("Der Betrag "), total.text().de());

@@ -266,7 +266,7 @@ class PageReadingsTest {
         PageCheck check = value(report, PageCheck.Kind.DELIVERY_DATE);
         assertEquals(PageCheck.Status.MISSING, check.status(), printed);
         assertEquals(List.of("2026-05-15"), onPage(check), printed);
-        assertEquals("WARNING PAGE-VALUE-MISSING: the delivery date 2026-05-14 is not in the"
+        assertEquals("INFO PAGE-VALUE-MISSING: the delivery date 2026-05-14 is not in the"
                 + " text of the pages; the pages name 2026-05-15",
                 report.findings().get(0).toString(), printed);
         assertTrue(value(report, PageCheck.Kind.INVOICE_DATE).onPage().isEmpty(), printed);

@@ -98,7 +98,7 @@ public final class Badge {
                     : new String[] {"#14532d", "#e9f7ee", "#86c79b"};
             case REVIEW -> dark ? new String[] {"#f5d583", "#33270c", "#86692a"}
                     : new String[] {"#713f12", "#fff6dd", "#dcb45a"};
-            case CORRECTION -> dark ? new String[] {"#f6b5b5", "#3a1717", "#8f4646"}
+            case CORRECTION, DO_NOT_PAY -> dark ? new String[] {"#f6b5b5", "#3a1717", "#8f4646"}
                     : new String[] {"#8a1c1c", "#fdeeee", "#e2a0a0"};
             case NO_INVOICE, PARTIAL -> dark ? new String[] {"#cfd5dc", "#262b31", "#5b6570"}
                     : new String[] {"#3f4650", "#f2f4f6", "#b4bcc6"};

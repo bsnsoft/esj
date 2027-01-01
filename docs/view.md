@@ -22,8 +22,10 @@ shows the answer for the person who received the invoice instead: its icon and i
 as *Berichtigung anfordern* / *Ask for a correction*, and the verdict and the counts in a small
 line under it. The points of the answer stand under the facts of the invoice, money first; of more
 than five, the first three, and the rest folded ([`answer.md`](answer.md)). On a narrow screen the
-page is one column, the card first. A file without an e-invoice, and one that was not read, opens
-with the headline and the icon of its badge. The report shows the answer above its tables. Under the header sits one tab per view. A tab appears only where it has content, and the first one is selected:
+page is one column, the card first. Small differences between page and data, such as another
+delivery date, stand in a quiet list under the points, and the value is marked in a quiet colour
+in the list *esj checks*. A file without an e-invoice, and one that was not read, opens with the
+headline and the icon of its badge: also several invoices, a password and a limit. The report shows the answer above its tables. Under the header sits one tab per view. A tab appears only where it has content, and the first one is selected:
 
 | Tab (de / en) | Shows |
 |---|---|
@@ -37,8 +39,9 @@ tab. The verdict judges the data of the electronic invoice, not the pages of a P
 
 **Whether the pages show that data** is what the list *esj checks* beside the PDF says: the IBAN, the
 number, the date, the totals and the VAT, each with its page or *nicht auf der Seite* / *not on the
-page* ([`page-checks.md`](page-checks.md)). With `--report`, another account and a missing value
-are points of the answer; another account comes first. Where the IBAN or the amount to pay was not
+page* ([`page-checks.md`](page-checks.md)). With `--report`, another account and a missing amount
+or number are points of the answer; another account comes first, and an account in another
+country makes the answer *Nicht zahlen: Konto prüfen* / *Do not pay: check the account*. Where the IBAN or the amount to pay was not
 compared, the card says why, in grey: that is no warning. An account beside the right one stands
 in the list, under the IBAN. The marked PDF is a copy without the invoice, titled *Markierte Kopie,
 nicht die Rechnung* / *Marked copy, not the invoice*. The link *Ohne Markierungen* / *Without marks*
@@ -93,7 +96,7 @@ and into `--output json`.
 | PDF whose attachments were not classified | 2 | it cannot be determined whether it contains one; ask for the XML |
 | PDF with several candidates, or one name for two files | 2 | a table: number, file name, content, size, relationship, and the `esj view --report --attachment-index <n>` that opens each; ask which applies |
 | ZUGFeRD 1.0 | 4 | it does not conform to EN 16931; ask for an EN 16931 invoice |
-| Encrypted PDF | 2 | ask for an unencrypted copy; the file is not copied |
+| PDF with a password | 2 | *PDF mit Passwort* / *PDF with a password*: ask the supplier for a file without one; the file is not copied |
 | Not well-formed, no invoice syntax, empty, a PDF that cannot be parsed, a selector that names nothing | 2 | *not a readable e-invoice*; ask the sender to send it again |
 | A limit of the run while reading | 7 | the bound in a reader's words and the option that raises it, with `--report` of an ESJ input the report |
 | The letter over `--max-pages` | 7, with `--report` the verdict's | the bound, in the *Invoice* tab |
