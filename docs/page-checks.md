@@ -188,7 +188,7 @@ the page only where the page says what it is:
 
 | Value | Named where |
 |---|---|
-| invoice number | a number stands right behind a label (`Rechnungsnummer`, `Rechnungs-Nr.`, `Belegnummer`, `Invoice no.`, `Invoice number`) in the same line; or the number of the XML stands with more joined to it than three letters: `4711008/2`, `2026-4711008`, `4711008-01` |
+| invoice number | a number stands right behind a label (`Rechnungsnummer`, `Rechnungs-Nr.`, `Belegnummer`, `Invoice no.`, `Invoice number`, or a word that ends in `rechnung` or `gutschrift` followed by `Nr.` or `Nummer`, such as `Sammelrechnung Nr.` or `Einkaufsgutschrift Nr:`) in the same line; or the number of the XML stands with more joined to it than three letters: `4711008/2`, `2026-4711008`, `4711008-01` |
 | invoice date | a date stands right behind `Rechnungsdatum`, `Belegdatum`, `Datum der Rechnung`, `Invoice date`, or right below it as the head of a column |
 | delivery date | the same with `Lieferdatum`, `Leistungsdatum`, `Liefertag`, `Datum der Lieferung`, `Datum der Leistung`, `geliefert am`, `Leistung vom`, `Delivery date`, `Date of supply`, `Delivered on` |
 | invoicing period | a date behind `Leistungszeitraum`, `Abrechnungszeitraum`, `Lieferzeitraum`, `Billing period`, `Service period` is its first day, and the date behind it after `bis`, `to` or a dash its last: `Leistungszeitraum 01.03.2026 bis 31.03.2027` names 2027-03-31 for a last day of 2027-03-20 |

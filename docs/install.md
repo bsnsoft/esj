@@ -2,8 +2,12 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Run `brew install bsnsoft/tap/esj` on macOS (Apple silicon) or Linux and you get the native
-executable. From 0.9.8 on, `apt-get install esj` and `dnf install esj` install it from the [package
+On a Mac or on Linux, type `brew install bsnsoft/tap/esj`, then `esj view invoice.pdf`. On
+Debian, Ubuntu, Fedora or RHEL, use apt or dnf as shown below. Anywhere else, take an archive of
+the release or the jar; the table says what each one needs.
+
+`brew install bsnsoft/tap/esj` installs the native executable on macOS (Apple silicon) and Linux.
+From 0.9.8 on, `apt-get install esj` and `dnf install esj` install it from the [package
 repositories](#debian-and-ubuntu-apt) of this project. Every
 [release](https://github.com/bsnsoft/esj/releases) carries the archives below with their SHA-256.
 From 0.9.2 on, the container image is published at `ghcr.io/bsnsoft/esj`. Each of the four

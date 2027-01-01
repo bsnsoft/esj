@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.internal.IcdCodes;
 import de.bsnsoft.esj.rules.CodeList;
 import de.bsnsoft.esj.rules.RulePack;
 import java.util.ArrayList;
@@ -124,6 +125,17 @@ class En16931PackTest {
             assertFalse(list.publisher().isBlank(), listId + " names no publisher");
             assertFalse(list.source().isBlank(), listId + " names no source");
         }
+    }
+
+    @Test
+    void theImportersKnowTheSameCodesOfIso6523AsThePack() {
+        CodeList icd = Pack.ENGINE.codeLists().require("iso-6523-icd");
+
+        for (String code : IcdCodes.codes()) {
+            assertTrue(icd.contains(code), code + " is no code of the snapshot the pack carries");
+        }
+        assertEquals(icd.size(), IcdCodes.codes().size(),
+                "the copy the importers use and the snapshot of the pack name different codes");
     }
 
     @Test

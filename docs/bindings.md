@@ -2,7 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-ESJ addresses the semantic model of EN 16931 and binds no syntax of its own. `esj-bindings` and
+You give ESJ a UBL or CII invoice and get the same document from either; you give it the
+document and get UBL or CII back. ESJ addresses the semantic model of EN 16931 and binds no
+syntax of its own. `esj-bindings` and
 the three binding tables of `model/bindings/` turn a UBL Invoice, a UBL Credit Note or a cross
 industry invoice into a semantic document, and a semantic document back into one of them. Each
 section below links the page with the detail. Those pages are generated beside the thing they

@@ -142,21 +142,51 @@ named here under *Format*.
 
 ### Fixed
 
-- **Both importers build the same document from more CII and UBL invoices.** The XSLT path
-  (`--importer xslt`, `XrImporter`) now gives the value added tax point date code (BT-8) of a CII
-  invoice in UNTDID 2005, as the streaming reader does: `5`, `29` and `72` become `3`, `35` and
-  `432`, a code outside the list stays as it is. Until now such an invoice was `INVALID` on that
-  path (`BR-CL-06`) and its semantic digest differed between the two readers. Both readers and
-  the CII writer take the codes from one table. **The semantic digest of such an invoice read
-  via the XSLT path changes.**
-- The XSLT path no longer loses a direct debit without a word: the mandate reference (BT-89) and
-  the creditor identifier (BT-90) of a CII invoice without payment means, and the creditor
-  identifier of a UBL invoice without a payment mandate, reach the document as on the streaming
-  reader. **The semantic digest of such an invoice read via the XSLT path changes.**
-- The streaming reader reports a term written in both of its spellings with two different values
-  (for example a party's `ram:ID` and `ram:GlobalID`, or an `ram:IBANID` and a
-  `ram:ProprietaryID`) as `DUPLICATE_PATH` instead of skipping the second value without a note.
-  ([`conformance/readers.md`](conformance/readers.md#what-a-broken-document-reaches))
+- **Both importers build the same document from every invoice of the conformance corpus, and
+  say the same about what they could not carry.** The streaming reader (default of every command)
+  and the XSLT path (`--importer xslt`, `XrImporter`) were compared over 1,175 invoices; a test now
+  runs both over `conformance/` and over some four hundred variants with one optional element
+  removed and requires the same values and the same semantic digest. The differences that stay by
+  design are listed in [`conformance/readers.md`](conformance/readers.md#differences-that-stay).
+  **The semantic digest changes** for these invoices, on the path named:
+  - *XSLT path, CII:* the value added tax point date code (BT-8) is given in UNTDID 2005, as on the
+    streaming reader (`5`, `29`, `72` become `3`, `35`, `432`); such an invoice was `INVALID`
+    there (`BR-CL-06`). Both readers and the CII writer take the codes from one table.
+  - *XSLT path, CII:* the remittance information (BT-83), the mandate reference (BT-89) and the
+    creditor identifier (BT-90) of an invoice without a payment means that states its type code
+    reach the document; they were lost without a note.
+  - *XSLT path, UBL:* the creditor identifier (BT-90) of an invoice without a payment mandate
+    reaches the document.
+  - *XSLT path, CII:* the scheme of the invoiced object identifier (BT-18) and of a line's object
+    identifier (BT-128), which CII writes in the sibling `ram:ReferenceTypeCode`, is kept.
+  - *XSLT path, CII:* a party's `ram:GlobalID` without a scheme, and a `ram:ID` beside a
+    `ram:GlobalID`, reach BT-29, BT-46, BT-60 and BT-71 in the order of the document; `BR-CO-26`
+    faulted a seller identified by such an identifier alone.
+  - *Both paths, CII:* a scheme on a party's `ram:ID` is kept where it is a code of ISO/IEC 6523
+    and dropped with a `COMPONENT_DROPPED` warning otherwise. The streaming reader dropped every
+    such scheme without a note, the XSLT path kept every one. For a term that holds one identifier,
+    one with a scheme replaces an earlier one without. The reasons (`BR-CL-10`, `BR-CL-11`) are in
+    [`docs/validation.md`](docs/validation.md#what-the-import-reports).
+
+  What the readers report changes too, without changing a document:
+  - The same value said twice at one term (a party's `ram:ID` and `ram:GlobalID` alike, a repeated
+    payment means, a mandate reference in each payment term) is one value and no note, on both
+    paths. Two different values keep one and give `DUPLICATE_PATH` on both paths; the streaming
+    reader skipped the second without a note.
+  - The scheme that only tells a tax registration from another (`VA`, `FC`, `VAT` at BT-31, BT-32,
+    BT-48, BT-63; `SEPA` at BT-90) is dropped without a note on both paths; any other scheme there
+    is noted. Over the corpus the XSLT path wrote 89 such notes, the streaming reader 34
+    `DUPLICATE_PATH` notes; now neither writes one.
+  - An amount written with more fraction digits than its type keeps (`319.860`) gives
+    `SCALE_REDUCED` from the streaming reader too.
+  - The streaming reader reports what it leaves out of a tax category without its tax type
+    (`UNPLACEABLE`), where another part of the same element was read.
+  - The XSLT path no longer reports the specification identifier (BT-24) of a UBL document as
+    empty where the document states none; the stylesheet writes that element itself.
+- The esj checks of the pages take a number behind a word ending in `rechnung` or `gutschrift`
+  followed by `Nr.`, `Nr:`, `Nr` or `Nummer` (`Sammelrechnung Nr.`, `EINKAUFSGUTSCHRIFT Nr:`,
+  `Abschlagsrechnung Nummer`) as the invoice number the page names.
+  ([`docs/page-checks.md`](docs/page-checks.md))
 
 ### Security
 

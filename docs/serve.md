@@ -2,6 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Run `esj serve` and other programs check invoices over HTTP (REST and OpenAPI); run `esj mcp` and
+an AI agent on the same machine calls the same tools.
+
 **Preview:** `esj serve`, `esj mcp`, the REST API, the MCP tools and their JSON may change in any
 minor release ([`compatibility.md`](compatibility.md)). The body of `POST /api/validate` does not:
 it is the report of `esj validate --output json` over the same bytes, byte for byte.

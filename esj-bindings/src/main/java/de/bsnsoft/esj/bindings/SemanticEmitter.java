@@ -13,8 +13,10 @@ import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.imports.ImportNote;
+import de.bsnsoft.esj.internal.AmountScale;
 import de.bsnsoft.esj.internal.Base64Text;
 import de.bsnsoft.esj.internal.ExtendedLines;
+import de.bsnsoft.esj.internal.PartyIdentifiers;
 import de.bsnsoft.esj.internal.PaymentTerms;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -249,6 +251,26 @@ final class SemanticEmitter {
                   boolean dateFormat102,
                   String subjectCodeTerm,
                   boolean alternatives) {
+        return value(termId, content, components, dateFormat102, subjectCodeTerm, alternatives,
+                null);
+    }
+
+    /**
+     * Writes one value, as {@link #value(String, String, Map, boolean, String, boolean)}
+     * does, and notes a scheme the source carried that the value does not keep.
+     *
+     * @param schemeNote    the note about a scheme the source carried that the value does
+     *                      not keep, given the path of the value; it returns {@code null}
+     *                      where there is nothing to say. See {@link PartyIdentifiers} and
+     *                      {@link de.bsnsoft.esj.internal.RegistrationSchemes}
+     */
+    boolean value(String termId,
+                  String content,
+                  Map<Component.Role, String> components,
+                  boolean dateFormat102,
+                  String subjectCodeTerm,
+                  boolean alternatives,
+                  Function<String, ImportNote> schemeNote) {
         Instance skipped = outermostSkipped();
         if (skipped != null) {
             // The note of the group this value sits in stands for the whole subtree, as
@@ -288,6 +310,13 @@ final class SemanticEmitter {
         SemanticValue value = build(term, content, components, dateFormat102, path);
         if (value == null) {
             return false;
+        }
+        ImportNote dropped = schemeNote == null ? null : schemeNote.apply(path.toString());
+        if (dropped != null) {
+            notes.add(dropped);
+        }
+        if (index < 0 && PartyIdentifiers.isPartyIdentifier(termId) && values.containsKey(path)) {
+            return secondPartyIdentifier(path, value, termId);
         }
         if (alternatives && values.containsKey(path)) {
             // The term is bound to several XPaths and one of them has already been read.
@@ -723,7 +752,8 @@ final class SemanticEmitter {
                         SemanticValue::of);
                 case DATE -> stripped(content, term, path,
                         value -> SemanticValue.ofDate(PaymentTerms.date(value, dateFormat102)));
-                case AMOUNT, UNIT_PRICE_AMOUNT, QUANTITY, PERCENTAGE -> stripped(content,
+                case AMOUNT -> stripped(content, term, path, value -> amount(value, term, path));
+                case UNIT_PRICE_AMOUNT, QUANTITY, PERCENTAGE -> stripped(content,
                         term, path, value -> SemanticValue.ofDecimal(decimal(value)));
             };
         } catch (EsjFormatException e) {
@@ -736,6 +766,17 @@ final class SemanticEmitter {
                         default -> null;
                     });
         }
+    }
+
+    /** Builds an amount and notes digits of the source the canonical form does not show. */
+    private SemanticValue amount(String value, Term term, SemanticPath path) {
+        BigDecimal number = decimal(value);
+        SemanticValue built = SemanticValue.ofDecimal(number);
+        ImportNote scale = AmountScale.note(term.id(), number, built, path.toString());
+        if (scale != null) {
+            notes.add(scale);
+        }
+        return built;
     }
 
     /**
@@ -929,9 +970,37 @@ final class SemanticEmitter {
         return true;
     }
 
+    /**
+     * Takes a second value of a party identifier that is not repeated; see
+     * {@link PartyIdentifiers}. A value with a scheme takes the place of one without, the
+     * first is kept otherwise, and two values whose content differs are reported.
+     */
+    private boolean secondPartyIdentifier(SemanticPath path, SemanticValue next, String id) {
+        SemanticValue taken = values.get(path);
+        boolean replace = PartyIdentifiers.replaces(taken, next);
+        if (!taken.canonicalContent().equals(next.canonicalContent())) {
+            notes.add(PartyIdentifiers.differingNote(id, replace ? next : taken,
+                    replace ? taken : next, path.toString()));
+        }
+        if (!replace || !admits(path, next, id)) {
+            return false;
+        }
+        long grown = memberBytes(path, next) - memberBytes(path, taken);
+        if (documentBytes + grown > limits.maxDocumentBytes()) {
+            full = true;
+            return tooLarge(path, "the canonical form of the document reached the "
+                    + limits.maxDocumentBytes() + " bytes this reader writes within, so this"
+                    + " value and the rest of the source document were left out");
+        }
+        documentBytes += grown;
+        values.put(path, next);
+        return false;
+    }
+
     /** Records one value, unless it or the document it would grow falls outside the limits. */
     private boolean record(SemanticPath path, SemanticValue value, String id) {
-        if (id.equals(PaymentTerms.MANDATE) && value.equals(values.get(path))) {
+        if (value.equals(values.get(path))) {
+            // The same value said twice is one value and no loss, on both paths.
             return false;
         }
         if (values.containsKey(path)) {

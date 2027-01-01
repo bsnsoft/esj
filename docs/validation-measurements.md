@@ -2,7 +2,8 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-On an XML input, `esj validate` runs the official validation artefacts of the document's
+Plan your hardware with the time and memory one `esj validate` costs, measured by size of the
+invoice. On an XML input, `esj validate` runs the official validation artefacts of the document's
 profile: an XML Schema and two compiled Schematron rule sets. Running a Schematron over a
 document is by a wide margin the expensive part of this tool.
 

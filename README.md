@@ -1,4 +1,4 @@
-# EN16931 Semantic JSON
+# ESJ: e-invoices, plain and simple
 
 [![CI](https://github.com/bsnsoft/esj/actions/workflows/ci.yml/badge.svg)](https://github.com/bsnsoft/esj/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/bsnsoft/esj?include_prereleases&label=release&color=blue)](https://github.com/bsnsoft/esj/releases)
@@ -6,20 +6,41 @@
 [![Homebrew](https://img.shields.io/badge/homebrew-bsnsoft%2Ftap%2Fesj-blue)](https://github.com/bsnsoft/homebrew-tap)
 [![License](https://img.shields.io/github/license/bsnsoft/esj)](LICENSE)
 
-For software that receives, stores, checks or sends e-invoices under EN 16931:
-XRechnung, ZUGFeRD, Factur-X, Peppol BIS.
+**Drop in an XRechnung, ZUGFeRD or Factur-X file. ESJ tells you in one line whether it is fine.**
 
-**Your invoices arrive as UBL, as CII or inside a PDF. ESJ gives your software one invoice.**
+![esj view: Valid e-invoice](docs/images/view-valid.png)
 
-ESJ is a flat JSON document keyed by the business terms of the standard: `/BT-1` is the invoice
-number, `/BG-25/0/BT-131` the net amount of the first line. A UBL invoice, its CII twin and the
-hybrid PDF that carries it read to the same document. You store it in PostgreSQL, index the
-invoice number and compare two files without parsing XML in your own code. When an invoice has
-to leave, ESJ writes CII or UBL again and checks it with the official XSD and Schematron.
+| ESJ says | What it means for you |
+|---|---|
+| ![Valid e-invoice](docs/answer/clear-light.svg) | Nothing to do here. |
+| ![Check 2 points](docs/answer/review-light.svg) | Look at two things first. |
+| ![Correction needed](docs/answer/correction-light.svg) | Ask the supplier for a new one. ESJ writes the text. |
+| ![Possible fraud](docs/answer/do-not-pay-light.svg) | The PDF and the data name accounts in different countries. Call first ([how it looks](docs/images/view-fraud.png)). |
+| ![No e-invoice](docs/answer/no-invoice-light.svg) | Only a picture of an invoice. |
 
-Try it on one of your own invoices: `brew install bsnsoft/tap/esj`, then `esj validate invoice.xml`.
-Without installing anything, [esj.bsnsoft.de](https://esj.bsnsoft.de) checks a PDF or XML in the
-browser (in German). It runs the newest release and keeps no file.
+Try it now in the browser: **[esj.bsnsoft.de](https://esj.bsnsoft.de)** (in German; it runs the
+newest release and keeps no file). Or on your machine:
+
+```shell
+brew install bsnsoft/tap/esj
+esj view invoice.pdf
+```
+
+Linux, Windows, Docker and the jar: [`docs/install.md`](docs/install.md).
+
+## What do you want to do?
+
+| | Start here |
+|---|---|
+| **Check** an invoice you received | `esj view invoice.pdf` · [what the answers mean](docs/answer.md) |
+| **Send** e-invoices from your software | [the first hour](docs/getting-started.md) · [your letterhead](docs/letter-layout.md) |
+| **Store** invoices in a database | [PostgreSQL, step by step](docs/storage.md) |
+| **Build it in** | [Java](docs/java-api.md) · [TypeScript](docs/bindings-ts.md) · [C#](docs/bindings-csharp.md) · [REST and AI agents](docs/serve.md) |
+| **Find** one answer | [FAQ](docs/faq.md) · [auf Deutsch](docs/faq-de.md) · [all pages](docs/README.md) |
+
+## One invoice, whatever the file
+
+An e-invoice arrives as UBL, as CII or inside a PDF. For your software ESJ makes one thing of it:
 
 ```json
 {
@@ -35,30 +56,21 @@ browser (in German). It runs the newest release and keeps no file.
 }
 ```
 
-EN 16931 defines the invoice once. Most applications still build a model of their own behind two
-parsers and a mapping. ESJ is that model, specified in [`SPEC.md`](SPEC.md) and implemented in
-Java, TypeScript and C#. UBL and CII stay what goes over the wire.
+`/BT-1` is the invoice number, `/BG-25/0/BT-131` the net amount of the first line: the numbers the
+European standard EN 16931 gives every field. Store it, search it, compare it. When an invoice has
+to leave, ESJ writes UBL or CII again.
 
-```text
-                ┌── UBL
-                ├── CII
-EN 16931 ─> ESJ ┤
-                ├── PostgreSQL
-                ├── API
-                ├── ERP
-                └── analytics
-```
+## Can I rely on it?
 
-A value is the string its business term carries. It is an object only where the term has
-components, such as the scheme of an identifier. One registry per edition records which terms
-exist, how often and of which type ([`model/README.md`](model/README.md)).
+ESJ runs the official rules of CEN and KoSIT, and its own beside them. On the 149 documents of the
+comparison it names the same rules as the KoSIT validator. Every difference we know of is written
+down ([`docs/conformance.md`](docs/conformance.md)). The format is stable since version 1.0.0, the
+code is open source (Apache 2.0).
 
-[Demo video, two minutes](https://www.youtube.com/watch?v=Hys6tKensF4)
-([German](https://www.youtube.com/watch?v=OBbLrAIi03w)): everything on screen is the output of
-`esj` 0.9.1, a PostgreSQL included. [One-minute short](https://www.youtube.com/shorts/3yCHqg5ENno)
-(German, animated): what ESJ is for, without a terminal.
+## For the details
 
-## What you can do with it
+<a id="what-you-can-do-with-it"></a>
+<details><summary><b>Everything ESJ can do</b></summary>
 
 - **Read** UBL 2.1, CII D16B and hybrid PDFs (Factur-X, ZUGFeRD 2.x) into one document. ESJ takes
   the embedded invoice and no value from the page; a PDF without one is refused
@@ -67,8 +79,8 @@ exist, how often and of which type ([`model/README.md`](model/README.md)).
 - **Check** an invoice with the official XSD and Schematron of its profile, ZUGFeRD EXTENDED
   included, and the 217 business rules of EN 16931; `VALID` comes only when all of them ran
   ([Validation](#validation)).
-- **See** whether the page of a hybrid PDF shows what its XML says: IBAN, number, date, totals and
-  VAT, each with its page, and a warning where they differ ([`docs/page-checks.md`](docs/page-checks.md)).
+- **See** whether the PDF shows what its XML says: IBAN, number, date, totals and VAT, each with
+  the page it is on, and a warning where they differ ([`docs/page-checks.md`](docs/page-checks.md)).
 - **Compare** two files without a parser: canonical bytes and two digests say whether they carry
   the same invoice.
 - **Build** an invoice in Java with enums, profile defaults and derived totals, and write it as
@@ -94,7 +106,49 @@ exist, how often and of which type ([`model/README.md`](model/README.md)).
   implementation has to pass, written in no programming language
   ([`docs/bindings-ts.md`](docs/bindings-ts.md), [`docs/bindings-csharp.md`](docs/bindings-csharp.md)).
 
-## Measured against the official validators
+</details>
+
+<a id="the-format"></a>
+<details><summary><b>The format, and why it exists</b></summary>
+
+For software that receives, stores, checks or sends e-invoices under EN 16931:
+XRechnung, ZUGFeRD, Factur-X, Peppol BIS.
+
+**Your invoices arrive as UBL, as CII or inside a PDF. ESJ gives your software one invoice.**
+
+ESJ is a flat JSON document keyed by the business terms of the standard: `/BT-1` is the invoice
+number, `/BG-25/0/BT-131` the net amount of the first line. A UBL invoice, its CII twin and the
+hybrid PDF that carries it read to the same document. You store it in PostgreSQL, index the
+invoice number and compare two files without parsing XML in your own code. When an invoice has
+to leave, ESJ writes CII or UBL again and checks it with the official XSD and Schematron.
+
+EN 16931 defines the invoice once. Most applications still build a model of their own behind two
+parsers and a mapping. ESJ is that model, specified in [`SPEC.md`](SPEC.md) and implemented in
+Java, TypeScript and C#. UBL and CII stay what goes over the wire.
+
+```text
+                ┌── UBL
+                ├── CII
+EN 16931 ─> ESJ ┤
+                ├── PostgreSQL
+                ├── API
+                ├── ERP
+                └── analytics
+```
+
+A value is the string its business term carries. It is an object only where the term has
+components, such as the scheme of an identifier. One registry per edition records which terms
+exist, how often and of which type ([`model/README.md`](model/README.md)).
+
+[Demo video, two minutes](https://www.youtube.com/watch?v=Hys6tKensF4)
+([German](https://www.youtube.com/watch?v=OBbLrAIi03w)): everything on screen is the output of
+`esj` 0.9.1, a PostgreSQL included. [One-minute short](https://www.youtube.com/shorts/3yCHqg5ENno)
+(German, animated): what ESJ is for, without a terminal.
+
+</details>
+
+<a id="measured-against-the-official-validators"></a>
+<details><summary><b>How it was measured</b></summary>
 
 The test corpus is the XRechnung test suite of KoSIT: 86 files, unmodified, 40 of them one
 business case written as UBL and as CII. Of those 40 pairs, 18 read to the same semantic digest.
@@ -119,7 +173,11 @@ transport syntax and is not a CEN or KoSIT deliverable: your customer's portal s
 UBL or CII, and ESJ writes it. The format is 1.0 and stable since version 1.0.0; documents of
 format 0.1 keep their digests.
 
-## Quick start
+</details>
+
+<details><summary><b>Commands, from invoice data to a checked PDF</b></summary>
+
+### Quick start
 
 Install with `brew install bsnsoft/tap/esj` on macOS and Linux, with `apt-get install esj` or
 `dnf install esj` from the [package repositories](docs/install.md#debian-and-ubuntu-apt) (from
@@ -182,14 +240,20 @@ builds the invoice with the domain API, reads it back from the file and checks t
 in the three places a sender can check them. [`docs/getting-started.md`](docs/getting-started.md)
 takes you through the first hour.
 
-## Persistence
+</details>
+
+<a id="persistence"></a>
+<details><summary><b>Storing invoices</b></summary>
 
 Use the semantic paths as stable keys for indexes and projections.
 [`docs/storage.md`](docs/storage.md) shows the PostgreSQL side: a `jsonb` column, views,
 expression indexes, materialized views and a key/value table. A test runs each statement and puts
 the UBL and the CII file of one invoice into one row.
 
-## Validation
+</details>
+
+<a id="validation"></a>
+<details><summary><b>What a verdict means</b></summary>
 
 `esj validate` runs three checks over one input:
 
@@ -216,12 +280,12 @@ builds their pack on your machine from a pinned recipe
 | none | 7 | a limit was reached |
 
 Beside the verdict, every check gives the person who received the invoice one of six answers,
-such as *No issues found*, *Ask for a correction* or *Do not pay: check the account*, with its
-points in German and English.
+such as *Valid e-invoice*, *Correction needed* or *Possible fraud*, with its points in German
+and English.
 `--badge answer.svg` draws it, and it never changes the verdict
 ([`docs/answer.md`](docs/answer.md), a preview).
 
-![Ask for a correction](docs/answer/correction-light.svg)
+![Correction needed](docs/answer/correction-light.svg)
 
 `--check-signature` also says which domain signed the file and whether it was changed on the way, by
 a key the issuer publishes in its own DNS ([`docs/signature.md`](docs/signature.md), a preview).
@@ -230,7 +294,10 @@ A container is judged beside the invoice. Its PDF/A conformance is what the file
 `--verapdf` names a veraPDF installation of your own. `--report <file.html|file.pdf>` writes the
 run as one file; [`docs/validation.md`](docs/validation.md) has the table per input kind.
 
-## Java
+</details>
+
+<a id="java"></a>
+<details><summary><b>The Java modules</b></summary>
 
 | Layer | What it looks like | What it is for | Module |
 |---|---|---|---|
@@ -242,7 +309,10 @@ run as one file; [`docs/validation.md`](docs/validation.md) has the table per in
 | Complete check | `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` | the verdict of `esj validate` in a Java program; a preview | `esj-check` |
 | Command line | `esj validate invoice.pdf` | every runtime that is not Java, and a process boundary | `esj-cli` |
 
-## Status
+</details>
+
+<a id="status"></a>
+<details><summary><b>Status and editions</b></summary>
 
 Works today: the format, its schema and the registry of 196 terms; reading, writing,
 canonicalizing, hashing and the structural layers L1 to L3; import from UBL 2.1, CII D16B and
@@ -261,7 +331,10 @@ best ([`docs/editions.md`](docs/editions.md)).
 Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report a vulnerability as
 [`SECURITY.md`](SECURITY.md) describes.
 
-## Documentation
+</details>
+
+<a id="documentation"></a>
+<details><summary><b>All pages</b></summary>
 
 - [`SPEC.md`](SPEC.md) — the format, normative
 - [`docs/getting-started.md`](docs/getting-started.md) — the first hour, complete
@@ -301,6 +374,8 @@ Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report a vulnerability as
 - [`model/README.md`](model/README.md) — how each column of every registry was derived
 - [`docs/releasing.md`](docs/releasing.md) — how a version is cut, and where it goes
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — what a useful contribution looks like
+
+</details>
 
 ## License
 

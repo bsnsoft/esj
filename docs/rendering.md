@@ -2,8 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-`esj-render` writes an ESJ document for a human reader: HTML through somebody else's
-stylesheet, PDF through a layout of this project's own.
+Turn an invoice into something a person reads: `esj render invoice.xml --html` writes an HTML
+page, `esj render invoice.xml` a PDF. `esj-render` draws the HTML through somebody else's
+stylesheet and the PDF through a layout of this project's own.
 
 | | `HtmlRenderer` | `PdfRenderer` |
 |---|---|---|

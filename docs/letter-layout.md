@@ -1,6 +1,12 @@
 # The letter layout
 
-The default of the two PDF layouts ([`rendering.md`](rendering.md#two-layouts)): the invoice as
+*Part of [EN16931 Semantic JSON](../README.md).*
+
+`esj render` prints your invoice as the letter a business sends: address field, reference line,
+totals and a payment block, with a GiroCode where the invoice asks for a transfer, on your
+letterhead if a template brings one.
+
+It is the default of the two PDF layouts ([`rendering.md`](rendering.md#two-layouts)): the invoice as
 the letter a business sends. `esj render` and `PdfRenderer.render(document)` draw it where
 neither you nor a template names a layout. `--layout generic`, `Layout.GENERIC` or the template
 member `"layout": "generic"` ask for the other one ([`cli.md`](cli.md#render)). A layout you
