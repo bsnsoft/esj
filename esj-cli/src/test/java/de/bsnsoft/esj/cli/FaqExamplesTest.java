@@ -434,6 +434,17 @@ class FaqExamplesTest {
                 () -> "docs/storage.md has no such statement:\n" + query));
     }
 
+    /** The German README shows the blocks of the English one, letter by letter. */
+    @Test
+    void theGermanReadmeShowsTheBlocksOfTheEnglishOne() {
+        List<Fence> english = fences("README.md");
+        List<Fence> german = fences("README.de.md");
+        assertFalse(german.isEmpty(), "README.de.md shows blocks");
+        german.forEach(fence -> assertTrue(english.stream().anyMatch(other ->
+                other.language().equals(fence.language()) && other.body().equals(fence.body())),
+                () -> "README.md has no such block:\n" + String.join("\n", fence.body())));
+    }
+
     private static List<String> sql(String page) {
         return fences(page).stream().filter(fence -> "sql".equals(fence.language()))
                 .map(fence -> collapse(String.join("\n", fence.body()))).toList();

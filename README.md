@@ -1,5 +1,7 @@
 # ESJ: one invoice for your software
 
+**English** · [Deutsch](README.de.md)
+
 [![CI](https://github.com/bsnsoft/esj/actions/workflows/ci.yml/badge.svg)](https://github.com/bsnsoft/esj/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/bsnsoft/esj?include_prereleases&label=release&color=blue)](https://github.com/bsnsoft/esj/releases)
 [![Maven Central](https://img.shields.io/maven-metadata/v?metadataUrl=https%3A%2F%2Frepo1.maven.org%2Fmaven2%2Fde%2Fbsnsoft%2Fesj%2Fesj-bom%2Fmaven-metadata.xml&label=Maven%20Central&color=blue)](https://central.sonatype.com/artifact/de.bsnsoft.esj/esj-bom)
@@ -100,8 +102,7 @@ PostgreSQL, step by step: [`docs/storage.md`](docs/storage.md).
 ## And is the invoice fine?
 
 ESJ checks it as well, and says so in one line. Try it in the browser, without installing anything:
-**[esj.bsnsoft.de](https://esj.bsnsoft.de)** (in German; it runs the newest release and keeps no
-file).
+**[esj.bsnsoft.de](https://esj.bsnsoft.de/en)**. It runs the newest release and keeps no file.
 
 | ESJ says | What it means for you |
 |---|---|
