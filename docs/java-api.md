@@ -1136,6 +1136,19 @@ Files.writeString(badgeFile,
 
 The answer changes neither the verdict nor the findings.
 
+### What the reading noticed
+
+`result.imported()` is the report of the reading: a value that was left out, a line the profile
+does not count, bytes read in a charset other than the declared one. These notes are no findings
+and no points of the answer. An ESJ document has none.
+
+```java
+CheckResult result = check.check(Files.readAllBytes(file));
+for (ImportNote note : result.imported().notes()) {
+    System.out.println(note.level() + " " + note.kind() + " at " + note.location());
+}
+```
+
 ## Does the page show the invoice
 
 A hybrid PDF is the invoice twice: the XML and the page a person approves. `PageChecks` of

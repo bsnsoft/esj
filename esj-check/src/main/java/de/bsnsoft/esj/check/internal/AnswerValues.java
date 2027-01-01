@@ -4,8 +4,15 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.check.AnswerLanguage;
+import de.bsnsoft.esj.model.Registry;
+import de.bsnsoft.esj.model.Term;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.LocalDate;
@@ -17,7 +24,11 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Properties;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * The values of an invoice as the sentences of an answer name them: found through the paths
@@ -64,6 +75,148 @@ public final class AnswerValues {
         SemanticValue value = document.orElseThrow().values().get(parsed);
         return value == null ? Optional.empty() : Optional.of(value.canonicalContent());
     }
+
+    /** The German names of the mandatory terms, from the data of this module. */
+    private static final Properties GERMAN_NAMES = germanNames();
+
+    /** The form of a VAT number by country, from the data of this module. */
+    private static final Properties VAT_FORMS = properties("vat-forms.properties");
+
+    /** The form of a VAT number shown where the country of the party is not known. */
+    private static final String DEFAULT_VAT_FORM = "DE123456789";
+
+    /** The VAT numbers of the three parties, with the path of each one's country. */
+    private static final Map<String, String> VAT_COUNTRY = Map.of(
+            "/BG-4/BT-31", "/BG-4/BG-5/BT-40",
+            "/BG-7/BT-48", "/BG-7/BG-8/BT-55",
+            "/BG-11/BT-63", "/BG-11/BG-12/BT-69");
+
+    /**
+     * Returns the German names: those of the 2017 edition, and those the 2026 edition adds
+     * where the build carries that edition, which lie in a file of their own.
+     */
+    private static Properties germanNames() {
+        Properties names = properties("term-names-de.properties");
+        if (Registry.editionKeys().contains("2026")) {
+            names.putAll(properties("term-names-de-2026.properties"));
+        }
+        return names;
+    }
+
+    private static Properties properties(String name) {
+        Properties properties = new Properties();
+        try (InputStream in = AnswerValues.class.getResourceAsStream(
+                "/de/bsnsoft/esj/check/answer/" + name)) {
+            if (in == null) {
+                throw new IllegalStateException("the data file " + name + " is missing");
+            }
+            properties.load(new InputStreamReader(in, StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return properties;
+    }
+
+    /**
+     * Returns the name of a business term or group for a person: the German name of this
+     * module or the English name of the registry of the document.
+     *
+     * @param id       the term, such as {@code BT-44}
+     * @param language the language
+     * @return the name, or the identifier where nothing names the term
+     */
+    String termName(String id, AnswerLanguage language) {
+        if (language == AnswerLanguage.DE && GERMAN_NAMES.containsKey(id)) {
+            return GERMAN_NAMES.getProperty(id);
+        }
+        Registry registry = document.flatMap(found -> Registry.forSemanticModel(
+                found.semanticModel())).orElseGet(Registry::en16931);
+        return registry.term(id).map(Term::name).map(AnswerValues::plainName).orElse(id);
+    }
+
+    /** Whether a term has a German name in this module, for the test of completeness. */
+    static boolean hasGermanName(String id) {
+        return GERMAN_NAMES.containsKey(id);
+    }
+
+    /** A group is named in capitals in the registry; a sentence writes it as a name. */
+    private static String plainName(String name) {
+        if (!name.equals(name.toUpperCase(Locale.ROOT))) {
+            return name;
+        }
+        String lower = name.toLowerCase(Locale.ROOT);
+        return Character.toUpperCase(lower.charAt(0)) + lower.substring(1);
+    }
+
+    /**
+     * Returns the VAT number among the paths of a finding that does not begin with a country
+     * code, made safe; the first where all of them do.
+     *
+     * @param paths the paths of the finding
+     * @return the number, empty where none of the paths has one
+     */
+    Optional<String> wrongVatNumber(List<String> paths) {
+        return vatPath(paths).flatMap(this::raw).map(AnswerValues::safe);
+    }
+
+    /**
+     * Returns the form a VAT number takes in the country of the party it belongs to, or the
+     * German form where the document names no country or one outside the European Union.
+     *
+     * @param paths the paths of the finding
+     * @return the form, such as {@code DE123456789}
+     */
+    String vatForm(List<String> paths) {
+        return vatPath(paths).map(VAT_COUNTRY::get).flatMap(this::raw)
+                .map(code -> VAT_FORMS.getProperty(code.strip(), DEFAULT_VAT_FORM))
+                .orElse(DEFAULT_VAT_FORM);
+    }
+
+    private Optional<String> vatPath(List<String> paths) {
+        Set<String> countries = Set.of(Locale.getISOCountries());
+        Optional<String> first = Optional.empty();
+        for (String path : paths) {
+            if (!VAT_COUNTRY.containsKey(path)) {
+                continue;
+            }
+            Optional<String> value = raw(path);
+            if (value.isEmpty()) {
+                continue;
+            }
+            if (first.isEmpty()) {
+                first = Optional.of(path);
+            }
+            String number = value.orElseThrow().strip();
+            String prefix = number.length() < 2 ? number : number.substring(0, 2);
+            if (!countries.contains(prefix) && !"EL".equals(prefix)) {
+                return Optional.of(path);
+            }
+        }
+        return first;
+    }
+
+    /**
+     * Returns the identifier of the invoice line a finding is about, where its paths name
+     * one line.
+     *
+     * @param paths the paths of the finding
+     * @return the identifier of the line as the invoice writes it, made safe
+     */
+    Optional<String> line(List<String> paths) {
+        for (String path : paths) {
+            Matcher matcher = LINE.matcher(path);
+            if (matcher.lookingAt()) {
+                Optional<String> id = raw(matcher.group() + "/BT-126");
+                if (id.isPresent()) {
+                    return id.map(AnswerValues::safe);
+                }
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The start of a path into one invoice line. */
+    private static final Pattern LINE = Pattern.compile("/BG-25/[0-9]+");
 
     /**
      * Returns the invoice number, made safe to show.

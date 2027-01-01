@@ -989,8 +989,8 @@ INVALID
 ```
 
 `--output json` has it as `answer`, with its points and every text in `de` and `en`
-([`answer.md`](answer.md) has the table and the members). A file that is refused has no JSON
-output.
+([`answer.md`](answer.md) has the table and the members). A file that is refused (exit code 2, 4 or 7)
+prints one object with `answer` and `error`, the message that also goes to the error stream.
 
 | Option | |
 |---|---|

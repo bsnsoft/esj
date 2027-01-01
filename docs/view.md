@@ -18,10 +18,12 @@ but a commercial invoice it names the type. For a credit note it shows the credi
 its date and the amount credited. On the right you see the result: *GÜLTIG* / *VALID*,
 *UNGÜLTIG* / *INVALID*, *NICHT ENTSCHIEDEN* / *UNDECIDED*, or *NICHT GEPRÜFT* / *NOT CHECKED*
 without `--report`. Under it, the findings are counted by severity. With `--report` the card
-leads with the answer for the person who received the invoice instead: its icon, its headline,
-such as *Berichtigung anfordern* / *Ask for a correction*, and its points; the verdict and the
-counts stand under it, small ([`answer.md`](answer.md)). The report shows the answer above its
-tables. Under the header sits one tab per view. A tab appears only where it has content, and the first one is selected:
+shows the answer for the person who received the invoice instead: its icon and its headline, such
+as *Berichtigung anfordern* / *Ask for a correction*, and the verdict and the counts in a small
+line under it. The points of the answer stand under the facts of the invoice, money first; of more
+than five, the first three, and the rest folded ([`answer.md`](answer.md)). On a narrow screen the
+page is one column, the card first. A file without an e-invoice, and one that was not read, opens
+with the headline and the icon of its badge. The report shows the answer above its tables. Under the header sits one tab per view. A tab appears only where it has content, and the first one is selected:
 
 | Tab (de / en) | Shows |
 |---|---|
@@ -35,9 +37,9 @@ tab. The verdict judges the data of the electronic invoice, not the pages of a P
 
 **Whether the pages show that data** is what the list *esj checks* beside the PDF says: the IBAN, the
 number, the date, the totals and the VAT, each with its page or *nicht auf der Seite* / *not on the
-page* ([`page-checks.md`](page-checks.md)). Where a value is missing, the header says so under the
-result; where the PDF names another account, it says that first. Where the IBAN or the amount to pay was
-not compared, the header says why, in grey: that is no warning. An account beside the right one stands
+page* ([`page-checks.md`](page-checks.md)). With `--report`, another account and a missing value
+are points of the answer; another account comes first. Where the IBAN or the amount to pay was not
+compared, the card says why, in grey: that is no warning. An account beside the right one stands
 in the list, under the IBAN. The marked PDF is a copy without the invoice, titled *Markierte Kopie,
 nicht die Rechnung* / *Marked copy, not the invoice*. The link *Ohne Markierungen* / *Without marks*
 opens the file as it came. ESJ shows that file itself where it found nothing to mark, with

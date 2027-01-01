@@ -224,6 +224,10 @@ final class OpenApi {
                                 .put("exitCode", Jv.object().put("type",
                                         Jv.array(List.of(Jv.of("integer"), Jv.of("null"))))
                                         .build())
+                                .put("answer", Jv.object()
+                                        .put("description", "The answer to a file validate"
+                                                + " refused, as in the result of validate.")
+                                        .put("type", "object").build())
                                 .build())
                         .build())
                 .put("Upload", Jv.object()
@@ -296,7 +300,8 @@ final class OpenApi {
                                         + " the invoice, derived from the verdict and the other"
                                         + " checks, in German (de) and English (en). It never"
                                         + " changes the verdict; docs/answer.md has the table."
-                                        + " Absent where the file was refused.")
+                                        + " Absent where the file was refused; the refusal then"
+                                        + " carries it.")
                                 .put("type", "object")
                                 .put("properties", Jv.object()
                                         .put("kind", Jv.object().put("enum", Jv.array(List.of(
@@ -305,6 +310,11 @@ final class OpenApi {
                                                 Jv.of("partial")))).build())
                                         .put("headline", ref("AnswerText"))
                                         .put("points", Jv.object().put("type", "array")
+                                                .put("description", "Money first: another"
+                                                        + " account, amounts, tax, mandatory"
+                                                        + " data, the rest. Every point has"
+                                                        + " rule, the first of rules, and"
+                                                        + " rules.")
                                                 .build())
                                         .put("details", Jv.object().put("type", "array")
                                                 .put("items", ref("AnswerText")).build())

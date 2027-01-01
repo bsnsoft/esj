@@ -270,6 +270,9 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             description = "Draw the badge for a dark ground.")
     private boolean badgeDark;
 
+    /** Whether a refusal prints its answer as JSON on the standard output. */
+    private boolean refusalAsJson;
+
     @Mixin
     private SignatureOptions signatureOptions = new SignatureOptions();
 
@@ -281,6 +284,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
     @Override
     public Integer call() {
         boolean json = json(output);
+        refusalAsJson = json;
         ReportForm form = reportForm();
         // Where the report has the standard output, the lines a person reads go to the
         // error stream: two things cannot share one stream, and the report is the one the
@@ -417,15 +421,22 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
     }
 
     /**
-     * Runs a step, and where it refuses the input, writes the badge of the refusal before
-     * the refusal is reported: a file without an e-invoice has an answer as well.
+     * Runs a step, and where it refuses the input, writes the answer to the refusal before
+     * the refusal is reported: as JSON under {@code --output json} and as the badge. A file
+     * without an e-invoice has an answer as well.
      */
     private <T> T refusedWithBadge(java.util.function.Supplier<T> step) {
         try {
             return step.get();
         } catch (CheckException e) {
-            if (badge != null && answers(e)) {
-                writeBadge(Answers.refused(e));
+            if (answers(e)) {
+                Answer refused = Answers.refused(e);
+                if (refusalAsJson) {
+                    Reports.refusedJson(console, refused, e.getMessage());
+                }
+                if (badge != null) {
+                    writeBadge(refused);
+                }
             }
             throw e;
         }

@@ -58,9 +58,6 @@ public final class ViewPage {
     /** The heading level of the sections of the report in its tab. */
     private static final int REPORT_LEVEL = 2;
 
-    /** How many missing values the header names; the list beside the PDF names all of them. */
-    private static final int MISSING_NAMED = 2;
-
     /** The rules of the page, after the report's. */
     private static final String STYLE = """
             :root { color-scheme: light; }
@@ -70,8 +67,11 @@ public final class ViewPage {
             a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
             .view { max-width: 110rem; margin: 0 auto; padding: 1.5rem; }
             h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
-            .summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
-                       gap: 1.5rem; align-items: start; }
+            .summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+                       gap: .8rem 1.5rem; align-items: start; }
+            .summary > .result { grid-column: 2; grid-row: 1 / span 2; }
+            .summary > .facts { grid-column: 1; grid-row: 1; }
+            .summary > .points { grid-column: 1; grid-row: 2; max-width: 46rem; }
             .facts p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
             .facts .kind { font-weight: 600; }
             .facts .parties { font-size: 1.05rem; }
@@ -84,20 +84,22 @@ public final class ViewPage {
                              font-variant-numeric: tabular-nums; }
             .result p { margin: 0; }
             .result .counts { margin-top: .3rem; color: var(--soft); }
-            .result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
-                                border-left: 3px solid var(--warn); }
             .result .open { margin-top: .5rem; color: var(--soft); }
             .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
             .card.state.limit { border-left-color: var(--none); }
             .card.state p { margin: .5rem 0 0; }
             .card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
+            .card.state.answer { margin-top: 0; border-left-color: var(--none); }
+            .card.state.answer-correction { border-left-color: var(--bad); }
+            .card.state.answer-review { border-left-color: var(--warn); }
+            .card.state .answer-head { margin: 0; }
             code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
                    font-size: .85em; }
             code.command { user-select: all; }
             table.candidates { margin: .8rem 0 .2rem; }
             table.candidates td { overflow-wrap: anywhere; }
             table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; }
-            .tabs { display: flex; flex-wrap: wrap; margin-top: 1.5rem; }
+            .tabs { display: flex; flex-wrap: wrap; margin-top: 1rem; }
             .tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
                             pointer-events: none; }
             .tabs > label { padding: .45rem 1.1rem; cursor: pointer; color: var(--soft);
@@ -141,6 +143,8 @@ public final class ViewPage {
             footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
             @media (max-width: 64rem) {
               .summary, .pages { grid-template-columns: minmax(0, 1fr); }
+              .summary > .result, .summary > .facts, .summary > .points {
+                grid-column: 1; grid-row: auto; }
               .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
               .values dl { display: flex; flex-direction: column; max-width: 36rem;
                            font-size: .85rem; }
@@ -170,11 +174,11 @@ public final class ViewPage {
 
     /** The rules of the answer in the result card, on a page that carries one. */
     private static final String ANSWER_STYLE = """
-            .result .answer-head { font-size: 1.25rem; }
-            .result ol { margin: .5rem 0 0; padding-left: 1.3rem; }
-            .result li { margin: .3rem 0; }
-            .result li b { display: block; }
-            .result .technical { margin-top: .5rem; color: var(--soft); font-size: .85rem; }
+            .result.answer { margin-top: 0; padding: .7rem .9rem; }
+            .result .answer-head { font-size: 1.1rem; }
+            .points ol { margin: 0; }
+            .points li { margin: 0 0 .5rem; }
+            .result .technical { margin-top: .4rem; color: var(--soft); font-size: .85rem; }
             .result .technical b { font-size: inherit; letter-spacing: .03em; }
             """;
 
@@ -344,7 +348,7 @@ public final class ViewPage {
                 .append("<title>").append(escape(title())).append("</title>\n<style>\n")
                 .append(ReportHtml.STYLE).append(STYLE)
                 .append(content.signature == null ? "" : SIGNATURE_STYLE)
-                .append(content.outcome != null && content.outcome.answer().isPresent()
+                .append(answer().isPresent() || content.deadEndAnswer != null
                         ? ReportHtml.ANSWER_STYLE + ANSWER_STYLE : "")
                 .append("</style>\n</head>\n")
                 .append("<body>\n<div class=\"view\">\n");
@@ -357,7 +361,9 @@ public final class ViewPage {
     /** Returns the title: the file, then what became of it, then the tool. */
     private String title() {
         String state;
-        if (content.deadEnd != null) {
+        if (content.deadEndAnswer != null) {
+            state = content.deadEndAnswer.headline().in(language == RenderLanguage.GERMAN);
+        } else if (content.deadEnd != null) {
             String head = head(content.deadEnd, language, content.reportAsked);
             state = head.endsWith(".") ? head.substring(0, head.length() - 1) : head;
         } else {
@@ -379,9 +385,18 @@ public final class ViewPage {
         if (content.deadEnd != null) {
             deadEnd();
         } else {
+            // The card comes first: on a narrow screen the page is one column, and what to do
+            // is read before what the invoice says.
             out.append("<div class=\"summary\">\n");
-            facts();
             result();
+            facts();
+            answer().ifPresent(found -> {
+                if (!found.points().isEmpty()) {
+                    out.append("<div class=\"points\">\n");
+                    ReportHtml.points(out, found.points(), language);
+                    out.append("</div>\n");
+                }
+            });
             out.append("</div>\n");
         }
         out.append("</header>\n");
@@ -427,8 +442,7 @@ public final class ViewPage {
     private void result() {
         String kind = content.outcome == null ? "NONE"
                 : content.outcome.verdict().map(Enum::name).orElse("NONE");
-        Optional<ValidationOutcome.Answer> answer = content.outcome == null ? Optional.empty()
-                : content.outcome.answer();
+        Optional<ValidationOutcome.Answer> answer = answer();
         if (answer.isPresent()) {
             answer(answer.get(), kind);
         } else {
@@ -445,8 +459,7 @@ public final class ViewPage {
             extensionOpen(content.outcome);
         }
         // The signature speaks for the data alone. Where the pages name another account, that
-        // comes first: "signed, unchanged" above it would vouch for the page as well.
-        mismatch();
+        // is a point of the answer, which comes first.
         open();
         if (content.signature != null) {
             signature(content.signature);
@@ -454,27 +467,23 @@ public final class ViewPage {
         out.append("</section>\n");
     }
 
+    /** Returns the answer for the person who received the invoice, where the page has one. */
+    private Optional<ValidationOutcome.Answer> answer() {
+        return content.outcome == null ? Optional.empty() : content.outcome.answer();
+    }
+
     /**
-     * Opens the result card with the answer for the person who received the invoice: its
-     * icon and headline, its points, and the technical verdict in a small line under them,
-     * where a reader who needs the word still finds it.
+     * Opens the small result card with the answer for the person who received the invoice:
+     * its icon and headline, and the technical verdict in a small line under them, where a
+     * reader who needs the word still finds it. The points stand under the facts.
      */
     private void answer(ValidationOutcome.Answer answer, String kind) {
         boolean german = language == RenderLanguage.GERMAN;
         String headline = answer.headline().in(german);
         out.append("<section class=\"card result answer answer-").append(answer.kind())
                 .append("\" aria-label=\"").append(escape(headline)).append("\">\n")
-                .append("<p class=\"answer-head\">").append(AnswerIcon.inline(answer.kind(), 22))
+                .append("<p class=\"answer-head\">").append(AnswerIcon.inline(answer.kind(), 20))
                 .append("<span>").append(escape(headline)).append("</span></p>\n");
-        if (!answer.points().isEmpty()) {
-            out.append("<ol>\n");
-            for (ValidationOutcome.AnswerPoint point : answer.points()) {
-                out.append("<li><b>").append(escape(point.title().in(german)))
-                        .append("</b> ").append(escape(point.text().in(german)))
-                        .append("</li>\n");
-            }
-            out.append("</ol>\n");
-        }
         out.append("<p class=\"technical verdict-").append(kind).append("\">")
                 .append(escape(ReportWord.VERDICT.in(language))).append(": <b>")
                 .append(escape(verdictWord())).append("</b> · ")
@@ -497,34 +506,6 @@ public final class ViewPage {
                                 ? ViewWord.EDITION_OPEN : ViewWord.EXTENSION_OPEN).in(language,
                                 List.of(detail.arguments().get(1)))))
                         .append("</p>\n"));
-    }
-
-    /**
-     * Writes what a person who pays from the PDF has to know: that it names another account,
-     * and which values of the invoice are not on its pages. The verdict above it is about the
-     * data and says nothing of either.
-     */
-    private void mismatch() {
-        if (content.pages == null || content.pages.missing().isEmpty()) {
-            return;
-        }
-        List<PageComparison.Value> missing = content.pages.missing();
-        List<String> sentences = new ArrayList<>();
-        if (missing.stream().anyMatch(value -> !value.others().isEmpty())) {
-            sentences.add(ViewWord.OTHER_ACCOUNT.in(language));
-        }
-        List<String> names = missing.stream().filter(value -> value.others().isEmpty())
-                .map(value -> ReportContent.name(value.kind()).in(language)).distinct()
-                .toList();
-        if (!names.isEmpty()) {
-            int left = names.size() - MISSING_NAMED;
-            String listed = left <= 1 ? String.join(", ", names)
-                    : String.join(", ", names.subList(0, MISSING_NAMED))
-                            + ViewWord.AND_MORE.in(language, List.of(Integer.toString(left)));
-            sentences.add(ViewWord.NOT_ON_PAGE.in(language, List.of(listed)));
-        }
-        out.append("<p class=\"mismatch\">").append(escape(String.join(" ", sentences)))
-                .append("</p>\n");
     }
 
     /**
@@ -616,10 +597,33 @@ public final class ViewPage {
 
     private void deadEnd() {
         DeadEnd end = content.deadEnd;
+        DeadEndAnswer answer = content.deadEndAnswer;
         out.append("<section class=\"card state")
-                .append(end.kind() == DeadEnd.Kind.LIMIT ? " limit" : "").append("\">\n")
-                .append("<p class=\"state-head\">")
-                .append(escape(head(end, language, content.reportAsked))).append("</p>\n");
+                .append(end.kind() == DeadEnd.Kind.LIMIT ? " limit" : "");
+        if (answer != null) {
+            // The headline and the icon of the badge, and the sentences of the answer: the
+            // page says what the badge of the same file says.
+            boolean german = language == RenderLanguage.GERMAN;
+            out.append(" answer answer-").append(answer.kind()).append("\">\n")
+                    .append("<p class=\"answer-head\">")
+                    .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
+                    .append(escape(answer.headline().in(german))).append("</span></p>\n");
+            // An encrypted PDF and one whose attachments were not classified are more than
+            // the answer can say, which knows only a file it could not read: the page keeps
+            // what it knows.
+            if (end.kind() == DeadEnd.Kind.ENCRYPTED
+                    || end.kind() == DeadEnd.Kind.NOT_ESTABLISHED) {
+                out.append("<p>").append(escape(head(end, language, content.reportAsked)))
+                        .append("</p>\n");
+            } else {
+                for (ValidationOutcome.Said sentence : answer.sentences()) {
+                    out.append("<p>").append(escape(sentence.in(german))).append("</p>\n");
+                }
+            }
+        } else {
+            out.append("\">\n").append("<p class=\"state-head\">")
+                    .append(escape(head(end, language, content.reportAsked))).append("</p>\n");
+        }
         if (end.kind() == DeadEnd.Kind.SEVERAL) {
             candidates(end.candidates());
         }
@@ -1065,6 +1069,32 @@ public final class ViewPage {
     }
 
     /**
+     * The answer for the person who received a file that leads nowhere: the headline and the
+     * icon of its badge and its sentences. A page that carries it says what the badge of the
+     * same file says.
+     *
+     * @param kind      the token of the kind of answer, which names its icon
+     * @param headline  the headline of the answer
+     * @param sentences the sentences of the answer, in their order
+     */
+    public record DeadEndAnswer(String kind, ValidationOutcome.Said headline,
+                                List<ValidationOutcome.Said> sentences) {
+
+        /**
+         * Checks the parts and copies the list.
+         *
+         * @param kind      the token of the kind of answer, which names its icon
+         * @param headline  the headline of the answer
+         * @param sentences the sentences of the answer, in their order
+         */
+        public DeadEndAnswer {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(headline, "headline");
+            sentences = List.copyOf(sentences);
+        }
+    }
+
+    /**
      * A bound of the run that was met: what kind of bound, in the terms a reader has for it,
      * and the option that raises it.
      *
@@ -1330,6 +1360,7 @@ public final class ViewPage {
         private String kosit;
         private List<String> exportNotes = List.of();
         private DeadEnd deadEnd;
+        private DeadEndAnswer deadEndAnswer;
         private Signature signature;
 
         /**
@@ -1492,6 +1523,18 @@ public final class ViewPage {
          */
         public Content deadEnd(DeadEnd value) {
             this.deadEnd = Objects.requireNonNull(value, "value");
+            return this;
+        }
+
+        /**
+         * Gives a dead end the answer for the person who received the file, in place of the
+         * line that says what the file is.
+         *
+         * @param value the answer
+         * @return this content
+         */
+        public Content deadEndAnswer(DeadEndAnswer value) {
+            this.deadEndAnswer = Objects.requireNonNull(value, "value");
             return this;
         }
 

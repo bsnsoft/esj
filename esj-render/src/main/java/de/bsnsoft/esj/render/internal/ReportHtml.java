@@ -128,10 +128,21 @@ final class ReportHtml {
             .answer-correction .answer-head { color: var(--bad); }
             .answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
             .answer-icon { flex: none; }
-            .answer ol { margin: .6rem 0 0; padding-left: 1.4rem; }
-            .answer li { margin: .25rem 0; }
-            .answer li b { display: block; }
+            .answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
+            .answer li, .points li { margin: .25rem 0; }
+            .answer li b, .points li b { display: block; }
+            .points details { margin-top: .4rem; }
+            .points summary { cursor: pointer; color: var(--soft); }
             """;
+
+    /**
+     * More points than this, and a person reads the first {@link #READ} and the rest stands
+     * folded under them. The same numbers order the points in {@code esj-check}.
+     */
+    static final int MANY = 5;
+
+    /** The points a person reads of an answer with more than {@link #MANY}. */
+    static final int READ = 3;
 
     /** The heading level of the sections of the report page, under its one h1. */
     private static final int REPORT_LEVEL = 2;
@@ -272,16 +283,45 @@ final class ReportHtml {
                 .append("\">\n<p class=\"answer-head\">")
                 .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
                 .append(escape(answer.headline().in(german))).append("</span></p>\n");
-        if (!answer.points().isEmpty()) {
-            out.append("<ol>\n");
-            for (ValidationOutcome.AnswerPoint point : answer.points()) {
-                out.append("<li><b>").append(escape(point.title().in(german)))
-                        .append("</b> ").append(escape(point.text().in(german)))
-                        .append("</li>\n");
-            }
-            out.append("</ol>\n");
-        }
+        points(out, answer.points(), language);
         out.append("</section>\n");
+    }
+
+    /**
+     * Writes the points of an answer as a list. Of more than {@link #MANY}, the first
+     * {@link #READ} stand open and the rest in a folded part under them, which needs no
+     * script.
+     *
+     * @param out      where the list is written
+     * @param points   the points, in their order
+     * @param language the language of the page
+     */
+    static void points(StringBuilder out, List<ValidationOutcome.AnswerPoint> points,
+                       RenderLanguage language) {
+        if (points.isEmpty()) {
+            return;
+        }
+        int open = points.size() > MANY ? READ : points.size();
+        list(out, points.subList(0, open), 1, language);
+        if (open < points.size()) {
+            out.append("<details>\n<summary>").append(escape(ReportWord.MORE_POINTS.in(
+                    language, List.of(Integer.toString(points.size() - open)))))
+                    .append("</summary>\n");
+            list(out, points.subList(open, points.size()), open + 1, language);
+            out.append("</details>\n");
+        }
+    }
+
+    private static void list(StringBuilder out, List<ValidationOutcome.AnswerPoint> points,
+                             int start, RenderLanguage language) {
+        boolean german = language == RenderLanguage.GERMAN;
+        out.append(start == 1 ? "<ol>\n" : "<ol start=\"" + start + "\">\n");
+        for (ValidationOutcome.AnswerPoint point : points) {
+            out.append("<li><b>").append(escape(point.title().in(german)))
+                    .append("</b> ").append(escape(point.text().in(german)))
+                    .append("</li>\n");
+        }
+        out.append("</ol>\n");
     }
 
     /** Writes the identity of what was judged: the input, the digests, the packs, the tool. */

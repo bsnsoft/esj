@@ -54,6 +54,11 @@ final class AnswerJson {
         generator.writeStartObject();
         generator.writeStringField("topic", point.topic().token());
         writeOrNull(generator, "rule", point.rule());
+        generator.writeArrayFieldStart("rules");
+        for (String rule : point.rules()) {
+            generator.writeString(rule);
+        }
+        generator.writeEndArray();
         generator.writeArrayFieldStart("paths");
         for (String path : point.paths()) {
             generator.writeString(path);

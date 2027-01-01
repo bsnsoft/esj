@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="204" height="28" viewBox="0 0 204 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Ask for a correction (ESJ)</title>
-<desc id="d">Checked: the structure of the file and the rules of EN 16931. ESJ.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="204" height="28" viewBox="0 0 204 28" role="img" aria-label="Ask for a correction (ESJ)">
+<title>Ask for a correction (ESJ)</title>
+<desc>Checked: the structure of the file and the rules of EN 16931. ESJ.</desc>
 <rect x=".5" y=".5" width="203" height="27" rx="6.5" fill="#fdeeee" stroke="#e2a0a0"/>
 <path d="M164.5 7V21" stroke="#e2a0a0"/>
 <g transform="translate(9 6)" fill="none" stroke="#8a1c1c" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5.8 3 2.3 6.5 5.8 10"/><path d="M2.3 6.5H10a3.5 3.5 0 0 1 0 7H7"/></g>

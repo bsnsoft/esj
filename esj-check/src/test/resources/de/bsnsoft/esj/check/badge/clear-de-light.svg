@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Keine Auffälligkeiten (ESJ)</title>
-<desc id="d">Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28" role="img" aria-label="Keine Auffälligkeiten (ESJ)">
+<title>Keine Auffälligkeiten (ESJ)</title>
+<desc>Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
 <rect x=".5" y=".5" width="209" height="27" rx="6.5" fill="#e9f7ee" stroke="#86c79b"/>
 <path d="M170.5 7V21" stroke="#86c79b"/>
 <g transform="translate(9 6)" fill="none" stroke="#14532d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.6 6.2 12.3 13.5 4.2"/></g>

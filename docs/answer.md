@@ -42,17 +42,29 @@ later rules are still added.
 Known defects of the published rules, warnings and information are no points. The same rule from
 the native pack and from the published artefact is one point.
 
+## Verdict and answer
+
+- Wrong metadata of a PDF make the verdict INVALID; the invoice inside is fine: *No issues found*.
+- ZUGFeRD EXTENDED replaces rules of EN 16931: `conformance.core` is `violated`; no point.
+- A page that names another account leaves the verdict VALID; the answer asks to review it.
+- Show a person the answer. Store the verdict, its findings and the version of ESJ.
+
 ## The points
 
 A point is short: a title of a few words and one or two sentences, without rule numbers. The rule,
-the business term paths and the words of the rule set are fields of their own. Where two amounts
+the business term paths and the words of the rule set are fields of their own. Two points with the
+same sentence in both languages are one point: `rule` is the first rule, `rules` names all. Where two amounts
 disagree, both are fields, with their role: *stated* and *computed*, or *in the data* and *on the
 page*. An answer that asks for a correction gives every point a text to send:
 
 > In Ihrer Rechnung 4711 passt der Steuerbetrag von 190,00 EUR nicht zu 19 % auf 1.100,00 EUR.
 > Bitte senden Sie uns eine berichtigte E-Rechnung.
 
-About 40 rules have sentences of their own, filled with the values of the invoice. The others get
+The points come money first: another account, amounts, tax, mandatory data, the rest. Of more than
+five, the page and the report show the first three and fold the rest.
+
+About 40 rules have sentences of their own, filled with the values of the invoice. A missing
+mandatory entry is named in plain words, never by its number. The others get
 a general sentence, and the words of the rule set stand in `ruleText`; their text to send names the
 rule, because the supplier does not see the details. The sentences are data, one
 file per language, in `esj-check`.
@@ -67,15 +79,18 @@ INVALID
 ```
 
 - `esj validate --output json` has the member `answer`: `kind`, `headline`, `points`, `details`,
-  `checked` and `neverChecked`, every text in `de` and `en`. A file that is refused has no JSON
-  output; its answer is in the badge.
+  `checked` and `neverChecked`, every text in `de` and `en`. A file that is refused (exit code 2,
+  4 or 7) prints one object with `answer` and `error`, the message that also goes to the error
+  stream.
 - `esj validate --badge answer.svg` writes the badge, whatever the verdict and also for a file
   without an e-invoice. `--badge-lang de|en` (default: `--report-lang`), `--badge-dark`.
-- `esj view` shows the answer and its points at the top right; the verdict stays below it, small.
-  The report of `--report` shows the answer above its tables.
-- `esj serve` and `esj mcp`: the tool `validate` returns `answer`; `badge=light|dark` writes the
-  badge as a file ([`serve.md`](serve.md)).
-- Java: `CheckResult.answer()`, `InvoiceCheckException.answer()` and `Badge.svg`
+- `esj view` shows the answer in a small card at the top right, the verdict in a line under it,
+  and the points under the facts of the invoice. The report of `--report` shows the answer above
+  its tables.
+- `esj serve` and `esj mcp`: the tool `validate` returns `answer`, and a refusal carries it too;
+  `badge=light|dark` writes the badge as a file ([`serve.md`](serve.md)).
+- Java: `CheckResult.answer()`, `InvoiceCheckException.answer()` and `Badge.svg`; what the reading
+  noticed is `CheckResult.imported()`, no point of the answer
   ([`java-api.md`](java-api.md)).
 
 Everything about the answer is a preview ([`compatibility.md`](compatibility.md)).
@@ -84,7 +99,8 @@ Everything about the answer is a preview ([`compatibility.md`](compatibility.md)
 
 One line: an icon, the headline, a thin line and `ESJ`. It holds nothing of the invoice. The text
 is drawn as outlines of Liberation Sans, so the SVG loads no font, no script, no style sheet and no
-link. Its `<title>` is the headline, its `<desc>` says what was checked and which version of ESJ
+link. It has no `id`, so several badges can stand in one page. `role="img"` and `aria-label` carry
+the headline, its `<title>` too, its `<desc>` says what was checked and which version of ESJ
 checked it.
 
 | | light | dark |

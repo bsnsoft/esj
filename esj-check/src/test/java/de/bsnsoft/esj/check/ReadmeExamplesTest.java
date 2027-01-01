@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -70,7 +71,32 @@ class ReadmeExamplesTest {
         assertEquals(List.of("Berichtigung anfordern", "- Datei nicht lesbar: Die Datei ist"
                 + " beschädigt oder unvollständig und lässt sich nicht lesen."), answer(broken));
         assertTrue(Files.readString(directory.resolve("answer.svg"), StandardCharsets.UTF_8)
-                .contains("<title id=\"t\">Berichtigung anfordern (ESJ)</title>"));
+                .contains("<title>Berichtigung anfordern (ESJ)</title>"));
+    }
+
+    @Test
+    void theNotesOfTheReading() throws IOException {
+        Path file = directory.resolve("invoice.xml");
+        Files.write(file, bytes("/conformance/factur-x/extended-sub-lines.xml"));
+        InvoiceCheck check = InvoiceCheck.with(CheckOptions.defaults());
+        PrintStream console = System.out;
+        ByteArrayOutputStream printed = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(printed, true, StandardCharsets.UTF_8));
+        try {
+            // docs/java-api.md: Checking an invoice, what the reading noticed
+            CheckResult result = check.check(Files.readAllBytes(file));
+            for (ImportNote note : result.imported().notes()) {
+                System.out.println(note.level() + " " + note.kind() + " at " + note.location());
+            }
+            // end
+        } finally {
+            System.setOut(console);
+        }
+        List<String> lines = printed.toString(StandardCharsets.UTF_8).lines().toList();
+        assertEquals(2, lines.size(), String.join("\n", lines));
+        for (String line : lines) {
+            assertTrue(line.contains(" LINE_NOT_COUNTED at "), line);
+        }
     }
 
     private List<String> answer(Path file) throws IOException {

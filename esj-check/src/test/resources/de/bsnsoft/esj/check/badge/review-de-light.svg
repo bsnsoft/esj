@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="228" height="28" viewBox="0 0 228 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Bitte ansehen: 2 Punkte (ESJ)</title>
-<desc id="d">Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="228" height="28" viewBox="0 0 228 28" role="img" aria-label="Bitte ansehen: 2 Punkte (ESJ)">
+<title>Bitte ansehen: 2 Punkte (ESJ)</title>
+<desc>Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
 <rect x=".5" y=".5" width="227" height="27" rx="6.5" fill="#fff6dd" stroke="#dcb45a"/>
 <path d="M188.5 7V21" stroke="#dcb45a"/>
 <g transform="translate(9 6)" fill="none" stroke="#713f12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.3 8C3 5 5.3 3.5 8 3.5S13 5 14.7 8C13 11 10.7 12.5 8 12.5S3 11 1.3 8Z"/><circle cx="8" cy="8" r="2"/></g>

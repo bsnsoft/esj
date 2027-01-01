@@ -35,6 +35,9 @@ enum ReportWord {
     /** The label of the verdict. */
     VERDICT("Verdict", "Urteil"),
 
+    /** The points of an answer behind the first three. One argument: how many. */
+    MORE_POINTS("%1$s more points", "%1$s weitere Punkte"),
+
     /**
      * The line under the verdict that says which question it answers: conformance with the
      * standard and the official artefacts, which the German VAT classification of an invoice

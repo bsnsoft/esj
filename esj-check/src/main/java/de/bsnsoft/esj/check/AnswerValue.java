@@ -21,7 +21,7 @@ public record AnswerValue(Role role, AnswerText value) {
         STATED("stated", new AnswerText("angegeben", "stated")),
 
         /** The value the rule computes from other values of the invoice. */
-        COMPUTED("computed", new AnswerText("gerechnet", "computed")),
+        COMPUTED("computed", new AnswerText("nachgerechnet", "computed")),
 
         /** The value in the data of the invoice, the XML. */
         IN_DATA("in-data", new AnswerText("in den Daten", "in the data")),

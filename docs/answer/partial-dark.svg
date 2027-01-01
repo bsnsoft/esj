@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="205" height="28" viewBox="0 0 205 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Only partly checked (ESJ)</title>
-<desc id="d">Checked: the structure of the file and the rules of EN 16931. ESJ.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="205" height="28" viewBox="0 0 205 28" role="img" aria-label="Only partly checked (ESJ)">
+<title>Only partly checked (ESJ)</title>
+<desc>Checked: the structure of the file and the rules of EN 16931. ESJ.</desc>
 <rect x=".5" y=".5" width="204" height="27" rx="6.5" fill="#262b31" stroke="#5b6570"/>
 <path d="M165.5 7V21" stroke="#5b6570"/>
 <g transform="translate(9 6)" fill="none" stroke="#cfd5dc" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8L10.3 9.8"/></g>

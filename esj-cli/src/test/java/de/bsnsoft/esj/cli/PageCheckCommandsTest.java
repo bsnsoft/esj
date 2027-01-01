@@ -812,9 +812,9 @@ class PageCheckCommandsTest {
         assertTrue(page.contains("<iframe src=\"differs.marked.pdf\" title=\"PDF\">"), page);
         assertTrue(page.contains("<p><a href=\"received/differs.pdf\" target=\"_blank\""
                 + " rel=\"noopener\">Ohne Markierungen</a></p>"), page);
-        assertTrue(page.contains("<p class=\"mismatch\">Im PDF steht ein anderes Konto. Nicht"
-                + " auf der PDF-Seite: Gesamtbetrag netto, Gesamtbetrag brutto und 2"
-                + " weitere.</p>"), page);
+        assertFalse(page.contains("class=\"mismatch\""), "the points say it: " + page);
+        assertTrue(page.contains("<div class=\"points\">\n<ol>\n<li><b>Anderes Konto auf der"
+                + " Seite</b>"), "another account is the first point: " + page);
         assertTrue(page.contains(" · 5 Warnungen</p>"),
                 "what is missing is counted as every other finding is: " + page);
         assertTrue(page.contains("<div class=\"found\"><dt>Rechnungsnummer</dt>"
@@ -917,9 +917,13 @@ class PageCheckCommandsTest {
             done(Cli.run("view", signed, "--report", "--lang", "en", "--out", view.toString(),
                     asked[0], asked[1], asked[2]));
             String index = Files.readString(view.resolve("index.html"));
-            int account = index.indexOf("The PDF names another account.");
+            // The card says to look at the points before it says who signed; the first point
+            // is the other account.
+            int review = index.indexOf("<span>Please review: ");
             int signer = index.indexOf("Signed by <code>example.de</code>, unchanged");
-            assertTrue(account > 0 && signer > account, index);
+            assertTrue(review > 0 && signer > review, index);
+            assertTrue(index.contains("<div class=\"points\">\n<ol>\n<li><b>Another account on"
+                    + " the page</b>"), index);
             assertTrue(index.contains("not the pages of the PDF"), index);
             assertTrue(Files.readString(view.resolve("signed.report.html"))
                     .contains("Not on the PDF page"));

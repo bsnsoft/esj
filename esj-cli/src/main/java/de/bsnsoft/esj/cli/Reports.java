@@ -959,6 +959,24 @@ final class Reports {
     }
 
     /**
+     * Writes the JSON object of a file that was refused: the member {@code answer} and the
+     * member {@code error}, the sentence the refusal also writes to the standard error
+     * stream, without its prefix.
+     *
+     * @param console the streams of the process
+     * @param answer  the answer to the refused file
+     * @param error   the sentence of the refusal
+     */
+    static void refusedJson(Console console, Answer answer, String error) {
+        Json.write(console, generator -> {
+            generator.writeStartObject();
+            AnswerJson.member(generator, answer);
+            generator.writeStringField("error", error);
+            generator.writeEndObject();
+        });
+    }
+
+    /**
      * Writes the validation report as a JSON object into a generator, as the value of a
      * member of another object or on its own: the object {@code esj validate --output json}
      * prints, which {@code esj view --output json} carries under {@code validation}.

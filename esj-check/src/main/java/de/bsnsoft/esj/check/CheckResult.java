@@ -2,6 +2,7 @@ package de.bsnsoft.esj.check;
 
 import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.imports.ImportReport;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.sign.SignatureResult;
 import de.bsnsoft.esj.validate.ValidationStatus;
@@ -31,6 +32,7 @@ public final class CheckResult {
     private final Optional<SignatureResult> signature;
     private final Optional<CheckLimit> limit;
     private final Answer answer;
+    private final ImportReport imported;
 
     CheckResult(Optional<ValidationStatus> verdict,
                 List<CheckReason> reasons,
@@ -41,7 +43,8 @@ public final class CheckResult {
                 Optional<PageCheckReport> pages,
                 Optional<SignatureResult> signature,
                 Optional<CheckLimit> limit,
-                Answer answer) {
+                Answer answer,
+                ImportReport imported) {
         this.verdict = Objects.requireNonNull(verdict, "verdict");
         this.reasons = List.copyOf(reasons);
         this.core = Objects.requireNonNull(core, "core");
@@ -52,6 +55,7 @@ public final class CheckResult {
         this.signature = Objects.requireNonNull(signature, "signature");
         this.limit = Objects.requireNonNull(limit, "limit");
         this.answer = Objects.requireNonNull(answer, "answer");
+        this.imported = Objects.requireNonNull(imported, "imported");
     }
 
     /**
@@ -150,6 +154,18 @@ public final class CheckResult {
      */
     public Answer answer() {
         return answer;
+    }
+
+    /**
+     * Returns what the reading of the file noticed: a value it left out, a line it did not
+     * count, a term no registry knows. The command line prints the same notes to its error
+     * stream. They say how the document came to be what it is; they are no finding on the
+     * invoice and no point of the answer.
+     *
+     * @return the notes of the importer, empty for an ESJ document and where nothing was read
+     */
+    public ImportReport imported() {
+        return imported;
     }
 
     @Override

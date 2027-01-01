@@ -34,6 +34,7 @@ import de.bsnsoft.esj.internal.report.ValidationOutcome.Block;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Judged;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Row;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Subject;
+import de.bsnsoft.esj.render.internal.ViewPage;
 import de.bsnsoft.esj.rules.RuleFinding;
 import de.bsnsoft.esj.syntax.ComponentRun;
 import de.bsnsoft.esj.syntax.Engine;
@@ -228,6 +229,21 @@ final class Outcome {
                         .map(point -> new ValidationOutcome.AnswerPoint(said(point.title()),
                                 said(point.text())))
                         .toList()));
+    }
+
+    /**
+     * Returns the answer to a file that leads nowhere, as the page of {@code esj view} shows
+     * it: the headline and the icon of the badge, the details and the texts of the points.
+     *
+     * @param answer the answer
+     * @return what the page shows of it
+     */
+    static ViewPage.DeadEndAnswer deadEnd(Answer answer) {
+        List<ValidationOutcome.Said> sentences = new ArrayList<>();
+        answer.details().forEach(detail -> sentences.add(said(detail)));
+        answer.points().forEach(point -> sentences.add(said(point.text())));
+        return new ViewPage.DeadEndAnswer(answer.kind().token(), said(answer.headline()),
+                sentences);
     }
 
     private static ValidationOutcome.Said said(AnswerText text) {

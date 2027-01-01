@@ -265,6 +265,9 @@
       {
         "topic": "rule",
         "rule": "BR-48",
+        "rules": [
+          "BR-48"
+        ],
         "paths": [
           "/BG-23/0/BT-118",
           "/BG-23/0/BT-119"
@@ -286,53 +289,10 @@
       },
       {
         "topic": "rule",
-        "rule": "BR-CO-25",
-        "paths": [
-          "/BG-22/BT-115",
-          "/BT-9",
-          "/BT-20"
-        ],
-        "title": {
-          "de": "Fälligkeit fehlt",
-          "en": "Due date missing"
-        },
-        "text": {
-          "de": "Ein Betrag ist zu zahlen, aber Fälligkeit und Zahlungsbedingungen fehlen.",
-          "en": "An amount is due, but both due date and payment terms are missing."
-        },
-        "request": {
-          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Ein Betrag ist zu zahlen, aber Fälligkeit und Zahlungsbedingungen fehlen. Bitte senden Sie uns eine berichtigte E-Rechnung.",
-          "en": "Your invoice RE-2026-0001 has an error. An amount is due, but both due date and payment terms are missing. Please send us a corrected e-invoice."
-        },
-        "values": [],
-        "ruleText": "The amount due for payment (BT-115) is 100, and the invoice states neither a payment due date (BT-9) nor payment terms (BT-20) to pay it by."
-      },
-      {
-        "topic": "rule",
-        "rule": "BR-CO-26",
-        "paths": [
-          "/BG-4/BT-29/*",
-          "/BG-4/BT-30",
-          "/BG-4/BT-31"
-        ],
-        "title": {
-          "de": "Kennung des Lieferanten fehlt",
-          "en": "Supplier identifier missing"
-        },
-        "text": {
-          "de": "Der Lieferant ist ohne Kennung, Registernummer oder USt-IdNr. angegeben.",
-          "en": "The supplier is given without identifier, registration number or VAT number."
-        },
-        "request": {
-          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Der Lieferant ist ohne Kennung, Registernummer oder USt-IdNr. angegeben. Bitte senden Sie uns eine berichtigte E-Rechnung.",
-          "en": "Your invoice RE-2026-0001 has an error. The supplier is given without identifier, registration number or VAT number. Please send us a corrected e-invoice."
-        },
-        "values": [],
-        "ruleText": "[BR-CO-26]-In order for the buyer to automatically identify a supplier, the Seller identifier (BT-29), the Seller legal registration identifier (BT-30) and/or the Seller VAT identifier (BT-31) shall be present."
-      },
-      {
-        "topic": "rule",
         "rule": "BR-Z-02",
+        "rules": [
+          "BR-Z-02"
+        ],
         "paths": [
           "/BG-25/*",
           "/BG-25/0/BG-30/BT-151",
@@ -358,6 +318,9 @@
       {
         "topic": "rule",
         "rule": "BR-Z-05",
+        "rules": [
+          "BR-Z-05"
+        ],
         "paths": [
           "/BG-25/0/BG-30/BT-151",
           "/BG-25/0/BG-30/BT-152"
@@ -376,6 +339,58 @@
         },
         "values": [],
         "ruleText": "[BR-Z-05]-In an Invoice line (BG-25) where the Invoiced item VAT category code (BT-151) is \"Zero rated\" the Invoiced item VAT rate (BT-152) shall be 0 (zero)."
+      },
+      {
+        "topic": "rule",
+        "rule": "BR-CO-25",
+        "rules": [
+          "BR-CO-25"
+        ],
+        "paths": [
+          "/BG-22/BT-115",
+          "/BT-9",
+          "/BT-20"
+        ],
+        "title": {
+          "de": "Fälligkeit fehlt",
+          "en": "Due date missing"
+        },
+        "text": {
+          "de": "Ein Betrag ist zu zahlen, aber Fälligkeit und Zahlungsbedingungen fehlen.",
+          "en": "An amount is due, but both due date and payment terms are missing."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Ein Betrag ist zu zahlen, aber Fälligkeit und Zahlungsbedingungen fehlen. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. An amount is due, but both due date and payment terms are missing. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "The amount due for payment (BT-115) is 100, and the invoice states neither a payment due date (BT-9) nor payment terms (BT-20) to pay it by."
+      },
+      {
+        "topic": "rule",
+        "rule": "BR-CO-26",
+        "rules": [
+          "BR-CO-26"
+        ],
+        "paths": [
+          "/BG-4/BT-29/*",
+          "/BG-4/BT-30",
+          "/BG-4/BT-31"
+        ],
+        "title": {
+          "de": "Kennung des Lieferanten fehlt",
+          "en": "Supplier identifier missing"
+        },
+        "text": {
+          "de": "Der Lieferant ist ohne Kennung, Registernummer oder USt-IdNr. angegeben.",
+          "en": "The supplier is given without identifier, registration number or VAT number."
+        },
+        "request": {
+          "de": "In Ihrer Rechnung RE-2026-0001 ist ein Fehler. Der Lieferant ist ohne Kennung, Registernummer oder USt-IdNr. angegeben. Bitte senden Sie uns eine berichtigte E-Rechnung.",
+          "en": "Your invoice RE-2026-0001 has an error. The supplier is given without identifier, registration number or VAT number. Please send us a corrected e-invoice."
+        },
+        "values": [],
+        "ruleText": "[BR-CO-26]-In order for the buyer to automatically identify a supplier, the Seller identifier (BT-29), the Seller legal registration identifier (BT-30) and/or the Seller VAT identifier (BT-31) shall be present."
       }
     ],
     "details": [],

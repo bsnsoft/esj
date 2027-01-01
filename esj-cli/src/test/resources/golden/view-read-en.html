@@ -63,8 +63,11 @@ a { color: var(--ink); }
 a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .view { max-width: 110rem; margin: 0 auto; padding: 1.5rem; }
 h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
-.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
-           gap: 1.5rem; align-items: start; }
+.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+           gap: .8rem 1.5rem; align-items: start; }
+.summary > .result { grid-column: 2; grid-row: 1 / span 2; }
+.summary > .facts { grid-column: 1; grid-row: 1; }
+.summary > .points { grid-column: 1; grid-row: 2; max-width: 46rem; }
 .facts p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
 .facts .kind { font-weight: 600; }
 .facts .parties { font-size: 1.05rem; }
@@ -77,20 +80,22 @@ h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
                  font-variant-numeric: tabular-nums; }
 .result p { margin: 0; }
 .result .counts { margin-top: .3rem; color: var(--soft); }
-.result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
-                    border-left: 3px solid var(--warn); }
 .result .open { margin-top: .5rem; color: var(--soft); }
 .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
 .card.state.limit { border-left-color: var(--none); }
 .card.state p { margin: .5rem 0 0; }
 .card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.card.state.answer { margin-top: 0; border-left-color: var(--none); }
+.card.state.answer-correction { border-left-color: var(--bad); }
+.card.state.answer-review { border-left-color: var(--warn); }
+.card.state .answer-head { margin: 0; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
        font-size: .85em; }
 code.command { user-select: all; }
 table.candidates { margin: .8rem 0 .2rem; }
 table.candidates td { overflow-wrap: anywhere; }
 table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; }
-.tabs { display: flex; flex-wrap: wrap; margin-top: 1.5rem; }
+.tabs { display: flex; flex-wrap: wrap; margin-top: 1rem; }
 .tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
                 pointer-events: none; }
 .tabs > label { padding: .45rem 1.1rem; cursor: pointer; color: var(--soft);
@@ -134,6 +139,8 @@ footer p { margin: 0; }
 footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 @media (max-width: 64rem) {
   .summary, .pages { grid-template-columns: minmax(0, 1fr); }
+  .summary > .result, .summary > .facts, .summary > .points {
+    grid-column: 1; grid-row: auto; }
   .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
   .values dl { display: flex; flex-direction: column; max-width: 36rem;
                font-size: .85rem; }
@@ -166,6 +173,9 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <header>
 <h1>standard-invoice.esj.json</h1>
 <div class="summary">
+<section class="card result" aria-label="Verdict">
+<p class="verdict verdict-NONE"><b>NOT CHECKED</b></p>
+</section>
 <div class="facts">
 <p class="parties">Example GmbH → Muster AG</p>
 <dl>
@@ -174,9 +184,6 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <div class="due"><dt>Amount due</dt><dd>2,915.50 EUR</dd></div>
 </dl>
 </div>
-<section class="card result" aria-label="Verdict">
-<p class="verdict verdict-NONE"><b>NOT CHECKED</b></p>
-</section>
 </div>
 </header>
 <main class="tabs">

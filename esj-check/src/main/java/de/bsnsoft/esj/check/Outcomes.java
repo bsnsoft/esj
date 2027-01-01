@@ -8,6 +8,7 @@ import de.bsnsoft.esj.check.internal.SyntaxCheck;
 import de.bsnsoft.esj.check.internal.Validation;
 import de.bsnsoft.esj.check.internal.VerdictFacts;
 import de.bsnsoft.esj.check.internal.XmlFinding;
+import de.bsnsoft.esj.imports.ImportReport;
 import de.bsnsoft.esj.pdf.ContainerFinding;
 import de.bsnsoft.esj.rules.RuleFinding;
 import de.bsnsoft.esj.sign.SignatureResult;
@@ -41,7 +42,7 @@ final class Outcomes {
     static CheckResult limited(CheckLimit limit) {
         return new CheckResult(Optional.empty(), List.of(), Optional.empty(), Optional.empty(),
                 List.of(), Optional.empty(), Optional.empty(), Optional.empty(),
-                Optional.of(limit), Answers.limited());
+                Optional.of(limit), Answers.limited(), ImportReport.empty());
     }
 
     /**
@@ -65,7 +66,7 @@ final class Outcomes {
                         state(found.profile()))),
                 findings(report), loaded.document(), report.pageChecks(), signature,
                 limit.map(found -> new CheckLimit(false, found.message(), Optional.empty())),
-                Answers.of(report, loaded.document(), signature));
+                Answers.of(report, loaded.document(), signature), loaded.report());
     }
 
     /** The rows the {@code reasons} array of the JSON output carries. */

@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="224" height="28" viewBox="0 0 224 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Please review: 2 points (ESJ)</title>
-<desc id="d">Checked: the structure of the file and the rules of EN 16931. ESJ.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="224" height="28" viewBox="0 0 224 28" role="img" aria-label="Please review: 2 points (ESJ)">
+<title>Please review: 2 points (ESJ)</title>
+<desc>Checked: the structure of the file and the rules of EN 16931. ESJ.</desc>
 <rect x=".5" y=".5" width="223" height="27" rx="6.5" fill="#33270c" stroke="#86692a"/>
 <path d="M184.5 7V21" stroke="#86692a"/>
 <g transform="translate(9 6)" fill="none" stroke="#f5d583" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1.3 8C3 5 5.3 3.5 8 3.5S13 5 14.7 8C13 11 10.7 12.5 8 12.5S3 11 1.3 8Z"/><circle cx="8" cy="8" r="2"/></g>

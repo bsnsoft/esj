@@ -170,7 +170,8 @@ class FaqExamplesTest {
             Pattern.MULTILINE);
 
     /** The options whose argument is a file the command writes rather than reads. */
-    private static final Set<String> DESTINATIONS = Set.of("--out", "--report", "--marked");
+    private static final Set<String> DESTINATIONS = Set.of("--out", "--report", "--marked",
+            "--badge");
 
     @TempDir
     private Path directory;

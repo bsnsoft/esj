@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Nur teilweise geprüft (ESJ)</title>
-<desc id="d">Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="210" height="28" viewBox="0 0 210 28" role="img" aria-label="Nur teilweise geprüft (ESJ)">
+<title>Nur teilweise geprüft (ESJ)</title>
+<desc>Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
 <rect x=".5" y=".5" width="209" height="27" rx="6.5" fill="#f2f4f6" stroke="#b4bcc6"/>
 <path d="M170.5 7V21" stroke="#b4bcc6"/>
 <g transform="translate(9 6)" fill="none" stroke="#3f4650" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M8 4.5V8L10.3 9.8"/></g>

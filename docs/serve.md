@@ -111,6 +111,9 @@ curl -s -o report.pdf http://127.0.0.1:8080/api/artifacts/<id of the report>
 | 5, 6 | an internal error | 500 | `isError` |
 | any other | the child crashed | 502 | `isError` |
 
+A `validate` that refused the file carries the member `answer` beside `error`, `message` and
+`exitCode`: the answer the badge of the same file gives ([`answer.md`](answer.md)).
+
 The server itself answers 400 for parameters that do not fit, 401 without the token, 403 for a
 foreign `Origin` or a path outside `--allow-dir`, and 404 and 405. It answers 413 for a body past
 `--max-upload`: refused on its `Content-Length` before it is read, otherwise cut while it is read.

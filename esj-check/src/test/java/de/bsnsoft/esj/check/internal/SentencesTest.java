@@ -28,6 +28,9 @@ class SentencesTest {
             "profile rule", "konform", "conformant", "spezifikationskennung",
             "specification identifier", "schematron", "xpath");
 
+    /** The end of a sentence; the point of an abbreviation such as "Nr." ends none. */
+    private static final String SENTENCE_END = "(?<=[.!?])(?<!Nr\\.)\\s+";
+
     /** A rule or term number written into a sentence rather than filled in. */
     private static final Pattern NUMBER = Pattern.compile("\\b(BR|BT|BG)-[A-Z0-9]");
 
@@ -73,14 +76,14 @@ class SentencesTest {
                     }
                 } else if (!key.startsWith("request") && !key.endsWith(".request")
                         && !key.equals("never") && !key.startsWith("checked")) {
-                    for (String sentence : words.split("(?<=[.!?])\\s+")) {
+                    for (String sentence : words.split(SENTENCE_END)) {
                         int count = sentence.trim().split("\\s+").length;
                         if (count > 16) {
                             broken.add(language + " " + key + ": a sentence of " + count
                                     + " words");
                         }
                     }
-                    if (words.split("(?<=[.!?])\\s+").length > 2) {
+                    if (words.split(SENTENCE_END).length > 2) {
                         broken.add(language + " " + key + ": more than two sentences");
                     }
                 }

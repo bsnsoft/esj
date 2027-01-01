@@ -157,6 +157,8 @@ class BadgeTest {
                         assertFalse(svg.contains(banned), banned);
                     }
                     assertTrue(svg.contains("role=\"img\""));
+                    // Two badges in one page must not share an id.
+                    assertFalse(svg.contains(" id="), svg);
                 }
             }
         }
@@ -166,8 +168,9 @@ class BadgeTest {
     void theBadgeSaysItsHeadlineAndWhatWasChecked() {
         String svg = Badge.svg(answer(AnswerKind.CORRECTION), AnswerLanguage.DE,
                 Badge.Appearance.LIGHT);
-        assertTrue(svg.contains("<title id=\"t\">Berichtigung anfordern (ESJ)</title>"), svg);
-        assertTrue(svg.contains("<desc id=\"d\">Geprüft: der Aufbau der Datei und die Regeln"
+        assertTrue(svg.contains("aria-label=\"Berichtigung anfordern (ESJ)\""), svg);
+        assertTrue(svg.contains("<title>Berichtigung anfordern (ESJ)</title>"), svg);
+        assertTrue(svg.contains("<desc>Geprüft: der Aufbau der Datei und die Regeln"
                 + " der EN 16931. ESJ "), svg);
     }
 

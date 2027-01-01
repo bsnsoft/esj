@@ -261,7 +261,11 @@ final class Calls {
                 return answer.apply(killed(result));
             }
             if (!answers(tool, result.exitCode())) {
-                return answer.apply(failed(result));
+                Outcome failed = failed(result);
+                Optional<Jv> refused = "validate".equals(tool.name())
+                        ? refusedAnswer(result) : Optional.empty();
+                return answer.apply(refused.isPresent()
+                        ? failed.with("answer", refused.get()) : failed);
             }
             Outcome outcome = result(tool, arguments, plan, slot.directory(), result);
             outcome = deliver(outcome, plan, slot.directory(), delivery);
@@ -350,6 +354,27 @@ final class Calls {
             default -> "the child was stopped (" + result.killed() + ")";
         };
         return Outcome.error(Outcome.Status.LIMIT, -1, message);
+    }
+
+    /** The largest standard output of a refused validation whose answer is read. */
+    private static final long REFUSAL_BYTES = 64 * 1024;
+
+    /**
+     * Returns the answer a refused validation printed with its refusal: {@code esj validate
+     * --output json} prints the member {@code answer} beside {@code error} for a file it
+     * refuses. Nothing where the child printed no such object.
+     */
+    private static Optional<Jv> refusedAnswer(Jobs.Result result) {
+        try {
+            if (!Files.isRegularFile(result.stdout())
+                    || Files.size(result.stdout()) > REFUSAL_BYTES) {
+                return Optional.empty();
+            }
+            Jv printed = Jv.parse(Files.readAllBytes(result.stdout()), (int) REFUSAL_BYTES);
+            return printed instanceof Jv.Obj object ? object.get("answer") : Optional.empty();
+        } catch (IOException | RuntimeException e) {
+            return Optional.empty();
+        }
     }
 
     private static Outcome failed(Jobs.Result result) {

@@ -319,9 +319,10 @@ class ViewCommandTest {
                         TestPdfs.ZUGFERD_1_INVOICE, "BASIC")));
         assertEquals(ExitCode.UNSUPPORTED, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<p class=\"state-head\">The e-invoice is in ZUGFeRD 1.0,"
-                + " which does not conform to EN 16931.</p>"), page);
-        assertTrue(page.contains("<p>Ask the sender for an EN 16931 e-invoice.</p>"), page);
+        assertTrue(page.contains("<span>No e-invoice found</span></p>\n<p>The file holds data in"
+                + " the format ZUGFeRD 1.0 that software can read (esj extract). Under EN 16931"
+                + " it is no e-invoice.</p>\n<p>Ask the sender for an EN 16931 e-invoice.</p>"),
+                page);
         assertTrue(Files.isRegularFile(directory.resolve("received/old.pdf")),
                 "the received file is shown");
         assertTrue(run.err().startsWith("error: "), run.err());
@@ -330,16 +331,20 @@ class ViewCommandTest {
     @Test
     void aFileThatIsNoInvoiceIsADeadEndThatSaysWhatToAskFor() throws IOException {
         Path directory = out.resolve("broken");
-        Cli.Run run = view("view", "--out", directory.toString(), "--lang", "de",
-                write("broken.xml", "<Invoice".getBytes(StandardCharsets.UTF_8)));
+        Path badge = out.resolve("broken.svg");
+        String file = write("broken.xml", "<Invoice".getBytes(StandardCharsets.UTF_8));
+        Cli.Run run = view("view", "--out", directory.toString(), "--lang", "de", file);
         assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<p class=\"state-head\">Diese Datei ist keine lesbare"
-                + " E-Rechnung.</p>\n<p>Bitten Sie den Absender, die E-Rechnung erneut zu"
-                + " senden.</p>"), page);
+        assertTrue(page.contains("<span>Keine E-Rechnung gefunden</span></p>\n<p>Die Datei ist"
+                + " weder ein PDF noch eine XML-Rechnung.</p>\n<p>Bitten Sie den Absender, die"
+                + " E-Rechnung erneut zu senden.</p>"), page);
         assertFalse(page.contains("<pre"), "the message of the run is for the terminal: " + page);
-        assertTrue(page.contains("<title>broken.xml · Diese Datei ist keine lesbare E-Rechnung"
-                + " · esj</title>"), page);
+        assertTrue(page.contains("<title>broken.xml · Keine E-Rechnung gefunden · esj</title>"),
+                page);
+        Cli.run("validate", "--badge", badge.toString(), "--badge-lang", "de", file);
+        assertTrue(Files.readString(badge).contains("<title>Keine E-Rechnung gefunden (ESJ)"),
+                "the page says what the badge says");
         assertFalse(Files.exists(directory.resolve("received")), "no PDF, nothing received");
         assertFalse(page.contains("<main"), "a page without a view has no tabs");
     }

@@ -99,8 +99,8 @@ class ViewPageTest {
 
     /**
      * With the pages compared, the PDF tab shows the marked copy, the list of the values
-     * beside it and one link, to the file as it came; the header names what is missing.
-     * What a stranger wrote into a value stays text.
+     * beside it and one link, to the file as it came. The header leaves what is missing to
+     * the points of the answer. What a stranger wrote into a value stays text.
      */
     @Test
     void theValuesStandBesideTheMarkedPdf() {
@@ -117,8 +117,7 @@ class ViewPageTest {
 
         assertFalse(page.contains("<script"), page);
         assertFalse(page.contains("‮"), "the reading order is not the stranger's");
-        assertTrue(page.contains("<p class=\"mismatch\">Not on the PDF page: Total with VAT.</p>"),
-                page);
+        assertFalse(page.contains("class=\"mismatch\""), page);
         assertTrue(page.contains("<div class=\"missing\"><dt>Total with VAT</dt><dd>1,190.00 EUR"
                 + "</dd><dd class=\"on\">not on the page</dd></div>"), page);
         assertTrue(page.contains("<dd class=\"on\">Page 1</dd>"), page);
@@ -172,8 +171,6 @@ class ViewPageTest {
                 .letter(ViewPage.Letter.written("x.letter.pdf"))
                 .report(outcome, null).pages(pages, "x.marked.pdf"));
         assertTrue(page.contains("<p class=\"counts\">1 warning</p>"), page);
-        assertTrue(page.contains("<p class=\"mismatch\">Not on the PDF page: Total with VAT.</p>"),
-                page);
     }
 
     /** In a narrow window the list stands above the PDF: a line for a value, the missing first. */
@@ -335,6 +332,54 @@ class ViewPageTest {
         assertEquals("received/Rechnung%20%234711%20100%25%20%C3%BC.pdf",
                 ViewPage.href("received/Rechnung #4711 100% ü.pdf"));
         assertEquals("a-b_c.d~e/f", ViewPage.href("a-b_c.d~e/f"));
+    }
+
+    /**
+     * The card at the top right holds the headline and the technical verdict; the points
+     * stand in the left column under the facts, and of more than five the first three are
+     * open and the rest folded.
+     */
+    @Test
+    void thePointsStandUnderTheFactsAndManyAreFolded() {
+        List<ValidationOutcome.AnswerPoint> points = new java.util.ArrayList<>();
+        for (int n = 1; n <= 7; n++) {
+            points.add(new ValidationOutcome.AnswerPoint(
+                    new ValidationOutcome.Said("Punkt " + n, "Point " + n),
+                    new ValidationOutcome.Said("Text " + n + ".", "Text " + n + ".")));
+        }
+        ValidationOutcome outcome = Outcomes.valid().withAnswer(new ValidationOutcome.Answer(
+                "review", new ValidationOutcome.Said("Bitte ansehen: 7 Punkte",
+                        "Please review: 7 points"), points));
+        String page = ViewPage.html(content()
+                .document(Corpus.example("standard-invoice"), Registry.en16931())
+                .letter(ViewPage.Letter.written("x.letter.pdf"))
+                .report(outcome, null));
+        int card = page.indexOf("<section class=\"card result answer answer-review\"");
+        int facts = page.indexOf("<div class=\"facts\">");
+        int list = page.indexOf("<div class=\"points\">");
+        assertTrue(card > 0 && card < facts && facts < list, page);
+        String cardPart = page.substring(card, page.indexOf("</section>", card));
+        assertFalse(cardPart.contains("<ol"), "the card holds no points: " + cardPart);
+        assertTrue(page.contains("<li><b>Point 3</b> Text 3.</li>\n</ol>\n<details>\n<summary>"
+                + "4 more points</summary>\n<ol start=\"4\">\n<li><b>Point 4</b>"), page);
+    }
+
+    /** A file without an e-invoice opens with the headline and the icon of its badge. */
+    @Test
+    void aDeadEndWithAnAnswerSaysWhatTheBadgeSays() {
+        String page = ViewPage.html(new ViewPage.Content(RenderLanguage.GERMAN, "x.pdf",
+                "/tmp/view", "esj 0.0.0")
+                .deadEnd(ViewPage.DeadEnd.of(ViewPage.DeadEnd.Kind.NO_INVOICE))
+                .deadEndAnswer(new ViewPage.DeadEndAnswer("no-invoice",
+                        new ValidationOutcome.Said("Keine E-Rechnung gefunden",
+                                "No e-invoice found"),
+                        List.of(new ValidationOutcome.Said("Das PDF enthält keine E-Rechnung.",
+                                "The PDF holds no e-invoice.")))));
+        assertTrue(page.contains("<title>x.pdf · Keine E-Rechnung gefunden · esj</title>"), page);
+        assertTrue(page.contains("<section class=\"card state answer answer-no-invoice\">\n"
+                + "<p class=\"answer-head\"><svg"), page);
+        assertTrue(page.contains("<span>Keine E-Rechnung gefunden</span></p>\n"
+                + "<p>Das PDF enthält keine E-Rechnung.</p>"), page);
     }
 
     private static ViewPage.Content content() {

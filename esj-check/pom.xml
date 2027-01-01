@@ -108,6 +108,14 @@
           <include>factur-x.pdf</include>
         </includes>
       </testResource>
+      <!-- The invoice whose reading the snippet about the notes shows. -->
+      <testResource>
+        <directory>${project.basedir}/../conformance/factur-x</directory>
+        <targetPath>conformance/factur-x</targetPath>
+        <includes>
+          <include>extended-sub-lines.xml</include>
+        </includes>
+      </testResource>
     </testResources>
   </build>
 </project>

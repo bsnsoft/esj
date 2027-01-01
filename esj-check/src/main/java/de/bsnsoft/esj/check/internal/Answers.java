@@ -26,6 +26,7 @@ import de.bsnsoft.esj.validate.Severity;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -179,6 +180,58 @@ public final class Answers {
         return Sentences.fillOrPlain("request", values).orElseThrow();
     }
 
+    /**
+     * Words the points of some rules, one point per cause: two rules whose sentence is the
+     * same in both languages, filled with the same values, are one cause — BR-CO-17 and
+     * BR-S-09 about one wrong tax amount — and become one point. The first rule names the
+     * point, every rule stands in its list, and the text for the supplier is the one of a
+     * rule that has its own. The general sentences say nothing of the cause, so two rules
+     * that share one of them stay two points.
+     */
+    static List<AnswerPoint> joined(Collection<Rule> rules, boolean profileRule,
+                                    boolean alone) {
+        List<AnswerPoint> points = new ArrayList<>();
+        List<Boolean> joinable = new ArrayList<>();
+        for (Rule rule : rules) {
+            AnswerPoint point = rule.point(profileRule, alone);
+            boolean general = List.of("rule.general", "profile.general", "layer")
+                    .contains(rule.key());
+            int same = -1;
+            for (int i = 0; i < points.size() && !general; i++) {
+                AnswerPoint earlier = points.get(i);
+                if (joinable.get(i) && earlier.title().equals(point.title())
+                        && earlier.text().equals(point.text())
+                        && earlier.values().equals(point.values())) {
+                    same = i;
+                    break;
+                }
+            }
+            if (same < 0) {
+                points.add(point);
+                joinable.add(!general);
+            } else {
+                points.set(same, join(points.get(same), point));
+            }
+        }
+        return points;
+    }
+
+    private static AnswerPoint join(AnswerPoint first, AnswerPoint second) {
+        List<String> rules = new ArrayList<>(first.rules());
+        second.rules().stream().filter(rule -> !rules.contains(rule)).forEach(rules::add);
+        List<String> paths = new ArrayList<>(first.paths());
+        second.paths().stream().filter(path -> !paths.contains(path)).forEach(paths::add);
+        Optional<AnswerText> request = ownRequest(first).isEmpty()
+                && ownRequest(second).isPresent() ? second.request() : first.request();
+        return new AnswerPoint(first.topic(), first.rule(), rules, paths, first.title(),
+                first.text(), request, first.values(), first.ruleText());
+    }
+
+    /** The rule of a point, where the sentences give it a text for the supplier of its own. */
+    private static Optional<String> ownRequest(AnswerPoint point) {
+        return point.rule().filter(rule -> Sentences.has("rule." + rule + ".request"));
+    }
+
     /** The words of a rule as its rule set gives them, on one line and cut where long. */
     private static String ruleText(String message) {
         String line = ValueText.oneLine(message.strip());
@@ -287,20 +340,22 @@ public final class Answers {
             Map<String, Rule> core = new LinkedHashMap<>();
             Map<String, Rule> profileRules = new LinkedHashMap<>();
             rules(core, profileRules);
-            List<AnswerPoint> corePoints = new ArrayList<>();
-            core.values().forEach(rule -> corePoints.add(rule.point(false, false)));
-            List<AnswerPoint> profilePoints = new ArrayList<>();
-            List<AnswerPoint> profileAlone = new ArrayList<>();
-            profileRules.values().forEach(rule -> {
-                profilePoints.add(rule.point(true, false));
-                profileAlone.add(rule.point(true, true));
-            });
+            List<AnswerPoint> corePoints = joined(core.values(), false, false);
+            List<AnswerPoint> profilePoints = joined(profileRules.values(), true, false);
+            List<AnswerPoint> profileAlone = joined(profileRules.values(), true, true);
             Optional<AnswerPoint> extension = report.coreFindingsOpen() && !report.editionOpen()
                     ? Optional.of(extension(report.openFindings())) : Optional.empty();
             List<AnswerPoint> accounts = new ArrayList<>();
             List<AnswerPoint> pageValues = new ArrayList<>();
             report.pageChecks().ifPresent(pages -> pages(pages, accounts, pageValues));
             List<String> notes = new ArrayList<>();
+            // A scan, or a page of drawn outlines: nothing to compare, and a clear answer
+            // must not read as if the pages had been found to match.
+            report.pageChecks().filter(pages -> pages.status()
+                    == PageCheckReport.Status.NOT_COMPARED).flatMap(PageCheckReport::reason)
+                    .filter(reason -> reason == PageCheck.Reason.NO_TEXT
+                            || reason == PageCheck.Reason.UNREADABLE_TEXT)
+                    .ifPresent(reason -> notes.add("detail.no-page-text"));
             Optional<AnswerPoint> signed = signature.flatMap(found -> signature(found, notes));
             List<AnswerPoint> container = new ArrayList<>();
             container(container, notes);
@@ -401,9 +456,10 @@ public final class Answers {
                     continue;
                 }
                 String code = finding.code().code();
-                layers.computeIfAbsent(code, any -> new Rule(code, false, values, profile)
-                        .layer()).native_(List.of(finding.path().toString()),
-                        finding.message());
+                Rule rule = layers.computeIfAbsent(code, any -> new Rule(code, false, values,
+                        profile).layer());
+                rule.native_(List.of(finding.path().toString()), finding.message());
+                rule.subject(finding.subject());
             }
             layers.values().forEach(rule -> points.add(rule.point(false, false)));
             return points;
@@ -506,12 +562,21 @@ public final class Answers {
                             case "label" -> Optional.of(label.in(language));
                             default -> Optional.empty();
                         }).orElseThrow();
+                AnswerText title = Sentences.fill(key + ".title", (name, language) ->
+                        "label".equals(name) ? Optional.of(capitalized(label.in(language)))
+                                : Optional.empty()).orElseThrow();
                 missing.add(new AnswerPoint(AnswerPoint.Topic.PAGE_VALUE,
-                        Optional.of(finding.code()), List.of(path),
-                        Sentences.text(key + ".title"), text, Optional.empty(),
+                        Optional.of(finding.code()), List.of(path), title, text,
+                        Optional.empty(),
                         List.of(new AnswerValue(AnswerValue.Role.IN_DATA, data)),
                         Optional.empty()));
             }
+        }
+
+        /** A label at the start of a title: {@code invoice date} becomes a title's word. */
+        private static String capitalized(String label) {
+            return label.isEmpty() ? label
+                    : Character.toUpperCase(label.charAt(0)) + label.substring(1);
         }
 
         private static String shown(PageCheck value, Optional<String> currency,
@@ -602,10 +667,14 @@ public final class Answers {
 
     /** One broken rule, with what the native and the published findings said of it. */
     static final class Rule {
+        /** How many missing terms one sentence names by name. */
+        private static final int MAX_NAMES = 5;
+
         private final String code;
         private final boolean ofProfile;
         private boolean ofLayer;
         private final List<String> paths = new ArrayList<>();
+        private final List<String> subjects = new ArrayList<>();
         private Optional<String> published = Optional.empty();
         private Optional<String> own = Optional.empty();
 
@@ -633,6 +702,13 @@ public final class Answers {
             }
         }
 
+        /** Adds the term or group a finding of a layer names, such as a missing one. */
+        void subject(String subject) {
+            if (!subject.isEmpty() && !subjects.contains(subject)) {
+                subjects.add(subject);
+            }
+        }
+
         void published(String message) {
             if (published.isEmpty()) {
                 published = Optional.of(message);
@@ -646,7 +722,8 @@ public final class Answers {
                     (name, language) -> value(name, language, sums);
             AnswerText title = Sentences.fill(key + ".title", fill).orElseThrow();
             String general = profileRule ? "profile.general" : "rule.general";
-            AnswerText text = Sentences.fill(key + ".text", fill)
+            AnswerText text = Sentences.fill(key + ".line", fill)
+                    .or(() -> Sentences.fill(key + ".text", fill))
                     .or(() -> Sentences.fill(key + ".plain", fill))
                     .or(() -> Sentences.fill(general + ".text", fill))
                     .orElseGet(() -> Sentences.fill(general + ".plain", fill).orElseThrow());
@@ -677,9 +754,20 @@ public final class Answers {
                     request, shown, published.or(() -> own).map(Answers::ruleText));
         }
 
-        private String key() {
+        /** The key of the sentences of this rule. */
+        String key() {
             if (ofLayer) {
-                return "layer";
+                return code.startsWith("ESJ-L3-MISSING-") && !subjects.isEmpty()
+                        ? "missing" : "layer";
+            }
+            // BR-50 (a transfer without an account number) and BR-61 (a transfer without
+            // an account) are one cause over one payment: the supplier gave no account to
+            // pay to. They share one sentence, so that the answer joins them into one
+            // point. No other pair of rule numbers is joined this way; two rules that
+            // merely say the same thing about the same values are joined by the sentence
+            // they fill, whatever their numbers.
+            if ("BR-50".equals(code)) {
+                return "rule.BR-61";
             }
             if (Sentences.has("rule." + code + ".title")) {
                 return "rule." + code;
@@ -702,6 +790,14 @@ public final class Answers {
                     return profile;
                 case "value":
                     return values.first(paths);
+                case "line":
+                    return values.line(paths);
+                case "vat":
+                    return values.wrongVatNumber(paths);
+                case "form":
+                    return Optional.of(values.vatForm(paths));
+                case "names":
+                    return names(language);
                 case "stated":
                     return sums.map(found -> found.stated().in(language));
                 case "computed":
@@ -715,6 +811,32 @@ public final class Answers {
                             List.of(name.substring(colon + 1).split("\\|")), paths,
                             language);
             }
+        }
+
+        /** The names of the missing terms, in order, at most five and a count of the rest. */
+        private Optional<String> names(AnswerLanguage language) {
+            if (subjects.isEmpty()) {
+                return Optional.empty();
+            }
+            List<String> shown = new ArrayList<>();
+            for (String subject : subjects.subList(0, Math.min(MAX_NAMES, subjects.size()))) {
+                shown.add(values.termName(subject, language));
+            }
+            int rest = subjects.size() - shown.size();
+            if (rest > 0) {
+                shown.add(Sentences.fill("missing.more", (name, any) -> "n".equals(name)
+                        ? Optional.of(Integer.toString(rest)) : Optional.empty())
+                        .orElseThrow().in(language));
+            }
+            String and = Sentences.template(language, "checked.and").orElseThrow();
+            StringBuilder out = new StringBuilder();
+            for (int i = 0; i < shown.size(); i++) {
+                if (i > 0) {
+                    out.append(i == shown.size() - 1 ? " " + and + " " : ", ");
+                }
+                out.append(shown.get(i));
+            }
+            return Optional.of(out.toString());
         }
     }
 

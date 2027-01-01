@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'none'; form-action 'none'">
-<title>scan.pdf · This PDF contains no e-invoice · esj</title>
+<title>scan.pdf · No e-invoice found · esj</title>
 <style>
 :root {
   --ink: #16191d; --soft: #5b6470; --rule: #d7dce2; --panel: #f6f8fa;
@@ -63,8 +63,11 @@ a { color: var(--ink); }
 a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .view { max-width: 110rem; margin: 0 auto; padding: 1.5rem; }
 h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
-.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
-           gap: 1.5rem; align-items: start; }
+.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
+           gap: .8rem 1.5rem; align-items: start; }
+.summary > .result { grid-column: 2; grid-row: 1 / span 2; }
+.summary > .facts { grid-column: 1; grid-row: 1; }
+.summary > .points { grid-column: 1; grid-row: 2; max-width: 46rem; }
 .facts p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
 .facts .kind { font-weight: 600; }
 .facts .parties { font-size: 1.05rem; }
@@ -77,20 +80,22 @@ h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
                  font-variant-numeric: tabular-nums; }
 .result p { margin: 0; }
 .result .counts { margin-top: .3rem; color: var(--soft); }
-.result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
-                    border-left: 3px solid var(--warn); }
 .result .open { margin-top: .5rem; color: var(--soft); }
 .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
 .card.state.limit { border-left-color: var(--none); }
 .card.state p { margin: .5rem 0 0; }
 .card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.card.state.answer { margin-top: 0; border-left-color: var(--none); }
+.card.state.answer-correction { border-left-color: var(--bad); }
+.card.state.answer-review { border-left-color: var(--warn); }
+.card.state .answer-head { margin: 0; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
        font-size: .85em; }
 code.command { user-select: all; }
 table.candidates { margin: .8rem 0 .2rem; }
 table.candidates td { overflow-wrap: anywhere; }
 table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; }
-.tabs { display: flex; flex-wrap: wrap; margin-top: 1.5rem; }
+.tabs { display: flex; flex-wrap: wrap; margin-top: 1rem; }
 .tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
                 pointer-events: none; }
 .tabs > label { padding: .45rem 1.1rem; cursor: pointer; color: var(--soft);
@@ -134,6 +139,8 @@ footer p { margin: 0; }
 footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 @media (max-width: 64rem) {
   .summary, .pages { grid-template-columns: minmax(0, 1fr); }
+  .summary > .result, .summary > .facts, .summary > .points {
+    grid-column: 1; grid-row: auto; }
   .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
   .values dl { display: flex; flex-direction: column; max-width: 36rem;
                font-size: .85rem; }
@@ -159,14 +166,34 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
   .card, .finding, tr, .facts { break-inside: avoid; }
   .pages { display: block; }
 }
+.answer { margin-top: 1rem; }
+.answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
+               font-size: 1.2rem; font-weight: 700; }
+.answer-clear .answer-head { color: var(--ok); }
+.answer-review .answer-head { color: var(--warn); }
+.answer-correction .answer-head { color: var(--bad); }
+.answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
+.answer-icon { flex: none; }
+.answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
+.answer li, .points li { margin: .25rem 0; }
+.answer li b, .points li b { display: block; }
+.points details { margin-top: .4rem; }
+.points summary { cursor: pointer; color: var(--soft); }
+.result.answer { margin-top: 0; padding: .7rem .9rem; }
+.result .answer-head { font-size: 1.1rem; }
+.points ol { margin: 0; }
+.points li { margin: 0 0 .5rem; }
+.result .technical { margin-top: .4rem; color: var(--soft); font-size: .85rem; }
+.result .technical b { font-size: inherit; letter-spacing: .03em; }
 </style>
 </head>
 <body>
 <div class="view">
 <header>
 <h1>scan.pdf</h1>
-<section class="card state">
-<p class="state-head">This PDF contains no e-invoice.</p>
+<section class="card state answer answer-no-invoice">
+<p class="answer-head"><svg class="answer-icon" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.8H4.3a1 1 0 0 0-1 1V13.2a1 1 0 0 0 1 1H11.7a1 1 0 0 0 1-1V5Z"/><path d="M9.5 1.8V5H12.7"/></g></svg><span>No e-invoice found</span></p>
+<p>The PDF holds no e-invoice, only pages to read.</p>
 <p>Ask the sender for the e-invoice.</p>
 </section>
 </header>

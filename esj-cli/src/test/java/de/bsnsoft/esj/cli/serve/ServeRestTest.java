@@ -166,6 +166,9 @@ class ServeRestTest {
             Jv.Obj body = ServeFixture.json(unreadable);
             assertEquals("input", body.string("error").orElseThrow());
             assertEquals("2", ((Jv.Num) body.get("exitCode").orElseThrow()).text());
+            Jv.Obj answer = (Jv.Obj) body.get("answer").orElseThrow();
+            assertEquals("no-invoice", answer.string("kind").orElseThrow(),
+                    "a refusal carries the answer esj validate --output json prints with it");
         }
     }
 

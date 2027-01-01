@@ -2,6 +2,7 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.Answer;
 import de.bsnsoft.esj.check.internal.CheckException;
 import de.bsnsoft.esj.check.internal.Container;
 import de.bsnsoft.esj.check.internal.Deadline;
@@ -10,7 +11,6 @@ import de.bsnsoft.esj.check.internal.Extensions;
 import de.bsnsoft.esj.check.internal.Input;
 import de.bsnsoft.esj.check.internal.InputDetector;
 import de.bsnsoft.esj.check.internal.InputSyntax;
-import de.bsnsoft.esj.check.Answer;
 import de.bsnsoft.esj.check.internal.Answers;
 import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.check.internal.PackChoice;
@@ -531,6 +531,12 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         message = e.getMessage();
         console.error(message);
         content.deadEnd(end);
+        // A file without an e-invoice, or one that was not read, says what its badge says. A
+        // bound says which it was, and several candidates stand in their table.
+        if (end.kind() != ViewPage.DeadEnd.Kind.LIMIT
+                && end.kind() != ViewPage.DeadEnd.Kind.SEVERAL) {
+            content.deadEndAnswer(Outcome.deadEnd(Answers.refused(e)));
+        }
         // An encrypted file is not copied: nothing of it was read, and a page that framed it
         // would hand the reader a file this tool refused to open.
         if (input != null && input.isPdf() && end.kind() != ViewPage.DeadEnd.Kind.ENCRYPTED) {

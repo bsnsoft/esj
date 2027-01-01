@@ -139,4 +139,121 @@ class AnswerWordsTest {
         assertEquals("19 %", AnswerValues.percent(new java.math.BigDecimal("19"),
                 AnswerLanguage.DE));
     }
+
+    private static SemanticDocument example(String name, String from, String to)
+            throws IOException {
+        String json = Files.readString(Path.of("..", "examples", name));
+        assertTrue(from.isEmpty() || json.contains(from), from);
+        return EsjReader.strict().read((from.isEmpty() ? json : json.replace(from, to))
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void aMissingFieldIsNamedInPlainWords() throws IOException {
+        SemanticDocument document = example("allowances.esj.json", "", "");
+        Answers.Rule rule = new Answers.Rule("ESJ-L3-MISSING-TERM", false,
+                new AnswerValues(Optional.of(document)), Optional.empty()).layer();
+        rule.native_(List.of("/BG-7"), "BT-44 is declared 1..1 and is missing");
+        rule.subject("BT-44");
+        AnswerPoint point = rule.point(false, false);
+        assertEquals("In der Rechnung fehlt: Name des Käufers.", point.text().de());
+        assertEquals("Missing from the invoice: Buyer name.", point.text().en());
+        assertEquals("Pflichtangabe fehlt", point.title().de());
+        rule.subject("BG-8");
+        assertEquals("In der Rechnung fehlt: Name des Käufers und Anschrift des Käufers.",
+                rule.point(false, false).text().de());
+        assertEquals("Missing from the invoice: Buyer name and Buyer postal address.",
+                rule.point(false, false).text().en());
+    }
+
+    @Test
+    void everyMandatoryTermOfBothEditionsHasAGermanName() {
+        for (String edition : de.bsnsoft.esj.model.Registry.editionKeys()) {
+            de.bsnsoft.esj.model.Registry registry =
+                    de.bsnsoft.esj.model.Registry.forEdition(edition);
+            for (de.bsnsoft.esj.model.Term term : registry.terms()) {
+                if (term.isMandatory()) {
+                    assertTrue(AnswerValues.hasGermanName(term.id()), edition + " " + term.id());
+                }
+            }
+        }
+    }
+
+    @Test
+    void aVatNumberWithoutCountryShowsTheWrongOneAndTheRightForm() throws IOException {
+        SemanticDocument document = example("standard-invoice.esj.json",
+                "\"/BG-7/BT-48\": \"DE987654321\"", "\"/BG-7/BT-48\": \"987654321\"");
+        AnswerPoint point = Answers.rule("BR-CO-09", List.of("/BG-4/BT-31", "/BG-7/BT-48"),
+                "words", Optional.of(document), Optional.empty());
+        assertEquals("Die USt-IdNr. „987654321“ beginnt nicht mit einem Ländercode. Richtig"
+                + " ist eine Form wie „DE123456789“.", point.text().de());
+        assertEquals("The VAT number \"987654321\" does not begin with a country code. The"
+                + " right form is like \"DE123456789\".", point.text().en());
+        String json = Files.readString(Path.of("..", "examples", "standard-invoice.esj.json"))
+                .replace("\"/BG-7/BG-8/BT-55\": \"DE\"", "\"/BG-7/BG-8/BT-55\": \"AT\"")
+                .replace("\"/BG-7/BT-48\": \"DE987654321\"", "\"/BG-7/BT-48\": \"U1234\"");
+        SemanticDocument austrian = EsjReader.strict().read(json.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertTrue(Answers.rule("BR-CO-09", List.of("/BG-4/BT-31", "/BG-7/BT-48"), "words",
+                Optional.of(austrian), Optional.empty()).text().de()
+                .endsWith("„ATU12345678“."));
+    }
+
+    @Test
+    void tooManyDecimalsNameTheLineAndTheAmountAsWritten() throws IOException {
+        SemanticDocument document = example("standard-invoice.esj.json",
+                "\"/BG-25/0/BT-131\": \"250\"", "\"/BG-25/0/BT-131\": \"250.125\"");
+        AnswerPoint point = Answers.rule("BR-DEC-23", List.of("/BG-25/0/BT-131"), "words",
+                Optional.of(document), Optional.empty());
+        String line = document.values().get(de.bsnsoft.esj.SemanticPath.of("/BG-25/0/BT-126"))
+                .canonicalContent();
+        assertEquals("In Position " + line + " hat der Betrag 250.125 mehr als zwei"
+                + " Nachkommastellen. Erlaubt sind zwei.", point.text().de());
+        assertEquals("In line " + line + " the amount 250.125 has more than two decimals."
+                + " Two are allowed.", point.text().en());
+        AnswerPoint total = Answers.rule("BR-DEC-09", List.of("/BG-22/BT-106"), "words",
+                Optional.of(document), Optional.empty());
+        assertTrue(total.text().de().startsWith("Der Betrag "), total.text().de());
+    }
+
+    @Test
+    void oneWrongTaxAmountIsOnePointWithBothRules() throws IOException {
+        SemanticDocument document = example("allowances.esj.json", "", "");
+        AnswerValues values = new AnswerValues(Optional.of(document));
+        List<String> paths = PATHS.get("BR-S-09");
+        Answers.Rule breakdown = new Answers.Rule("BR-S-09", false, values, Optional.empty());
+        breakdown.native_(paths, "the category rule");
+        Answers.Rule core = new Answers.Rule("BR-CO-17", false, values, Optional.empty());
+        core.native_(paths, "the core rule");
+        List<AnswerPoint> points = Answers.joined(List.of(breakdown, core), false, false);
+        assertEquals(1, points.size(), points.toString());
+        AnswerPoint point = points.get(0);
+        assertEquals(Optional.of("BR-S-09"), point.rule());
+        assertEquals(List.of("BR-S-09", "BR-CO-17"), point.rules());
+        assertTrue(point.request().orElseThrow().de().contains(" passt der Steuerbetrag von "),
+                "the request is the own wording of BR-CO-17: " + point.request());
+    }
+
+    @Test
+    void aTransferWithoutAccountIsOnePoint() throws IOException {
+        SemanticDocument document = example("allowances.esj.json", "", "");
+        AnswerValues values = new AnswerValues(Optional.of(document));
+        Answers.Rule account = new Answers.Rule("BR-61", false, values, Optional.empty());
+        account.native_(List.of("/BG-16/0/BT-81"), "no account");
+        Answers.Rule number = new Answers.Rule("BR-50", false, values, Optional.empty());
+        number.native_(List.of("/BG-16/0/BG-17/0/BT-84"), "no account number");
+        List<AnswerPoint> points = Answers.joined(List.of(account, number), false, false);
+        assertEquals(1, points.size(), points.toString());
+        assertEquals(List.of("BR-61", "BR-50"), points.get(0).rules());
+    }
+
+    @Test
+    void twoRulesWithTheGeneralSentenceStayTwoPoints() throws IOException {
+        AnswerValues values = new AnswerValues(Optional.of(example("allowances.esj.json", "",
+                "")));
+        Answers.Rule one = new Answers.Rule("BR-52", false, values, Optional.empty());
+        one.native_(List.of(), "one");
+        Answers.Rule two = new Answers.Rule("BR-53", false, values, Optional.empty());
+        two.native_(List.of(), "two");
+        assertEquals(2, Answers.joined(List.of(one, two), false, false).size());
+    }
 }

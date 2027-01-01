@@ -152,7 +152,7 @@ public final class AnswerRules {
      * What the rules came to.
      *
      * @param kind    the kind
-     * @param points  the points, the most important first
+     * @param points  the points, money first ({@link PointOrder})
      * @param details the keys of the details, or finished sentences, in order
      */
     public record Derived(AnswerKind kind, List<AnswerPoint> points, List<String> details) {
@@ -230,6 +230,8 @@ public final class AnswerRules {
             // 13. Nothing.
             kind = AnswerKind.CLEAR;
         }
+        // Money first: a person who gets many points reads the first three.
+        points = new ArrayList<>(PointOrder.sort(points));
         if (kind != AnswerKind.CORRECTION) {
             points.replaceAll(AnswerPoint::withoutRequest);
         }

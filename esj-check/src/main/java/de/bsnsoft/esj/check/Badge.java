@@ -67,9 +67,11 @@ public final class Badge {
         String description = answer.checked().in(language) + " ESJ " + VERSION + ".";
         return "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" + width + "\" height=\""
                 + HEIGHT + "\" viewBox=\"0 0 " + width + " " + HEIGHT + "\" role=\"img\""
-                + " aria-labelledby=\"t\" aria-describedby=\"d\">\n"
-                + "<title id=\"t\">" + escape(text) + " (ESJ)</title>\n"
-                + "<desc id=\"d\">" + escape(description) + "</desc>\n"
+                // No id: two badges inlined in one page would share it. The label carries
+                // the text, title and desc stay for the tools that read those.
+                + " aria-label=\"" + escape(text) + " (ESJ)\">\n"
+                + "<title>" + escape(text) + " (ESJ)</title>\n"
+                + "<desc>" + escape(description) + "</desc>\n"
                 + "<rect x=\".5\" y=\".5\" width=\"" + (width - 1) + "\" height=\""
                 + (HEIGHT - 1) + "\" rx=\"6.5\" fill=\"" + ground + "\" stroke=\"" + edge
                 + "\"/>\n"

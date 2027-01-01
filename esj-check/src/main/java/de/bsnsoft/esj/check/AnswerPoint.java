@@ -10,7 +10,11 @@ import java.util.Optional;
  * department, with the values where they are known.
  *
  * @param topic    what kind of point it is
- * @param rule     the identifier of the rule behind it, such as {@code BR-CO-17}, where one is
+ * @param rule     the identifier of the rule behind it, such as {@code BR-CO-17}, where one is;
+ *                 the first of {@code rules}
+ * @param rules    every rule behind it: one point stands for several rules where they say the
+ *                 same thing about the same values, such as {@code BR-CO-17} and
+ *                 {@code BR-S-09} about one wrong tax amount; empty where no rule is behind it
  * @param paths    the business term paths it is about, such as {@code /BG-23/0/BT-117};
  *                 empty where they are not known
  * @param title    two to six words
@@ -24,6 +28,7 @@ import java.util.Optional;
 @Preview
 public record AnswerPoint(Topic topic,
                           Optional<String> rule,
+                          List<String> rules,
                           List<String> paths,
                           AnswerText title,
                           AnswerText text,
@@ -86,6 +91,7 @@ public record AnswerPoint(Topic topic,
      *
      * @param topic    what kind of point it is
      * @param rule     the identifier of the rule behind it
+     * @param rules    every rule behind it, the first being {@code rule}
      * @param paths    the business term paths it is about
      * @param title    two to six words
      * @param text     one or two short sentences
@@ -96,6 +102,11 @@ public record AnswerPoint(Topic topic,
     public AnswerPoint {
         Objects.requireNonNull(topic, "topic");
         Objects.requireNonNull(rule, "rule");
+        rules = List.copyOf(rules);
+        if (rule.isPresent() != !rules.isEmpty()
+                || rule.isPresent() && !rules.get(0).equals(rule.orElseThrow())) {
+            throw new IllegalArgumentException("the rule is the first of the rules");
+        }
         paths = List.copyOf(paths);
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(text, "text");
@@ -105,13 +116,32 @@ public record AnswerPoint(Topic topic,
     }
 
     /**
+     * Creates a point with at most one rule behind it.
+     *
+     * @param topic    what kind of point it is
+     * @param rule     the identifier of the rule behind it
+     * @param paths    the business term paths it is about
+     * @param title    two to six words
+     * @param text     one or two short sentences
+     * @param request  a text for the supplier, where a correction is due
+     * @param values   the values the text names
+     * @param ruleText the text of the rule as the rule set words it
+     */
+    public AnswerPoint(Topic topic, Optional<String> rule, List<String> paths, AnswerText title,
+                       AnswerText text, Optional<AnswerText> request, List<AnswerValue> values,
+                       Optional<String> ruleText) {
+        this(topic, rule, rule.map(List::of).orElse(List.of()), paths, title, text, request,
+                values, ruleText);
+    }
+
+    /**
      * Returns this point without the text for the supplier, for an answer that asks for no
      * correction.
      *
      * @return the point without a request
      */
     public AnswerPoint withoutRequest() {
-        return request.isEmpty() ? this : new AnswerPoint(topic, rule, paths, title, text,
-                Optional.empty(), values, ruleText);
+        return request.isEmpty() ? this : new AnswerPoint(topic, rule, rules, paths, title,
+                text, Optional.empty(), values, ruleText);
     }
 }

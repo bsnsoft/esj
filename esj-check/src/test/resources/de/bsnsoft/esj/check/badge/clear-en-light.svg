@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="182" height="28" viewBox="0 0 182 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">No issues found (ESJ)</title>
-<desc id="d">Checked: the structure of the file and the rules of EN 16931. ESJ VERSION.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="182" height="28" viewBox="0 0 182 28" role="img" aria-label="No issues found (ESJ)">
+<title>No issues found (ESJ)</title>
+<desc>Checked: the structure of the file and the rules of EN 16931. ESJ VERSION.</desc>
 <rect x=".5" y=".5" width="181" height="27" rx="6.5" fill="#e9f7ee" stroke="#86c79b"/>
 <path d="M142.5 7V21" stroke="#86c79b"/>
 <g transform="translate(9 6)" fill="none" stroke="#14532d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.6 6.2 12.3 13.5 4.2"/></g>

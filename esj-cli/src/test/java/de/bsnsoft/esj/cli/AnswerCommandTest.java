@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -72,13 +73,35 @@ class AnswerCommandTest {
     }
 
     @Test
+    void aRefusedFileGivesItsAnswerAndItsErrorAsJson() {
+        for (String input : List.of(in(NO_INVOICE), in(TRUNCATED))) {
+            Cli.Run plain = Cli.run("validate", input);
+            Cli.Run run = Cli.run("validate", "--output", "json", input);
+            assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
+            assertEquals(plain.err(), run.err(), "the error stream is the same with json");
+            String json = compact(run.text());
+            assertTrue(json.startsWith("{\"answer\":{\"kind\":"), json);
+            String error = run.err().strip().lines().filter(line -> line.startsWith("error: "))
+                    .findFirst().orElseThrow().substring("error: ".length());
+            String start = compact(quoted(error));
+            assertTrue(json.contains(",\"error\":" + start.substring(0, start.length() - 1)),
+                    json);
+            assertTrue(json.endsWith("\"}"), json);
+        }
+        assertTrue(compact(Cli.run("validate", "--output", "json", in(NO_INVOICE)).text())
+                .contains("\"kind\":\"no-invoice\""));
+        assertTrue(compact(Cli.run("validate", "--output", "json", in(TRUNCATED)).text())
+                .contains("\"kind\":\"correction\""));
+    }
+
+    @Test
     void theBadgeTakesItsLanguageAndItsAppearance() throws IOException {
         Path file = directory.resolve("en.svg");
         Cli.Run run = Cli.run("validate", "--badge", file.toString(), "--badge-lang", "en",
                 "--badge-dark", in(INVALID));
         assertEquals(ExitCode.VALIDATION, run.exitCode(), run.err());
         String svg = Files.readString(file, StandardCharsets.UTF_8);
-        assertTrue(svg.contains("<title id=\"t\">Ask for a correction (ESJ)</title>"), svg);
+        assertTrue(svg.contains("<title>Ask for a correction (ESJ)</title>"), svg);
         assertTrue(svg.contains("#3a1717"), svg);
 
         Path german = directory.resolve("de.svg");
@@ -138,7 +161,7 @@ class AnswerCommandTest {
         assertEquals(exit, Cli.run("validate", input).exitCode(),
                 "the badge does not change the exit code");
         String svg = Files.readString(file, StandardCharsets.UTF_8);
-        assertTrue(svg.contains("<title id=\"t\">" + headline + " (ESJ)</title>"), svg);
+        assertTrue(svg.contains("<title>" + headline + " (ESJ)</title>"), svg);
     }
 
     /** Copies a file of the test classpath into the directory of this test. */
@@ -148,6 +171,10 @@ class AnswerCommandTest {
 
     private String write(String name, String content) {
         return Fixtures.write(directory, name, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String quoted(String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
     }
 
     private static String compact(String json) {

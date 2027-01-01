@@ -29,7 +29,23 @@ named here under *Format*.
   also where the exit code is not 0 and for a file without an e-invoice; `--badge-lang de|en`,
   `--badge-dark`, and `badge=light|dark` in `esj serve` and `esj mcp`. It holds nothing of the
   invoice and loads nothing: its text is drawn as outlines of Liberation Sans, made by
-  `dist/artwork/Glyphs.java`. `Badge.svg` draws it in Java.
+  `dist/artwork/Glyphs.java`. `Badge.svg` draws it in Java. It carries no `id`, so several badges
+  can stand in one page; `role="img"` and `aria-label` name it.
+- `CheckResult.imported()`: what the reading of the file noticed, such as a value left out or a
+  line the profile does not count, as the `ImportReport` of `esj-core`. These notes are no points
+  of the answer.
+
+### Changed
+
+- `esj validate --output json` prints one JSON object also for a file it refuses (exit code 2, 4
+  or 7): the member `answer` and the member `error`, the message that goes to the error stream. The
+  exit code and the error stream are unchanged. The refusal of `validate` in `esj serve` and `esj mcp`
+  carries the same `answer`.
+- `esj view` shows the answer in a small card at the top right and its points in the left column
+  under the facts of the invoice; the tabs move up, and a narrow screen shows one column, the card
+  first. The line that named another account and the values not on the page is gone: they are
+  points of the answer. A file without an e-invoice, and one that was not read, opens with the
+  headline and the icon of its badge.
 
 ## [1.6.0] — 2027-01-01
 

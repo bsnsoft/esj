@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="259" height="28" viewBox="0 0 259 28" role="img" aria-labelledby="t" aria-describedby="d">
-<title id="t">Keine E-Rechnung gefunden (ESJ)</title>
-<desc id="d">Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
+<svg xmlns="http://www.w3.org/2000/svg" width="259" height="28" viewBox="0 0 259 28" role="img" aria-label="Keine E-Rechnung gefunden (ESJ)">
+<title>Keine E-Rechnung gefunden (ESJ)</title>
+<desc>Geprüft: der Aufbau der Datei und die Regeln der EN 16931. ESJ VERSION.</desc>
 <rect x=".5" y=".5" width="258" height="27" rx="6.5" fill="#f2f4f6" stroke="#b4bcc6"/>
 <path d="M219.5 7V21" stroke="#b4bcc6"/>
 <g transform="translate(9 6)" fill="none" stroke="#3f4650" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.8H4.3a1 1 0 0 0-1 1V13.2a1 1 0 0 0 1 1H11.7a1 1 0 0 0 1-1V5Z"/><path d="M9.5 1.8V5H12.7"/></g>

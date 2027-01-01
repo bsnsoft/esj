@@ -84,7 +84,8 @@ class AnswerRulesTest {
                 .profile(RuleState.VIOLATED).coreRules(BR_CO_14, BR_CO_15)
                 .profileRules(PROFILE).profileAlone(PROFILE_ALONE));
         assertEquals(AnswerKind.CORRECTION, derived.kind());
-        assertEquals(List.of(BR_CO_14, BR_CO_15, PROFILE), derived.points());
+        // Money first: the amount (BR-CO-15) before the tax (BR-CO-14).
+        assertEquals(List.of(BR_CO_15, BR_CO_14, PROFILE), derived.points());
         assertTrue(derived.points().get(0).request().isPresent(),
                 "a correction keeps the text for the supplier");
     }
