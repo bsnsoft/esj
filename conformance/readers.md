@@ -2,9 +2,10 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-There are two ways into the semantic model in this repository, and they share no code but two
+There are two ways into the semantic model in this repository, and they share no code but three
 decisions of `esj-core` both have to make alike: which lines of a ZUGFeRD / Factur-X EXTENDED
-document are no invoice lines, and which due date of several payment terms is BT-9.
+document are no invoice lines, which due date of several payment terms is BT-9, and which code
+of UNTDID 2005 the UNTDID 2475 code of a CII tax point date (BT-8) stands for.
 
 The **streaming reader** (`esj-bindings`) pulls a document one element at a time and matches
 each element against the binding tables of `model/bindings/`. It holds one element and the
@@ -46,7 +47,7 @@ esj convert --extension xrechnung --to esj <instance>
 | `differing` — at least one semantic path differs | 12 |
 | `total` — instances in the corpus | 86 |
 
-Thirteen semantic paths differ over the whole corpus, in twelve instances.
+Twelve semantic paths differ over the whole corpus, in twelve instances.
 
 ## The causes
 
@@ -54,7 +55,6 @@ Thirteen semantic paths differ over the whole corpus, in twelve instances.
 |---|---|---:|---:|
 | `line-object-identifier-scheme` | overcome | 6 | 6 |
 | `object-identifier-as-supporting-document` | overcome | 6 | 6 |
-| `tax-point-date-code-list` | overcome | 1 | 1 |
 
 **Kind** says who is right. *Overcome* is a limitation of the XSLT path that the streaming
 reader does not have. *Open* would be a difference neither reader can settle, its cause a fact
@@ -76,7 +76,9 @@ of its own, which `ram:IssuerAssignedID` never does, so the scheme is dropped be
 sees it. The table states the fact — the component of BT-128 is `../ram:ReferenceTypeCode`,
 flagged `scheme-as-sibling-element` — so **the streaming reader is right here** and its BT-128
 carries the scheme `ABZ`. Six documents under `esj/` gained a `scheme` member, and
-`ledger/pairs.md` lost the limitation `identifier-with-scheme`.
+`ledger/pairs.md` lost the limitation `identifier-with-scheme`. The invoiced object identifier
+of the document, BT-18, is written the same way and loses its scheme on the XSLT path the same
+way; no instance of the corpus states one.
 
 ### `object-identifier-as-supporting-document`
 
@@ -92,18 +94,6 @@ identifier read a second time as BT-122. `model/bindings/ubl-invoice.json` and
 `packs/` as its reason, so **the streaming reader is right here** and the six documents under
 `esj/` lost one BT-122 each; `bindings/crosscheck.md` names the difference against the
 stylesheet.
-
-### `tax-point-date-code-list`
-
-*Overcome.* One path, `/BT-8`, in the one cross industry invoice of the corpus that states a
-value added tax point date code.
-
-EN 16931-1 gives BT-8 a restriction of UNTDID 2005 and the cross industry invoice writes
-`ram:DueDateTypeCode` in UNTDID 2475: the artefacts of `packs/` admit `3`, `35` and `432` on
-the UBL side and `5`, `29` and `72` on the CII side for the same three events. The table marks
-the element `code-list-2475` and the streaming reader translates it, so BT-8 reaches the model
-as the code of the standard whichever syntax the invoice arrived in; the XSLT path takes the
-content as it stands. `ledger/pairs.md` records the same change from the other side.
 
 ## What the reader reports that the XSLT path does not
 
@@ -185,6 +175,35 @@ binding binds it, so the streaming reader reads BT-63 from that registration and
 other. The stylesheet reads the registration whatever its scheme, so the XSLT path states a
 BT-63 that is not a value added tax identifier and `BR-56` cannot be raised on it. This one
 cannot be corrected here: the choice is made inside the vendored, unmodified stylesheet.
+
+A **CII direct debit without payment means** — a mandate reference (BT-89) in the payment
+terms and a creditor identifier (BT-90) in the settlement, with no
+`ram:SpecifiedTradeSettlementPaymentMeans` — reaches both readers at `/BG-16/BG-19/…`. The
+stylesheet builds the direct debit only inside the payment instructions, one per payment means,
+so until 1.7.0 the XSLT path lost both terms without a note; it now reads the two elements from
+the source document and places them as the streaming reader does. A payment means without a
+type code is still selected by nothing on that path, and `XrCoverage` reports the payment
+instructions below it as lost.
+
+A UBL **bank assigned creditor identifier without a payment mandate** — a party
+identification with the scheme `SEPA` and no `cac:PaymentMandate` — was lost the same way,
+because the stylesheet builds the direct debit only for a mandate; the XSLT path places it now
+as well.
+
+A **term written in both of its spellings, with two different values** — a CII party with a
+`ram:ID` and a `ram:GlobalID` that carries a scheme, a payment account with a `ram:IBANID` and a
+`ram:ProprietaryID` — keeps one value on each path, and not the same one. The streaming reader
+keeps the first in the order of the document and reports the second as `DUPLICATE_PATH`; until
+1.7.0 it skipped the second without a note. The stylesheet prefers the global identifier of a
+party and drops the other identifier without a note, and it reads the proprietary identifier of
+an account first, so the XSLT path keeps that one and reports the IBAN. Which spelling should
+win the standard does not say, so both stay as they are. The same value in both spellings is
+one value on both paths.
+
+A **scheme on a party's `ram:ID`** in CII — the element the binding uses for an identifier
+without a scheme — is dropped by the streaming reader without a note, because it reads a
+scheme only from `ram:GlobalID`, and kept by the XSLT path. It is the one silent loss left on
+the streaming side that this page knows of.
 
 A **CII date whose format qualifier is not the eight-digit one** the binding names reaches
 neither reader, and the streaming reader reports it while the XSLT path does not.

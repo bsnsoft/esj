@@ -37,6 +37,24 @@ named here under *Format*.
   payment term, among them the whole conformance corpus, read as before.
   ([`docs/validation.md`](docs/validation.md#what-the-import-reports))
 
+### Fixed
+
+- **Both importers build the same document from more CII and UBL invoices.** The XSLT path
+  (`--importer xslt`, `XrImporter`) now gives the value added tax point date code (BT-8) of a CII
+  invoice in UNTDID 2005, as the streaming reader does: `5`, `29` and `72` become `3`, `35` and
+  `432`, a code outside the list stays as it is. Until now such an invoice was `INVALID` on that
+  path (`BR-CL-06`) and its semantic digest differed between the two readers. Both readers and
+  the CII writer take the codes from one table. **The semantic digest of such an invoice read
+  via the XSLT path changes.**
+- The XSLT path no longer loses a direct debit without a word: the mandate reference (BT-89) and
+  the creditor identifier (BT-90) of a CII invoice without payment means, and the creditor
+  identifier of a UBL invoice without a payment mandate, reach the document as on the streaming
+  reader. **The semantic digest of such an invoice read via the XSLT path changes.**
+- The streaming reader reports a term written in both of its spellings with two different values
+  (for example a party's `ram:ID` and `ram:GlobalID`, or an `ram:IBANID` and a
+  `ram:ProprietaryID`) as `DUPLICATE_PATH` instead of skipping the second value without a note.
+  ([`conformance/readers.md`](conformance/readers.md#what-a-broken-document-reaches))
+
 ## [1.6.0] — 2027-01-01
 
 ### Added

@@ -10,6 +10,7 @@ import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.imports.ImportReport;
 import de.bsnsoft.esj.internal.Base64Text;
 import de.bsnsoft.esj.internal.PaymentTerms;
+import de.bsnsoft.esj.internal.TaxPointDateCode;
 import de.bsnsoft.esj.json.Limits;
 import de.bsnsoft.esj.model.Component;
 import de.bsnsoft.esj.model.Registry;
@@ -128,9 +129,13 @@ final class XrMapper {
      */
     private static final int MAX_ELEMENT_DEPTH = 64;
 
+    /** The value added tax point date code, whose code list differs between the syntaxes. */
+    private static final String TAX_POINT_DATE_CODE = "BT-8";
+
     private final Registry registry;
     private final Limits limits;
     private final boolean splitNoteSubjectCode;
+    private final boolean translateTaxPointDateCode;
     private final List<ImportNote> notes = new ArrayList<>();
     private final Map<SemanticPath, SemanticValue> values = new TreeMap<>();
     private final Map<SemanticPath, Map<String, Integer>> occurrences = new HashMap<>();
@@ -145,11 +150,12 @@ final class XrMapper {
     private boolean full;
 
     private XrMapper(Registry registry, Limits limits, long envelopeBytes,
-                     boolean splitNoteSubjectCode) {
+                     boolean splitNoteSubjectCode, boolean translateTaxPointDateCode) {
         this.registry = registry;
         this.limits = limits;
         this.documentBytes = envelopeBytes;
         this.splitNoteSubjectCode = splitNoteSubjectCode;
+        this.translateTaxPointDateCode = translateTaxPointDateCode;
     }
 
     /**
@@ -168,6 +174,14 @@ final class XrMapper {
      * @param splitNoteSubjectCode whether to split the note subject code out of a
      *                             document level invoice note, see
      *                             {@link XrNormalization#UBL_NOTE_SUBJECT_CODE}
+     * @param translateTaxPointDateCode whether the value added tax point date code, BT-8,
+     *                             arrives in UNTDID 2475 and is to be given the code of
+     *                             the standard, as a cross industry invoice states it;
+     *                             see {@link TaxPointDateCode}
+     * @param outside              elements of the source document the stylesheet did not
+     *                             carry into the XR representation, each with the term it
+     *                             stands for; they are placed after the walk, as if the
+     *                             representation had held them at its root
      * @param handler              the handler that receives the group and value events,
      *                             in the canonical path order of the specification,
      *                             section 7.4
@@ -178,12 +192,32 @@ final class XrMapper {
                             Limits readerLimits,
                             long envelopeBytes,
                             boolean splitNoteSubjectCode,
+                            boolean translateTaxPointDateCode,
+                            List<Outside> outside,
                             SemanticHandler handler) {
-        XrMapper mapper =
-                new XrMapper(registry, readerLimits, envelopeBytes, splitNoteSubjectCode);
+        XrMapper mapper = new XrMapper(registry, readerLimits, envelopeBytes,
+                splitNoteSubjectCode, translateTaxPointDateCode);
         mapper.walk(xrRoot, SemanticPath.root(), List.of(), 0);
+        for (Outside element : outside) {
+            if (mapper.full) {
+                break;
+            }
+            mapper.place(element.element(), element.id(), SemanticPath.root(), List.of(), 0);
+        }
         mapper.emit(handler);
         return new ImportReport(mapper.notes);
+    }
+
+    /**
+     * An element of the source document that stands for a business term and that the
+     * stylesheet did not carry into the XR representation. The mapper places it as it places
+     * an element of the representation, with the same typing, the same bounds and the same
+     * notes.
+     *
+     * @param id      the term the element stands for
+     * @param element the element of the source document
+     */
+    record Outside(String id, XdmNode element) {
     }
 
     /**
@@ -282,6 +316,20 @@ final class XrMapper {
             walk(element, instancePath, instanceChain, depth + 1);
             return;
         }
+        place(element, id, instancePath, instanceChain, depth);
+    }
+
+    /**
+     * Places one element under the term it stands for. The element is an element of the XR
+     * representation, which names its term in {@code xr:id}, or an element of the source
+     * document the stylesheet did not carry, whose term the caller names; see
+     * {@link Outside}.
+     */
+    private void place(XdmNode element,
+                       String id,
+                       SemanticPath instancePath,
+                       List<String> instanceChain,
+                       int depth) {
         Optional<Term> known = registry.term(id);
         if (known.isEmpty()) {
             notes.add(new ImportNote(ImportNote.Kind.UNKNOWN_TERM, location(instanceChain, id),
@@ -377,9 +425,13 @@ final class XrMapper {
                             + " content could not be typed"));
             return false;
         }
+        String content = element.getStringValue();
+        if (translateTaxPointDateCode && TAX_POINT_DATE_CODE.equals(term.id())) {
+            content = TaxPointDateCode.toStandard(content);
+        }
         SemanticValue value;
         try {
-            value = build(type, element.getStringValue(), element, term, path);
+            value = build(type, content, element, term, path);
         } catch (EsjFormatException e) {
             notes.add(new ImportNote(ImportNote.Kind.MALFORMED, path.toString(),
                     "the content of " + term.id() + " is no value of the registry datatype "
