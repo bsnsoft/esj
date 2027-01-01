@@ -441,6 +441,21 @@ The first is `VALID` with exit 0. The second is `INDETERMINATE` with exit 9 and 
 `no-rules-for-profile`. Both set `syntax.profileRulesSkipped` and put `profile-rules` in
 `notChecked` ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
 
+Where BT-24 names an extension (`#conformant#`) and no pack of this run carries its rules, one more
+line follows, and the findings against the core model are listed as warnings:
+
+```text
+  this build has no rules for the extension the invoice names in BT-24, so the verdict is open: the
+  findings against the core model are listed as warnings and do not decide
+```
+
+The verdict is `INDETERMINATE` with exit 9, whatever the core rules found. The last line adds how
+many findings do not decide. An extension may relax rules of the standard, and this build cannot
+tell which. A document that does not parse or that its schema refuses is still `INVALID`. To ask
+strictly for the core model, name the pack: `esj validate --pack xrechnung/3.0.2/2026-10-12
+invoice.xml` decides as before. To have the extension judged, bring a pack with its rules through
+`--packs` ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+
 ### The JSON report
 
 `--output json` writes the same report as an object for a program:
@@ -605,6 +620,10 @@ Where the syntax engine ran, `syntax` carries:
   `directory` for a pack directory) and `location`, the directory it was read from, `null` for a
   bundled pack;
 - `profileNote` and `profileRulesSkipped`: the sentence for a person, the same fact for a program;
+- `coreFindingsOpen`, at the top level and only where it is `true`: BT-24 names an extension this
+  run has no rules for, so the findings against the core model are listed as warnings and do not
+  decide ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)). A missing member
+  means `false`;
 - `ran` and `skipped`: every component of the pack with the reason each one did not run, and whether
   a component that ran `stopped` over the document;
 - `findings`, one entry per thing an artefact said:

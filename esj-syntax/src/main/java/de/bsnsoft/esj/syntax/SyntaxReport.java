@@ -43,6 +43,15 @@ import java.util.Optional;
  *                        names EN 16931 and no CIUS is a complete check, and leaving them
  *                        unused for a document that named one is a gap
  * @param duration        how long the whole validation took
+ * @param coreFindingsOpen whether the findings of the rule sets of the core model were
+ *                        reported without deciding the verdict, because the document
+ *                        names an extension of EN 16931 this run has no rules for
+ *                        ({@link PackSelection#unknownExtension()}) and no pack was
+ *                        named for the run. An extension may allow what the core model
+ *                        forbids, so such a finding is levelled from fatal to a warning
+ *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
+ *                        said; the verdict is then {@code INDETERMINATE} unless the XML
+ *                        or its schema failed
  */
 public record SyntaxReport(ValidationStatus verdict,
                            Optional<InvoiceSyntax> syntax,
@@ -54,7 +63,8 @@ public record SyntaxReport(ValidationStatus verdict,
                            Optional<String> profileNote,
                            boolean profileRulesSkipped,
                            boolean profileRulesMissing,
-                           Duration duration) {
+                           Duration duration,
+                           boolean coreFindingsOpen) {
 
     /**
      * Creates a report, copying the lists it is given.
@@ -84,6 +94,15 @@ public record SyntaxReport(ValidationStatus verdict,
      *                        names EN 16931 and no CIUS is a complete check, and leaving them
      *                        unused for a document that named one is a gap
      * @param duration        how long the whole validation took
+     * @param coreFindingsOpen whether the findings of the rule sets of the core model were
+     *                        reported without deciding the verdict, because the document
+     *                        names an extension of EN 16931 this run has no rules for
+     *                        ({@link PackSelection#unknownExtension()}) and no pack was
+     *                        named for the run. An extension may allow what the core model
+     *                        forbids, so such a finding is levelled from fatal to a warning
+     *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
+     *                        said; the verdict is then {@code INDETERMINATE} unless the XML
+     *                        or its schema failed
      * @throws NullPointerException if an argument is {@code null}
      */
     public SyntaxReport {
@@ -96,6 +115,53 @@ public record SyntaxReport(ValidationStatus verdict,
         skipped = List.copyOf(Objects.requireNonNull(skipped, "skipped"));
         Objects.requireNonNull(profileNote, "profileNote");
         Objects.requireNonNull(duration, "duration");
+    }
+
+    /**
+     * Creates a report whose findings of the core model decide as they were found, copying
+     * the lists it is given. It is the form of this record before
+     * {@link #coreFindingsOpen()} was added.
+     *
+     * @param verdict         what the engine has to say: {@code INVALID} on a fatal finding,
+     *                        {@code INDETERMINATE} where nothing fatal was found and a rule
+     *                        set the document asked for did not run, {@code VALID} otherwise
+     * @param syntax          the syntax of the document, empty where it could not be parsed
+     * @param customizationId the customization identifier the document names in BT-24, empty
+     *                        where it names none or could not be read
+     * @param pack            the pack whose components ran, empty where none did
+     * @param findings        every finding, in {@link SyntaxFinding#ORDER}
+     * @param ran             what ran, with what it cost
+     * @param skipped         what did not run, each with its reason
+     * @param profileNote     a note in English where the document names a profile no
+     *                        component of the pack recognizes
+     * @param profileRulesSkipped whether a rule set of the pack was left out because of the
+     *                        profile the document names. A verdict of
+     *                        {@link ValidationStatus#VALID} that follows it was reached
+     *                        without those rules, so a caller
+     *                        that must know what a verdict covers reads this rather than the
+     *                        note, which is a sentence for a person
+     * @param profileRulesMissing whether the rule set that was left out was left out for a
+     *                        specification the document names and the pack carries no rules
+     *                        for. This is the half of {@code profileRulesSkipped} that decides
+     *                        the verdict: leaving the CIUS rule sets unused for a document that
+     *                        names EN 16931 and no CIUS is a complete check, and leaving them
+     *                        unused for a document that named one is a gap
+     * @param duration        how long the whole validation took
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public SyntaxReport(ValidationStatus verdict,
+                        Optional<InvoiceSyntax> syntax,
+                        String customizationId,
+                        Optional<Pack> pack,
+                        List<SyntaxFinding> findings,
+                        List<ComponentRun> ran,
+                        List<SkippedComponent> skipped,
+                        Optional<String> profileNote,
+                        boolean profileRulesSkipped,
+                        boolean profileRulesMissing,
+                        Duration duration) {
+        this(verdict, syntax, customizationId, pack, findings, ran, skipped, profileNote,
+                profileRulesSkipped, profileRulesMissing, duration, false);
     }
 
     /**

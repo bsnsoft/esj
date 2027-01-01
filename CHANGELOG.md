@@ -6,6 +6,28 @@ named here under *Format*.
 
 ## [1.5.1] — unreleased
 
+### Fixed
+
+- **An invoice that names an extension of EN 16931 this build has no rules for no longer ends
+  `INVALID` on the core rules.** BT-24 names an extension with `#conformant#`, as the French
+  profile `urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` does. An
+  extension may relax rules of the standard. In every release so far, the EN 16931 Schematron, the
+  layers L2 and L3 and the native rule pack still judged such an invoice by the core rules, and one
+  finding made it `INVALID` with exit 1. Version 1.3.0 fixed this for ZUGFeRD EXTENDED only, whose
+  rules ESJ carries. Now the findings against the core model are listed as warnings that keep their
+  level in the standard beside them, and the verdict is `INDETERMINATE` with exit 9 and the cause
+  `no-rules-for-profile`. Never `VALID`. XML that does not parse, the schema of the syntax, the
+  checks of a PDF container and `--verapdf` still decide, and so do the layers L1 to L3 for an ESJ
+  document. The text report, the HTML and PDF report and `esj view` say that the verdict is open and
+  how many findings do not decide; `--output json` adds `"coreFindingsOpen": true`.
+  `SyntaxReport.coreFindingsOpen()` and `PackSelection.unknownExtension()` are new. **A pipeline
+  that read exit 1 for such an invoice now gets exit 9.** A pack named with `--pack` or
+  `SyntaxOptions.withPack` decides as before; a core invoice usage specification (`#compliant#`
+  only) that breaks a core rule is still `INVALID`
+  ([`docs/validation.md`](docs/validation.md#when-a-profile-brings-no-rules-with-it)).
+- An ESJ document that names a specification the pack carries no rules for now ends `INDETERMINATE`
+  with the cause `no-rules-for-profile`, as the same invoice in XML does. It was `VALID`.
+
 ## [1.5.0] — 2026-12-31
 
 ### Added

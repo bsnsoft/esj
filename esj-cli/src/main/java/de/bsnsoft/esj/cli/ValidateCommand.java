@@ -271,7 +271,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             Reports.json(console, validation, signature);
         } else {
             lines(printer, validation, syntax);
-            afterRepair(printer, input, request, layer, extensions, validation);
+            afterRepair(printer, input, request, layer, extensions, validation, chosen);
             signature.ifPresent(found -> found.text(printer));
         }
         boolean delivered = form == null
@@ -425,7 +425,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                              Validation.RuleRequest request,
                              ValidationLayer layer,
                              Extensions extensions,
-                             Validation.Report report) {
+                             Validation.Report report,
+                             PackChoice chosen) {
         if (!afterRepair || report.syntaxFindings().isEmpty()) {
             return;
         }
@@ -438,7 +439,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     Options.via(via), Coverage.Cause.NOT_RUN_BY_THIS_COMMAND,
                     WrittenCheck.NOT_ESJ);
             Validation.Report second =
-                    Validation.run(recoded, none, unwritten, request, layer, extensions);
+                    Validation.run(recoded, none, unwritten, request, layer, extensions,
+                            chosen);
             Reports.text(console, second);
         } catch (CliException e) {
             console.line("  the recoded bytes could not be read either: " + e.getMessage());

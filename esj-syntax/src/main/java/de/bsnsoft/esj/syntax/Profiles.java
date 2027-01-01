@@ -43,6 +43,25 @@ final class Profiles {
         return element.map(node -> node.getStringValue().strip()).orElse("");
     }
 
+    /**
+     * Tells whether a customization identifier names an extension of EN 16931.
+     *
+     * <p>EN 16931-1, clause 4.3 writes a specification that adds to the core model as a
+     * {@code #conformant#} segment of the identifier, and one that only restricts it as a
+     * {@code #compliant#} segment. The difference decides what a finding against the core
+     * model means: a restriction may not allow what the core model forbids, so such a
+     * finding is a defect of the invoice, while an extension may, so the same finding says
+     * nothing about whether the invoice is right under the specification it names. An
+     * identifier that carries both segments names an extension.
+     *
+     * @param customizationId the identifier the document names in BT-24
+     * @return whether it names EN 16931 and an extension of it
+     */
+    static boolean namesExtension(String customizationId) {
+        return customizationId.startsWith("urn:cen.eu:en16931:")
+                && customizationId.contains("#conformant#");
+    }
+
     private static Optional<XdmNode> child(XdmNode parent, String localName) {
         for (XdmNode child : parent.children()) {
             if (child.getNodeKind() == XdmNodeKind.ELEMENT

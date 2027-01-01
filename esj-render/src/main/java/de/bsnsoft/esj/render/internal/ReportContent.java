@@ -612,13 +612,26 @@ final class ReportContent {
         finding.flag().ifPresent(flag -> head.append(", ").append(finding.levelledBy()
                 .map(profile -> ReportWord.LEVELLED.in(language,
                         List.of(plain(flag), plain(profile))))
-                .orElseGet(() -> (ValidationOutcome.STRUCTURAL.equals(finding.engine())
-                        ? ReportWord.IN_AN_ESJ_DOCUMENT : ReportWord.FLAGGED)
-                        .in(language, List.of(plain(flag))))));
+                .orElseGet(() -> otherLevel(finding).in(language, List.of(plain(flag))))));
         head.append("] — ").append(plain(finding.category())).append(", ")
                 .append(plain(finding.engine()));
         finding.pack().ifPresent(pack -> head.append(", pack ").append(plain(pack)));
         return head.toString();
+    }
+
+    /**
+     * Returns how the line names the level a finding had before it was given the one that
+     * decides, where no profile levelled it: the level in an ESJ document for a structural
+     * finding, the level of the standard for a native one, and the flag of the artefact
+     * otherwise. The last two differ where the invoice names an extension this build has no
+     * rules for: the finding is then a warning and its line says what it would have been.
+     */
+    private static ReportWord otherLevel(ValidationOutcome.Finding finding) {
+        return switch (finding.engine()) {
+            case ValidationOutcome.STRUCTURAL -> ReportWord.IN_AN_ESJ_DOCUMENT;
+            case ValidationOutcome.NATIVE -> ReportWord.BY_THE_STANDARD;
+            default -> ReportWord.FLAGGED;
+        };
     }
 
     /**

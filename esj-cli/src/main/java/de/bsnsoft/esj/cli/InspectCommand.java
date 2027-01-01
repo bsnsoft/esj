@@ -137,7 +137,7 @@ final class InspectCommand implements Callable<Integer>, ReadsADocument {
                 Validation.WrittenRequest.notRun(Options.VIA_CII,
                         Coverage.Cause.NOT_RUN_BY_THIS_COMMAND, WrittenCheck.NOT_INSPECTED),
                 Validation.RuleRequest.notRun(RuleCheck.NOT_INSPECTED),
-                ValidationLayer.L3, extensions);
+                ValidationLayer.L3, extensions, chosen);
         if (report.container().isPresent()) {
             Reports.containerChecks(console, report);
             console.line();

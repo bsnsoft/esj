@@ -78,6 +78,12 @@ public record ValidationOutcome(Identity identity,
     /** The engine a finding of the structural layers L1 to L3 is reported under. */
     public static final String STRUCTURAL = "structural";
 
+    /**
+     * The engine of a finding of the native rule pack, which states the rules of the
+     * standard over the semantic document.
+     */
+    public static final String NATIVE = "native";
+
     /** What a report writes where a subject was not checked at all. */
     public static final String NOT_CHECKED = "NOT CHECKED";
 

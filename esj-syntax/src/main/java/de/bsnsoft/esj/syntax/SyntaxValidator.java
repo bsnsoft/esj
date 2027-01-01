@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.syntax;
 
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.validate.Severity;
 import de.bsnsoft.esj.validate.ValidationStatus;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import de.bsnsoft.esj.xr.internal.XmlFrontDoor;
@@ -52,6 +53,17 @@ import net.sf.saxon.s9api.XdmNode;
  * about the document's binding to its XML syntax; they are a layer of their own and are
  * never presented as conformance to the ESJ format, which layers L1 to L3 of the
  * specification define.
+ *
+ * <h2>An extension this run has no rules for</h2>
+ *
+ * <p>A document whose BT-24 names an extension of EN 16931 that no rule set of the chosen
+ * pack is written for ({@link PackSelection#unknownExtension()}) is still checked against
+ * the rule sets of the core model, which apply to it by a pattern. Their findings are
+ * reported and do not decide: every fatal one is levelled to a warning, its flag stays the
+ * artefact's, and {@link SyntaxReport#coreFindingsOpen()} says so. The verdict is then
+ * {@code INDETERMINATE}. The XML and the schema of the syntax still decide. A pack named
+ * with {@link SyntaxOptions#withPack(Pack)} is a request to be judged by its rules, and its
+ * findings decide as found.
  *
  * <h2>Limits</h2>
  *
@@ -120,7 +132,7 @@ public final class SyntaxValidator {
         XmlCheck.Result parsed = budget.call("reading the document", () -> XmlCheck.check(xml));
         if (parsed.document().isEmpty()) {
             return report(parsed.findings(), List.of(), List.of(), Optional.empty(), "",
-                    Optional.empty(), Optional.empty(), false, false, start);
+                    Optional.empty(), Optional.empty(), false, false, false, start);
         }
 
         XdmNode document = parsed.document().get();
@@ -139,6 +151,10 @@ public final class SyntaxValidator {
                     + " of this profile");
         }
 
+        // A pack the caller named is a request to be judged by its rules, so it is the way to
+        // ask strictly for the core model; only a pack the document chose leaves an unknown
+        // extension open.
+        boolean coreOpen = options.pack().isEmpty() && selection.unknownExtension();
         List<SyntaxFinding> findings = new ArrayList<>(parsed.findings());
         List<ComponentRun> ran = new ArrayList<>();
         List<SkippedComponent> skipped = new ArrayList<>(selection.skipped());
@@ -166,14 +182,36 @@ public final class SyntaxValidator {
             String entry = component.entry(Syntaxes.token(syntax)).orElseThrow();
             SchematronCheck.Result result = SchematronCheck.run(document, pack, component,
                     entry, selection.levels(), budget);
-            findings.addAll(result.findings());
+            findings.addAll(coreOpen && selection.appliesByPattern(component)
+                    ? open(result.findings()) : result.findings());
             ran.add(new ComponentRun(component.name(), Engine.SCHEMATRON, result.duration(),
                     result.compilation(), result.stopped()));
         }
 
         return report(findings, ran, skipped, Optional.of(syntax), customizationId,
                 Optional.of(pack), selection.profileNote(),
-                selection.profileRulesSkipped(), selection.profileRulesMissing(), start);
+                selection.profileRulesSkipped(), selection.profileRulesMissing(), coreOpen,
+                start);
+    }
+
+    /**
+     * Returns findings of a rule set of the core model with every fatal one levelled to a
+     * warning, for a document that names an extension this run has no rules for.
+     *
+     * <p>A warning rather than information, because nobody here knows whether the extension
+     * allows what the rule forbids: the reader is to look at it. The flag stays the
+     * artefact's, so the finding still says what the rule set itself made of it.
+     */
+    private static List<SyntaxFinding> open(List<SyntaxFinding> findings) {
+        List<SyntaxFinding> open = new ArrayList<>(findings.size());
+        for (SyntaxFinding finding : findings) {
+            open.add(!finding.fatal() ? finding : new SyntaxFinding(finding.engine(),
+                    finding.category(), Severity.WARNING, finding.flag(), finding.code(),
+                    finding.message(), finding.location(), finding.line(), finding.column(),
+                    finding.packId(), finding.packVersion(), finding.packRelease(),
+                    finding.component()));
+        }
+        return open;
     }
 
     private static SyntaxReport report(List<SyntaxFinding> findings,
@@ -185,13 +223,14 @@ public final class SyntaxValidator {
                                        Optional<String> profileNote,
                                        boolean profileRulesSkipped,
                                        boolean profileRulesMissing,
+                                       boolean coreFindingsOpen,
                                        long start) {
         List<SyntaxFinding> ordered = new ArrayList<>(findings);
         ordered.sort(SyntaxFinding.ORDER);
         return new SyntaxReport(verdict(ordered, profileRulesMissing), syntax,
                 customizationId, pack, ordered, ran,
                 skipped, profileNote, profileRulesSkipped, profileRulesMissing,
-                Duration.ofNanos(System.nanoTime() - start));
+                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen);
     }
 
     /**

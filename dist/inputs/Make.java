@@ -98,6 +98,11 @@ public final class Make {
         write("datatype-invalid.xml", utf8(once(ubl, "<cbc:IssueDate>2016-04-04</cbc:IssueDate>",
                 "<cbc:IssueDate>2016-13-45</cbc:IssueDate>")));
 
+        // An extension of the standard this build has no rules for: the verdict stays open.
+        write("unknown-extension.xml", utf8(once(new String(cii, StandardCharsets.UTF_8),
+                "urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0",
+                "urn:cen.eu:en16931:2017#conformant#urn:example.org:some-extension:1.0")));
+
         // ESJ that is no JSON text, and JSON that is not UTF-8.
         write("truncated.esj.json", Arrays.copyOf(esj, 700));
         String json = new String(esj, StandardCharsets.UTF_8);

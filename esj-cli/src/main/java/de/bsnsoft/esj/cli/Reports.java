@@ -151,6 +151,17 @@ final class Reports {
             + " is merged into the other: ";
 
     /**
+     * The line under the rule sets where the invoice names an extension of EN 16931 this
+     * build has no rules for.
+     *
+     * <p>The rule sets that ran describe the core model, and an extension may allow what
+     * they forbid, so the reader is told why their fatal findings now read as warnings.
+     */
+    static final String UNKNOWN_EXTENSION = "this build has no rules for the extension the"
+            + " invoice names in BT-24, so the verdict is open: the findings against the core"
+            + " model are listed as warnings and do not decide";
+
+    /**
      * What a report says where a limit stopped the run, in place of a verdict.
      *
      * <p>It is not one of the three states and is not meant to read like one. A bound of
@@ -493,7 +504,25 @@ final class Reports {
             return status.name();
         }
         return "INDETERMINATE — nothing fatal found; missing from the check: "
-                + report.coverage().describe();
+                + report.coverage().describe() + openSentence(report);
+    }
+
+    /**
+     * Returns the sentence the last line carries where the document names an extension
+     * this run has no rules for and findings against the core model were set aside.
+     *
+     * <p>Without it, a reader who sees errors above and a verdict that is not
+     * {@code INVALID} would have to work out why from the rows.
+     */
+    private static String openSentence(Validation.Report report) {
+        int open = report.openFindings();
+        if (open == 0) {
+            return "";
+        }
+        return ". This build has no rules for the extension the invoice names in BT-24, so "
+                + (open == 1 ? "1 finding against the core model is listed and does not"
+                        + " decide" : open + " findings against the core model are listed and"
+                        + " do not decide");
     }
 
     /**
@@ -542,6 +571,9 @@ final class Reports {
         report.pack().ifPresent(pack ->
                 components(console, check, report, pack, console.options().verbose()));
         report.profileNote().ifPresent(note -> console.line("  " + note));
+        if (report.coreFindingsOpen()) {
+            console.line("  " + UNKNOWN_EXTENSION);
+        }
         fetchable(report).ifPresent(line -> console.line("  " + line));
     }
 
@@ -607,6 +639,9 @@ final class Reports {
         syntax.pack().ifPresent(pack -> components(console, ran.orElseThrow(), syntax, pack,
                 console.options().verbose()));
         syntax.profileNote().ifPresent(note -> console.line("    " + note));
+        if (syntax.coreFindingsOpen()) {
+            console.line("    " + UNKNOWN_EXTENSION);
+        }
     }
 
     /** Writes one row per component of the pack, in the order the manifest lists them. */
@@ -712,6 +747,10 @@ final class Reports {
      * document, so it is escaped like any other content of it.
      */
     private static String level(RuleCheck.Levelled levelled) {
+        if (levelled.open()) {
+            return SeverityWords.rule(levelled.severity()) + ", "
+                    + SeverityWords.rule(levelled.standard()) + " by the standard";
+        }
         if (!levelled.levelled()) {
             return SeverityWords.rule(levelled.severity());
         }
@@ -877,6 +916,11 @@ final class Reports {
         }
         generator.writeEndArray();
         reasonsJson(generator, report);
+        // Written only where it holds, so that the answer to every other document keeps
+        // its bytes: a program reads a missing member as false.
+        if (report.coreFindingsOpen()) {
+            generator.writeBooleanField("coreFindingsOpen", true);
+        }
         notesJson(generator, "warnings", report.conversion());
         notesJson(generator, "information", report.information());
         // A run a limit stopped reached none of the three states, so the member is
@@ -1627,6 +1671,18 @@ final class Reports {
                               Validation.Report report,
                               Validation.Layer layer,
                               String component) {
+        if (report.layersOpen() && !layer.errors().isEmpty()) {
+            int warnings = (int) layer.findings().stream()
+                    .filter(finding -> finding.isError()
+                            || finding.severity() == Severity.WARNING).count();
+            row(console, label, warnings + (warnings == 1 ? " warning" : " warnings"));
+            listed(console, layer.findings(), finding -> finding.isError()
+                    ? finding.code().code() + " [warning, " + finding.severity().token()
+                            + " in an ESJ document] " + finding.path() + ": "
+                            + finding.message()
+                    : finding.toString());
+            return;
+        }
         if (report.acceptedByItsProfile() && !layer.errors().isEmpty()) {
             int notes = layer.findings().size();
             row(console, label, notes + (notes == 1 ? " note" : " notes"));

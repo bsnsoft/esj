@@ -114,6 +114,13 @@ of the lines. A line with the status `GROUP` (a heading) or `INFORMATION` (a rem
 line, so the import leaves it out and names it in a warning. Validate the XML or the PDF you
 received, not the ESJ document made from it, when you need the verdict on an EXTENDED invoice.
 
+**An extension this build has no rules for does not end `INVALID` on the core rules.** BT-24 names
+an extension with `#conformant#`, as the French profile
+`urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` does. An extension may
+relax rules of the standard, as EXTENDED does, and only its own rules say which. Where no pack of
+this run carries them, the findings against the core model are listed as warnings and the verdict is
+`INDETERMINATE` ([When a profile brings no rules with it](#when-a-profile-brings-no-rules-with-it)).
+
 ### Packs made on this machine
 
 Some artefacts may be used but not redistributed. The Peppol BIS Billing 3.0 validation artefacts,
@@ -416,7 +423,7 @@ The verdict is one word over both engines, and there are three of them:
 | Verdict | When | Exit |
 |---|---|---|
 | `VALID` | the complete check for this input ran and nothing fatal was found | 0 |
-| `INVALID` | a fatal finding in anything that ran and decides, whatever the coverage | 1 |
+| `INVALID` | a fatal finding in anything that ran and decides, whatever the coverage. For an extension this build has no rules for, findings against the core model do not decide ([below](#when-a-profile-brings-no-rules-with-it)) | 1 |
 | `INDETERMINATE` | nothing fatal was found and a component of the complete check did not run or did not complete | 9 |
 
 **The verdict is technical conformance** with EN 16931 and the official artefacts. A fatal
@@ -491,14 +498,45 @@ message names the step the time ran out in.
 
 ### When a profile brings no rules with it
 
-ESJ checks a document that names a specification the pack carries no rules for against the schema of
-its syntax and nothing else: `INDETERMINATE`, cause `no-rules-for-profile`. Such a document *was*
+A document may name a specification in BT-24 that the pack carries no rules for. ESJ then runs what
+the pack has for EN 16931 itself: the schema of the syntax and the EN 16931 Schematron. The verdict
+is at best `INDETERMINATE`, cause `no-rules-for-profile` under `profile-rules`: the document *was*
 checked less thoroughly than it asked to be. A document that names EN 16931 and no CIUS leaves the
 same rule sets unused and is complete. Both name the rule sets left out, set
 `syntax.profileRulesSkipped` and carry `profile-rules` in `notChecked`. Where a recipe of this build
 brings the rules of the profile (Peppol BIS Billing 3.0), the text report adds a line with the
 `esj packs fetch` command that makes their pack
-([Packs made on this machine](#packs-made-on-this-machine)). The verdict stays what it is.
+([Packs made on this machine](#packs-made-on-this-machine)).
+
+What the core rules decide depends on what BT-24 names:
+
+| BT-24 names | A core rule is broken | Nothing is broken |
+|---|---|---|
+| a core invoice usage specification (`#compliant#` only) | `INVALID`, exit 1: a specification may only restrict the standard | `INDETERMINATE`, exit 9 |
+| an extension (`#conformant#` anywhere in the identifier) | `INDETERMINATE`, exit 9 | `INDETERMINATE`, exit 9 |
+
+An extension may relax rules of the standard, and only its own rules say which. So for an extension
+no pack of this run carries rules for, the findings against the core model are reported and do not
+decide. They are listed as warnings and keep their level in the standard beside it (`[warning,
+flagged fatal by the artefact]`, `[warning, error in an ESJ document]`, `[warning, fatal by the
+standard]`). This holds for the EN 16931 Schematron, the
+model layers L2 and L3 over XML and PDF input, and the native rule pack. What an extension cannot
+relax still decides: XML that does not parse, the schema of the syntax, the checks of a PDF
+container, a refusal of `--verapdf`, and, for an ESJ document, the layers L1 to L3 of the ESJ format.
+The text report says so under the syntax block, and its last line says how many findings are listed
+and do not decide. `--output json` adds `"coreFindingsOpen": true`.
+
+Naming an extension never yields `VALID`. Before version 1.5.1 every such invoice with a finding
+against the core model ended `INVALID` with exit 1. It now ends with exit 9. There are two ways on:
+
+- Bring the rules of the extension: a pack that carries them, in a directory given with `--packs`.
+  Then they judge the document.
+- Ask strictly for the core model: `--pack` with the name of a pack. A pack the caller names decides
+  as before, so a broken core rule is `INVALID`.
+
+```sh
+esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml
+```
 
 ## The report
 

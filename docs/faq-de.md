@@ -128,6 +128,15 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 **Wie unterscheide ich »ungültig« von »konnte nicht geprüft werden«?** Der Exit-Code sagt es: 0
 `VALID`, 1 `INVALID`, 9 `INDETERMINATE` mit `reasons`, 7 ein Limit ohne Urteil ([`cli.md`](cli.md#exit-codes)).
 
+**Warum ist eine Rechnung, die eine Erweiterung nennt, `INDETERMINATE` und nicht `INVALID`?** Eine
+Erweiterung wie die französische `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` darf Regeln der
+EN 16931 lockern. Ohne ihre Regeln werden Befunde gegen das Kernmodell als Warnungen aufgeführt und
+entscheiden nicht. Bringen Sie ihre Regeln mit `--packs` mit, oder nennen Sie ein Paket, um streng
+nach dem Kernmodell zu fragen ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+```sh
+esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # die Kernregeln entscheiden: eine verletzte ist INVALID
+```
+
 **Welche offiziellen Artefakte laufen, in welcher Version?**
 ```sh
 esj --list-packs                            # XML-Schema, EN-16931-Schematron, XRechnung-Schematron, Lizenzen

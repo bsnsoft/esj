@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -171,6 +172,41 @@ record PackChoice(Pack named, PackCatalog catalog) {
         } catch (PackException e) {
             throw CliException.input("the validation pack cannot be read: "
                     + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Tells whether the findings against the core model leave the verdict open for a
+     * document of this profile: it names an extension of EN 16931 that the chosen pack
+     * carries no rules for ({@link PackSelection#unknownExtension()}), and {@code --pack}
+     * named no pack.
+     *
+     * <p>A pack the caller named is a request to be judged by its rules, so its findings
+     * decide as found; that is the way to ask strictly for the core model. The syntax engine
+     * makes the same choice from the same selection, so the artefacts, the structural layers
+     * and the native rules of one run use one measure.
+     *
+     * <p>Where the document was never XML, there is no syntax to select by, and the answer is
+     * yes only where it is yes for every syntax: a pack that carries rules for the extension
+     * in one syntax has rules for it.
+     *
+     * @param syntax  what the input was written in
+     * @param profile the customization identifier the document names in BT-24
+     * @return whether the findings against the core model are reported and do not decide
+     */
+    boolean coreFindingsOpen(InputSyntax syntax, String profile) {
+        if (named != null || profile.isEmpty()) {
+            return false;
+        }
+        try {
+            return syntax.invoiceSyntax()
+                    .map(xr -> catalog.select(xr, profile).unknownExtension())
+                    .orElseGet(() -> Arrays.stream(InvoiceSyntax.values())
+                            .allMatch(xr -> catalog.select(xr, profile).unknownExtension()));
+        } catch (PackException e) {
+            // The catalog refuses a choice only where several packs recognize the profile,
+            // so the extension is one some pack has rules for.
+            return false;
         }
     }
 

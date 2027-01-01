@@ -143,6 +143,12 @@ enum ReportWord {
             "%1$s nach der Norm, vom Profil %2$s eingestuft"),
 
     /**
+     * What the line of a native finding says where the invoice names an extension this
+     * build has no rules for, so that the level of the standard does not decide.
+     */
+    BY_THE_STANDARD("%1$s by the standard", "%1$s nach der Norm"),
+
+    /**
      * What the line of a structural finding says where the official check accepted the XML
      * and the finding therefore decides nothing about the invoice.
      */
@@ -461,6 +467,17 @@ enum ReportWord {
 
     /** What the complete check was missing. */
     DETAIL_MISSING("missing from the check: %1$s", "fehlt in der Prüfung: %1$s"),
+
+    /**
+     * What the complete check was missing, for an invoice that names an extension this
+     * build has no rules for.
+     */
+    DETAIL_EXTENSION_OPEN("missing from the check: %1$s. This build has no rules for the"
+            + " extension the invoice names in BT-24, so the verdict is open. Findings against"
+            + " the core model that are listed and do not decide: %2$s",
+            "fehlt in der Prüfung: %1$s. Für die Erweiterung, die die Rechnung in BT-24"
+            + " nennt, hat dieses Programm keine Regeln, deshalb bleibt das Urteil offen."
+            + " Befunde gegen das Kernmodell, die aufgeführt sind und nicht entscheiden: %2$s"),
 
     /** A container whose profile is not an EN 16931 invoice. */
     DETAIL_NOT_EN16931("profile %1$s: not an EN 16931 invoice",
@@ -796,6 +813,7 @@ enum ReportWord {
             case DETAIL_ONLY_IN_ESJ -> DETAIL_ONLY_IN_ESJ;
             case DETAIL_LIMIT -> DETAIL_LIMIT;
             case DETAIL_MISSING -> DETAIL_MISSING;
+            case DETAIL_EXTENSION_OPEN -> DETAIL_EXTENSION_OPEN;
             case DETAIL_NOT_EN16931 -> DETAIL_NOT_EN16931;
             case DETAIL_CONTAINER_WRONG -> DETAIL_CONTAINER_WRONG;
             case SUBJECT_PROFILE -> SUBJECT_PROFILE;

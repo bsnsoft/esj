@@ -128,6 +128,15 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 **How do I tell "invalid" from "could not be checked"?** Read the exit code: 0 `VALID`, 1 `INVALID`,
 9 `INDETERMINATE` with `reasons`, 7 a limit and no verdict ([`cli.md`](cli.md#exit-codes)).
 
+**Why is an invoice that names an extension `INDETERMINATE`, not `INVALID`?** An extension such as
+the French `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` may relax rules of EN 16931. Without
+its rules, findings against the core model are listed as warnings and do not decide. Bring its rules
+with `--packs`, or name a pack to ask strictly for the core model
+([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+```sh
+esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # the core rules decide: a broken one is INVALID
+```
+
 **Which official artefacts run, in which version?**
 ```sh
 esj --list-packs                            # XML Schema, EN 16931 Schematron, XRechnung Schematron, licences

@@ -5,6 +5,8 @@ import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.internal.report.PageComparison;
+import de.bsnsoft.esj.internal.report.Phrase;
+import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
@@ -419,6 +421,7 @@ public final class ViewPage {
         if (content.outcome != null) {
             out.append("<p class=\"counts\">").append(escape(counts(content.outcome)))
                     .append("</p>\n");
+            extensionOpen(content.outcome);
         }
         // The signature speaks for the data alone. Where the pages name another account, that
         // comes first: "signed, unchanged" above it would vouch for the page as well.
@@ -428,6 +431,22 @@ public final class ViewPage {
             signature(content.signature);
         }
         out.append("</section>\n");
+    }
+
+    /**
+     * Writes why the verdict is open although findings are counted above it, where the
+     * invoice names an extension this build has no rules for: without the sentence, a
+     * reader sees errors of the core model and a verdict that is not a rejection.
+     */
+    private void extensionOpen(ValidationOutcome outcome) {
+        outcome.detail()
+                .filter(Text.Phrased.class::isInstance)
+                .map(Text.Phrased.class::cast)
+                .filter(detail -> detail.phrase() == Phrase.DETAIL_EXTENSION_OPEN)
+                .ifPresent(detail -> out.append("<p class=\"open\">").append(escape(
+                        ViewWord.EXTENSION_OPEN.in(language,
+                                List.of(detail.arguments().get(1)))))
+                        .append("</p>\n"));
     }
 
     /**

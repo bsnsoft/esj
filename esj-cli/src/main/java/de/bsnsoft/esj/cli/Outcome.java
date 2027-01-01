@@ -600,7 +600,8 @@ final class Outcome {
             RuleFinding finding = levelled.finding();
             findings.add(new ValidationOutcome.Finding(finding.category().token(),
                     finding.code(), levelled.severity(),
-                    levelled.levelled() ? Optional.of(SeverityWords.rule(levelled.standard()))
+                    levelled.levelled() || levelled.open()
+                            ? Optional.of(SeverityWords.rule(levelled.standard()))
                             : Optional.<String>empty(),
                     levelled.levelled() ? Optional.of(levelled.profile())
                             : Optional.<String>empty(),
@@ -652,9 +653,11 @@ final class Outcome {
                                    Validation.Layer layer) {
         for (Finding finding : layer.findings()) {
             boolean noted = finding.isError() && report.acceptedByItsProfile();
+            boolean open = finding.isError() && report.layersOpen();
             findings.add(new ValidationOutcome.Finding("ESJ", finding.code().code(),
-                    noted ? Severity.INFO : finding.severity(),
-                    noted ? Optional.of(finding.severity().token()) : Optional.<String>empty(),
+                    noted ? Severity.INFO : open ? Severity.WARNING : finding.severity(),
+                    noted || open ? Optional.of(finding.severity().token())
+                            : Optional.<String>empty(),
                     Optional.empty(), ValidationOutcome.STRUCTURAL, Optional.empty(),
                     place(finding), finding.message()));
         }
@@ -688,6 +691,9 @@ final class Outcome {
                     : Row.Status.NOT_APPLICABLE, 0, 0, Optional.of(reason.text()));
         }
         List<Finding> errors = layer.errors();
+        if (!errors.isEmpty() && report.layersOpen()) {
+            return Row.found(Text.of(label), 0, layer.findings().size());
+        }
         if (!errors.isEmpty() && report.acceptedByItsProfile()) {
             return new Row(Text.of(label), Row.Status.OK, 0, 0,
                     Optional.of(notes(layer.findings().size())));
@@ -802,7 +808,7 @@ final class Outcome {
             return Optional.of(Text.of(Phrase.DETAIL_LIMIT));
         }
         if (report.status() == ValidationStatus.INDETERMINATE) {
-            return Optional.of(Text.of(Phrase.DETAIL_MISSING, report.coverage().describe()));
+            return Optional.of(missing(report));
         }
         if (!report.en16931Invoice()) {
             return Optional.of(Text.of(Phrase.DETAIL_NOT_EN16931,
@@ -858,8 +864,20 @@ final class Outcome {
                 ? new Subject(Judged.INVOICE, ValidationStatus.VALID.name(),
                         Optional.empty())
                 : new Subject(Judged.INVOICE, ValidationStatus.INDETERMINATE.name(),
-                        Optional.of(Text.of(Phrase.DETAIL_MISSING,
-                                report.coverage().describe())));
+                        Optional.of(missing(report)));
+    }
+
+    /**
+     * Returns what an open verdict was missing, and where the invoice names an extension
+     * this build has no rules for and findings against the core model were set aside, how
+     * many: a reader who sees errors in the findings and a verdict that is not
+     * {@code INVALID} is told why.
+     */
+    private static Text missing(Validation.Report report) {
+        int open = report.openFindings();
+        return open == 0 ? Text.of(Phrase.DETAIL_MISSING, report.coverage().describe())
+                : Text.of(Phrase.DETAIL_EXTENSION_OPEN, report.coverage().describe(),
+                        Integer.toString(open));
     }
 
     /**

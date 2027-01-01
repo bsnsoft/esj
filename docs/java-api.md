@@ -957,11 +957,19 @@ List<ComponentRun> ran = report.ran();
 List<SkippedComponent> skipped = report.skipped();
 Optional<String> profileNote = report.profileNote();
 boolean profileRulesSkipped = report.profileRulesSkipped();
+boolean coreFindingsOpen = report.coreFindingsOpen();
 ```
 
 `profileNote` is set where a component of the pack was left out because of the profile the document
 names. `profileRulesSkipped` is the same fact without the sentence. `ran` and `skipped` say which,
 and [`validation.md`](validation.md) has the two cases.
+
+`coreFindingsOpen` is true where BT-24 names an extension the pack carries no rules for. The
+findings of the EN 16931 Schematron are then warnings whose `flag()` keeps the level the artefact
+set, and the verdict is `INDETERMINATE` at most. An extension may relax rules of the standard, so
+the core rules cannot decide it alone. `PackSelection.unknownExtension()` is the same test before a
+run. A pack named with `SyntaxOptions.withPack` decides as before and leaves the flag false
+([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
 
 The message of a schema finding is the platform validator's, in the default locale of the virtual
 machine. The rule identifier in `code` is read off the front of it and is the same everywhere. If

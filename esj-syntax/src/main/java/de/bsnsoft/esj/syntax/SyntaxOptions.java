@@ -118,6 +118,9 @@ public final class SyntaxOptions {
 
     /**
      * Returns options that run one pack rather than choosing among the bundled ones.
+     * A pack named this way decides by its findings even where the document names an
+     * extension it carries no rules for: naming it asks strictly for the core model
+     * (see {@link SyntaxReport#coreFindingsOpen()}).
      *
      * @param pack the pack to run
      * @return the new options

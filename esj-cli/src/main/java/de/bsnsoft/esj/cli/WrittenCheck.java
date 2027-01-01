@@ -323,4 +323,15 @@ record WrittenCheck(String target,
     boolean failed() {
         return check.map(SyntaxCheck::failed).orElse(false);
     }
+
+    /**
+     * Tells whether the artefacts that ran over the written document left out a rule set
+     * the profile it names asks for and the pack carries no rules for. An artefact that did
+     * not run answers no: its row is a gap of its own.
+     *
+     * @return whether a rule set the document asked for did not run over the written XML
+     */
+    boolean profileRulesMissing() {
+        return check.map(SyntaxCheck::profileRulesMissing).orElse(false);
+    }
 }
