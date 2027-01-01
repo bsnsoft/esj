@@ -98,7 +98,7 @@ public final class PageChecks {
         private final PageCheckOptions options;
         private final PageBudget budget;
         private final HeapRoom heap;
-        private PageValue.All values = new PageValue.All(List.of(), "", Set.of(), true);
+        private PageValue.All values = new PageValue.All(List.of(), "", Set.of(), true, Set.of());
         private PageMatcher matcher;
         private PageCheck.Reason reason;
         private String detail;
@@ -294,9 +294,11 @@ public final class PageChecks {
                     payment = check.reason().orElseThrow();
                 }
                 // A due date that is not compared is information only: a page may state the
-                // terms of payment in words no check reads, and that is no difference.
+                // terms of payment in words no check reads, and that is no difference. So is
+                // a time of supply on pages that name no other date: they say nothing of it.
                 boolean weighs = !(check.kind() == PageCheck.Kind.DUE_DATE
-                        && check.status() == PageCheck.Status.NOT_COMPARED);
+                        && check.status() == PageCheck.Status.NOT_COMPARED
+                        || check.reason().orElse(null) == PageCheck.Reason.NO_OTHER_DATE);
                 if (met == null && why != null && weighs
                         && check.reason().orElse(null) == why) {
                     met = why;

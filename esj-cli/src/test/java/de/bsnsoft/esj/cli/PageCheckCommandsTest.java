@@ -437,6 +437,12 @@ class PageCheckCommandsTest {
 
     /** Writes the invoice of {@code same.pdf} under one page of lines of its own. */
     private static String pageOf(String name, String... lines) throws IOException {
+        return pageWith(name, "Lieferdatum 30.01.2026", lines);
+    }
+
+    /** Returns the page of the invoice with another line where the delivery date stands. */
+    private static String pageWith(String name, String delivery, String... lines)
+            throws IOException {
         String file = path(name);
         try (PDDocument document = Loader.loadPDF(bytes(same))) {
             while (document.getNumberOfPages() > 1) {
@@ -449,7 +455,7 @@ class PageCheckCommandsTest {
                 content.newLineAtOffset(50, 700);
                 content.showText("RE-2026-0042 03.02.2026 " + SHOWN);
                 content.newLineAtOffset(0, -20);
-                content.showText("Lieferdatum 30.01.2026");
+                content.showText(delivery);
                 content.newLineAtOffset(0, -20);
                 content.showText("100,00 EUR + 19 % 19,00 EUR = 119,00 EUR");
                 for (String line : lines) {
@@ -515,6 +521,47 @@ class PageCheckCommandsTest {
                             + " länger"
                     : "it is the last day of the cash discount, and the page grants longer"
                             + " without it"), shown);
+        }
+    }
+
+    /** The page names the month of the delivery, as the law lets it. */
+    @Test
+    void aDeliveryDateByItsMonthIsFoundAndSaidSo() throws IOException {
+        String file = pageWith("month.pdf", "Leistung im Januar 2026");
+        Cli.Run run = Cli.run("validate", file);
+        done(run);
+        assertTrue(run.text().contains("2026-01-30: page 1, as its month\n"), run.text());
+        assertFalse(run.text().contains("PAGE-VALUE-MISSING"), run.text());
+        String json = Cli.run("validate", file, "--output", "json").text();
+        assertTrue(json.contains("\"reason\": \"month\""), json);
+        assertTrue(json.contains("\"text\": \"Januar 2026\""), json);
+        for (String language : List.of("de", "en")) {
+            String html = path("month-" + language + ".html");
+            done(Cli.run("validate", file, "--report", html, "--report-lang", language));
+            String report = Files.readString(Path.of(html));
+            assertTrue(report.contains(language.equals("de") ? "gefunden als Monat"
+                    : "found as its month"), report);
+        }
+    }
+
+    /** A page that names no other date says nothing of the time of supply. */
+    @Test
+    void aDeliveryDateOnAPageWithoutAnotherDateIsNotCompared() throws IOException {
+        String file = pageWith("see.pdf", "Lieferdatum siehe Lieferschein");
+        Cli.Run run = Cli.run("validate", file);
+        done(run);
+        assertTrue(run.text().contains("2026-01-30: not compared\n"), run.text());
+        assertTrue(run.text().contains("PAGE-NOT-COMPARED [info] the delivery date 2026-01-30"
+                + " was not compared with the pages: the pages name no other date"), run.text());
+        assertTrue(run.text().endsWith("Invoice:          VALID\n"), run.text());
+        String json = Cli.run("validate", file, "--output", "json").text();
+        assertTrue(json.contains("\"reason\": \"no-other-date\""), json);
+        for (String language : List.of("de", "en")) {
+            String html = path("see-" + language + ".html");
+            done(Cli.run("validate", file, "--report", html, "--report-lang", language));
+            String report = Files.readString(Path.of(html));
+            assertTrue(report.contains(language.equals("de") ? "die Seite nennt kein anderes"
+                    + " Datum" : "the page names no other date"), report);
         }
     }
 

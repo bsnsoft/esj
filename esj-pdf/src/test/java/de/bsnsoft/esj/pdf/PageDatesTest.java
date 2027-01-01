@@ -8,6 +8,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -138,11 +139,13 @@ class PageDatesTest {
         assertEquals(PageCheckReport.Status.MATCH, report.status());
     }
 
-    /** A month stands for a period only where the period is the whole month. */
+    /**
+     * A month stands for a whole period only where the period is the whole month; for one
+     * within a month it is the month, which {@link #aPeriodWithinAMonthIsFoundByItsMonth}
+     * looks at.
+     */
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
-            2026-12-02 | 2026-12-31 | Dezember 2026
-            2026-12-01 | 2026-12-30 | Dezember 2026
             2026-12-01 | 2026-12-31 | November 2026
             2026-12-01 | 2026-12-31 | Dezember 2025
             2026-12-01 | 2026-12-31 | 11/2026
@@ -176,6 +179,243 @@ class PageDatesTest {
                 "2026-12-31", "/BG-25/0/BG-26/BT-134", "2026-11-01", "/BG-25/0/BG-26/BT-135",
                 "2026-11-30");
         assertEquals(2, report.values().size());
+        assertEquals(PageCheckReport.Status.MATCH, report.status());
+    }
+
+    // ---- the time of supply by its month -------------------------------------------------
+
+    /** The law lets an invoice name the month of the supply, and the XML has to name a day. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            2026-12-31 | Leistung im Dezember 2026
+            2026-12-01 | Leistung im Dezember 2026
+            2026-12-17 | Leistungszeitraum: 12/2026
+            2026-12-31 | Leistungsmonat 12.2026
+            2026-12-31 | Lieferung Dez. 2026
+            2026-12-31 | Delivered in December 2026
+            2026-12-31 | Period of supply: Dec 2026
+            2026-12-31 | Period 2026-12
+            """)
+    void aDeliveryDateIsFoundByItsMonth(String delivery, String printed) {
+        PageCheckReport report = run(List.of("Rechnung R-17 vom 05.01.2027", printed),
+                "/BT-1", "R-17", ISSUED, "2027-01-05", DELIVERY, delivery);
+        PageCheck check = value(report, PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.FOUND, check.status(), printed);
+        assertEquals(PageCheck.Reason.MONTH, check.reason().orElseThrow(), printed);
+        assertEquals(1, check.occurrences().size(), printed);
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), printed);
+    }
+
+    /** Where the pages show the date itself, it is found as a date, whatever month stands. */
+    @Test
+    void theDateItselfIsFoundAsADate() {
+        PageCheck check = value(run(List.of("Dezember 2026", "Lieferdatum 31.12.2026"),
+                ISSUED, "2027-01-05", DELIVERY, "2026-12-31"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.FOUND, check.status());
+        assertEquals(Optional.empty(), check.reason());
+    }
+
+    /** The month of another year is no month of the supply: never found. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            Leistung im Dezember 2025           | not-compared
+            Leistungszeitraum 12/2025           | not-compared
+            Leistung im November 2026           | not-compared
+            Leistung im Dezember 2025;Bestellung vom 20.11.2026 | missing
+            """)
+    void theMonthOfAnotherYearIsNone(String printed, String status) {
+        PageCheck check = value(run(Arrays.asList(printed.split(";")), ISSUED, "2027-01-05",
+                DELIVERY, "2026-12-31"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(status, check.status().id(), printed);
+        assertTrue(check.reason().orElse(null) != PageCheck.Reason.MONTH, printed);
+    }
+
+    /** A month that is part of a complete date is that date, and no month on its own. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Lieferdatum 15.12.2026", "15. Dezember 2026", "2026-12-15",
+        "December 15, 2026", "15/12/2026", "15.12.26", "15 Dez 2026", "Dec 15th, 2026"})
+    void aMonthInADateIsNoMonth(String printed) {
+        PageCheck check = value(run(List.of(printed), ISSUED, "2027-01-05", DELIVERY,
+                "2026-12-31"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.MISSING, check.status(), printed);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', textBlock = """
+            2026-12-02 | 2026-12-31 | Leistungszeitraum Dezember 2026
+            2026-12-01 | 2026-12-30 | Dezember 2026
+            2026-12-10 | 2026-12-20 | Einsatz im Dez. 2026
+            2026-12-10 | 2026-12-20 | Zeitraum 12/2026
+            2026-12-10 | 2026-12-20 | Service period December 2026
+            """)
+    void aPeriodWithinAMonthIsFoundByItsMonth(String start, String end, String printed) {
+        PageCheckReport report = run(List.of("Rechnungsdatum 05.01.2027", printed), ISSUED,
+                "2027-01-05", START, start, END, end);
+        for (PageCheck.Kind kind : List.of(PageCheck.Kind.PERIOD_START,
+                PageCheck.Kind.PERIOD_END)) {
+            PageCheck check = value(report, kind);
+            assertEquals(PageCheck.Status.FOUND, check.status(), printed);
+            assertEquals(PageCheck.Reason.MONTH, check.reason().orElseThrow(), printed);
+        }
+        assertEquals(PageCheckReport.Status.MATCH, report.status());
+    }
+
+    /** A period over two months is named by both, and no month stands for one of its days. */
+    @Test
+    void aPeriodOverTwoMonthsIsNoMonth() {
+        PageCheckReport report = run(List.of("Leistung im Dezember 2026", "Bestellung 20.11.2026"),
+                ISSUED, "2027-01-05", START, "2026-11-15", END, "2026-12-10");
+        assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.PERIOD_START)
+                .status());
+        assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.PERIOD_END)
+                .status());
+    }
+
+    /** The whole month is the period itself, and found as such, without a reason. */
+    @Test
+    void aWholeMonthIsThePeriod() {
+        PageCheck check = value(run(List.of("Dezember 2026"), ISSUED, "2027-01-05", START,
+                "2026-12-01", END, "2026-12-31"), PageCheck.Kind.PERIOD_START);
+        assertEquals(PageCheck.Status.FOUND, check.status());
+        assertEquals(Optional.empty(), check.reason());
+    }
+
+    // ---- the delivery date in a range ----------------------------------------------------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Leistungszeitraum 01.12.2026 - 15.12.2026",
+        "vom 01.12.2026 bis 15.12.2026", "01.12.2026\u201315.12.2026",
+        "Dec 1, 2026 to Dec 15, 2026", "2026-12-01 - 2026-12-15", "01.12.2026 \u2013 31.12.2026"})
+    void aDeliveryDateIsFoundInARange(String printed) {
+        PageCheckReport report = run(List.of("Rechnung R-17 vom 05.01.2027", printed), "/BT-1",
+                "R-17", ISSUED, "2027-01-05", DELIVERY, "2026-12-10");
+        PageCheck check = value(report, PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.FOUND, check.status(), printed);
+        assertEquals(PageCheck.Reason.IN_A_RANGE, check.reason().orElseThrow(), printed);
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), printed);
+    }
+
+    @Test
+    void aRangeWithoutTheDeliveryDateIsAnotherDate() {
+        PageCheck check = value(run(List.of("Leistungszeitraum 01.11.2026 - 15.11.2026"),
+                ISSUED, "2027-01-05", DELIVERY, "2026-12-10"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.MISSING, check.status());
+    }
+
+    /** The invoicing period of the XML is a value of its own, and no stand-in for a day. */
+    @Test
+    void theInvoicingPeriodIsNoRangeOfTheDeliveryDate() {
+        PageCheckReport report = run(List.of("Leistungszeitraum 01.12.2026 - 15.12.2026"),
+                ISSUED, "2027-01-05", DELIVERY, "2026-12-10", START, "2026-12-01", END,
+                "2026-12-15");
+        PageCheck delivery = value(report, PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.NOT_COMPARED, delivery.status());
+        assertEquals(PageCheck.Reason.NO_OTHER_DATE, delivery.reason().orElseThrow());
+        assertEquals(PageCheck.Status.FOUND, value(report, PageCheck.Kind.PERIOD_START)
+                .status());
+    }
+
+    // ---- pages that name no other date ---------------------------------------------------
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Lieferdatum siehe Lieferschein", "Leistung im 4. Quartal 2026",
+        "Lieferung KW 50", "Leistung erbracht", "Tel. 0681 12 34 56",
+        "Art.-Nr. 19870512", "Art.-Nr. 20261399", "Version 3.0.2", "Delivery date: see"
+                + " delivery note", "Zahlbar bis 19.01.2027"})
+    void aPageThatNamesNoOtherDateSaysNothingOfTheSupply(String printed) {
+        PageCheckReport report = run(List.of("Rechnung R-17 vom 05.01.2027", printed),
+                "/BT-1", "R-17", ISSUED, "2027-01-05", DUE, "2027-01-19", DELIVERY,
+                "2026-12-15", START, "2026-12-01", END, "2026-12-31");
+        for (PageCheck.Kind kind : List.of(PageCheck.Kind.DELIVERY_DATE,
+                PageCheck.Kind.PERIOD_START, PageCheck.Kind.PERIOD_END)) {
+            PageCheck check = value(report, kind);
+            assertEquals(PageCheck.Status.NOT_COMPARED, check.status(), printed);
+            assertEquals(PageCheck.Reason.NO_OTHER_DATE, check.reason().orElseThrow(),
+                    printed);
+        }
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), printed);
+        assertTrue(report.findings().stream().anyMatch(finding -> finding.toString().equals(
+                "INFO PAGE-NOT-COMPARED: the delivery date 2026-12-15 was not compared with"
+                        + " the pages: the pages name no other date")), printed);
+    }
+
+    /** An order date, a date of delivery note or of an offer is another date. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Bestellung vom 03.12.2026", "Lieferschein 4711 vom 14.12.2026",
+        "Angebot vom 1. Dezember 2026", "Order date: Dec 3, 2026", "Bestellt am 03.12.26",
+        "Stand 2025-06-30"})
+    void anotherDateKeepsItMissing(String printed) {
+        PageCheckReport report = run(List.of("Rechnung R-17 vom 05.01.2027", printed,
+                "Lieferdatum siehe Lieferschein"), "/BT-1", "R-17", ISSUED, "2027-01-05",
+                DELIVERY, "2026-12-15");
+        assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.DELIVERY_DATE)
+                .status(), printed);
+        assertEquals(PageCheckReport.Status.MISMATCH, report.status(), printed);
+    }
+
+    /** Dates years away from the invoice date are numbers, and no other date. */
+    @ParameterizedTest
+    @ValueSource(strings = {"Gegründet 01.01.1998", "gültig bis 31.12.2030", "Stand 2024-12-31"})
+    void aDateFarFromTheInvoiceDateIsNone(String printed) {
+        PageCheck check = value(run(List.of(printed), ISSUED, "2027-01-05", DELIVERY,
+                "2026-12-15"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Reason.NO_OTHER_DATE, check.reason().orElseThrow(), printed);
+    }
+
+    /** The dates of the lines and of a preceding invoice are dates of the invoice. */
+    @Test
+    void theDatesOfTheInvoiceAreNoOtherDates() {
+        PageCheck check = value(run(List.of("Pos. 1 Wartung 01.11.2026 - 30.11.2026",
+                "zur Rechnung R-9 vom 20.11.2026"), ISSUED, "2027-01-05", DELIVERY,
+                "2026-12-15", "/BG-25/0/BG-26/BT-134", "2026-11-01", "/BG-25/0/BG-26/BT-135",
+                "2026-11-30", "/BG-3/0/BT-25", "R-9", "/BG-3/0/BT-26", "2026-11-20"),
+                PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Reason.NO_OTHER_DATE, check.reason().orElseThrow());
+    }
+
+    /** A date nobody sees names nothing. */
+    @Test
+    void anInvisibleDateIsNoOtherDate() {
+        byte[] pdf = PageFiles.page().text(50, 700, "R-17 05.01.2027")
+                .draw("BT /F1 10 Tf 3 Tr 1 0 0 1 50 650 Tm "
+                        + PageFiles.literal("Bestellung 03.12.2026") + " Tj ET")
+                .save();
+        PageCheck check = value(run(pdf, "/BT-1", "R-17", ISSUED, "2027-01-05", DELIVERY,
+                "2026-12-15"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Reason.NO_OTHER_DATE, check.reason().orElseThrow());
+    }
+
+    /** Without an invoice date there is no year to tell a date by: it stays as it was. */
+    @Test
+    void withoutAnInvoiceDateItStaysMissing() {
+        PageCheck check = value(run(List.of("Lieferdatum siehe Lieferschein"), DELIVERY,
+                "2026-12-15"), PageCheck.Kind.DELIVERY_DATE);
+        assertEquals(PageCheck.Status.MISSING, check.status());
+    }
+
+    /** The invoice date is as strict as ever: a page without it misses it. */
+    @Test
+    void theInvoiceDateStaysStrict() {
+        PageCheckReport report = run(List.of("Rechnung R-17"), "/BT-1", "R-17", ISSUED,
+                "2027-01-05", DELIVERY, "2026-12-15");
+        assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.INVOICE_DATE)
+                .status());
+        assertEquals(PageCheck.Reason.NO_OTHER_DATE, value(report,
+                PageCheck.Kind.DELIVERY_DATE).reason().orElseThrow());
+        assertEquals(PageCheckReport.Status.MISMATCH, report.status());
+    }
+
+    @Test
+    void anEnglishPageByTheMonth() {
+        PageCheckReport report = run(List.of("Invoice INV-7 of January 5, 2027",
+                "Services rendered in December 2026", "Delivery date: see delivery note"),
+                "/BT-1", "INV-7", ISSUED, "2027-01-05", DELIVERY, "2026-12-31", START,
+                "2026-12-03", END, "2026-12-20");
+        assertEquals(List.of(PageCheck.Reason.MONTH, PageCheck.Reason.MONTH,
+                PageCheck.Reason.MONTH), report.values().stream()
+                .filter(check -> check.kind() != PageCheck.Kind.INVOICE_NUMBER
+                        && check.kind() != PageCheck.Kind.INVOICE_DATE)
+                .map(check -> check.reason().orElseThrow()).toList());
         assertEquals(PageCheckReport.Status.MATCH, report.status());
     }
 

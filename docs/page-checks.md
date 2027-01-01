@@ -58,8 +58,8 @@ and the run goes on.
 | IBAN | every BT-84 that is an IBAN: country, length, check digits | the same letters and digits, whatever spaces, table cells or line breaks stand between them, in capitals or not. One sign out of `-` `.` `/` `_` `·` may stand between two blocks of four |
 | invoice number | BT-1 | the same characters, in capitals or not. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number |
 | invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like, `19 11 2025` and `20251119` where no other number stands beside them; months in German and English |
-| delivery date | BT-72 | a date, as the invoice date. Where it is the invoice date, one date on the page is both |
-| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026` |
+| delivery date | BT-72 | a date, as the invoice date. Where it is the invoice date, one date on the page is both. Also its month with the year, or a range of dates it lies in; [below](#the-time-of-supply) |
+| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026`. A period within one month that is not the whole of it also as that month; [below](#the-time-of-supply) |
 | due date | BT-9 | a date, or a payment period in days; [below](#the-due-date) |
 | totals | BT-109, BT-112, BT-115 | an amount, below |
 | VAT | BT-110, and per VAT breakdown BT-117 | an amount, below. One breakdown with the amount of the total is listed once, as the total |
@@ -140,6 +140,40 @@ of 130, both days of the period in 110 of 110, and the due date as a date in 1. 
 date was the invoice date and the longest period the page names. Pages of other programs may word
 their terms otherwise; then the due date is *not compared*.
 
+## The time of supply
+
+German law lets an invoice name the calendar month of the supply instead of a day (§ 31 Abs. 4
+UStDV), and BT-72 has to be a day. So a program writes the first or the last day of the month into
+the XML, or the day of the delivery note, and the page says `Leistung im Dezember 2026`. Many pages
+say nothing of the time of supply at all: `Lieferdatum siehe Lieferschein`, `KW 50`. The delivery date
+and the two days of the invoicing period are therefore looked for in this order:
+
+| | The page | Answer |
+|---|---|---|
+| 1 | shows the date | found |
+| 2 | names the month it lies in, with the year: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12` | found, as its month (`month`) |
+| 3 | for a delivery date: prints a range of two dates it lies in, `01.12.2026 – 15.12.2026`, that is not the invoicing period of the XML | found, in a range (`in-a-range`) |
+| 4 | was read in full and shows no complete date apart from those of the invoice | not compared, for information (`no-other-date`) |
+| 5 | shows another complete date | not on the page |
+
+Case 2 is for a delivery date, and for a period within one month that is not the whole of it. A
+period of whole months is found as the month in case 1, because the month is the period. A month
+in a date, as in `15. Dezember 2026` or `15.12.2026`, is that date and no month of its own, and a
+month of another year is none.
+
+**A complete date** is one in the spellings of the invoice date above, valid on the calendar, in the
+years from two before to two after the invoice date, so that a phone number or an article number is
+none. It belongs to the invoice where the XML states it anywhere: the invoice date, the tax point
+date, the due date, the date of a preceding invoice, the delivery date, the days of the invoicing
+period and of the periods of the lines (BT-2, BT-7, BT-9, BT-26, BT-72, BT-73, BT-74, BT-134, BT-135).
+An order date or the date of a delivery note does not, and then the delivery date is missing, as
+before. Where `03.04.2026` may be the 3rd of April or the 4th of March, it belongs to the invoice if
+either is one of its dates. Text nobody sees names no date.
+
+Case 4 weighs nothing, as a due date that was not compared. It needs all text of the pages read and
+an invoice date to count the years from; without one the value is missing.
+The invoice date itself is as strict as before: a page without it misses it.
+
 ## What the answers mean
 
 | Answer | When |
@@ -164,6 +198,7 @@ A single value is not compared where
 - the number of a VAT rate stands on the page without a percent sign (a column headed *VAT %*), a
   whole amount without a currency, or an amount right behind another number;
 - the month of the date is a word in another language;
+- a delivery date or a day of the invoicing period is not on pages that name no other date;
 - BT-84 is no IBAN, or the XML states something that is no amount or date.
 
 What was found counts in every case, also on a page that was not read to its end.
@@ -171,7 +206,7 @@ What was found counts in every case, also on a page that was not read to its end
 **The answer for the file** is `mismatch` where a value is missing. Otherwise it is `not-compared` where
 a value may stand on what was not read of the pages, and always where something a payment depends on was
 not compared, whatever the reason: an account, the total with VAT or the amount due. A due date that
-was not compared never counts. The last lines of
+was not compared never counts, and neither does a time of supply on pages that name no other date. The last lines of
 `esj validate`, the report and the header of `esj view` name it and say why. In every other case it is
 `match`, also where a rate has no percent sign beside it.
 
@@ -216,6 +251,11 @@ question, and the [domain signature](signature.md) answers it. It does not cover
 - Everything the table above does not list: names, addresses, line items, the amount of a discount.
 - A due date that ends a cash discount the page does not mention, or terms of payment written in
   other words than a date or days.
+- A wrong time of supply on a page that names it in other words than a date, a month or a range,
+  such as `KW 50` or `4. Quartal 2026`: the value is *not compared*. A month counts wherever it
+  stands, also in `Kontoauszug Dezember 2026`.
+- A number that is also a valid date of those years, such as the article number `20261203`, counts as
+  another date, and a delivery date the page does not show stays missing.
 - A mismatch does not say which of the two is right.
 
 ## The marked copy
@@ -280,10 +320,10 @@ be written, or the input is no PDF, the run ends with exit code 6 unless the ver
 | Member | |
 |---|---|
 | `status` | `match`, `mismatch` or `not-compared`; of a value `found`, `missing` or `not-compared` |
-| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`, and `not-an-iban` where only that kept an account from being compared; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `number-before`, `unknown-month`, and `invisible` for a missing one. Of a due date: `payment-period` where it was found as days, `cash-discount` where it is missing, `no-payment-period` and `invoice-day` where it was not compared; else `null` |
+| `reason` | why not compared: `no-text`, `in-a-picture`, `form-fields`, `unreadable-text`, `bound`, `failed`, `no-values`, and `not-an-iban` where only that kept an account from being compared; of a value also `not-an-iban`, `not-a-value`, `no-percent-sign`, `no-currency`, `number-before`, `unknown-month`, and `invisible` for a missing one. Of a due date: `payment-period` where it was found as days, `cash-discount` where it is missing, `no-payment-period` and `invoice-day` where it was not compared. Of a delivery date and a day of the invoicing period: `month` and, of a delivery date only, `in-a-range` where it was found so, `no-other-date` where it was not compared; else `null` |
 | `detail` | the reason in words about this file, or `null` |
 | `kind` | `iban`, `invoice-number`, `invoice-date`, `delivery-date`, `period-start`, `period-end`, `due-date`, `net-total`, `gross-total`, `amount-due`, `vat-total`, `vat-amount`, `vat-rate`, in this order |
-| `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters; for a due date found as days the words of the period, such as `30 Tagen` |
+| `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters; for a due date found as days the words of the period, such as `30 Tagen`; for a value found as its month or in a range the month or the range, such as `Dezember 2026` |
 | `boxes` | in points of the PDF user space of that page, before any `/Rotate`; more than one where the value goes over a line break or several cells, at most 40 |
 | `otherIbans` | of an IBAN, the other valid ones on the pages, at most 10, whether or not its own is there |
 

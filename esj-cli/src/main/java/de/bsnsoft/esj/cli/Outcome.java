@@ -183,6 +183,9 @@ final class Outcome {
             case CASH_DISCOUNT -> PageComparison.Reason.CASH_DISCOUNT;
             case NO_PAYMENT_PERIOD -> PageComparison.Reason.NO_PAYMENT_PERIOD;
             case INVOICE_DAY -> PageComparison.Reason.INVOICE_DAY;
+            case MONTH -> PageComparison.Reason.MONTH;
+            case IN_A_RANGE -> PageComparison.Reason.IN_A_RANGE;
+            case NO_OTHER_DATE -> PageComparison.Reason.NO_OTHER_DATE;
         };
     }
 

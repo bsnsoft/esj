@@ -558,6 +558,9 @@ final class ReportContent {
             case CASH_DISCOUNT -> ReportWord.PAGES_CASH_DISCOUNT;
             case NO_PAYMENT_PERIOD -> ReportWord.PAGES_NO_PAYMENT_PERIOD;
             case INVOICE_DAY -> ReportWord.PAGES_INVOICE_DAY;
+            case MONTH -> ReportWord.PAGES_BY_MONTH;
+            case IN_A_RANGE -> ReportWord.PAGES_IN_A_RANGE;
+            case NO_OTHER_DATE -> ReportWord.PAGES_NO_OTHER_DATE;
         };
     }
 
@@ -580,11 +583,13 @@ final class ReportContent {
     private static String result(PageComparison.Value value, PageComparison pages,
                                  RenderLanguage language) {
         return switch (value.state()) {
-            case MATCH -> value.reason().filter(PageComparison.Reason.PAYMENT_PERIOD::equals)
-                    .flatMap(how -> days(value, pages))
-                    .map(days -> ReportWord.PAGES_FOUND_DAYS.in(language,
-                            List.of(Long.toString(days))))
-                    .orElseGet(() -> ReportWord.PAGES_FOUND.in(language));
+            case MATCH -> value.reason().flatMap(how -> switch (how) {
+                case MONTH -> Optional.of(ReportWord.PAGES_FOUND_MONTH.in(language));
+                case IN_A_RANGE -> Optional.of(ReportWord.PAGES_FOUND_RANGE.in(language));
+                case PAYMENT_PERIOD -> days(value, pages).map(days -> ReportWord
+                        .PAGES_FOUND_DAYS.in(language, List.of(Long.toString(days))));
+                default -> Optional.<String>empty();
+            }).orElseGet(() -> ReportWord.PAGES_FOUND.in(language));
             case NOT_COMPARED -> ReportWord.PAGES_NOT_COMPARED.in(language, List.of(
                     value.reason().map(why -> reason(why).in(language)).orElse("–")));
             case MISMATCH -> value.others().isEmpty()

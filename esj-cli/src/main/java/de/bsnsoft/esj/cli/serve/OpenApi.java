@@ -299,7 +299,11 @@ final class OpenApi {
                         .put("value", string)
                         .put("status", names(Arrays.stream(PageCheck.Status.values())
                                 .map(PageCheck.Status::id)))
-                        .put("reason", optional)
+                        .put("reason", Jv.object().put("type", nullable("string"))
+                                .put("enum", Jv.array(Stream.concat(Arrays.stream(
+                                        PageCheck.Reason.values()).map(why -> Jv.of(why.id())),
+                                        Stream.of(Jv.NULL)).toList()))
+                                .build())
                         .put("count", integer)
                         .put("occurrences", list(occurrence))
                         .put("otherIbans", list(string))

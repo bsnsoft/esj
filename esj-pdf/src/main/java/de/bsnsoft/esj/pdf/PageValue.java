@@ -42,6 +42,19 @@ final class PageValue {
     /** The longest payment period in days that is counted; a page writes no longer one. */
     static final int LONGEST_PERIOD = 999;
 
+    /**
+     * The terms that are dates: a date of the page that is one of them belongs to the invoice,
+     * and says nothing of another time of supply. The dates of the lines are among them.
+     */
+    private static final Set<String> DATE_TERMS = Set.of("BT-2", "BT-7", "BT-9", "BT-26",
+            "BT-72", "BT-73", "BT-74", "BT-134", "BT-135");
+
+    /**
+     * How many dates of the invoice are kept. Five years around the invoice date, the only
+     * ones a page is asked for, have fewer days.
+     */
+    private static final int MOST_DATES = 4096;
+
     /** The longest invoice number that is looked for. */
     private static final int LONGEST_NUMBER = 100;
 
@@ -85,6 +98,14 @@ final class PageValue {
      * statement grants without it; {@code 0} for none.
      */
     private int granted;
+    /**
+     * Of a delivery date and a day of an invoicing period: where the pages name the month it
+     * lies in, or a range of dates, with the reason; a page writes that in place of the day.
+     */
+    private PageValue nearby;
+    private PageCheck.Reason nearbyReason;
+    /** Whether the pages show a complete date that belongs to no value of the invoice. */
+    private boolean otherDate;
 
     private final List<PageOccurrence> occurrences = new ArrayList<>();
     private final Set<Long> places = new HashSet<>();
@@ -102,9 +123,17 @@ final class PageValue {
                         ? LONGEST_SHOWN - 2 : LONGEST_SHOWN - 1) + '\u2026';
     }
 
-    /** The values of an invoice, and what else of it the comparison needs to know. */
+    /**
+     * The values of an invoice, and what else of it the comparison needs to know.
+     *
+     * @param values     the values to look for, in the order a report shows them
+     * @param currency   the currency code of the invoice
+     * @param knownIbans the account numbers the invoice names, to pay to or from
+     * @param complete   whether every value is looked for, or a bound cut them
+     * @param dates      every date the invoice states, those of its lines included
+     */
     record All(List<PageValue> values, String currency, Set<String> knownIbans,
-               boolean complete) {
+               boolean complete, Set<LocalDate> dates) {
     }
 
     /**
@@ -120,6 +149,7 @@ final class PageValue {
             byKind.add(new ArrayList<>());
         }
         Set<String> known = new HashSet<>();
+        Set<LocalDate> dates = new HashSet<>();
         String currency = "";
         int breakdowns = 0;
         boolean complete = true;
@@ -127,8 +157,13 @@ final class PageValue {
             SemanticPath path = entry.getKey();
             String term = path.term();
             PageCheck.Kind kind = kind(term);
-            if (path.hasExtensionSegment()
-                    || kind == null && !"BT-5".equals(term) && !"BT-91".equals(term)) {
+            if (path.hasExtensionSegment()) {
+                continue;
+            }
+            if (DATE_TERMS.contains(term) && dates.size() < MOST_DATES) {
+                date(entry.getValue().content().strip()).ifPresent(dates::add);
+            }
+            if (kind == null && !"BT-5".equals(term) && !"BT-91".equals(term)) {
                 continue;
             }
             String content = entry.getValue().content().strip();
@@ -164,7 +199,15 @@ final class PageValue {
         count(byKind.get(PageCheck.Kind.INVOICE_DATE.ordinal()),
                 byKind.get(PageCheck.Kind.DUE_DATE.ordinal()));
         return new All(ORDER.stream().flatMap(kind -> byKind.get(kind.ordinal()).stream())
-                .toList(), currency, known, complete);
+                .toList(), currency, known, complete, Set.copyOf(dates));
+    }
+
+    private static Optional<LocalDate> date(String content) {
+        try {
+            return Optional.of(LocalDate.parse(content));
+        } catch (DateTimeException e) {
+            return Optional.empty();
+        }
     }
 
     /**
@@ -232,14 +275,9 @@ final class PageValue {
                 value.number = number.length == 0 || number.length > LONGEST_NUMBER ? null
                         : number;
             }
-            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE -> {
-                try {
-                    value.date = LocalDate.parse(content);
-                } catch (DateTimeException e) {
+            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE ->
                     // No date, so none to look for: the structural layers say so.
-                    value.date = null;
-                }
-            }
+                    value.date = date(content).orElse(null);
             default -> {
                 BigDecimal amount = decimal(content);
                 if (amount != null && amount.signum() == 0) {
@@ -305,6 +343,48 @@ final class PageValue {
     }
 
     /**
+     * Tells whether the value is a time of supply a page may state by its month: a delivery
+     * date, and a day of an invoicing period that lies within one month and is not the whole
+     * of it. The month of a whole month is the period itself, and no stand-in.
+     */
+    boolean byMonth() {
+        return date != null && (kind == PageCheck.Kind.DELIVERY_DATE
+                || isPeriod() && !months && partner != null
+                        && partner.getYear() == date.getYear()
+                        && partner.getMonthValue() == date.getMonthValue());
+    }
+
+    /** Tells whether the value is a time of supply: the delivery date, or a day of a period. */
+    boolean isSupply() {
+        return kind == PageCheck.Kind.DELIVERY_DATE || isPeriod();
+    }
+
+    private boolean isPeriod() {
+        return kind == PageCheck.Kind.PERIOD_START || kind == PageCheck.Kind.PERIOD_END;
+    }
+
+    /**
+     * Returns what counts the places where the pages state the value in another way than
+     * the date, the month or a range it lies in.
+     *
+     * @param how how the pages state it; of two ways the first that was met is reported
+     */
+    PageValue nearby(PageCheck.Reason how) {
+        if (nearby == null) {
+            nearby = new PageValue(kind, path, value);
+        }
+        if (nearbyReason == null) {
+            nearbyReason = how;
+        }
+        return nearby;
+    }
+
+    /** Notes that the pages show a complete date that belongs to no value of the invoice. */
+    void otherDate() {
+        otherDate = true;
+    }
+
+    /**
      * Returns the days from the invoice date to the due date, {@code -1} where they cannot be
      * counted.
      */
@@ -342,6 +422,9 @@ final class PageValue {
     /** Begins a page: the places of the page before say nothing about this one. */
     void nextPage() {
         places.clear();
+        if (nearby != null) {
+            nearby.nextPage();
+        }
     }
 
     /**
@@ -428,6 +511,9 @@ final class PageValue {
         if (kind == PageCheck.Kind.DUE_DATE) {
             return due(blind);
         }
+        if (!found() && nearby != null && nearby.found()) {
+            return nearby.check(PageCheck.Status.FOUND, nearbyReason);
+        }
         PageCheck.Status status = PageCheck.Status.FOUND;
         PageCheck.Reason reason = null;
         if (!found()) {
@@ -442,6 +528,11 @@ final class PageValue {
                     : nearly != null ? nearly
                     : drawn && kind == PageCheck.Kind.IBAN && !invisible && pictured
                             ? PageCheck.Reason.IN_A_PICTURE : null;
+            if (reason == null && !invisible && isSupply() && isComparable() && !otherDate) {
+                // All text was read, or the reason would say otherwise, and it names no other
+                // time of supply: "siehe Lieferschein", "KW 50", or nothing at all.
+                reason = PageCheck.Reason.NO_OTHER_DATE;
+            }
             status = reason == null ? PageCheck.Status.MISSING : PageCheck.Status.NOT_COMPARED;
             if (reason == null && invisible) {
                 reason = PageCheck.Reason.INVISIBLE;

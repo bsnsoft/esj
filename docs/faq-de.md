@@ -87,7 +87,8 @@ esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 die Daten, Summen und Umsatzsteuer der XML im Text der Seiten und warnt
 ([`page-checks.md`](page-checks.md)). Das Fälligkeitsdatum darf dort als Frist stehen: `Zahlbar
 innerhalb von 30 Tagen`. Nennt die XML den letzten Tag der Skontofrist und gewährt die Seite länger,
-warnt sie auch. Das Urteil bleibt.
+warnt sie auch. Das Lieferdatum darf als Monat stehen, `Leistung im Dezember 2026`, und nennt die
+Seite gar kein anderes Datum, bleibt es ungeprüft. Das Urteil bleibt.
 ```sh
 esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not on the page"
 esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Kasten um jeden gefundenen Wert

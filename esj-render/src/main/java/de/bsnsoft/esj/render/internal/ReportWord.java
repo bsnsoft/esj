@@ -322,6 +322,22 @@ enum ReportWord {
     /** Why a due date was not compared: it is the invoice date. */
     PAGES_INVOICE_DAY("it is the invoice date", "es ist das Rechnungsdatum"),
 
+    /** How a time of supply was found: by its month. */
+    PAGES_FOUND_MONTH("found as its month", "gefunden als Monat"),
+
+    /** How a delivery date was found: in a range of dates. */
+    PAGES_FOUND_RANGE("found in a range of dates", "gefunden in einem Zeitraum"),
+
+    /** How a time of supply was found: the page names its month. */
+    PAGES_BY_MONTH("the page names the month", "die Seite nennt den Monat"),
+
+    /** How a delivery date was found: the page names a range of dates. */
+    PAGES_IN_A_RANGE("the page names a range of dates it lies in",
+            "die Seite nennt einen Zeitraum, in dem es liegt"),
+
+    /** Why a time of supply was not compared: the page names no other date. */
+    PAGES_NO_OTHER_DATE("the page names no other date", "die Seite nennt kein anderes Datum"),
+
     /** The heading over what was done to the bytes before they were read. */
     PROVENANCE("Before the check", "Vor der Prüfung"),
 

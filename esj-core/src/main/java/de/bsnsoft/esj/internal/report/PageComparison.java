@@ -178,7 +178,16 @@ public record PageComparison(State state,
         NO_PAYMENT_PERIOD,
 
         /** Of a due date: it is the invoice date. */
-        INVOICE_DAY
+        INVOICE_DAY,
+
+        /** Of a time of supply that was found: the pages name the month it lies in. */
+        MONTH,
+
+        /** Of a delivery date that was found: the pages name a range of dates it lies in. */
+        IN_A_RANGE,
+
+        /** Of a time of supply: the pages name no date apart from those of other values. */
+        NO_OTHER_DATE
     }
 
     /**

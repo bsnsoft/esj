@@ -115,12 +115,17 @@ final class PageLines {
     /**
      * Returns what became of one value: the pages it is on, or that it is on none. A due date
      * the pages name as a payment period says so, with the days counted from the invoice
-     * date of the XML: nothing of the text of the page is printed.
+     * date of the XML: nothing of the text of the page is printed. So does a time of supply
+     * the pages name by its month or by a range of dates.
      */
     private static String result(PageCheck check, PageCheckReport report) {
         return switch (check.status()) {
-            case FOUND -> pages(check) + (check.reason().orElse(null)
-                    == PageCheck.Reason.PAYMENT_PERIOD ? days(check, report) : "");
+            case FOUND -> pages(check) + check.reason().map(how -> switch (how) {
+                case PAYMENT_PERIOD -> days(check, report);
+                case MONTH -> ", as its month";
+                case IN_A_RANGE -> ", in a range of dates";
+                default -> "";
+            }).orElse("");
             case MISSING -> "not on the page";
             case NOT_COMPARED -> "not compared";
         };

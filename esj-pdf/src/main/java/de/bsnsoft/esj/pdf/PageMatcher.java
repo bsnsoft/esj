@@ -2,6 +2,8 @@ package de.bsnsoft.esj.pdf;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Month;
+import java.time.Year;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -16,8 +18,11 @@ import java.util.Set;
  * <p>The values are known, so nothing is read off the page: no amount is taken from it, no
  * label is looked for, and no guess is made at what a number means. Every number, date and
  * account of the page is asked one question, whether it is a way to write one of the values.
- * The one exception is another account number, because an invoice whose page names another
- * account than its XML is the case this check exists for.
+ * There are two exceptions. Another account number is looked for, because an invoice whose page
+ * names another account than its XML is the case this check exists for. And a date is asked
+ * whether it is any date of the years around the invoice date: a page that shows no time of
+ * supply and no other date than those of the invoice says nothing about the time of supply,
+ * and one that shows another date may name another one.
  *
  * <p>A page is gone through a few times, each time from its first character to its last, so
  * the work grows with the length of the page and with nothing else.
@@ -79,6 +84,12 @@ final class PageMatcher {
 
     private static final Map<String, Integer> MONTHS = months();
 
+    /**
+     * How many years before and after the invoice date a date of the page may lie, to count
+     * as one: a phone number or the number of an article is seldom a valid date of them.
+     */
+    private static final int YEARS_AROUND = 2;
+
     /** The words between the two days of a range. */
     private static final Set<String> RANGE_WORDS = Set.of("bis", "to", "until", "till");
 
@@ -90,12 +101,28 @@ final class PageMatcher {
     private final List<PageValue> dates = new ArrayList<>();
     /** The due dates that may stand on a page as a number of days. */
     private final List<PageValue> dues = new ArrayList<>();
+    /** The delivery dates and the days of the invoicing period: the time of the supply. */
+    private final List<PageValue> supplies = new ArrayList<>();
+    /** The delivery dates, which may lie in a range of dates the pages print. */
+    private final List<PageValue> deliveries = new ArrayList<>();
     private final Map<String, List<PageValue>> amounts = new HashMap<>();
     private final Map<String, List<PageValue>> rates = new HashMap<>();
     private final Set<String> knownIbans;
     private final String currency;
     private final int maxOccurrences;
     private final PageBudget budget;
+    /** Every date the invoice states; a date of the page that is one of them is no other. */
+    private final Set<LocalDate> known;
+    /** The year of the invoice date, {@code 0} where there is none to count from. */
+    private final int issued;
+    /** The invoicing period of the XML, which is no range a delivery date lies in. */
+    private LocalDate periodStart;
+    private LocalDate periodEnd;
+    /** What a date of the page may mean, and what the end of a range may. */
+    private final Reading reading = new Reading();
+    private final Reading ending = new Reading();
+    /** Whether the pages show a complete date that belongs to no value of the invoice. */
+    private boolean otherDate;
 
     private PageGlyphs glyphs;
     private int page;
@@ -113,6 +140,29 @@ final class PageMatcher {
         this.budget = budget;
         this.accounts = all.stream().filter(value -> value.kind() == PageCheck.Kind.IBAN)
                 .toList();
+        this.known = values.dates();
+        List<LocalDate> invoiceDates = all.stream()
+                .filter(value -> value.kind() == PageCheck.Kind.INVOICE_DATE
+                        && value.date() != null)
+                .map(PageValue::date).toList();
+        this.issued = invoiceDates.size() == 1 ? invoiceDates.get(0).getYear() : 0;
+        for (PageValue value : all) {
+            if (value.isSupply() && value.isComparable()) {
+                supplies.add(value);
+                if (value.kind() == PageCheck.Kind.DELIVERY_DATE) {
+                    deliveries.add(value);
+                } else if (value.kind() == PageCheck.Kind.PERIOD_START) {
+                    periodStart = value.date();
+                } else {
+                    periodEnd = value.date();
+                }
+            }
+        }
+        if (issued == 0) {
+            // No year to tell a date from a number: what is not on a page stays missing.
+            supplies.forEach(PageValue::otherDate);
+            otherDate = true;
+        }
         for (PageValue value : all) {
             if (!value.isComparable()) {
                 continue;
@@ -193,9 +243,11 @@ final class PageMatcher {
             if (text.digit(i) && (apart || !text.digit(i - 1))) {
                 number(text, i);
                 dates(text, i);
+                others(text, i);
             } else if (Character.isLetter(text.at(i))
                     && (apart || !Character.isLetter(text.at(i - 1)))) {
                 dates(text, i);
+                others(text, i);
             }
             for (PageValue value : numbers) {
                 invoiceNumber(text, i, value);
@@ -817,19 +869,19 @@ final class PageMatcher {
     /** Asks of what begins here whether it is a way to write the date. */
     private void date(PageText text, int from, PageValue value) {
         LocalDate date = value.date();
+        Wanted wanted = wanted(date);
+        boolean digit = text.digit(from);
         int end;
-        if (text.digit(from)) {
-            if (text.gap(from) == PageText.NONE && isDateSign(text.at(from - 1))
-                    && text.digit(from - 2) && text.gap(from - 1) == PageText.NONE) {
-                // The middle of a date or of a longer number.
+        if (digit) {
+            if (isMiddle(text, from)) {
                 return;
             }
-            end = numeric(text, from, date);
+            end = numeric(text, from, wanted);
             if (end == 0) {
-                end = digitsAlone(text, from, date);
+                end = digitsAlone(text, from, wanted);
             }
             if (end == 0) {
-                end = inWords(text, from, value);
+                end = inWords(text, from, wanted, value);
             }
             if (end == 0) {
                 end = range(text, from, value);
@@ -838,9 +890,9 @@ final class PageMatcher {
                 end = monthInDigits(text, from, value.date());
             }
         } else {
-            end = monthFirst(text, from, date);
+            end = monthFirst(text, from, wanted);
             if (end == 0 && value.months()) {
-                end = monthInWords(text, from, value);
+                end = monthInWords(text, from, value, true);
             }
         }
         if (end > 0) {
@@ -848,6 +900,170 @@ final class PageMatcher {
                 value.dated();
             }
             found(value, text, from, end - 1);
+        } else if (value.byMonth()) {
+            // The month with its year, where the law lets an invoice name the month of the
+            // supply and the XML has to name a day of it. A day before it makes a date.
+            int month = digit ? monthInDigits(text, from, date)
+                    : monthInWords(text, from, value, false);
+            if (month > 0) {
+                found(value.nearby(PageCheck.Reason.MONTH), text, from, month - 1);
+            }
+        }
+    }
+
+    /** Tells whether digits that begin here are the middle of a date or of a longer number. */
+    private static boolean isMiddle(PageText text, int from) {
+        return text.gap(from) == PageText.NONE && isDateSign(text.at(from - 1))
+                && text.digit(from - 2) && text.gap(from - 1) == PageText.NONE;
+    }
+
+    // ---- other dates ---------------------------------------------------------------------
+
+    /**
+     * Asks of what begins here whether it is a complete date that belongs to no value of the
+     * invoice, which makes a page that does not show a time of supply one that names another;
+     * and whether it begins a range of dates that a delivery date lies in.
+     */
+    private void others(PageText text, int from) {
+        if (!visible || supplies.isEmpty() || otherDate && deliveries.isEmpty()
+                || text.digit(from) && isMiddle(text, from)) {
+            return;
+        }
+        int end = complete(text, from, reading);
+        if (end == 0) {
+            return;
+        }
+        if (!otherDate && !reading.belongs()) {
+            otherDate = true;
+            supplies.forEach(PageValue::otherDate);
+        }
+        if (!deliveries.isEmpty()) {
+            around(text, from, end);
+        }
+    }
+
+    /**
+     * Returns where a complete date that begins here ends, in any of the spellings the dates
+     * of the invoice are looked for in, and {@code 0} for none; what it may mean is then in
+     * the reading.
+     */
+    private int complete(PageText text, int from, Reading into) {
+        if (!text.digit(from)) {
+            into.reset();
+            return monthFirst(text, from, into);
+        }
+        into.reset();
+        int end = numeric(text, from, into);
+        if (end == 0) {
+            into.reset();
+            end = digitsAlone(text, from, into);
+        }
+        if (end == 0) {
+            into.reset();
+            end = inWords(text, from, into, null);
+        }
+        return end;
+    }
+
+    /**
+     * Looks at a range of two complete dates, the first of which ends here, for the delivery
+     * dates that lie in it. The invoicing period of the XML is no such range: it is a value
+     * of its own.
+     */
+    private void around(PageText text, int from, int end) {
+        int next = until(text, end);
+        if (next == 0 || !text.digit(next) && !Character.isLetter(text.at(next))) {
+            return;
+        }
+        int last = complete(text, next, ending);
+        if (last == 0 || reading.spans(ending, periodStart, periodEnd)) {
+            return;
+        }
+        for (PageValue value : deliveries) {
+            if (reading.spans(ending, value.date())) {
+                found(value.nearby(PageCheck.Reason.IN_A_RANGE), text, from, last - 1);
+            }
+        }
+    }
+
+    /**
+     * What the parts of a date a page writes are asked: whether they make the date that is
+     * looked for. The year is as the page writes it, with two digits or four.
+     */
+    @FunctionalInterface
+    private interface Wanted {
+        boolean is(int year, int digits, int month, int day);
+    }
+
+    private static Wanted wanted(LocalDate date) {
+        return (year, digits, month, day) -> isYear(year, digits, date)
+                && month == date.getMonthValue() && day == date.getDayOfMonth();
+    }
+
+    /**
+     * Takes any valid date of the years around the invoice date, and keeps what it may mean:
+     * {@code 03.04.2026} is the third of April or the fourth of March.
+     */
+    private final class Reading implements Wanted {
+
+        private final LocalDate[] dates = new LocalDate[4];
+        private int count;
+
+        void reset() {
+            count = 0;
+        }
+
+        @Override
+        public boolean is(int year, int digits, int month, int day) {
+            int full = digits == 4 ? year : digits == 2 ? century(year) : -1;
+            if (full < issued - YEARS_AROUND || full > issued + YEARS_AROUND || month < 1
+                    || month > 12 || day < 1 || day > Month.of(month).length(Year.isLeap(full))) {
+                return false;
+            }
+            if (count < dates.length) {
+                dates[count++] = LocalDate.of(full, month, day);
+            }
+            return true;
+        }
+
+        /** Returns the year of two digits that lies nearest to the invoice date. */
+        private int century(int year) {
+            int full = issued - Math.floorMod(issued, 100) + year;
+            return full - issued > 50 ? full - 100 : issued - full > 50 ? full + 100 : full;
+        }
+
+        /** Tells whether the date may be one the invoice states. */
+        boolean belongs() {
+            for (int i = 0; i < count; i++) {
+                if (known.contains(dates[i])) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** Tells whether this date and the end may make a range that holds the day. */
+        boolean spans(Reading end, LocalDate day) {
+            for (int i = 0; i < count; i++) {
+                for (int j = 0; j < end.count; j++) {
+                    if (!dates[i].isAfter(day) && !end.dates[j].isBefore(day)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        /** Tells whether this date and the end may be the two days given. */
+        boolean spans(Reading end, LocalDate first, LocalDate last) {
+            for (int i = 0; i < count; i++) {
+                for (int j = 0; j < end.count; j++) {
+                    if (dates[i].equals(first) && end.dates[j].equals(last)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 
@@ -884,7 +1100,8 @@ final class PageMatcher {
             return 0;
         }
         int end = until(text, at);
-        return end > at && numeric(text, end, until) > 0 ? numeric(text, end, until) : 0;
+        int last = end > at ? numeric(text, end, wanted(until)) : 0;
+        return last > 0 ? last : 0;
     }
 
     /**
@@ -944,9 +1161,9 @@ final class PageMatcher {
      * the invoicing period is made of whole months. Where a day stands before the month the
      * text is a date, and the other spellings look at it. For the first day the month may
      * stand without its year before a range that ends in the last month:
-     * {@code November – Dezember 2026}.
+     * {@code November – Dezember 2026}, unless the ranges are not asked for.
      */
-    private int monthInWords(PageText text, int from, PageValue value) {
+    private int monthInWords(PageText text, int from, PageValue value, boolean ranges) {
         LocalDate date = value.date();
         int before = from - 1;
         if (text.gap(from) <= PageText.NARROW && text.at(before) == '.'
@@ -967,7 +1184,7 @@ final class PageMatcher {
             return year;
         }
         LocalDate until = value.partner();
-        if (value.kind() != PageCheck.Kind.PERIOD_START || until == null
+        if (!ranges || value.kind() != PageCheck.Kind.PERIOD_START || until == null
                 || until.getYear() != date.getYear()) {
             return 0;
         }
@@ -1033,7 +1250,7 @@ final class PageMatcher {
     }
 
     /** Three numbers with the same sign between them, in any of the usual orders. */
-    private static int numeric(PageText text, int from, LocalDate date) {
+    private static int numeric(PageText text, int from, Wanted wanted) {
         int firstEnd = digits(text, from, 4);
         int sign = text.at(firstEnd);
         if (!isDateSign(sign) || text.gap(firstEnd) > PageText.NARROW) {
@@ -1057,30 +1274,27 @@ final class PageMatcher {
         int a = value(text, from, firstEnd);
         int b = value(text, second, secondEnd);
         int c = value(text, third, thirdEnd);
-        int day = date.getDayOfMonth();
-        int month = date.getMonthValue();
-        boolean yearLast = firstEnd - from <= 2 && isYear(c, thirdEnd - third, date);
-        boolean yearFirst = thirdEnd - third <= 2 && isYear(a, firstEnd - from, date)
-                && (firstEnd - from == 4 || sign == '-');
-        return yearLast && (a == day && b == month || a == month && b == day)
-                || yearFirst && b == month && c == day ? thirdEnd : 0;
+        // Every reading is asked, so that one that takes any date sees them all.
+        boolean yearLast = firstEnd - from <= 2 && (wanted.is(c, thirdEnd - third, b, a)
+                | wanted.is(c, thirdEnd - third, a, b));
+        boolean yearFirst = thirdEnd - third <= 2 && (firstEnd - from == 4 || sign == '-')
+                && wanted.is(a, firstEnd - from, b, c);
+        return yearLast || yearFirst ? thirdEnd : 0;
     }
 
     /**
      * The digits of a date without any sign, {@code 04 04 2016} or {@code 20160404}, where
      * no other number stands beside them.
      */
-    private static int digitsAlone(PageText text, int from, LocalDate date) {
+    private static int digitsAlone(PageText text, int from, Wanted wanted) {
         if (text.digit(from - 1) && text.gap(from) <= PageText.NARROW
                 || joined(text, from - 1, from, -1)) {
             return 0;
         }
-        int day = date.getDayOfMonth();
-        int month = date.getMonthValue();
-        int year = date.getYear();
         int end = digits(text, from, 8);
+        int whole = value(text, from, end);
         boolean same = end - from == 8
-                && value(text, from, end) == (year * 100 + month) * 100 + day;
+                && wanted.is(whole / 10_000, 4, whole / 100 % 100, whole % 100);
         if (end - from == 2 || end - from == 4) {
             int second = end;
             int third = digits(text, second, 2);
@@ -1090,10 +1304,10 @@ final class PageMatcher {
             int c = value(text, third, end);
             same = third - second == 2 && text.gap(second) == PageText.NARROW
                     && text.gap(third) == PageText.NARROW
-                    && (second - from == 2 && end - third == 4 && c == year
-                            && (a == day && b == month || a == month && b == day)
-                            || second - from == 4 && end - third == 2 && a == year
-                                    && b == month && c == day);
+                    && (second - from == 2 && end - third == 4
+                            && (wanted.is(c, 4, b, a) | wanted.is(c, 4, a, b))
+                            || second - from == 4 && end - third == 2
+                                    && wanted.is(a, 4, b, c));
         }
         return same && !(text.digit(end) && text.gap(end) <= PageText.NARROW)
                 && !joined(text, end, end, 1) ? end : 0;
@@ -1104,13 +1318,13 @@ final class PageMatcher {
      * 2025}, {@code 19-Nov-25}, {@code 4 de abril de 2016}, {@code 2016. \u00E1prilis 4.}.
      * One word of three letters or more is the month, and shorter ones may stand beside it.
      * Where the month is not known here, the page may show the date in a language this check
-     * does not know, and that is noted.
+     * does not know, and that is noted on the value, where one is looked for.
      */
-    private int inWords(PageText text, int from, PageValue value) {
-        LocalDate date = value.date();
+    private int inWords(PageText text, int from, Wanted wanted, PageValue value) {
         int at = digits(text, from, 4);
         boolean yearFirst = at - from == 4;
-        if (value(text, from, at) != (yearFirst ? date.getYear() : date.getDayOfMonth())) {
+        int first = value(text, from, at);
+        if (at == from || !yearFirst && (first < 1 || first > 31)) {
             return 0;
         }
         at = signs(text, ordinal(text, at));
@@ -1125,44 +1339,51 @@ final class PageMatcher {
             }
             at = signs(text, end);
         }
-        int end = yearFirst ? digits(text, at, 2) : year(text, at, date);
+        int end = yearFirst ? digits(text, at, 2) : year(text, at);
         if (month == null || end <= at || text.gap(at) > PageText.NARROW
-                || yearFirst && (value(text, at, end) != date.getDayOfMonth()
-                        || text.digit(end) && text.gap(end) == PageText.NONE)) {
+                || yearFirst && text.digit(end) && text.gap(end) == PageText.NONE) {
             return 0;
         }
+        int day = yearFirst ? value(text, at, end) : first;
+        int year = yearFirst ? first : value(text, at, end);
+        int digits = yearFirst ? 4 : end - at;
         Integer known = MONTHS.get(month);
-        if (known == null && visible) {
-            value.nearly(PageCheck.Reason.UNKNOWN_MONTH);
+        if (known == null) {
+            if (value != null && visible
+                    && wanted.is(year, digits, value.date().getMonthValue(), day)) {
+                value.nearly(PageCheck.Reason.UNKNOWN_MONTH);
+            }
+            return 0;
         }
-        return known != null && known == date.getMonthValue() ? end : 0;
+        return wanted.is(year, digits, known, day) ? end : 0;
     }
 
     /** The month as a word, the day and the year: Nov 19, 2025. */
-    private static int monthFirst(PageText text, int from, LocalDate date) {
+    private static int monthFirst(PageText text, int from, Wanted wanted) {
         int end = word(text, from);
         if (end - from < 3) {
             return 0;
         }
         Integer month = MONTHS.get(letters(text, from, end));
-        if (month == null || month != date.getMonthValue()) {
+        if (month == null) {
             return 0;
         }
         int day = signs(text, end);
         int dayEnd = digits(text, day, 2);
-        if (dayEnd == day || text.gap(day) > PageText.NARROW
-                || value(text, day, dayEnd) != date.getDayOfMonth()) {
+        if (dayEnd == day || text.gap(day) > PageText.NARROW) {
             return 0;
         }
-        return year(text, signs(text, ordinal(text, dayEnd)), date);
+        int at = signs(text, ordinal(text, dayEnd));
+        int yearEnd = year(text, at);
+        return yearEnd > 0 && wanted.is(value(text, at, yearEnd), yearEnd - at, month,
+                value(text, day, dayEnd)) ? yearEnd : 0;
     }
 
-    /** Returns the end of the year where it is the one of the date, and {@code 0}. */
-    private static int year(PageText text, int at, LocalDate date) {
+    /** Returns the end of the digits of a year, {@code 0} where none stands here. */
+    private static int year(PageText text, int at) {
         int end = digits(text, at, 4);
         return end > at && text.gap(at) <= PageText.NARROW
-                && !(text.digit(end) && text.gap(end) == PageText.NONE)
-                && isYear(value(text, at, end), end - at, date) ? end : 0;
+                && !(text.digit(end) && text.gap(end) == PageText.NONE) ? end : 0;
     }
 
     private static boolean isYear(int value, int digits, LocalDate date) {

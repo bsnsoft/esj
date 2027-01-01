@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
  * @param value       the value as the invoice writes it, cut where it is longer than a line
  * @param status      whether the pages show it
  * @param reason      why it was not compared, or why it counts as missing although the
- *                    pages carry it; empty for a value that was found
+ *                    pages carry it; of a value that was found, how the pages state it
+ *                    where that is not the value itself ({@link Reason#PAYMENT_PERIOD},
+ *                    {@link Reason#MONTH}, {@link Reason#IN_A_RANGE}), else empty
  * @param count       how often the pages show it; counting stops at
  *                    {@link PageCheckReport#MAX_COUNT}
  * @param occurrences where, in the order of the pages: the first places, at most
@@ -48,7 +50,8 @@ public record PageCheck(Kind kind,
      * @param path        where the invoice states it
      * @param value       the value as the invoice writes it
      * @param status      whether the pages show it
-     * @param reason      why it was not compared or counts as missing
+     * @param reason      why it was not compared or counts as missing, or how a value that
+     *                    was found is stated
      * @param count       how often the pages show it
      * @param occurrences where the pages show it
      * @param otherIbans  the other account numbers the pages show
@@ -263,7 +266,24 @@ public record PageCheck(Kind kind,
                 "the pages state the terms of payment in other words than this date or a"
                         + " number of days"),
         /** Of a due date that was not compared: it is the invoice date. */
-        INVOICE_DAY("invoice-day", "it is the invoice date, which is looked for as such");
+        INVOICE_DAY("invoice-day", "it is the invoice date, which is looked for as such"),
+        /**
+         * Of a delivery date or a day of an invoicing period that was found: the pages do not
+         * show the date, they name the month it lies in, with its year. The law lets an
+         * invoice name the month of the supply, and the XML has to name a day of it.
+         */
+        MONTH("month", "the pages name the month it lies in"),
+        /**
+         * Of a delivery date that was found: the pages do not show the date, they name a
+         * range of dates that it lies in and that is not the invoicing period of the XML.
+         */
+        IN_A_RANGE("in-a-range", "the pages name a range of dates it lies in"),
+        /**
+         * Of a delivery date or a day of an invoicing period that was not compared: all text
+         * of the pages was read, and it names no date apart from those of other values of the
+         * invoice, so it says nothing about the time of the supply.
+         */
+        NO_OTHER_DATE("no-other-date", "the pages name no other date");
 
         private final String id;
         private final String description;

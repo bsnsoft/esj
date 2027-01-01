@@ -872,7 +872,10 @@ $ echo $?
 The dates are the invoice date, the delivery date, both days of the invoicing period and the due date.
 A page seldom prints the due date; where it names a payment period in days instead, the row reads
 `page 1, as 30 days from the invoice date`. A due date at the end of a cash discount the page extends
-is `PAGE-DUE-DATE-DISCOUNT` ([`page-checks.md`](page-checks.md#the-due-date)).
+is `PAGE-DUE-DATE-DISCOUNT` ([`page-checks.md`](page-checks.md#the-due-date)). A delivery date the page
+names by its month reads `page 1, as its month`, one in a range of dates `page 1, in a range of dates`.
+On pages that name no other date, the delivery date and the period are `not compared` and weigh
+nothing ([`page-checks.md`](page-checks.md#the-time-of-supply)).
 
 A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
 stands there on a mismatch, and where the IBAN, the total with VAT or the amount due was not compared:
