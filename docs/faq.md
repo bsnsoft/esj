@@ -84,8 +84,11 @@ esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
 **How do I check that the page shows what the XML says?** The checks look for the IBAN, the number,
-the date, the totals and the VAT of the XML in the text of the pages, and warn
-([`page-checks.md`](page-checks.md)). The verdict stays.
+the dates, the totals and the VAT of the XML in the text of the pages, and warn
+([`page-checks.md`](page-checks.md)). A due date may stand there as days: `Zahlbar innerhalb von
+30 Tagen`. If the XML names the last day of the cash discount and the page grants longer, that is a
+warning too. The delivery date may stand there as its month, `Leistung im Dezember 2026`, and where
+the page names no other date, it is not compared. The verdict stays.
 ```sh
 esj validate invoice.pdf                    # esj checks: each value with its page, or "not on the page"
 esj validate invoice.pdf --marked marked.pdf   # the pages with a green box around each value found
@@ -127,6 +130,34 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 
 **How do I tell "invalid" from "could not be checked"?** Read the exit code: 0 `VALID`, 1 `INVALID`,
 9 `INDETERMINATE` with `reasons`, 7 a limit and no verdict ([`cli.md`](cli.md#exit-codes)).
+
+**Why is an invoice that names an extension `INDETERMINATE`, not `INVALID`?** An extension such as
+the French `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` may relax rules of EN 16931. Without
+its rules, findings against the core model are listed as warnings and do not decide. Bring its rules
+with `--packs`, or name a pack to ask strictly for the core model
+([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+```sh
+esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # the core rules decide: a broken one is INVALID
+```
+
+**Why does a Greek VAT identifier `EL…` pass, when the official Schematron refuses it?** Release
+1.3.17 of the EN 16931 Schematron refuses the prefix `EL`, which EN 16931-1 admits. The pack names
+this as a known defect. The finding is a warning with a link to the issue, and the invoice stays
+`VALID`. A recipient whose validator runs the rule unchanged refuses it; `--as-published` gives that
+answer ([`validation.md`](validation.md#known-defects-of-published-rules)).
+```sh
+esj validate --as-published invoice.xml      # every finding at the level of the published artefact
+```
+
+**How do I check only the schema of a very large file?**
+```sh
+esj validate --schema-only invoice.xml       # schema and native rules; INDETERMINATE, exit 9, unless the schema refuses it
+```
+
+**What do the two lines above the verdict say?** Whether the invoice meets the rules of the core
+model of EN 16931, and the rules of the profile it names. An EXTENDED invoice may break a core rule
+its profile allows and still be `VALID`; an XRechnung may meet every core rule and break one of its
+own. The lines never change the verdict ([`validation.md`](validation.md#core-rules-and-profile-rules)).
 
 **Which official artefacts run, in which version?**
 ```sh

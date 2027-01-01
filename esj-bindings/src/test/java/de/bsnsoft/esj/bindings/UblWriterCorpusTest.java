@@ -10,6 +10,7 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.syntax.Engine;
 import de.bsnsoft.esj.syntax.SyntaxFinding;
+import de.bsnsoft.esj.syntax.SyntaxOptions;
 import de.bsnsoft.esj.syntax.SyntaxValidator;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import de.bsnsoft.esj.xr.XrImporter;
@@ -36,6 +37,10 @@ import org.junit.jupiter.api.Test;
  */
 class UblWriterCorpusTest {
 
+    /** The official artefacts as published: a known defect of a pack levels nothing here. */
+    private static final SyntaxOptions AS_PUBLISHED =
+            SyntaxOptions.defaults().withAsPublished(true);
+
     private static final String REPORT = Corpus.ROOT + "writers/ubl-roundtrip.json";
 
     /**
@@ -55,7 +60,7 @@ class UblWriterCorpusTest {
             }
             SemanticDocument source = reader.read(Corpus.instance(instance)).document();
             List<SyntaxFinding> fatal =
-                    SyntaxValidator.validate(UblWriter.write(source)).fatal();
+                    SyntaxValidator.validate(UblWriter.write(source), AS_PUBLISHED).fatal();
             if (fatal.isEmpty()) {
                 accepted++;
             }
@@ -182,7 +187,7 @@ class UblWriterCorpusTest {
         for (String instance : Corpus.corpus()) {
             SemanticDocument source = importer.read(Corpus.instance(instance)).document();
             byte[] xml = UblWriter.write(source);
-            if (SyntaxValidator.validate(xml).fatal().isEmpty()) {
+            if (SyntaxValidator.validate(xml, AS_PUBLISHED).fatal().isEmpty()) {
                 accepted++;
             }
             if (differences(source, reader.read(xml).document()).isEmpty()) {
@@ -207,7 +212,7 @@ class UblWriterCorpusTest {
         for (String name : Examples.names()) {
             SemanticDocument document = EsjReader.strict().read(Examples.bytes(name));
             byte[] xml = UblWriter.write(document);
-            List<SyntaxFinding> fatal = SyntaxValidator.validate(xml).fatal();
+            List<SyntaxFinding> fatal = SyntaxValidator.validate(xml, AS_PUBLISHED).fatal();
             if (fatal.stream().noneMatch(finding -> finding.engine() != Engine.SCHEMATRON)) {
                 structural++;
             }
@@ -251,7 +256,7 @@ class UblWriterCorpusTest {
             assertEquals(InvoiceSyntax.UBL_CREDIT_NOTE, result.report().syntax(),
                     "the invoice type code 381 makes this a credit note");
             assertTrue(result.report().isComplete(), result.report().notes().toString());
-            assertEquals(List.of(), SyntaxValidator.validate(result.xml()).fatal().stream()
+            assertEquals(List.of(), SyntaxValidator.validate(result.xml(), AS_PUBLISHED).fatal().stream()
                     .map(SyntaxFinding::code).toList());
             assertEquals(List.of(),
                     differences(document, reader.read(result.xml()).document()));

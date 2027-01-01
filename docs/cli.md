@@ -265,10 +265,17 @@ Semantic
   Cardinality (L3):          OK
   EN 16931 business rules (native, pack en16931/1.3.17): OK
 
+EN 16931 core rules:       met
+Profile rules:             met — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
+
 VALID
 $ echo $?
 0
 ```
+
+The two lines before the verdict say which rules the invoice meets: those of the core model of
+EN 16931, and those of the profile it names. They never change the verdict or the exit code
+([`validation.md`](validation.md#core-rules-and-profile-rules)).
 
 The `Profile` line names what the document says about itself in BT-24 and the pack chosen for that
 claim. The rows of the syntax block are the components of that pack, in the order of its manifest
@@ -301,8 +308,8 @@ Semantic model:   EN16931-1:2017+A1:2019/AC:2020
 Syntax
   not applicable (no XML)
   official artefacts over the written CII:
-  CII D16B XSD:              OK
-  EN 16931 CII Schematron:   OK
+    CII D16B XSD:              OK
+    EN 16931 CII Schematron:   OK
 ...
 VALID
 $ echo $?
@@ -336,6 +343,9 @@ Semantic
     ESJ-L2-UNKNOWN-TERM [error] /BT-999: the registry of EN 16931-1:2017+A1:2019/AC:2020 does not contain BT-999
   Cardinality (L3):          not checked
   EN 16931 business rules (native, pack en16931/1.3.17): not run (a structural layer rejected the document)
+
+EN 16931 core rules:       not decided
+Profile rules:             none; the invoice names EN 16931 alone
 
 INVALID
 $ echo $?
@@ -379,6 +389,8 @@ and the pack itself knows no profile
 | `--pack <id>` | run one of the bundled packs, or of the pack directories, by its identity, `id/version/release` |
 | `--packs <directory>` | add a pack directory, repeatable: every `<id>/<version>/<release>/pack.json` below it joins the bundled packs and is chosen by the profile of the document; also on `inspect` |
 | `--no-syntax` | leave the official artefacts out and run the structural layers alone |
+| `--schema-only` | run the schema of the syntax and no rule set of the official artefacts; the native rules and the layers run as always. Not with `--no-syntax` (exit 2) |
+| `--as-published` | keep every finding of the artefacts at the level the artefact gives it, known defects of a pack included ([Known defects](validation.md#known-defects-of-published-rules)) |
 | `--via cii\|ubl` | which syntax an ESJ input is written to for the artefacts to read; `cii` is the default |
 | `--max-runtime <duration>` | how long the whole command may take over the document: `500ms`, `90s`, `5m`, or a bare number of seconds — a global switch, described under [Limits](#limits) |
 
@@ -397,8 +409,10 @@ the newest release wins (3.1.0 before 3.0.22, 3.0.10 after 3.0.9), and
 `--pack <id/version/release>` takes another.
 
 `--no-syntax` leaves a component of the complete check out, so the run reaches no verdict: exit code
-9, and `syntax-binding (skipped-by-caller)` in the last line and in `reasons`
-([`validation.md`](validation.md#--no-syntax-and---rules)).
+9, and `syntax-binding (skipped-by-caller)` in the last line and in `reasons`. `--schema-only`
+leaves the rules of the profile out: exit code 9 and `profile-rules (skipped-by-caller)`, or exit
+code 1 where the schema refuses the document
+([`validation.md`](validation.md#--no-syntax---schema-only-and---rules)).
 
 `--max-runtime` is one number over the whole command. The clock starts before anything is opened,
 and each step runs inside what is left. A run that reaches it while it is still deciding leaves with
@@ -417,12 +431,16 @@ $ echo $?
 
 #### When a profile brings no rules with it
 
-BT-24 chooses the pack. Under the rows, the run prints which of two outcomes it met, and a pipeline
-has to tell them apart:
+BT-24 chooses the pack. Under the rows, the run prints which of three outcomes it met, and a
+pipeline has to tell them apart:
 
 ```text
-  no core invoice usage specification of this pack applies to this profile: the EN 16931
-  artefacts ran, no CIUS rules did
+  the profile names EN 16931 alone: the EN 16931 artefacts ran, and they hold all of its rules
+```
+
+```text
+  this pack has no rules for the specification the profile names beyond EN 16931: the EN 16931
+  artefacts ran, the rules of that specification did not
 ```
 
 ```text
@@ -437,9 +455,29 @@ Where a recipe of this build brings the rules of the profile, one more line says
   --packs <directory> or ESJ_PACKS adds it
 ```
 
-The first is `VALID` with exit 0. The second is `INDETERMINATE` with exit 9 and the cause
-`no-rules-for-profile`. Both set `syntax.profileRulesSkipped` and put `profile-rules` in
+The first is `VALID` with exit 0. The second and the third are `INDETERMINATE` with exit 9 and the
+cause `no-rules-for-profile`. The second holds for a specification that restricts EN 16931
+(`#compliant#`) and for one that extends it (`#conformant#`). All three set `syntax.profileRulesSkipped` and put `profile-rules` in
 `notChecked` ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+
+Where BT-24 names an extension (`#conformant#`) and no pack of this run carries its rules, one more
+line follows, and the findings against the core model are listed as warnings:
+
+```text
+  this build has no rules for the extension the invoice names in BT-24, so the verdict is open: the
+  findings against the core model are listed as warnings and do not decide
+```
+
+The verdict is `INDETERMINATE` with exit 9, whatever the core rules found. The last line adds how
+many findings do not decide. An extension may relax rules of the standard, and this build cannot
+tell which. A document that does not parse or that its schema refuses is still `INVALID`. To ask
+strictly for the core model, name the pack: `esj validate --pack xrechnung/3.0.2/2026-10-12
+invoice.xml` decides as before. To have the extension judged, bring a pack with its rules through
+`--packs` ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+
+An XML invoice that names another edition of the standard (`urn:cen.eu:en16931:2026`) gets the same
+verdict and a line of its own. Its schema is that of another release, so a schema error is a warning
+there too.
 
 ### The JSON report
 
@@ -517,9 +555,23 @@ $ esj validate examples/invalid/unknown-term.esj.json --output json
   "reasons": [],
   "warnings": [],
   "information": [],
+  "conformance": {
+    "core": "not-decided",
+    "profile": {
+      "id": "urn:cen.eu:en16931:2017",
+      "name": null,
+      "status": "none"
+    }
+  },
   "verdict": "INVALID"
 }
 ```
+
+`conformance` says which rules the invoice meets, beside the verdict and without changing it
+([`validation.md`](validation.md#core-rules-and-profile-rules)). `core` is `met`, `violated` or
+`not-decided` for the rules of the core model of EN 16931. `profile.status` is `met`, `violated`,
+`not-decided`, or `none` where BT-24 names EN 16931 alone; `profile.id` is BT-24, `profile.name`
+the name a pack gives it or `null`. A run a limit stopped writes `"conformance": null`.
 
 `invoice` is the verdict on the document, apart from `container`:
 
@@ -605,6 +657,10 @@ Where the syntax engine ran, `syntax` carries:
   `directory` for a pack directory) and `location`, the directory it was read from, `null` for a
   bundled pack;
 - `profileNote` and `profileRulesSkipped`: the sentence for a person, the same fact for a program;
+- `coreFindingsOpen`, at the top level and only where it is `true`: BT-24 names an extension or an
+  edition of EN 16931 this run has no rules for, so the findings against the core model are listed as warnings and do not
+  decide ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)). A missing member
+  means `false`;
 - `ran` and `skipped`: every component of the pack with the reason each one did not run, and whether
   a component that ran `stopped` over the document;
 - `findings`, one entry per thing an artefact said:
@@ -629,6 +685,17 @@ Where the syntax engine ran, `syntax` carries:
 
 `severity` is the level the profile of the document gives that rule, and the verdict is made on it.
 `flag` is the level the artefact itself set; compare it with another tool running the same artefact.
+A finding the pack names as a known defect of the published rule carries one more member, and its
+`severity` is `warning` unless `--as-published` was given
+([`validation.md`](validation.md#known-defects-of-published-rules)):
+
+```json
+"knownDefect": {
+  "issue": "https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532",
+  "note": "EN 16931-1 lets Greece use the prefix EL, and this release of the rule refuses it",
+  "text": "The published rule is wrong here: EN 16931-1 lets Greece use the prefix EL, and this release of the rule refuses it (https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532). A validator that runs it unchanged refuses this invoice."
+}
+```
 
 `message` and `location` are the artefact's own text, normalized in whitespace and otherwise
 untouched. `code` is the rule identifier its publisher gave it. This page shortens the message
@@ -774,6 +841,9 @@ Semantic
   Cardinality (L3):          OK
   EN 16931 business rules (native, pack en16931/1.3.17): OK
 
+EN 16931 core rules:       met
+Profile rules:             met — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
+
 VALID
 
 Container:        OK
@@ -817,7 +887,7 @@ structured invoice; the run says so, with exit code 2.
 | an attachment this reader cannot decode, declared `/Alternative`, `/Data`, `/Source` or nothing | counted among the candidates, with `PDF-EMBEDDED-UNREADABLE` | 2 |
 | an object stream or a cross-reference stream that decodes past `--max-pdf-bytes`, that this reader cannot measure, or that declares with the others more objects than the container may | refused before the library decodes it, with no verdict | 7 |
 | none | `the PDF contains no structured invoice representation` | 2 |
-| a ZUGFeRD 1.0 invoice, root `CrossIndustryDocument` | refused as unsupported | 4 |
+| a ZUGFeRD 1.0 invoice, root `CrossIndustryDocument` | refused as unsupported; `esj extract` hands out its XML (exit 0) | 4 |
 | encrypted | refused wherever the parse sees the declaration; this tool never decrypts and takes no password, so a file that hides it is read as an ordinary container whose streams stay ciphertext and are reported as unreadable | 2 |
 | broken, truncated, or a `/Predictor` stage declaring values this format does not define | refused as malformed, before the row length is computed | 2 |
 | larger than a bound of this run | refused, naming the bound and the switch | 7 |
@@ -845,10 +915,11 @@ such a file, reports the container and says
 ordinary path; the rules of each are in [`validation.md`](validation.md#zugferd-and-factur-x).
 ZUGFeRD 1.0 is refused, not read: its root element is `CrossIndustryDocument` and it is no binding
 of EN 16931. Exit code 4 keeps that apart from the codes that say something about the document.
+Only `esj extract` takes it: it hands out the XML as it is.
 
 ### Does the page show the invoice
 
-The block `esj checks` looks for the IBAN, the number, the date, the totals and the VAT of the
+The block `esj checks` looks for the IBAN, the number, the dates, the totals and the VAT of the
 embedded invoice in the text of the pages:
 
 ```console
@@ -868,6 +939,14 @@ Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with
 $ echo $?
 0
 ```
+
+The dates are the invoice date, the delivery date, both days of the invoicing period and the due date.
+A page seldom prints the due date; where it names a payment period in days instead, the row reads
+`page 1, as 30 days from the invoice date`. A due date at the end of a cash discount the page extends
+is `PAGE-DUE-DATE-DISCOUNT` ([`page-checks.md`](page-checks.md#the-due-date)). A delivery date the page
+names by its month reads `page 1, as its month`, one in a range of dates `page 1, in a range of dates`.
+On pages that name no other date, the delivery date and the period are `not compared` and weigh
+nothing ([`page-checks.md`](page-checks.md#the-time-of-supply)).
 
 A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
 stands there on a mismatch, and where the IBAN, the total with VAT or the amount due was not compared:
@@ -1318,6 +1397,9 @@ Semantic
   Model (L2):                OK
   Cardinality (L3):          OK
   EN 16931 business rules (native, pack en16931/1.3.17): not run (esj validate runs the business rules)
+
+EN 16931 core rules:       not decided
+Profile rules:             none; the invoice names EN 16931 alone
 
 INDETERMINATE — nothing fatal found; missing from the check: written-syntax (not-run-by-this-command), business-rules (not-run-by-this-command)
 ```

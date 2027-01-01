@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.syntax;
 
+import de.bsnsoft.esj.Preview;
 import java.util.Objects;
 
 /**
@@ -44,6 +45,13 @@ public record SkippedComponent(String component, Reason reason, String message) 
         OTHER_PROFILE,
 
         /** The document failed the schema of its syntax, so no rule set was run over it. */
-        SCHEMA_INVALID
+        SCHEMA_INVALID,
+
+        /**
+         * The caller asked for the schema alone ({@link SyntaxOptions#withSchemaOnly}), so
+         * the rule set was left out.
+         */
+        @Preview
+        SKIPPED_BY_CALLER
     }
 }

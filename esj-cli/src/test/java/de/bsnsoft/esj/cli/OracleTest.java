@@ -8,6 +8,7 @@ import de.bsnsoft.esj.rules.RuleEngine;
 import de.bsnsoft.esj.rules.RuleFinding;
 import de.bsnsoft.esj.rules.en16931.En16931Pack;
 import de.bsnsoft.esj.syntax.SyntaxFinding;
+import de.bsnsoft.esj.syntax.SyntaxOptions;
 import de.bsnsoft.esj.syntax.SyntaxValidator;
 import de.bsnsoft.esj.validate.Severity;
 import de.bsnsoft.esj.xr.XrImporter;
@@ -58,6 +59,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class OracleTest {
 
+    /** The official artefacts as published: a known defect of a pack levels nothing here. */
+    private static final SyntaxOptions AS_PUBLISHED =
+            SyntaxOptions.defaults().withAsPublished(true);
+
     /** The reader {@code esj validate} uses when nothing is chosen. */
     private static final StreamingReader READER = new StreamingReader(ReaderOptions.defaults()
             .withRegistry(Registry.en16931WithXrechnung()));
@@ -98,7 +103,7 @@ class OracleTest {
 
     private static List<String> officialFindings(byte[] xml) {
         Set<String> codes = new TreeSet<>();
-        for (SyntaxFinding finding : SyntaxValidator.validate(xml).findings()) {
+        for (SyntaxFinding finding : SyntaxValidator.validate(xml, AS_PUBLISHED).findings()) {
             String category = finding.category().label();
             if (category.equals("EN-BR") || category.equals("EN-DEC") || category.equals("EN-CL")) {
                 codes.add(finding.code());

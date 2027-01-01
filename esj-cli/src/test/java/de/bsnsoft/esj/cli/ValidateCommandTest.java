@@ -693,7 +693,9 @@ class ValidateCommandTest {
                         "rules", "checked", "ok", "reason", "pack", "id", "version",
                         "edition", "corroborated", "findings",
                         "notChecked", "reasons",
-                        "warnings", "information", "verdict"),
+                        "warnings", "information",
+                        "conformance", "core", "profile", "id", "name", "status",
+                        "verdict"),
                 memberNames(run.out()),
                 "the members of the report are the ones the interface promises");
     }

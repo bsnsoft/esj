@@ -109,7 +109,16 @@ final class Outcome {
         return new ValidationOutcome(identity(input, loaded, report), blocks,
                 verdict(report), detail(report), subjects(report), provenance(loaded),
                 report.pageChecks().flatMap(checks -> loaded.document()
-                        .map(document -> pages(checks, document))));
+                        .map(document -> pages(checks, document))),
+                report.limit().isPresent() ? Optional.empty()
+                        : Optional.of(conformance(VerdictFacts.of(report))));
+    }
+
+    /** Returns the two facts beside the verdict, in the shape a report carries. */
+    private static ValidationOutcome.Conformance conformance(VerdictFacts.Facts facts) {
+        VerdictFacts.Named named = facts.named();
+        return new ValidationOutcome.Conformance(facts.core().token(),
+                facts.profile().token(), named.name().or(named::id));
     }
 
     /**
@@ -156,6 +165,10 @@ final class Outcome {
             case VAT_TOTAL -> PageComparison.Kind.VAT_TOTAL;
             case VAT_AMOUNT -> PageComparison.Kind.VAT_AMOUNT;
             case VAT_RATE -> PageComparison.Kind.VAT_RATE;
+            case DELIVERY_DATE -> PageComparison.Kind.DELIVERY_DATE;
+            case PERIOD_START -> PageComparison.Kind.PERIOD_START;
+            case PERIOD_END -> PageComparison.Kind.PERIOD_END;
+            case DUE_DATE -> PageComparison.Kind.DUE_DATE;
         };
     }
 
@@ -175,6 +188,13 @@ final class Outcome {
             case IN_A_PICTURE -> PageComparison.Reason.IN_A_PICTURE;
             case FORM_FIELDS -> PageComparison.Reason.FORM_FIELDS;
             case INVISIBLE -> PageComparison.Reason.INVISIBLE;
+            case PAYMENT_PERIOD -> PageComparison.Reason.PAYMENT_PERIOD;
+            case CASH_DISCOUNT -> PageComparison.Reason.CASH_DISCOUNT;
+            case NO_PAYMENT_PERIOD -> PageComparison.Reason.NO_PAYMENT_PERIOD;
+            case INVOICE_DAY -> PageComparison.Reason.INVOICE_DAY;
+            case MONTH -> PageComparison.Reason.MONTH;
+            case IN_A_RANGE -> PageComparison.Reason.IN_A_RANGE;
+            case NO_OTHER_DATE -> PageComparison.Reason.NO_OTHER_DATE;
         };
     }
 
@@ -189,7 +209,8 @@ final class Outcome {
         List<Block> blocks = new ArrayList<>(outcome.blocks());
         blocks.add(block);
         return new ValidationOutcome(outcome.identity(), blocks, outcome.verdict(),
-                outcome.detail(), outcome.subjects(), outcome.provenance(), outcome.pages());
+                outcome.detail(), outcome.subjects(), outcome.provenance(), outcome.pages(),
+                outcome.conformance());
     }
 
     /** Returns what was judged and what judged it. */
@@ -390,7 +411,7 @@ final class Outcome {
             rows.add(componentRow(Text.of(Phrase.ROW_XML), ran.findings(Engine.PARSER)));
             ran.pack().ifPresent(pack -> rows.addAll(components(check, ran, pack)));
             for (SyntaxFinding finding : ran.findings()) {
-                findings.add(finding(finding));
+                findings.add(finding(finding, ran));
             }
         }
         written(report, rows, findings);
@@ -446,7 +467,7 @@ final class Outcome {
         }
         ran.pack().ifPresent(pack -> rows.addAll(components(check, ran, pack)));
         for (SyntaxFinding finding : ran.findings()) {
-            findings.add(finding(finding));
+            findings.add(finding(finding, ran));
         }
     }
 
@@ -462,13 +483,19 @@ final class Outcome {
                 ? Row.Status.SKIPPED : Row.Status.NOT_APPLICABLE;
     }
 
-    /** Returns one finding of an official artefact, in the shape a report carries. */
-    private static ValidationOutcome.Finding finding(SyntaxFinding finding) {
-        return new ValidationOutcome.Finding(finding.category().label(),
-                finding.code(), finding.severity(), flag(finding),
+    /**
+     * Returns one finding of an official artefact, in the shape a report carries, with the
+     * sentences that say the published rule is wrong here where the pack names it as a
+     * known defect.
+     */
+    private static ValidationOutcome.Finding finding(SyntaxFinding finding, SyntaxReport ran) {
+        ValidationOutcome.Finding shaped = new ValidationOutcome.Finding(
+                finding.category().label(), finding.code(), finding.severity(), flag(finding),
                 finding.engine().token(),
                 Optional.of(finding.packId() + "/" + finding.packVersion()),
                 location(finding), finding.message());
+        return ran.knownDefect(finding).map(defect -> shaped.withNote(defect.sentences()))
+                .orElse(shaped);
     }
 
     /**
@@ -529,6 +556,7 @@ final class Outcome {
             case OTHER_SYNTAX -> Phrase.SKIPPED_OTHER_SYNTAX;
             case OTHER_PROFILE -> Phrase.SKIPPED_OTHER_PROFILE;
             case SCHEMA_INVALID -> Phrase.SKIPPED_SCHEMA_INVALID;
+            case SKIPPED_BY_CALLER -> Phrase.SKIPPED_BY_CALLER;
         });
     }
 
@@ -600,7 +628,8 @@ final class Outcome {
             RuleFinding finding = levelled.finding();
             findings.add(new ValidationOutcome.Finding(finding.category().token(),
                     finding.code(), levelled.severity(),
-                    levelled.levelled() ? Optional.of(SeverityWords.rule(levelled.standard()))
+                    levelled.levelled() || levelled.open()
+                            ? Optional.of(SeverityWords.rule(levelled.standard()))
                             : Optional.<String>empty(),
                     levelled.levelled() ? Optional.of(levelled.profile())
                             : Optional.<String>empty(),
@@ -652,9 +681,11 @@ final class Outcome {
                                    Validation.Layer layer) {
         for (Finding finding : layer.findings()) {
             boolean noted = finding.isError() && report.acceptedByItsProfile();
+            boolean open = finding.isError() && report.layersOpen();
             findings.add(new ValidationOutcome.Finding("ESJ", finding.code().code(),
-                    noted ? Severity.INFO : finding.severity(),
-                    noted ? Optional.of(finding.severity().token()) : Optional.<String>empty(),
+                    noted ? Severity.INFO : open ? Severity.WARNING : finding.severity(),
+                    noted || open ? Optional.of(finding.severity().token())
+                            : Optional.<String>empty(),
                     Optional.empty(), ValidationOutcome.STRUCTURAL, Optional.empty(),
                     place(finding), finding.message()));
         }
@@ -688,6 +719,9 @@ final class Outcome {
                     : Row.Status.NOT_APPLICABLE, 0, 0, Optional.of(reason.text()));
         }
         List<Finding> errors = layer.errors();
+        if (!errors.isEmpty() && report.layersOpen()) {
+            return Row.found(Text.of(label), 0, layer.findings().size());
+        }
         if (!errors.isEmpty() && report.acceptedByItsProfile()) {
             return new Row(Text.of(label), Row.Status.OK, 0, 0,
                     Optional.of(notes(layer.findings().size())));
@@ -802,7 +836,7 @@ final class Outcome {
             return Optional.of(Text.of(Phrase.DETAIL_LIMIT));
         }
         if (report.status() == ValidationStatus.INDETERMINATE) {
-            return Optional.of(Text.of(Phrase.DETAIL_MISSING, report.coverage().describe()));
+            return Optional.of(missing(report));
         }
         if (!report.en16931Invoice()) {
             return Optional.of(Text.of(Phrase.DETAIL_NOT_EN16931,
@@ -858,8 +892,21 @@ final class Outcome {
                 ? new Subject(Judged.INVOICE, ValidationStatus.VALID.name(),
                         Optional.empty())
                 : new Subject(Judged.INVOICE, ValidationStatus.INDETERMINATE.name(),
-                        Optional.of(Text.of(Phrase.DETAIL_MISSING,
-                                report.coverage().describe())));
+                        Optional.of(missing(report)));
+    }
+
+    /**
+     * Returns what an open verdict was missing, and where the invoice names an extension
+     * this build has no rules for and findings against the core model were set aside, how
+     * many: a reader who sees errors in the findings and a verdict that is not
+     * {@code INVALID} is told why.
+     */
+    private static Text missing(Validation.Report report) {
+        int open = report.openFindings();
+        return open == 0 ? Text.of(Phrase.DETAIL_MISSING, report.coverage().describe())
+                : Text.of(report.editionOpen() ? Phrase.DETAIL_EDITION_OPEN
+                                : Phrase.DETAIL_EXTENSION_OPEN, report.coverage().describe(),
+                        Integer.toString(open));
     }
 
     /**

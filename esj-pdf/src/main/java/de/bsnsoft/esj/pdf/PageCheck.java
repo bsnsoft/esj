@@ -16,7 +16,9 @@ import java.util.regex.Pattern;
  * @param value       the value as the invoice writes it, cut where it is longer than a line
  * @param status      whether the pages show it
  * @param reason      why it was not compared, or why it counts as missing although the
- *                    pages carry it; empty for a value that was found
+ *                    pages carry it; of a value that was found, how the pages state it
+ *                    where that is not the value itself ({@link Reason#PAYMENT_PERIOD},
+ *                    {@link Reason#MONTH}, {@link Reason#IN_A_RANGE}), else empty
  * @param count       how often the pages show it; counting stops at
  *                    {@link PageCheckReport#MAX_COUNT}
  * @param occurrences where, in the order of the pages: the first places, at most
@@ -48,7 +50,8 @@ public record PageCheck(Kind kind,
      * @param path        where the invoice states it
      * @param value       the value as the invoice writes it
      * @param status      whether the pages show it
-     * @param reason      why it was not compared or counts as missing
+     * @param reason      why it was not compared or counts as missing, or how a value that
+     *                    was found is stated
      * @param count       how often the pages show it
      * @param occurrences where the pages show it
      * @param otherIbans  the other account numbers the pages show
@@ -81,7 +84,8 @@ public record PageCheck(Kind kind,
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     DECIMAL.matcher(value).matches() ? twoDecimals(value) : plain(value);
             case VAT_RATE -> plain(value) + " %";
-            case INVOICE_NUMBER, INVOICE_DATE -> plain(value);
+            case INVOICE_NUMBER, INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END,
+                    DUE_DATE -> plain(value);
         };
     }
 
@@ -123,7 +127,19 @@ public record PageCheck(Kind kind,
         /** The VAT of one rate, BT-117. */
         VAT_AMOUNT("vat-amount", "VAT amount"),
         /** A VAT rate, BT-119. */
-        VAT_RATE("vat-rate", "VAT rate");
+        VAT_RATE("vat-rate", "VAT rate"),
+        /** The date of the delivery, BT-72. */
+        DELIVERY_DATE("delivery-date", "delivery date"),
+        /** The first day of the invoicing period, BT-73. */
+        PERIOD_START("period-start", "invoicing period from"),
+        /** The last day of the invoicing period, BT-74. */
+        PERIOD_END("period-end", "invoicing period to"),
+        /**
+         * The due date, BT-9. It is found as a date, or as the number of days of a payment
+         * period counted from the invoice date. Where the pages state it in no such way, it
+         * is not compared, and that weighs nothing for the answer of the file.
+         */
+        DUE_DATE("due-date", "due date");
 
         private final String id;
         private final String label;
@@ -227,7 +243,47 @@ public record PageCheck(Kind kind,
         FORM_FIELDS("form-fields",
                 "the pages have form fields or notes that a viewer draws, not the file"),
         /** The value is in the file and no reader of the page sees it. */
-        INVISIBLE("invisible", "it stands in text of the page that nobody sees");
+        INVISIBLE("invisible", "it stands in text of the page that nobody sees"),
+        /**
+         * Of a due date that was found: the pages do not show the date, they name a payment
+         * period of so many days from the invoice date, and it ends on the due date.
+         */
+        PAYMENT_PERIOD("payment-period",
+                "the pages name a period of payment in days from the invoice date that ends on"
+                        + " it"),
+        /**
+         * Of a due date that is missing: it is the last day of a cash discount, and the pages
+         * grant a longer period without the discount in the same statement about payment.
+         */
+        CASH_DISCOUNT("cash-discount",
+                "it is the last day of a cash discount, and the pages grant a longer period"
+                        + " without it"),
+        /**
+         * Of a due date that was not compared: the pages state neither the date nor a number
+         * of days from the invoice date that ends on it, as they are free to.
+         */
+        NO_PAYMENT_PERIOD("no-payment-period",
+                "the pages state the terms of payment in other words than this date or a"
+                        + " number of days"),
+        /** Of a due date that was not compared: it is the invoice date. */
+        INVOICE_DAY("invoice-day", "it is the invoice date, which is looked for as such"),
+        /**
+         * Of a delivery date or a day of an invoicing period that was found: the pages do not
+         * show the date, they name the month it lies in, with its year. The law lets an
+         * invoice name the month of the supply, and the XML has to name a day of it.
+         */
+        MONTH("month", "the pages name the month it lies in"),
+        /**
+         * Of a delivery date that was found: the pages do not show the date, they name a
+         * range of dates that it lies in and that is not the invoicing period of the XML.
+         */
+        IN_A_RANGE("in-a-range", "the pages name a range of dates it lies in"),
+        /**
+         * Of a delivery date or a day of an invoicing period that was not compared: all text
+         * of the pages was read, and it names no date apart from those of other values of the
+         * invoice, so it says nothing about the time of the supply.
+         */
+        NO_OTHER_DATE("no-other-date", "the pages name no other date");
 
         private final String id;
         private final String description;

@@ -8,6 +8,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.syntax.SyntaxFinding;
+import de.bsnsoft.esj.syntax.SyntaxOptions;
 import de.bsnsoft.esj.syntax.SyntaxValidator;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -38,6 +39,10 @@ import org.junit.jupiter.api.Test;
  * either direction — a pair that starts to agree has to be written down before it counts.
  */
 class WriterMatrixTest {
+
+    /** The official artefacts as published: a known defect of a pack levels nothing here. */
+    private static final SyntaxOptions AS_PUBLISHED =
+            SyntaxOptions.defaults().withAsPublished(true);
 
     private static final String UBL_SUFFIX = "_ubl.xml";
     private static final String CII_SUFFIX = "_uncefact.xml";
@@ -329,7 +334,7 @@ class WriterMatrixTest {
 
     /** Returns the codes of the fatal findings the validation artefacts report. */
     private static List<String> fatal(byte[] xml) {
-        return SyntaxValidator.validate(xml).fatal().stream()
+        return SyntaxValidator.validate(xml, AS_PUBLISHED).fatal().stream()
                 .map(SyntaxFinding::code).toList();
     }
 

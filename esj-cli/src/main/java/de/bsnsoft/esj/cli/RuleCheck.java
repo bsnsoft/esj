@@ -251,12 +251,15 @@ record RuleCheck(Optional<Found> found, Optional<String> reason, PackName pack) 
      *                  paths of the pack are resolved against
      * @param levels    the levels the profile the document names gives rules of the
      *                  validation pack, which are the levels the verdict is made on
+     * @param open      whether the document names an extension of EN 16931 this run has no
+     *                  rules for, so that a fatal finding is reported as a warning and does
+     *                  not decide ({@link Levelled#open()})
      * @return what the rules found
      * @throws NullPointerException if an argument is {@code null}
      * @throws CliException if the rule pack this build carries cannot be read or compiled
      */
     static RuleCheck run(SemanticDocument document, Extensions extension,
-                         ProfileLevels levels) {
+                         ProfileLevels levels, boolean open) {
         Objects.requireNonNull(document, "document");
         Objects.requireNonNull(extension, "extension");
         Objects.requireNonNull(levels, "levels");
@@ -277,7 +280,7 @@ record RuleCheck(Optional<Found> found, Optional<String> reason, PackName pack) 
         }
         List<Levelled> findings = new ArrayList<>();
         for (RuleFinding finding : engine.evaluate(document)) {
-            findings.add(Levelled.of(finding, levels));
+            findings.add(Levelled.of(finding, levels, open));
         }
         return new RuleCheck(Optional.of(new Found(engine.pack().id(), engine.pack().version(),
                 List.copyOf(findings))), Optional.empty(), PackName.of(engine.pack()));
@@ -404,18 +407,38 @@ record RuleCheck(Optional<Found> found, Optional<String> reason, PackName pack) 
      * the point: the same rule identifier raised by the official artefact and by this pack
      * over one invoice weighs the same, whichever of them raised it.
      *
+     * <p>A document that names an extension of EN 16931 this run has no rules for is the
+     * other case. The rules of this pack are rules of the core model, and an extension may
+     * allow what they forbid, so a fatal finding is counted as a warning: it is reported and
+     * does not decide. No profile levelled it, so {@code profile} stays empty and
+     * {@link #open()} says why the level moved.
+     *
      * @param finding  what the rule reported, untouched
      * @param severity the level this finding is counted at
      * @param profile  the customization identifier of the profile that levelled it, empty
      *                 where the level is the rule's own
+     * @param open     whether a fatal finding was counted as a warning because the document
+     *                 names an extension this run has no rules for
      */
-    record Levelled(RuleFinding finding, Severity severity, String profile) {
+    record Levelled(RuleFinding finding, Severity severity, String profile, boolean open) {
 
         /** Creates a levelled finding. */
         Levelled {
             Objects.requireNonNull(finding, "finding");
             Objects.requireNonNull(severity, "severity");
             Objects.requireNonNull(profile, "profile");
+        }
+
+        /**
+         * Creates a finding at the level the profile gives it, or at its own.
+         *
+         * @param finding  what the rule reported, untouched
+         * @param severity the level this finding is counted at
+         * @param profile  the customization identifier of the profile that levelled it,
+         *                 empty where the level is the rule's own
+         */
+        Levelled(RuleFinding finding, Severity severity, String profile) {
+            this(finding, severity, profile, false);
         }
 
         /**
@@ -426,10 +449,26 @@ record RuleCheck(Optional<Found> found, Optional<String> reason, PackName pack) 
          * @return the finding with the level the verdict is made on
          */
         static Levelled of(RuleFinding finding, ProfileLevels levels) {
+            return of(finding, levels, false);
+        }
+
+        /**
+         * Returns a finding at the level the profile of the document gives its rule, and at
+         * a warning where that is fatal and the document names an extension this run has no
+         * rules for.
+         *
+         * @param finding the finding of the engine
+         * @param levels  the levels of that profile
+         * @param open    whether the document names such an extension
+         * @return the finding with the level the verdict is made on
+         */
+        static Levelled of(RuleFinding finding, ProfileLevels levels, boolean open) {
             Optional<Severity> levelled = levels.level(finding.code());
-            return levelled.filter(severity -> severity != finding.severity())
+            Levelled found = levelled.filter(severity -> severity != finding.severity())
                     .map(severity -> new Levelled(finding, severity, levels.profile()))
                     .orElseGet(() -> new Levelled(finding, finding.severity(), ""));
+            return open && found.fatal()
+                    ? new Levelled(finding, Severity.WARNING, "", true) : found;
         }
 
         /** Tells whether the profile levels this rule other than the standard does. */

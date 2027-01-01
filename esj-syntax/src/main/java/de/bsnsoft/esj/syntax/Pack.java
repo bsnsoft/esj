@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.syntax;
 
+import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -48,6 +49,8 @@ public final class Pack {
     private final List<PackComponent> components;
     private final List<PackLevels> levels;
     private final SortedSet<String> baseProfiles;
+    private final List<KnownDefect> knownDefects;
+    private final SortedMap<String, String> profileNames;
     private final SortedMap<String, String> files;
     private final PackFiles bytes;
 
@@ -64,6 +67,8 @@ public final class Pack {
          List<PackComponent> components,
          List<PackLevels> levels,
          Collection<String> baseProfiles,
+         List<KnownDefect> knownDefects,
+         Map<String, String> profileNames,
          Map<String, String> files,
          PackFiles bytes) {
         this.origin = Objects.requireNonNull(origin, "origin");
@@ -84,6 +89,9 @@ public final class Pack {
         this.levels = List.copyOf(Objects.requireNonNull(levels, "levels"));
         this.baseProfiles = Collections.unmodifiableSortedSet(
                 new TreeSet<>(Objects.requireNonNull(baseProfiles, "baseProfiles")));
+        this.knownDefects = List.copyOf(Objects.requireNonNull(knownDefects, "knownDefects"));
+        this.profileNames = Collections.unmodifiableSortedMap(
+                new TreeMap<>(Objects.requireNonNull(profileNames, "profileNames")));
         this.files = new TreeMap<>(Objects.requireNonNull(files, "files"));
         this.bytes = Objects.requireNonNull(bytes, "bytes");
     }
@@ -226,6 +234,30 @@ public final class Pack {
     }
 
     /**
+     * Returns the known defects of the rules of this pack: places where a published rule
+     * refuses what EN 16931 allows, with the report to its publisher
+     * ({@code knownDefects} of the manifest).
+     *
+     * @return the defects, in manifest order, empty where the manifest names none
+     */
+    @Preview
+    public List<KnownDefect> knownDefects() {
+        return knownDefects;
+    }
+
+    /**
+     * Returns the name this pack gives a specification identifier, where it gives one
+     * ({@code profileNames} of the manifest).
+     *
+     * @param customizationId the identifier a document names in BT-24
+     * @return the name, for example {@code XRechnung 3.0}, or an empty optional
+     */
+    @Preview
+    public Optional<String> profileName(String customizationId) {
+        return Optional.ofNullable(profileNames.get(customizationId));
+    }
+
+    /**
      * Returns the licences the components of this pack are distributed under, as SPDX
      * identifiers where the terms have one and as {@code LicenseRef-} names where they do
      * not.
@@ -314,7 +346,7 @@ public final class Pack {
         return new PackSelection(this, syntax, customizationId, applied, skipped,
                 levels.stream().filter(table -> table.appliesTo(token, customizationId))
                         .findFirst(),
-                profileNote(profileSkipped, applied),
+                profileNote(profileSkipped, applied, baseProfiles.contains(customizationId)),
                 profileRulesSkipped,
                 profileRulesSkipped && !baseProfiles.contains(customizationId));
     }
@@ -408,12 +440,13 @@ public final class Pack {
      * invoice usage specification beyond it is a document this pack understands perfectly
      * well: the CEN artefacts apply to it and no CIUS does. A document that names a
      * specification the pack carries no rules for is a document that was checked less
-     * thoroughly than it asked to be. Both need the same sentence — these rule sets ran,
-     * those did not — and a reader who wants to know which case it is has the profile in
-     * the line above.
+     * thoroughly than it asked to be, whether the specification restricts EN 16931
+     * ({@code #compliant#}) or extends it ({@code #conformant#}). The two get a sentence
+     * each, and neither names the kind of specification, because either kind may follow.
      */
     private static Optional<String> profileNote(boolean profileSkipped,
-                                                List<PackComponent> applied) {
+                                                List<PackComponent> applied,
+                                                boolean base) {
         if (!profileSkipped) {
             return Optional.empty();
         }
@@ -423,10 +456,15 @@ public final class Pack {
         }
         boolean schematronApplied = applied.stream()
                 .anyMatch(component -> component.role() == ComponentRole.SCHEMATRON_XSLT);
-        return Optional.of(schematronApplied
-                ? "no core invoice usage specification of this pack applies to this"
-                        + " profile: the EN 16931 artefacts ran, no CIUS rules did"
-                : "no rule set of this pack applies to this profile: schema validation"
-                        + " only");
+        if (!schematronApplied) {
+            return Optional.of("no rule set of this pack applies to this profile: schema"
+                    + " validation only");
+        }
+        return Optional.of(base
+                ? "the profile names EN 16931 alone: the EN 16931 artefacts ran, and they"
+                        + " hold all of its rules"
+                : "this pack has no rules for the specification the profile names beyond"
+                        + " EN 16931: the EN 16931 artefacts ran, the rules of that"
+                        + " specification did not");
     }
 }

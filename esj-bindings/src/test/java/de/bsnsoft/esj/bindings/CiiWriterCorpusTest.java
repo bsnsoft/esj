@@ -10,6 +10,7 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.syntax.Engine;
 import de.bsnsoft.esj.syntax.SyntaxFinding;
+import de.bsnsoft.esj.syntax.SyntaxOptions;
 import de.bsnsoft.esj.syntax.SyntaxValidator;
 import de.bsnsoft.esj.xr.XrImporter;
 import java.util.ArrayList;
@@ -37,6 +38,10 @@ import org.junit.jupiter.api.Test;
  */
 class CiiWriterCorpusTest {
 
+    /** The official artefacts as published: a known defect of a pack levels nothing here. */
+    private static final SyntaxOptions AS_PUBLISHED =
+            SyntaxOptions.defaults().withAsPublished(true);
+
     private static final String REPORT = Corpus.ROOT + "writers/cii-roundtrip.json";
 
     /**
@@ -56,7 +61,7 @@ class CiiWriterCorpusTest {
             }
             SemanticDocument source = reader.read(Corpus.instance(instance)).document();
             List<SyntaxFinding> fatal =
-                    SyntaxValidator.validate(CiiWriter.write(source)).fatal();
+                    SyntaxValidator.validate(CiiWriter.write(source), AS_PUBLISHED).fatal();
             if (fatal.isEmpty()) {
                 accepted++;
             }
@@ -161,7 +166,7 @@ class CiiWriterCorpusTest {
         for (String instance : Corpus.corpus()) {
             SemanticDocument source = importer.read(Corpus.instance(instance)).document();
             byte[] xml = CiiWriter.write(source);
-            if (SyntaxValidator.validate(xml).fatal().isEmpty()) {
+            if (SyntaxValidator.validate(xml, AS_PUBLISHED).fatal().isEmpty()) {
                 accepted++;
             }
             if (differences(source, reader.read(xml).document()).isEmpty()) {
@@ -191,7 +196,7 @@ class CiiWriterCorpusTest {
         for (String name : Examples.names()) {
             SemanticDocument document = EsjReader.strict().read(Examples.bytes(name));
             byte[] xml = CiiWriter.write(document);
-            List<SyntaxFinding> fatal = SyntaxValidator.validate(xml).fatal();
+            List<SyntaxFinding> fatal = SyntaxValidator.validate(xml, AS_PUBLISHED).fatal();
             if (fatal.stream().noneMatch(finding -> finding.engine() != Engine.SCHEMATRON)) {
                 structural++;
             }

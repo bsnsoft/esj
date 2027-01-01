@@ -143,6 +143,12 @@ enum ReportWord {
             "%1$s nach der Norm, vom Profil %2$s eingestuft"),
 
     /**
+     * What the line of a native finding says where the invoice names an extension this
+     * build has no rules for, so that the level of the standard does not decide.
+     */
+    BY_THE_STANDARD("%1$s by the standard", "%1$s nach der Norm"),
+
+    /**
      * What the line of a structural finding says where the official check accepted the XML
      * and the finding therefore decides nothing about the invoice.
      */
@@ -183,6 +189,12 @@ enum ReportWord {
 
     /** A value that is on a page. */
     PAGES_FOUND("found", "gefunden"),
+
+    /**
+     * A due date that is on a page as a payment period. One argument: the number of days.
+     */
+    PAGES_FOUND_DAYS("found as %1$s days from the invoice date",
+            "gefunden als %1$s Tage ab Rechnungsdatum"),
 
     /** A value that is on none. */
     PAGES_MISSING("not on the page", "nicht auf der Seite"),
@@ -233,6 +245,18 @@ enum ReportWord {
 
     /** A VAT rate. */
     PAGES_RATE("VAT rate", "Steuersatz"),
+
+    /** The date of the delivery. */
+    PAGES_DELIVERY("Delivery date", "Lieferdatum"),
+
+    /** The first day of the invoicing period. */
+    PAGES_PERIOD_START("Invoicing period from", "Leistungszeitraum von"),
+
+    /** The last day of the invoicing period. */
+    PAGES_PERIOD_END("Invoicing period to", "Leistungszeitraum bis"),
+
+    /** The due date. */
+    PAGES_DUE_DATE("Due date", "Fälligkeitsdatum"),
 
     /** Why: a scan, or an empty page. */
     PAGES_NO_TEXT("a page carries no text", "eine Seite enthält keinen Text"),
@@ -287,6 +311,38 @@ enum ReportWord {
     /** Why a value in the file counts as missing. */
     PAGES_INVISIBLE("the text is there and nobody sees it",
             "der Text ist da, aber unsichtbar"),
+
+    /** How a due date was found: as a number of days. */
+    PAGES_PAYMENT_PERIOD("as a number of days from the invoice date",
+            "als Zahl von Tagen ab Rechnungsdatum"),
+
+    /** Why a due date counts as missing: it ends the cash discount. */
+    PAGES_CASH_DISCOUNT("it is the last day of the cash discount, and the page grants longer"
+            + " without it", "es ist der letzte Tag der Skontofrist, und die Seite gewährt"
+                    + " ohne Skonto länger"),
+
+    /** Why a due date was not compared: the page words the terms another way. */
+    PAGES_NO_PAYMENT_PERIOD("the page states the terms of payment in other words",
+            "die Seite nennt die Zahlungsbedingungen in anderen Worten"),
+
+    /** Why a due date was not compared: it is the invoice date. */
+    PAGES_INVOICE_DAY("it is the invoice date", "es ist das Rechnungsdatum"),
+
+    /** How a time of supply was found: by its month. */
+    PAGES_FOUND_MONTH("found as its month", "gefunden als Monat"),
+
+    /** How a delivery date was found: in a range of dates. */
+    PAGES_FOUND_RANGE("found in a range of dates", "gefunden in einem Zeitraum"),
+
+    /** How a time of supply was found: the page names its month. */
+    PAGES_BY_MONTH("the page names the month", "die Seite nennt den Monat"),
+
+    /** How a delivery date was found: the page names a range of dates. */
+    PAGES_IN_A_RANGE("the page names a range of dates it lies in",
+            "die Seite nennt einen Zeitraum, in dem es liegt"),
+
+    /** Why a time of supply was not compared: the page names no other date. */
+    PAGES_NO_OTHER_DATE("the page names no other date", "die Seite nennt kein anderes Datum"),
 
     /** The heading over what was done to the bytes before they were read. */
     PROVENANCE("Before the check", "Vor der Prüfung"),
@@ -373,6 +429,40 @@ enum ReportWord {
             "das Dokument ist gegen das Schema seiner Syntax nicht gültig, und ein"
                     + " Regelsatz darüber würde ein Dokument beschreiben, das niemand"
                     + " gesendet hat"),
+
+    /** The row of the rules of the core model of EN 16931 beside the verdict. */
+    CORE_RULES("EN 16931 core rules", "EN-16931-Kernregeln"),
+
+    /** The row of the rules of the profile beside the verdict. */
+    PROFILE_RULES("Profile rules", "Profilregeln"),
+
+    /** A set of rules that ran and found nothing it counts as fatal. */
+    RULES_MET("met", "erfüllt"),
+
+    /** A set of rules one of which counts as fatal and is broken. */
+    RULES_VIOLATED("violated", "verletzt"),
+
+    /** The rules of the core model, broken where the profile allows it. */
+    RULES_RELAXED("not all met; the profile allows what differs",
+            "nicht alle erfüllt; das Profil erlaubt die Abweichung"),
+
+    /**
+     * The rules of the core model, broken by an invoice of an extension whose own rules did
+     * not run.
+     */
+    RULES_PERHAPS_RELAXED("not all met; the extension may allow what differs",
+            "nicht alle erfüllt; die Erweiterung erlaubt die Abweichung vielleicht"),
+
+    /** A set of rules that did not run, or did not finish. */
+    RULES_NOT_DECIDED("not decided", "nicht entschieden"),
+
+    /** A document that names EN 16931 and no profile beyond it. */
+    RULES_NO_PROFILE("none; the invoice names EN 16931 alone",
+            "keines; die Rechnung nennt nur EN 16931"),
+
+    /** A rule set left out because the caller asked for the schema alone. */
+    SKIPPED_BY_CALLER("the run was asked for the schema alone (--schema-only)",
+            "der Lauf sollte nur das Schema prüfen (--schema-only)"),
 
     /** The row of the format layer of the specification. */
     ROW_FORMAT_L1("ESJ format (L1)", "ESJ-Format (L1)"),
@@ -461,6 +551,29 @@ enum ReportWord {
 
     /** What the complete check was missing. */
     DETAIL_MISSING("missing from the check: %1$s", "fehlt in der Prüfung: %1$s"),
+
+    /**
+     * What the complete check was missing, for an invoice that names an extension this
+     * build has no rules for.
+     */
+    DETAIL_EXTENSION_OPEN("missing from the check: %1$s. This build has no rules for the"
+            + " extension the invoice names in BT-24, so the verdict is open. Findings against"
+            + " the core model that are listed and do not decide: %2$s",
+            "fehlt in der Prüfung: %1$s. Für die Erweiterung, die die Rechnung in BT-24"
+            + " nennt, hat dieses Programm keine Regeln, deshalb bleibt das Urteil offen."
+            + " Befunde gegen das Kernmodell, die aufgeführt sind und nicht entscheiden: %2$s"),
+
+    /**
+     * What the complete check was missing, for an invoice that names an edition of EN 16931
+     * this build has no rules for.
+     */
+    DETAIL_EDITION_OPEN("missing from the check: %1$s. This build has no rules for the edition"
+            + " of EN 16931 the invoice names in BT-24, so the verdict is open. Findings"
+            + " against the edition of 2017 that are listed and do not decide: %2$s",
+            "fehlt in der Prüfung: %1$s. Für die Ausgabe der EN 16931, die die Rechnung in"
+            + " BT-24 nennt, hat dieses Programm keine Regeln, deshalb bleibt das Urteil"
+            + " offen. Befunde gegen die Ausgabe 2017, die aufgeführt sind und nicht"
+            + " entscheiden: %2$s"),
 
     /** A container whose profile is not an EN 16931 invoice. */
     DETAIL_NOT_EN16931("profile %1$s: not an EN 16931 invoice",
@@ -772,6 +885,7 @@ enum ReportWord {
             case SKIPPED_OTHER_SYNTAX -> SKIPPED_OTHER_SYNTAX;
             case SKIPPED_OTHER_PROFILE -> SKIPPED_OTHER_PROFILE;
             case SKIPPED_SCHEMA_INVALID -> SKIPPED_SCHEMA_INVALID;
+            case SKIPPED_BY_CALLER -> SKIPPED_BY_CALLER;
             case ROW_FORMAT_L1 -> ROW_FORMAT_L1;
             case ROW_MODEL_L2 -> ROW_MODEL_L2;
             case ROW_CARDINALITY_L3 -> ROW_CARDINALITY_L3;
@@ -796,6 +910,8 @@ enum ReportWord {
             case DETAIL_ONLY_IN_ESJ -> DETAIL_ONLY_IN_ESJ;
             case DETAIL_LIMIT -> DETAIL_LIMIT;
             case DETAIL_MISSING -> DETAIL_MISSING;
+            case DETAIL_EXTENSION_OPEN -> DETAIL_EXTENSION_OPEN;
+            case DETAIL_EDITION_OPEN -> DETAIL_EDITION_OPEN;
             case DETAIL_NOT_EN16931 -> DETAIL_NOT_EN16931;
             case DETAIL_CONTAINER_WRONG -> DETAIL_CONTAINER_WRONG;
             case SUBJECT_PROFILE -> SUBJECT_PROFILE;

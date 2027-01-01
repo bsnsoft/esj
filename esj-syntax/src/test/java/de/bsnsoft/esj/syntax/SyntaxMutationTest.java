@@ -37,6 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SyntaxMutationTest {
 
+    /** The official artefacts as published: a known defect of a pack levels nothing here. */
+    private static final SyntaxOptions AS_PUBLISHED =
+            SyntaxOptions.defaults().withAsPublished(true);
+
     static List<String> mutations() {
         return Mutations.ids();
     }
@@ -46,7 +50,7 @@ class SyntaxMutationTest {
     void reportsWhatTheMutationSetRecords(String id) {
         Mutations.Mutation mutation = Mutations.of(id);
 
-        SyntaxReport report = SyntaxValidator.validate(Mutations.apply(mutation));
+        SyntaxReport report = SyntaxValidator.validate(Mutations.apply(mutation), AS_PUBLISHED);
 
         assertEquals(mutation.expected(), lines(report),
                 id + " produces the findings the mutation set records");
@@ -84,7 +88,7 @@ class SyntaxMutationTest {
     void isMadeFromAnInstanceTheArtefactsAccept(String id) {
         Mutations.Mutation mutation = Mutations.of(id);
 
-        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(mutation.source()));
+        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(mutation.source()), AS_PUBLISHED);
 
         assertEquals(ValidationStatus.VALID, report.verdict(),
                 id + " is made from " + mutation.source() + ", which is accepted");
@@ -119,7 +123,7 @@ class SyntaxMutationTest {
     void exercisesTheLevelsTheProfilesGiveRules() {
         List<SyntaxFinding> releveled = new ArrayList<>();
         for (Mutations.Mutation mutation : Mutations.all()) {
-            SyntaxValidator.validate(Mutations.apply(mutation)).findings().stream()
+            SyntaxValidator.validate(Mutations.apply(mutation), AS_PUBLISHED).findings().stream()
                     .filter(SyntaxFinding::releveled)
                     .forEach(releveled::add);
         }

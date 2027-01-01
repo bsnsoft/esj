@@ -114,6 +114,13 @@ of the lines. A line with the status `GROUP` (a heading) or `INFORMATION` (a rem
 line, so the import leaves it out and names it in a warning. Validate the XML or the PDF you
 received, not the ESJ document made from it, when you need the verdict on an EXTENDED invoice.
 
+**An extension this build has no rules for does not end `INVALID` on the core rules.** BT-24 names
+an extension with `#conformant#`, as the French profile
+`urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` does. An extension may
+relax rules of the standard, as EXTENDED does, and only its own rules say which. Where no pack of
+this run carries them, the findings against the core model are listed as warnings and the verdict is
+`INDETERMINATE` ([When a profile brings no rules with it](#when-a-profile-brings-no-rules-with-it)).
+
 ### Packs made on this machine
 
 Some artefacts may be used but not redistributed. The Peppol BIS Billing 3.0 validation artefacts,
@@ -416,7 +423,7 @@ The verdict is one word over both engines, and there are three of them:
 | Verdict | When | Exit |
 |---|---|---|
 | `VALID` | the complete check for this input ran and nothing fatal was found | 0 |
-| `INVALID` | a fatal finding in anything that ran and decides, whatever the coverage | 1 |
+| `INVALID` | a fatal finding in anything that ran and decides, whatever the coverage. For an extension this build has no rules for, findings against the core model do not decide ([below](#when-a-profile-brings-no-rules-with-it)) | 1 |
 | `INDETERMINATE` | nothing fatal was found and a component of the complete check did not run or did not complete | 9 |
 
 **The verdict is technical conformance** with EN 16931 and the official artefacts. A fatal
@@ -491,14 +498,106 @@ message names the step the time ran out in.
 
 ### When a profile brings no rules with it
 
-ESJ checks a document that names a specification the pack carries no rules for against the schema of
-its syntax and nothing else: `INDETERMINATE`, cause `no-rules-for-profile`. Such a document *was*
+A document may name a specification in BT-24 that the pack carries no rules for. ESJ then runs what
+the pack has for EN 16931 itself: the schema of the syntax and the EN 16931 Schematron. The verdict
+is at best `INDETERMINATE`, cause `no-rules-for-profile` under `profile-rules`: the document *was*
 checked less thoroughly than it asked to be. A document that names EN 16931 and no CIUS leaves the
 same rule sets unused and is complete. Both name the rule sets left out, set
 `syntax.profileRulesSkipped` and carry `profile-rules` in `notChecked`. Where a recipe of this build
 brings the rules of the profile (Peppol BIS Billing 3.0), the text report adds a line with the
 `esj packs fetch` command that makes their pack
-([Packs made on this machine](#packs-made-on-this-machine)). The verdict stays what it is.
+([Packs made on this machine](#packs-made-on-this-machine)).
+
+What the core rules decide depends on what BT-24 names:
+
+| BT-24 names | A core rule is broken | Nothing is broken |
+|---|---|---|
+| a core invoice usage specification (`#compliant#` only) | `INVALID`, exit 1: a specification may only restrict the standard | `INDETERMINATE`, exit 9 |
+| an extension (`#conformant#` anywhere in the identifier) | `INDETERMINATE`, exit 9 | `INDETERMINATE`, exit 9 |
+| another edition of the standard (`urn:cen.eu:en16931:2026`, alone or with a specification after it), in XML or a PDF | `INDETERMINATE`, exit 9 | `INDETERMINATE`, exit 9 |
+
+An extension may relax rules of the standard, and only its own rules say which. So for an extension
+no pack of this run carries rules for, the findings against the core model are reported and do not
+decide. They are listed as warnings and keep their level in the standard beside it (`[warning,
+flagged fatal by the artefact]`, `[warning, error in an ESJ document]`, `[warning, fatal by the
+standard]`). This holds for the EN 16931 Schematron, the
+model layers L2 and L3 over XML and PDF input, and the native rule pack. What an extension cannot
+relax still decides: XML that does not parse, the schema of the syntax, the checks of a PDF
+container, a refusal of `--verapdf`, and, for an ESJ document, the layers L1 to L3 of the ESJ format.
+The text report says so under the syntax block, and its last line says how many findings are listed
+and do not decide. `--output json` adds `"coreFindingsOpen": true`.
+
+Another edition is the wider case. It has other terms and rules, and it binds other releases of the
+syntaxes, so the schema of the syntax does not decide either: what it finds is listed as a warning.
+Only XML that does not parse, the checks of a PDF container and a refusal of `--verapdf` still do.
+The core rules of such an invoice are `not decided`, whatever the rules of 2017 found. An ESJ document
+states its edition in `semanticModel` and is measured by that one ([`editions.md`](editions.md)).
+
+Naming an extension never yields `VALID`. Before version 1.6.0 every such invoice with a finding
+against the core model ended `INVALID` with exit 1. It now ends with exit 9. There are two ways on:
+
+- Bring the rules of the extension: a pack that carries them, in a directory given with `--packs`.
+  Then they judge the document.
+- Ask strictly for the core model: `--pack` with the name of a pack. A pack the caller names decides
+  as before, so a broken core rule is `INVALID`.
+
+```sh
+esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml
+```
+
+### Known defects of published rules
+
+A published rule can be wrong. Release 1.3.17 of the EN 16931 Schematron refuses the Greek VAT
+prefix `EL`, which EN 16931-1 admits
+([#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532)). Its CII rules refuse
+IGIC at 0 %, which the standard admits and the UBL rules accept; release 1.3.16 does the same
+([#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533)). A pack names such a
+rule in `knownDefects`, with a condition that says which findings of it are wrong
+([`../packs/README.md`](../packs/README.md#the-manifest)). Such a finding is a warning and keeps
+the artefact's flag. Every other finding of the rule decides as before: a `QQ…` identifier beside
+an `EL…` one is `INVALID`. The report says at the finding:
+
+```text
+    BR-CO-09 [warning, flagged fatal by the artefact] /*:Invoice…: [BR-CO-09]-The Seller VAT identifier …
+      The published rule is wrong here: EN 16931-1 lets Greece use the prefix EL, and this release of the rule refuses it (https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532). A validator that runs it unchanged refuses this invoice.
+```
+
+So the invoice is `VALID`, and a recipient whose validator runs the rule unchanged refuses it.
+`--as-published` gives that recipient's answer: every finding keeps the artefact's level, and the
+report still names the defect. The JSON finding carries `knownDefect` with `issue`, `note` and
+`text`. The native rule pack is not concerned: it follows the standard. A pack fetched from a
+recipe, such as Peppol BIS, names no known defects: its rules decide as published.
+
+### Core rules and profile rules
+
+The verdict answers for the profile the document names. Two lines before it say which rules an
+invoice meets. They never change the verdict or the exit code.
+
+```text
+EN 16931 core rules:       met
+Profile rules:             violated — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
+```
+
+| Fact | Values | Counts |
+|---|---|---|
+| EN 16931 core rules | `met`, `violated`, `not-decided` | the business rules, code list rules and decimal rules of EN 16931 (`EN-BR`, `EN-CL`, `EN-DEC`), native and published, at the level of the standard; a known defect does not count. For a document that names no extension, a schema error or a fatal finding of the syntax binding (`UBL-SR`, `UBL-DT`, `CII-SR`, `CII-DT`) counts too |
+| Profile rules | `met`, `violated`, `not-decided`, `none` | a fatal finding of the official artefacts or the native rules at the level of the profile; `not-decided` where the rules of the profile did not run; `none` for an invoice that names EN 16931 alone |
+
+| Invoice | Core rules | Profile rules | Verdict |
+|---|---|---|---|
+| ZUGFeRD EXTENDED using only fields the profile adds | `met` | `met` | `VALID` |
+| ZUGFeRD EXTENDED using a tolerance of the profile | `violated` | `met` | `VALID` |
+| XRechnung without BT-10 | `met` | `violated` | `INVALID` |
+| an extension this build has no rules for, core rules sound | `met` | `not-decided` | `INDETERMINATE` |
+| the same with a core rule broken | `violated` | `not-decided` | `INDETERMINATE` |
+| another edition of EN 16931 in XML, whatever the rules of 2017 find | `not-decided` | `not-decided`, or `none` | `INDETERMINATE` |
+| Peppol BIS without its pack | `met` | `not-decided` | `INDETERMINATE` |
+
+Where the core rules are broken and the profile allows it, the text reads "not all met; the profile
+allows what differs"; where the rules of an extension did not run, "not all met; the extension may
+allow what differs". `--output json` writes the object `conformance`
+([`cli.md`](cli.md#the-json-report)); the HTML and PDF report and `esj view` show two rows under the
+verdict.
 
 ## The report
 
@@ -521,7 +620,7 @@ carries both levels. ESJ reports a document that no renderer of this build takes
 the sentence that says what refused it where the invoice would be. The same holds for a document
 whose rendering would be larger than the HTML form carries ([`cli.md`](cli.md#the-report)).
 
-## `--no-syntax` and `--rules`
+## `--no-syntax`, `--schema-only` and `--rules`
 
 `--no-syntax` leaves the official artefacts out and runs the semantic engine alone. Use it for a
 document too large to pay the Schematron for, or in a pipeline that validated the XML elsewhere
@@ -532,6 +631,14 @@ that uses it reaches no verdict in any form. The last line reads `INDETERMINATE 
 found; missing from the check: syntax-binding (skipped-by-caller)`. The `verdict` member reads
 `INDETERMINATE` and the exit code is 9. `notChecked` carries `syntax-binding`, or `written-syntax`
 for an ESJ input, whose artefacts read the written document.
+
+`--schema-only` runs the schema of the syntax and leaves the rule sets of the official artefacts
+out. The native rules and the layers run as always. It does not build the document as a tree, so
+it costs little more memory than reading the document
+([`validation-measurements.md`](validation-measurements.md)). A schema error is `INVALID`;
+otherwise the last line reads `INDETERMINATE — nothing fatal found; missing from the check:
+profile-rules (skipped-by-caller)` and the exit code is 9. Over an ESJ document it applies to the
+written XML. It and `--no-syntax` exclude each other (exit 2).
 
 `--rules none` leaves the native business rules out. `--rules en16931`, the default, runs the pack
 this build carries. The two switches are independent; what `--rules none` costs per input is under
@@ -724,8 +831,10 @@ differences come down to 13 causes. Every one is a property of the two engines, 
   which 25 mutations show.
 
 The pack follows the standard in all 3, and the ledger has each with its mutation. Only the second
-changes a verdict: a valid invoice with a Greek VAT identifier is invalid against release 1.3.17.
-The third adds a finding to a document that `UBL-SR-53` already reports in both releases.
+changes the verdict of the artefacts: a valid invoice with a Greek VAT identifier is invalid against
+release 1.3.17. The third adds a finding to a document that `UBL-SR-53` already reports in both
+releases. `esj validate` does not pass the first two on: the pack names those findings as known
+defects ([Known defects of published rules](#known-defects-of-published-rules)).
 
 **What the ledger licenses this project to say** is exactly the figures above, each of the 81
 differences named with its reason. Do not quote the first figure alone: a rule counted as agreeing

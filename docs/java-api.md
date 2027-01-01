@@ -957,11 +957,41 @@ List<ComponentRun> ran = report.ran();
 List<SkippedComponent> skipped = report.skipped();
 Optional<String> profileNote = report.profileNote();
 boolean profileRulesSkipped = report.profileRulesSkipped();
+boolean coreFindingsOpen = report.coreFindingsOpen();
 ```
 
 `profileNote` is set where a component of the pack was left out because of the profile the document
 names. `profileRulesSkipped` is the same fact without the sentence. `ran` and `skipped` say which,
 and [`validation.md`](validation.md) has the two cases.
+
+`coreFindingsOpen` is true where BT-24 names an extension the pack carries no rules for. The
+findings of the EN 16931 Schematron are then warnings whose `flag()` keeps the level the artefact
+set, and the verdict is `INDETERMINATE` at most. An extension may relax rules of the standard, so
+the core rules cannot decide it alone. It is true as well where BT-24 names another edition of
+EN 16931; the findings of the schema are then warnings too. `PackSelection.unknownExtension()` and
+`unknownEdition()` are the same tests before a run. A pack named with `SyntaxOptions.withPack` decides as before and leaves the flag false
+([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+
+A pack may name known defects of the rules it publishes (`Pack.knownDefects()`, preview). A fatal
+finding such an entry matches is a warning whose `flag()` stays fatal, and the report pairs it
+with the entry:
+
+```java
+for (KnownDefectFinding known : report.knownDefects()) {
+    String rule = known.finding().code();
+    String issue = known.defect().issue();
+    String sentences = known.defect().sentences();
+}
+SyntaxOptions published = SyntaxOptions.defaults().withAsPublished(true);
+SyntaxOptions schema = SyntaxOptions.defaults().withSchemaOnly(true);
+```
+
+`withAsPublished(true)` keeps every finding at the artefact's level and still pairs the defects.
+`withSchemaOnly(true)` runs the schema of the syntax alone, streaming, without a tree; the rule sets
+are in `skipped()` with `SkippedComponent.Reason.SKIPPED_BY_CALLER`, and the verdict is
+`INDETERMINATE` unless the schema refuses the document
+([`validation.md`](validation.md#known-defects-of-published-rules)). `Pack.profileName(id)` gives
+the name a pack knows for a profile.
 
 The message of a schema finding is the platform validator's, in the default locale of the virtual
 machine. The rule identifier in `code` is read off the front of it and is the same everywhere. If
@@ -1038,7 +1068,7 @@ specifications remain the authority on the rules.
 ## Does the page show the invoice
 
 A hybrid PDF is the invoice twice: the XML and the page a person approves. `PageChecks` of
-`esj-pdf` looks for the IBAN, the number, the date, the totals and the VAT of the XML in the text of
+`esj-pdf` looks for the IBAN, the number, the dates, the totals and the VAT of the XML in the text of
 the pages ([`page-checks.md`](page-checks.md)). It is a preview.
 
 ```java
@@ -1067,6 +1097,15 @@ text as printed and its boxes in points of that page. Before you approve a payme
 
 `NOT_COMPARED` is no match: an account, the total with VAT or the amount due was not compared, or the
 pages could not be read, and `pages.reason()` says why. `PageCheck.Kind.isPayment()` names these three.
+
+The dates are `INVOICE_DATE`, `DELIVERY_DATE`, `PERIOD_START`, `PERIOD_END` and `DUE_DATE`. A due date
+found as a payment period in days is `FOUND` with the reason `PAYMENT_PERIOD`. One that ends a cash
+discount the page extends is `MISSING` with `CASH_DISCOUNT` and the finding
+`PageFinding.DUE_DATE_DISCOUNT`. A due date that is `NOT_COMPARED` never makes the file `NOT_COMPARED`.
+A delivery date or a day of the invoicing period found as its month is `FOUND` with `MONTH`, a delivery
+date in a range of dates with `IN_A_RANGE`; with `PAYMENT_PERIOD` these are the found values with a
+reason. On pages that name no other date they are `NOT_COMPARED` with `NO_OTHER_DATE`, which never makes
+the file `NOT_COMPARED` either.
 
 Where the heap is nearly full, the check asks the JVM to collect garbage before it gives up, and that
 stops the whole application for a moment. It does so at most once per check, and `MarkedCopy` once per
@@ -1101,7 +1140,7 @@ which must leave the tree unchanged; `.github/workflows/ci.yml` fails where it d
 |---|---|---|
 | format version | the `version` member of every document, `SPEC.md` | `1.0` written; `1.0` and `0.1` read |
 | semantic model edition | the `semanticModel` member of every document, the `edition` member of the registry | `EN16931-1:2017+A1:2019/AC:2020`, `EN16931-1:2026` |
-| artifact version | `pom.xml` | `1.5.1-SNAPSHOT` |
+| artifact version | `pom.xml` | `1.6.0-SNAPSHOT` |
 
 The format version follows `MAJOR.MINOR`; a reader rejects a version it does not implement.
 `SemanticDocument.formatVersion()` is the version a document carries. It is the one it was read in,

@@ -115,7 +115,7 @@ final class ValidationRun {
         Validation.Report report = deadline.within(
                 input.name() + ": the structural layers and the business rules",
                 () -> Validation.run(loaded, syntax, written, request, layer, extensions,
-                        container));
+                        container, chosen));
         return new Result(loaded, syntax, report);
     }
 

@@ -7,6 +7,9 @@ import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.render.RenderLanguage;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -174,7 +177,9 @@ final class ReportContent {
      * @param outcome  what the run came to
      * @param language the language of the report
      * @param words    what a verdict word is written as
-     * @return the lines, in report order, empty for a run with one subject
+     * @return the lines, in report order: the subjects of a run that judged more than one,
+     *         the comparison with the pages, the rules of the core model and of the profile,
+     *         and the signature
      */
     static List<Line> subjects(ValidationOutcome outcome, RenderLanguage language,
                                UnaryOperator<String> words) {
@@ -195,6 +200,11 @@ final class ReportContent {
         outcome.pages().flatMap(pages -> open(pages, language))
                 .ifPresent(what -> lines.add(new Line(
                         ReportWord.PAGES_OPEN.in(language), what)));
+        outcome.conformance().ifPresent(facts -> {
+            lines.add(new Line(ReportWord.CORE_RULES.in(language),
+                    core(facts).in(language)));
+            lines.add(new Line(ReportWord.PROFILE_RULES.in(language), profile(facts, language)));
+        });
         outcome.blocks().stream()
                 .filter(block -> block.kind() == ValidationOutcome.Block.Kind.SIGNATURE)
                 .flatMap(block -> block.rows().stream().limit(1))
@@ -202,6 +212,40 @@ final class ReportContent {
                         ValidationOutcome.Block.Kind.SIGNATURE, language),
                         status(result, language))));
         return List.copyOf(lines);
+    }
+
+    /**
+     * Returns the words for the rules of the core model. A rule of the core model the profile
+     * allows to be broken is what the profile was made for and not a fault of the invoice,
+     * and the words say so. A broken rule that leaves the profile undecided is one of an
+     * extension nobody here has rules for: for every other document it decides the profile
+     * as well.
+     */
+    private static ReportWord core(ValidationOutcome.Conformance facts) {
+        return switch (facts.core()) {
+            case "met" -> ReportWord.RULES_MET;
+            case "violated" -> switch (facts.profile()) {
+                case "met" -> ReportWord.RULES_RELAXED;
+                case "not-decided" -> ReportWord.RULES_PERHAPS_RELAXED;
+                default -> ReportWord.RULES_VIOLATED;
+            };
+            default -> ReportWord.RULES_NOT_DECIDED;
+        };
+    }
+
+    /** Returns the words for the rules of the profile, with the name of the profile. */
+    private static String profile(ValidationOutcome.Conformance facts, RenderLanguage language) {
+        ReportWord state = switch (facts.profile()) {
+            case "met" -> ReportWord.RULES_MET;
+            case "violated" -> ReportWord.RULES_VIOLATED;
+            case "none" -> ReportWord.RULES_NO_PROFILE;
+            default -> ReportWord.RULES_NOT_DECIDED;
+        };
+        if (state == ReportWord.RULES_NO_PROFILE) {
+            return state.in(language);
+        }
+        return state.in(language) + facts.named()
+                .map(name -> " — " + cut(plain(name), language)).orElse("");
     }
 
     /**
@@ -471,7 +515,7 @@ final class ReportContent {
         List<PageLine> lines = new ArrayList<>();
         for (PageComparison.Value value : pages.values()) {
             lines.add(new PageLine(name(value.kind()).in(language),
-                    shown(value, pages.currency(), language), result(value, language),
+                    shown(value, pages.currency(), language), result(value, pages, language),
                     value.pages().stream().map(String::valueOf)
                             .collect(Collectors.joining(", ")),
                     value.state(), also(value, language)));
@@ -528,6 +572,10 @@ final class ReportContent {
             case VAT_TOTAL -> ReportWord.PAGES_VAT_TOTAL;
             case VAT_AMOUNT -> ReportWord.PAGES_VAT;
             case VAT_RATE -> ReportWord.PAGES_RATE;
+            case DELIVERY_DATE -> ReportWord.PAGES_DELIVERY;
+            case PERIOD_START -> ReportWord.PAGES_PERIOD_START;
+            case PERIOD_END -> ReportWord.PAGES_PERIOD_END;
+            case DUE_DATE -> ReportWord.PAGES_DUE_DATE;
         };
     }
 
@@ -547,6 +595,13 @@ final class ReportContent {
             case IN_A_PICTURE -> ReportWord.PAGES_PICTURE;
             case FORM_FIELDS -> ReportWord.PAGES_FIELDS;
             case INVISIBLE -> ReportWord.PAGES_INVISIBLE;
+            case PAYMENT_PERIOD -> ReportWord.PAGES_PAYMENT_PERIOD;
+            case CASH_DISCOUNT -> ReportWord.PAGES_CASH_DISCOUNT;
+            case NO_PAYMENT_PERIOD -> ReportWord.PAGES_NO_PAYMENT_PERIOD;
+            case INVOICE_DAY -> ReportWord.PAGES_INVOICE_DAY;
+            case MONTH -> ReportWord.PAGES_BY_MONTH;
+            case IN_A_RANGE -> ReportWord.PAGES_IN_A_RANGE;
+            case NO_OTHER_DATE -> ReportWord.PAGES_NO_OTHER_DATE;
         };
     }
 
@@ -556,7 +611,8 @@ final class ReportContent {
         String shown = switch (value.kind()) {
             case IBAN -> LetterLayout.grouped(value.value());
             case INVOICE_NUMBER -> value.value();
-            case INVOICE_DATE -> Formats.date(value.value(), language);
+            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE ->
+                    Formats.date(value.value(), language);
             case VAT_RATE -> Formats.percentageAsWritten(value.value(), language);
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     Formats.value(SemanticType.AMOUNT, value.value(), language)
@@ -565,9 +621,16 @@ final class ReportContent {
         return cut(Characters.oneLine(plain(shown)), language);
     }
 
-    private static String result(PageComparison.Value value, RenderLanguage language) {
+    private static String result(PageComparison.Value value, PageComparison pages,
+                                 RenderLanguage language) {
         return switch (value.state()) {
-            case MATCH -> ReportWord.PAGES_FOUND.in(language);
+            case MATCH -> value.reason().flatMap(how -> switch (how) {
+                case MONTH -> Optional.of(ReportWord.PAGES_FOUND_MONTH.in(language));
+                case IN_A_RANGE -> Optional.of(ReportWord.PAGES_FOUND_RANGE.in(language));
+                case PAYMENT_PERIOD -> days(value, pages).map(days -> ReportWord
+                        .PAGES_FOUND_DAYS.in(language, List.of(Long.toString(days))));
+                default -> Optional.<String>empty();
+            }).orElseGet(() -> ReportWord.PAGES_FOUND.in(language));
             case NOT_COMPARED -> ReportWord.PAGES_NOT_COMPARED.in(language, List.of(
                     value.reason().map(why -> reason(why).in(language)).orElse("–")));
             case MISMATCH -> value.others().isEmpty()
@@ -577,6 +640,22 @@ final class ReportContent {
                             : ReportWord.PAGES_OTHER_IBANS).in(language,
                                     List.of(others(value)));
         };
+    }
+
+    /**
+     * Returns the days from the invoice date to a due date, which is how the page wrote it;
+     * empty where the comparison holds no invoice date to count from.
+     */
+    private static Optional<Long> days(PageComparison.Value due, PageComparison pages) {
+        try {
+            LocalDate until = LocalDate.parse(due.value());
+            return pages.values().stream()
+                    .filter(value -> value.kind() == PageComparison.Kind.INVOICE_DATE)
+                    .findFirst().map(issued -> ChronoUnit.DAYS.between(
+                            LocalDate.parse(issued.value()), until));
+        } catch (DateTimeException e) {
+            return Optional.empty();
+        }
     }
 
     private static String others(PageComparison.Value value) {
@@ -612,13 +691,26 @@ final class ReportContent {
         finding.flag().ifPresent(flag -> head.append(", ").append(finding.levelledBy()
                 .map(profile -> ReportWord.LEVELLED.in(language,
                         List.of(plain(flag), plain(profile))))
-                .orElseGet(() -> (ValidationOutcome.STRUCTURAL.equals(finding.engine())
-                        ? ReportWord.IN_AN_ESJ_DOCUMENT : ReportWord.FLAGGED)
-                        .in(language, List.of(plain(flag))))));
+                .orElseGet(() -> otherLevel(finding).in(language, List.of(plain(flag))))));
         head.append("] — ").append(plain(finding.category())).append(", ")
                 .append(plain(finding.engine()));
         finding.pack().ifPresent(pack -> head.append(", pack ").append(plain(pack)));
         return head.toString();
+    }
+
+    /**
+     * Returns how the line names the level a finding had before it was given the one that
+     * decides, where no profile levelled it: the level in an ESJ document for a structural
+     * finding, the level of the standard for a native one, and the flag of the artefact
+     * otherwise. The last two differ where the invoice names an extension this build has no
+     * rules for: the finding is then a warning and its line says what it would have been.
+     */
+    private static ReportWord otherLevel(ValidationOutcome.Finding finding) {
+        return switch (finding.engine()) {
+            case ValidationOutcome.STRUCTURAL -> ReportWord.IN_AN_ESJ_DOCUMENT;
+            case ValidationOutcome.NATIVE -> ReportWord.BY_THE_STANDARD;
+            default -> ReportWord.FLAGGED;
+        };
     }
 
     /**
@@ -640,7 +732,8 @@ final class ReportContent {
      * @return the message
      */
     static String message(ValidationOutcome.Finding finding, RenderLanguage language) {
-        return cut(plain(finding.message()), language);
+        return cut(plain(finding.message()), language)
+                + finding.note().map(note -> " — " + plain(note)).orElse("");
     }
 
     /**

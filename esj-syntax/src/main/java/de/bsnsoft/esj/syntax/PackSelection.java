@@ -80,6 +80,56 @@ public record PackSelection(Pack pack,
     }
 
     /**
+     * Tells whether the document names an extension of EN 16931 that no rule set of this
+     * pack is written for.
+     *
+     * <p>That is the case where BT-24 names EN 16931 with a {@code #conformant#} segment,
+     * which is how EN 16931-1, clause 4.3 writes an extension, and
+     * {@link #profileRulesMissing()} holds, so that the rule sets that do run are the ones
+     * of the core model and apply only because a pattern matches. An extension may add to
+     * the core model and allow what it forbids, so a finding of those rule sets says
+     * nothing about whether the invoice is right under the extension it names. An
+     * identifier that names only a core invoice usage specification is not this case: such
+     * a specification may only restrict, and a violated core rule is a defect whatever it
+     * says.
+     *
+     * <p>It is the one definition of this case. {@link SyntaxValidator} levels the findings
+     * of those rule sets by it, and a caller that judges the same document with other
+     * engines asks it here, so that one run uses one measure.
+     *
+     * @return whether the document names an extension this pack carries no rules for
+     */
+    public boolean unknownExtension() {
+        return profileRulesMissing && Profiles.namesExtension(customizationId);
+    }
+
+    /**
+     * Tells whether the document names an edition of EN 16931 that no rule set of this pack
+     * is written for.
+     *
+     * <p>That is the case where BT-24 names EN 16931 with another year than 2017, and
+     * {@link #profileRulesMissing()} holds. The schema this pack has for the syntax, and the
+     * rules of the edition of 2017, then measure an invoice that does not ask for them, so
+     * what they find is reported and does not decide.
+     *
+     * @return whether the document names an edition this pack carries no rules for
+     */
+    public boolean unknownEdition() {
+        return profileRulesMissing && Profiles.namesAnotherEdition(customizationId);
+    }
+
+    /**
+     * Tells whether a component that applies runs only because one of its profile
+     * patterns matches, rather than because it names the profile of the document in full.
+     *
+     * @param component a component of this selection
+     * @return whether it applies by a pattern alone
+     */
+    boolean appliesByPattern(PackComponent component) {
+        return !component.namesProfile(customizationId);
+    }
+
+    /**
      * Returns the components of a role that apply, in manifest order.
      *
      * @param role the role

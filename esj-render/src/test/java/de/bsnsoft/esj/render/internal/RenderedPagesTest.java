@@ -90,6 +90,19 @@ class RenderedPagesTest {
                 EmbedOptions.defaults().withProfile(profile)), document);
         List<String> alarms = new ArrayList<>();
         report.findings().forEach(finding -> alarms.add(how + ": " + finding));
+        // The dates this project prints stand on its pages as dates, the due date too, apart
+        // from a due date on the invoice date, which is the invoice date.
+        for (PageCheck check : report.values()) {
+            boolean date = switch (check.kind()) {
+                case DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE -> true;
+                default -> false;
+            };
+            if (date && (check.status() != PageCheck.Status.FOUND || check.reason().isPresent())
+                    && check.reason().orElse(null) != PageCheck.Reason.INVOICE_DAY) {
+                alarms.add(how + ": " + check.kind().label() + " " + check.status().id()
+                        + " " + check.reason().map(PageCheck.Reason::id).orElse(""));
+            }
+        }
         if (report.status() == PageCheckReport.Status.MATCH
                 && report.values(PageCheck.Status.FOUND).isEmpty()) {
             alarms.add(how + ": nothing was found");
@@ -107,6 +120,7 @@ class RenderedPagesTest {
         Map<String, String> changed = Map.of(
                 "/BT-1", "RE-2026-0043",
                 "/BT-2", "2026-02-04",
+                "/BG-13/BT-72", "2026-01-31",
                 "/BG-16/BG-17/0/BT-84", "DE12500105170648489890",
                 "/BG-22/BT-109", "24500",
                 "/BG-22/BT-110", "4655",
@@ -123,6 +137,15 @@ class RenderedPagesTest {
                     .map(PageCheck::path).toList(), layout + " " + language + " " + path);
             assertEquals(PageCheckReport.Status.MISMATCH, report.status(), path);
         });
+        // The page prints the due date and the 30 days of its terms. Another due date is
+        // neither, and the page does not say that the XML is wrong: that weighs nothing.
+        PageCheckReport report = PageChecks.run(pages, shown.toBuilder()
+                .set(SemanticPath.of("/BT-9"), SemanticValue.of("2026-03-06")).build());
+        PageCheck due = report.values().stream()
+                .filter(check -> check.kind() == PageCheck.Kind.DUE_DATE).findFirst()
+                .orElseThrow();
+        assertEquals(PageCheck.Status.NOT_COMPARED, due.status(), layout + " " + language);
+        assertEquals(PageCheckReport.Status.MATCH, report.status(), layout + " " + language);
     }
 
     static Stream<Arguments> layouts() {

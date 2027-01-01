@@ -115,6 +115,11 @@ validate-fx-basic validate $FACTURX/basic.xml
 validate-b2c validate --extension b2c $EXAMPLES/b2c-gross.esj.json
 validate-extensions validate --extension xrechnung,b2c $EXAMPLES/b2c-gross.esj.json
 validate-no-syntax validate --no-syntax $CORPUS/01.01a-INVOICE_ubl.xml
+validate-schema-only validate --schema-only $CORPUS/01.01a-INVOICE_ubl.xml
+validate-schema-only-cii validate --schema-only --output json $CORPUS/01.01a-INVOICE_uncefact.xml
+validate-schema-only-esj validate --schema-only $EXAMPLES/standard-invoice.esj.json
+validate-as-published validate --as-published $CORPUS/01.01a-INVOICE_ubl.xml
+validate-as-published-json validate --as-published --output json $FACTURX/extended-sub-lines.xml
 validate-packs-directory validate --packs $EXAMPLES $CORPUS/01.01a-INVOICE_ubl.xml
 validate-edition-2026 validate --output json $EXAMPLES/edition-2026.esj.json
 validate-report-html validate --report @OUT --report-format html $CORPUS/01.01a-INVOICE_ubl.xml
@@ -284,6 +289,9 @@ input-pdf-xmp-validate validate $INPUTS/xmp-malformed.pdf
 input-pdf-xmp-inspect inspect $INPUTS/xmp-malformed.pdf
 input-pdf-xmp-extract extract --list $INPUTS/xmp-malformed.pdf
 input-pdf-no-invoice-validate validate @FROM:render-pdf
+input-unknown-extension-validate validate $INPUTS/unknown-extension.xml
+input-unknown-extension-json validate --output json $INPUTS/unknown-extension.xml
+input-unknown-extension-pack validate --pack xrechnung/3.0.2/2026-10-12 $INPUTS/unknown-extension.xml
 input-empty-validate validate $INPUTS/empty.xml
 input-empty-inspect inspect $INPUTS/empty.xml
 input-empty-convert convert $INPUTS/empty.xml

@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -28,10 +29,14 @@ import java.util.Optional;
  * with the pack directories and another without would judge one invoice by two sets of
  * rules.
  *
- * @param named   the pack {@code --pack} named, or {@code null} where the document chooses
- * @param catalog the packs the document chooses among
+ * @param named       the pack {@code --pack} named, or {@code null} where the document
+ *                    chooses
+ * @param catalog     the packs the document chooses among
+ * @param asPublished whether {@code --as-published} keeps every finding at the level its
+ *                    artefact gives it, known defects included
+ * @param schemaOnly  whether {@code --schema-only} runs the schema of the syntax alone
  */
-record PackChoice(Pack named, PackCatalog catalog) {
+record PackChoice(Pack named, PackCatalog catalog, boolean asPublished, boolean schemaOnly) {
 
     /** The environment variable that names pack directories. */
     static final String ENVIRONMENT = "ESJ_PACKS";
@@ -39,11 +44,25 @@ record PackChoice(Pack named, PackCatalog catalog) {
     /**
      * Refuses a missing catalog.
      *
-     * @param named   the pack {@code --pack} named, or {@code null} where the document chooses
-     * @param catalog the packs the document chooses among
+     * @param named       the pack {@code --pack} named, or {@code null} where the document
+     *                    chooses
+     * @param catalog     the packs the document chooses among
+     * @param asPublished whether every finding keeps the level its artefact gives it
+     * @param schemaOnly  whether the schema of the syntax runs alone
      */
     PackChoice {
         Objects.requireNonNull(catalog, "catalog");
+    }
+
+    /**
+     * Returns this choice with the two switches of the syntax engine set.
+     *
+     * @param published whether every finding keeps the level its artefact gives it
+     * @param schema    whether the schema of the syntax runs alone
+     * @return the choice
+     */
+    PackChoice with(boolean published, boolean schema) {
+        return new PackChoice(named, catalog, published, schema);
     }
 
     /**
@@ -64,13 +83,13 @@ record PackChoice(Pack named, PackCatalog catalog) {
     static PackChoice of(String pack, List<String> packs, Console console) {
         PackCatalog catalog = catalog(packs, console);
         if (pack == null) {
-            return new PackChoice(null, catalog);
+            return new PackChoice(null, catalog, false, false);
         }
         try {
             Path directory = Path.of(pack);
             return new PackChoice(Files.isDirectory(directory)
                     ? Packs.fromDirectory(directory)
-                    : catalog.find(pack), catalog);
+                    : catalog.find(pack), catalog, false, false);
         } catch (InvalidPathException | PackException e) {
             throw CliException.input("--pack " + pack + ": " + e.getMessage(), e);
         }
@@ -120,7 +139,8 @@ record PackChoice(Pack named, PackCatalog catalog) {
      * @return the options
      */
     SyntaxOptions apply(SyntaxOptions options) {
-        SyntaxOptions withPacks = options.withPacks(catalog);
+        SyntaxOptions withPacks = options.withPacks(catalog).withAsPublished(asPublished)
+                .withSchemaOnly(schemaOnly);
         return named == null ? withPacks : withPacks.withPack(named);
     }
 
@@ -171,6 +191,44 @@ record PackChoice(Pack named, PackCatalog catalog) {
         } catch (PackException e) {
             throw CliException.input("the validation pack cannot be read: "
                     + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Tells whether the findings against the core model leave the verdict open for a
+     * document of this profile: it names an extension of EN 16931 that the chosen pack
+     * carries no rules for ({@link PackSelection#unknownExtension()}), or, for an XML input,
+     * another edition of it ({@link PackSelection#unknownEdition()}), and {@code --pack}
+     * named no pack.
+     *
+     * <p>A pack the caller named is a request to be judged by its rules, so its findings
+     * decide as found; that is the way to ask strictly for the core model. The syntax engine
+     * makes the same choice from the same selection, so the artefacts, the structural layers
+     * and the native rules of one run use one measure.
+     *
+     * <p>Where the document was never XML, there is no syntax to select by, and the answer is
+     * yes only where it is yes for every syntax: a pack that carries rules for the extension
+     * in one syntax has rules for it. Such a document states its edition in
+     * {@code semanticModel} and is measured by that one, so an edition in BT-24 opens nothing.
+     *
+     * @param syntax  what the input was written in
+     * @param profile the customization identifier the document names in BT-24
+     * @return whether the findings against the core model are reported and do not decide
+     */
+    boolean coreFindingsOpen(InputSyntax syntax, String profile) {
+        if (named != null || profile.isEmpty()) {
+            return false;
+        }
+        try {
+            return syntax.invoiceSyntax()
+                    .map(xr -> catalog.select(xr, profile))
+                    .map(chosen -> chosen.unknownExtension() || chosen.unknownEdition())
+                    .orElseGet(() -> Arrays.stream(InvoiceSyntax.values())
+                            .allMatch(xr -> catalog.select(xr, profile).unknownExtension()));
+        } catch (PackException e) {
+            // The catalog refuses a choice only where several packs recognize the profile,
+            // so the extension is one some pack has rules for.
+            return false;
         }
     }
 

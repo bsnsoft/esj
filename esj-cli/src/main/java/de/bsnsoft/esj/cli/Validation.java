@@ -9,6 +9,9 @@ import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.syntax.ProfileLevels;
+import de.bsnsoft.esj.syntax.Pack;
+import de.bsnsoft.esj.syntax.SyntaxReport;
+import de.bsnsoft.esj.validate.Severity;
 import de.bsnsoft.esj.validate.Finding;
 import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.validate.StructuralValidator;
@@ -19,7 +22,9 @@ import de.bsnsoft.esj.imports.ImportNote;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Runs the three structural layers of the specification, section 9 over one input and
@@ -213,6 +218,9 @@ final class Validation {
      *                  the model layer, {@link ValidationLayer#L3} runs the cardinality
      *                  layer too
      * @param extension the extension registries this run loads
+     * @param packs     the pack {@code --pack} named, or the packs the document chooses
+     *                  among, which decide whether the document names an extension this run
+     *                  has no rules for
      * @return what every engine that ran found
      */
     static Report run(Loaded loaded,
@@ -220,8 +228,9 @@ final class Validation {
                       WrittenRequest written,
                       RuleRequest rules,
                       ValidationLayer level,
-                      Extensions extension) {
-        return run(loaded, syntax, written, rules, level, extension, Optional.empty());
+                      Extensions extension,
+                      PackChoice packs) {
+        return run(loaded, syntax, written, rules, level, extension, Optional.empty(), packs);
     }
 
     /**
@@ -238,6 +247,9 @@ final class Validation {
      * @param extension the extension registries this run loads
      * @param pdfa      what the validator of {@code --verapdf} said about the file, or an
      *                  empty optional where none was asked for
+     * @param packs     the pack {@code --pack} named, or the packs the document chooses
+     *                  among, which decide whether the document names an extension this run
+     *                  has no rules for
      * @return what the engines found
      */
     static Report run(Loaded loaded,
@@ -246,7 +258,8 @@ final class Validation {
                       RuleRequest rules,
                       ValidationLayer level,
                       Extensions extension,
-                      Optional<Verapdf.Result> pdfa) {
+                      Optional<Verapdf.Result> pdfa,
+                      PackChoice packs) {
         boolean esj = loaded.syntax() == InputSyntax.ESJ;
         Layer l1 = esj
                 ? Layer.checked(loaded.formatFindings())
@@ -258,6 +271,11 @@ final class Validation {
         // question the document never asked, so the report says that instead.
         boolean en16931 = profile.map(FacturXProfile::isEn16931Invoice).orElse(Boolean.TRUE);
         Optional<SemanticDocument> document = loaded.document();
+        boolean open = coreFindingsOpen(loaded, syntax, packs);
+        // The layers of an ESJ input decide whatever its profile says (specification,
+        // section 9.5); over XML they describe the ESJ document the importer built, and an
+        // extension may allow what they require.
+        boolean layersOpen = open && loaded.syntax().isXml();
         Layer l2 = Layer.notChecked();
         Layer l3 = Layer.notChecked();
         if (document.isPresent() && l1.ok() && en16931) {
@@ -272,7 +290,8 @@ final class Validation {
             boolean edition = l2.notEvaluatedCause()
                     .filter(cause -> cause == Coverage.Cause.EDITION_UNKNOWN).isPresent();
             boolean countable = l2.ok()
-                    || accepted(loaded.syntax(), syntax) && readableByARule(l2);
+                    || (accepted(loaded.syntax(), syntax) || layersOpen)
+                            && readableByARule(l2);
             if (level == ValidationLayer.L3 && countable && !edition) {
                 l3 = Layer.checked(StructuralValidator.validate(document.get(), registries,
                         EnumSet.of(ValidationLayer.L3)));
@@ -280,7 +299,7 @@ final class Validation {
         }
 
         RuleCheck ruleCheck =
-                rules.evaluate(document, blocked(l1, l2), extension, loaded.syntax());
+                rules.evaluate(document, blocked(l1, l2), extension, loaded.syntax(), open);
         WrittenCheck writtenCheck = written.evaluate(document, l2.notEvaluatedCause(),
                 blocked(l1, l2));
 
@@ -304,7 +323,8 @@ final class Validation {
         if (!ruleCheck.checked()) {
             notChecked.add(NOT_CHECKED_BUSINESS_RULES);
         }
-        if (syntax.profileRulesSkipped()) {
+        if (syntax.profileRulesSkipped() || syntax.rulesSkippedByCaller()
+                || writtenCheck.profileRulesMissing() || writtenCheck.rulesSkippedByCaller()) {
             notChecked.add(NOT_CHECKED_PROFILE_RULES);
         }
         if (loaded.syntax().isXml() && !syntax.checked()) {
@@ -320,7 +340,47 @@ final class Validation {
                 loaded.report().notes(ImportNote.Level.WARNING),
                 loaded.report().notes(ImportNote.Level.INFORMATION),
                 loaded.syntaxFindings(), loaded.container(), profile, pdfa,
-                Optional.empty());
+                Optional.empty(), open, named(document, syntax, writtenCheck, packs));
+    }
+
+    /**
+     * Returns the profile a document names, with its name where one of the packs of this
+     * run knows one: the packs that ran first, then the one the run named, then the rest.
+     */
+    private static VerdictFacts.Named named(Optional<SemanticDocument> document,
+                                            SyntaxCheck syntax,
+                                            WrittenCheck written,
+                                            PackChoice packs) {
+        Optional<SyntaxReport> over = syntax.report();
+        Optional<String> id = over.map(SyntaxReport::customizationId)
+                .filter(text -> !text.isEmpty())
+                .or(() -> document.map(Validation::customizationId));
+        Stream<Pack> asked = Stream.of(over, written.check().flatMap(SyntaxCheck::report))
+                .flatMap(Optional::stream)
+                .map(SyntaxReport::pack).flatMap(Optional::stream);
+        return VerdictFacts.Named.of(id, Stream.concat(Stream.concat(asked,
+                packs.pack().stream()), packs.catalog().packs().stream()));
+    }
+
+    /**
+     * Tells whether the findings against the core model leave the verdict open for this
+     * input: its BT-24 names an extension or another edition of EN 16931 this run has no
+     * rules for, and no pack was named for the run ({@link PackChoice#coreFindingsOpen}).
+     *
+     * <p>Where the syntax engine ran over the input, its report answers, because it is the
+     * answer the artefacts were levelled by and a run must not read the profile twice and
+     * reach two answers. Otherwise the choice of packs answers from the document.
+     */
+    private static boolean coreFindingsOpen(Loaded loaded, SyntaxCheck syntax,
+                                            PackChoice packs) {
+        Optional<SyntaxReport> ran = syntax.report();
+        if (ran.isPresent()) {
+            return ran.orElseThrow().coreFindingsOpen();
+        }
+        return loaded.document()
+                .map(document -> packs.coreFindingsOpen(loaded.syntax(),
+                        customizationId(document)))
+                .orElse(false);
     }
 
     /**
@@ -330,7 +390,18 @@ final class Validation {
      */
     private static boolean accepted(InputSyntax input, SyntaxCheck syntax) {
         return input.isXml() && syntax.checked() && !syntax.failed()
-                && !syntax.profileRulesMissing();
+                && !syntax.profileRulesNotRun();
+    }
+
+    /** Counts the findings a syntax check levelled from fatal for an unknown extension. */
+    private static int openFindings(SyntaxCheck check) {
+        return check.report().filter(SyntaxReport::coreFindingsOpen)
+                .map(report -> (int) report.findings().stream()
+                        .filter(finding -> finding.severity() == Severity.WARNING
+                                && finding.flag() == Severity.ERROR
+                                && report.knownDefect(finding).isEmpty())
+                        .count())
+                .orElse(0);
     }
 
     /**
@@ -486,10 +557,12 @@ final class Validation {
          * @param extension the extension registries this run loads
          * @param syntax    what the input was written in, which decides which level table
          *                  of the pack states what this document's profile makes of a rule
+         * @param open      whether the document names an extension of EN 16931 this run
+         *                  has no rules for, so that a fatal finding does not decide
          * @return the check
          */
         RuleCheck evaluate(Optional<SemanticDocument> document, Optional<String> blocked,
-                           Extensions extension, InputSyntax syntax);
+                           Extensions extension, InputSyntax syntax, boolean open);
 
         /**
          * Returns a request that runs the pack over a document the structural layers
@@ -507,7 +580,7 @@ final class Validation {
          * @return the request
          */
         static RuleRequest pack(PackChoice packs) {
-            return (document, blocked, extension, syntax) -> {
+            return (document, blocked, extension, syntax, open) -> {
                 if (document.isEmpty()) {
                     return RuleCheck.notRun(RuleCheck.NO_DOCUMENT);
                 }
@@ -517,7 +590,7 @@ final class Validation {
                 SemanticDocument built = document.orElseThrow();
                 ProfileLevels levels =
                         packs.levels(syntax, customizationId(built));
-                return RuleCheck.run(built, extension, levels);
+                return RuleCheck.run(built, extension, levels, open);
             };
         }
 
@@ -528,7 +601,7 @@ final class Validation {
          * @return the request
          */
         static RuleRequest notRun(String reason) {
-            return (document, blocked, extension, syntax) -> document
+            return (document, blocked, extension, syntax, open) -> document
                     .map(built -> RuleCheck.notRun(reason, built, extension))
                     .orElseGet(() -> RuleCheck.notRun(reason));
         }
@@ -752,6 +825,12 @@ final class Validation {
      *                    came out of; empty where it came out of none, where the check was
      *                    left out and where the invoice could not be read. No question this
      *                    record answers about a verdict looks at it
+     * @param coreFindingsOpen whether the document names an extension of EN 16931, or an XML
+     *                    input another edition of it, this run
+     *                    has no rules for, so that the findings against the core model are
+     *                    reported and do not decide: those of the rule sets of the core
+     *                    model, the errors of the structural layers over an XML input and
+     *                    the fatal findings of the native rules
      */
     record Report(String input,
                   InputSyntax syntax,
@@ -769,7 +848,9 @@ final class Validation {
                   Optional<Container> container,
                   Optional<FacturXProfile> profile,
                   Optional<Verapdf.Result> pdfaValidation,
-                  Optional<PageCheckReport> pageChecks) {
+                  Optional<PageCheckReport> pageChecks,
+                  boolean coreFindingsOpen,
+                  VerdictFacts.Named named) {
 
         /**
          * Copies the tokens and the notes.
@@ -795,8 +876,11 @@ final class Validation {
          *                    is why the layers below were not reached
          * @param container   the PDF the document came out of, absent for a file that was one
          * @param profile     the profile of the container's family the document is written in
+         * @param named       the profile the document names in BT-24, with its name where a
+         *                    pack of this run knows one
          */
         Report {
+            Objects.requireNonNull(named, "named");
             notChecked = List.copyOf(notChecked);
             conversion = List.copyOf(conversion);
             information = List.copyOf(information);
@@ -812,7 +896,7 @@ final class Validation {
         Report withPageChecks(Optional<PageCheckReport> found) {
             return new Report(input, syntax, semanticModel, syntaxCheck, written, ruleCheck,
                     l1, l2, l3, notChecked, conversion, information, syntaxFindings,
-                    container, profile, pdfaValidation, found);
+                    container, profile, pdfaValidation, found, coreFindingsOpen, named);
         }
 
         /**
@@ -902,11 +986,55 @@ final class Validation {
         }
 
         /**
+         * Tells whether the errors of the structural layers are reported and do not decide,
+         * because this XML input names an extension of EN 16931 this run has no rules for.
+         *
+         * <p>The layers describe the ESJ document the importer built against the core model,
+         * and an extension may allow what the core model requires. An ESJ input is judged by
+         * its layers whatever it names (specification, section 9.5).
+         *
+         * @return whether the layer errors are listed as warnings
+         */
+        boolean layersOpen() {
+            return coreFindingsOpen && syntax.isXml();
+        }
+
+        /**
+         * Tells whether the findings do not decide because this XML input names an edition of
+         * EN 16931 this run has no rules for, rather than an extension of it.
+         *
+         * @return whether the edition is what leaves the verdict open
+         */
+        boolean editionOpen() {
+            return layersOpen() && VerdictFacts.namesAnotherEdition(named.id().orElse(""),
+                    semanticModel);
+        }
+
+        /**
+         * Returns how many findings against the core model this run reported without letting
+         * them decide, because the document names an extension it has no rules for.
+         *
+         * @return the count, zero where {@link #coreFindingsOpen()} does not hold
+         */
+        int openFindings() {
+            if (!coreFindingsOpen) {
+                return 0;
+            }
+            int open = Validation.openFindings(syntaxCheck)
+                    + written.check().map(Validation::openFindings).orElse(0);
+            if (layersOpen()) {
+                open += l1.errors().size() + l2.errors().size() + l3.errors().size();
+            }
+            return open + (int) ruleCheck.findings().stream()
+                    .filter(RuleCheck.Levelled::open).count();
+        }
+
+        /**
          * Returns the errors of the layers that make this document invalid, in layer order.
          * It is empty where {@link #acceptedByItsProfile()} holds, whatever the layers list.
          */
         List<Finding> errors() {
-            if (acceptedByItsProfile()) {
+            if (acceptedByItsProfile() || layersOpen()) {
                 return List.of();
             }
             List<Finding> errors = new ArrayList<>(l1.errors());

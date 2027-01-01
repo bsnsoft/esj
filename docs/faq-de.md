@@ -84,8 +84,11 @@ esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
 **Wie prüfe ich, ob auf der Seite steht, was in der XML steht?** Die Prüfung sucht IBAN, Nummer,
-Datum, Summen und Umsatzsteuer der XML im Text der Seiten und warnt
-([`page-checks.md`](page-checks.md)). Das Urteil bleibt.
+die Daten, Summen und Umsatzsteuer der XML im Text der Seiten und warnt
+([`page-checks.md`](page-checks.md)). Das Fälligkeitsdatum darf dort als Frist stehen: `Zahlbar
+innerhalb von 30 Tagen`. Nennt die XML den letzten Tag der Skontofrist und gewährt die Seite länger,
+warnt sie auch. Das Lieferdatum darf als Monat stehen, `Leistung im Dezember 2026`, und nennt die
+Seite gar kein anderes Datum, bleibt es ungeprüft. Das Urteil bleibt.
 ```sh
 esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not on the page"
 esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Kasten um jeden gefundenen Wert
@@ -127,6 +130,35 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 
 **Wie unterscheide ich »ungültig« von »konnte nicht geprüft werden«?** Der Exit-Code sagt es: 0
 `VALID`, 1 `INVALID`, 9 `INDETERMINATE` mit `reasons`, 7 ein Limit ohne Urteil ([`cli.md`](cli.md#exit-codes)).
+
+**Warum ist eine Rechnung, die eine Erweiterung nennt, `INDETERMINATE` und nicht `INVALID`?** Eine
+Erweiterung wie die französische `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` darf Regeln der
+EN 16931 lockern. Ohne ihre Regeln werden Befunde gegen das Kernmodell als Warnungen aufgeführt und
+entscheiden nicht. Bringen Sie ihre Regeln mit `--packs` mit, oder nennen Sie ein Paket, um streng
+nach dem Kernmodell zu fragen ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
+```sh
+esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # die Kernregeln entscheiden: eine verletzte ist INVALID
+```
+
+**Warum besteht eine griechische USt-IdNr. `EL…`, obwohl das offizielle Schematron sie ablehnt?**
+Release 1.3.17 des EN-16931-Schematrons lehnt das Präfix `EL` ab, das EN 16931-1 zulässt. Das Paket
+nennt das als bekannten Fehler. Der Befund ist eine Warnung mit Link auf das Issue, und die Rechnung
+bleibt `VALID`. Ein Empfänger, dessen Validator die Regel unverändert ausführt, lehnt sie ab;
+`--as-published` gibt diese Antwort ([`validation.md`](validation.md#known-defects-of-published-rules)).
+```sh
+esj validate --as-published invoice.xml      # jeder Befund auf der Stufe des veröffentlichten Artefakts
+```
+
+**Wie prüfe ich bei einer sehr großen Datei nur das Schema?**
+```sh
+esj validate --schema-only invoice.xml       # Schema und native Regeln; INDETERMINATE, exit 9, außer das Schema lehnt ab
+```
+
+**Was sagen die zwei Zeilen über dem Urteil?** Ob die Rechnung die Regeln des Kernmodells der
+EN 16931 erfüllt und die Regeln des Profils, das sie nennt. Eine EXTENDED-Rechnung darf eine
+Kernregel verletzen, die ihr Profil erlaubt, und trotzdem `VALID` sein; eine XRechnung kann jede
+Kernregel erfüllen und eine eigene verletzen. Die Zeilen ändern das Urteil nie
+([`validation.md`](validation.md#core-rules-and-profile-rules)).
 
 **Welche offiziellen Artefakte laufen, in welcher Version?**
 ```sh

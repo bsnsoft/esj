@@ -76,6 +76,17 @@ final class PackManifest {
         for (Object element : optionalArray(root, "baseProfiles", where)) {
             baseProfiles.add(asString(element, where));
         }
+        List<KnownDefect> defects = new ArrayList<>();
+        for (Object element : optionalArray(root, "knownDefects", where)) {
+            defects.add(defect(asObject(element, where), components, where));
+        }
+        Map<String, String> names = new TreeMap<>();
+        Object named = root.get("profileNames");
+        if (named != null) {
+            for (Map.Entry<?, ?> member : asObject(named, where).entrySet()) {
+                names.put(asString(member.getKey(), where), asString(member.getValue(), where));
+            }
+        }
         Map<String, String> inventory = new TreeMap<>();
         for (Object element : array(root, "files", where)) {
             Map<?, ?> file = asObject(element, where);
@@ -97,6 +108,8 @@ final class PackManifest {
                 components,
                 levels,
                 baseProfiles,
+                defects,
+                names,
                 inventory,
                 files);
     }
@@ -132,6 +145,35 @@ final class PackManifest {
         }
         return new PackLevels(string(table, "name", where), syntaxes, profiles, levels,
                 string(table, "source", where));
+    }
+
+    /**
+     * Reads one known defect of a rule of the pack.
+     *
+     * <p>It is refused where it names a component the pack does not carry or one that is no
+     * rule set, where its report is not a URL of the web, and where its condition does not
+     * compile: a defect that cannot be applied would leave a finding fatal that the pack
+     * says is not, and nobody could see why.
+     */
+    private static KnownDefect defect(Map<?, ?> defect, List<PackComponent> components,
+                                      String where) {
+        String component = string(defect, "component", where);
+        boolean ruleSet = components.stream().anyMatch(candidate ->
+                candidate.name().equals(component)
+                        && candidate.role() == ComponentRole.SCHEMATRON_XSLT);
+        if (!ruleSet) {
+            throw new PackException(where + " names a known defect of " + component
+                    + ", which is no rule set of the pack");
+        }
+        String issue = string(defect, "issue", where);
+        if (!issue.startsWith("https://")) {
+            throw new PackException(where + " names a known defect whose issue is not an"
+                    + " https URL: " + issue);
+        }
+        String condition = string(defect, "condition", where);
+        KnownDefects.check(condition, where);
+        return new KnownDefect(component, string(defect, "rule", where), condition, issue,
+                string(defect, "note", where));
     }
 
     private static PackComponent component(Map<?, ?> component, String where) {

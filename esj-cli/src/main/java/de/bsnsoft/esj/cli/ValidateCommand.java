@@ -144,6 +144,20 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " run without it is the complete check.")
     private boolean noSyntax;
 
+    @Option(order = 61, names = "--schema-only",
+            description = "Run the schema of the syntax and leave the rule sets of the"
+                    + " official artefacts out. The native rules and the layers run as"
+                    + " always. A schema error makes the verdict invalid; otherwise it is"
+                    + " indeterminate, because the rules of the profile did not run. It does"
+                    + " not build the document as a tree, so it fits a very large file.")
+    private boolean schemaOnly;
+
+    @Option(order = 62, names = "--as-published",
+            description = "Keep every finding of the official artefacts at the level the"
+                    + " artefact gives it. Without it, a finding that a pack names as a known"
+                    + " defect of the published rule is a warning.")
+    private boolean asPublished;
+
     @Option(order = 65, names = "--no-page-check",
             description = "Leave the esj checks out. Over a PDF they look for the IBAN, the"
                     + " number, the date, the totals and the VAT of the invoice in the text"
@@ -244,8 +258,12 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         boolean businessRules = Options.rules(rules);
         Optional<SignatureRun> signatureRun = signatureOptions.run(console);
         Deadline deadline = Deadline.of(console.options().maxRuntime());
+        if (schemaOnly && noSyntax) {
+            throw CliException.input("--schema-only and --no-syntax exclude each other:"
+                    + " the first runs the schema of the syntax, the second nothing of it");
+        }
         PackChoice chosen = deadline.within("reading the validation packs",
-                () -> PackChoice.of(pack, packs, console));
+                () -> PackChoice.of(pack, packs, console)).with(asPublished, schemaOnly);
         ValidationRun run = new ValidationRun(console, from, extensions, via, noSyntax,
                 businessRules, layer);
 
@@ -271,7 +289,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             Reports.json(console, validation, signature);
         } else {
             lines(printer, validation, syntax);
-            afterRepair(printer, input, request, layer, extensions, validation);
+            afterRepair(printer, input, request, layer, extensions, validation, chosen);
             signature.ifPresent(found -> found.text(printer));
         }
         boolean delivered = form == null
@@ -425,7 +443,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                              Validation.RuleRequest request,
                              ValidationLayer layer,
                              Extensions extensions,
-                             Validation.Report report) {
+                             Validation.Report report,
+                             PackChoice chosen) {
         if (!afterRepair || report.syntaxFindings().isEmpty()) {
             return;
         }
@@ -438,7 +457,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     Options.via(via), Coverage.Cause.NOT_RUN_BY_THIS_COMMAND,
                     WrittenCheck.NOT_ESJ);
             Validation.Report second =
-                    Validation.run(recoded, none, unwritten, request, layer, extensions);
+                    Validation.run(recoded, none, unwritten, request, layer, extensions,
+                            chosen);
             Reports.text(console, second);
         } catch (CliException e) {
             console.line("  the recoded bytes could not be read either: " + e.getMessage());

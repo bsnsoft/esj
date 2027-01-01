@@ -24,6 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class SyntaxCorpusTest {
 
+    /** The official artefacts as published: a known defect of a pack levels nothing here. */
+    private static final SyntaxOptions AS_PUBLISHED =
+            SyntaxOptions.defaults().withAsPublished(true);
+
     private static final Map<String, Expected> LEDGER = ledger();
 
     static List<String> corpus() {
@@ -33,7 +37,7 @@ class SyntaxCorpusTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("corpus")
     void answersWhatTheLedgerRecords(String instance) {
-        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(instance));
+        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(instance), AS_PUBLISHED);
         Expected expected = LEDGER.get(instance);
         assertTrue(expected != null, "conformance/syntax/ledger.json records " + instance);
 
@@ -56,7 +60,7 @@ class SyntaxCorpusTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("corpus")
     void passesTheSchemaOfItsSyntax(String instance) {
-        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(instance));
+        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(instance), AS_PUBLISHED);
 
         assertEquals(List.of(), report.findings(Engine.XSD),
                 instance + " is valid against the schema modules of its syntax");
@@ -67,7 +71,7 @@ class SyntaxCorpusTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("corpus")
     void runsBothRuleSetsOverIt(String instance) {
-        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(instance));
+        SyntaxReport report = SyntaxValidator.validate(Corpus.instance(instance), AS_PUBLISHED);
 
         List<String> ran = report.ran().stream().map(ComponentRun::component).toList();
         assertEquals(3, ran.size(), instance + " is checked by the schema and both rule"

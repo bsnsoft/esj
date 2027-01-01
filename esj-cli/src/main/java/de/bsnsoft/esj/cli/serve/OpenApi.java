@@ -258,6 +258,33 @@ final class OpenApi {
                                 .put("enum", Jv.array(List.of(Jv.of("VALID"), Jv.of("INVALID"),
                                         Jv.of("INDETERMINATE"), Jv.NULL)))
                                 .build())
+                        .put("conformance", Jv.object()
+                                .put("description", "Whether the invoice meets the rules of"
+                                        + " the core model of EN 16931, and the rules of the"
+                                        + " profile it names; null where a limit stopped the"
+                                        + " run. It never changes the verdict.")
+                                .put("type", nullable("object"))
+                                .put("properties", Jv.object()
+                                        .put("core", Jv.object().put("enum", Jv.array(List.of(
+                                                Jv.of("met"), Jv.of("violated"),
+                                                Jv.of("not-decided")))).build())
+                                        .put("profile", Jv.object()
+                                                .put("type", "object")
+                                                .put("properties", Jv.object()
+                                                        .put("id", Jv.object().put("type",
+                                                                nullable("string")).build())
+                                                        .put("name", Jv.object().put("type",
+                                                                nullable("string")).build())
+                                                        .put("status", Jv.object().put("enum",
+                                                                Jv.array(List.of(Jv.of("met"),
+                                                                        Jv.of("violated"),
+                                                                        Jv.of("not-decided"),
+                                                                        Jv.of("none"))))
+                                                                .build())
+                                                        .build())
+                                                .build())
+                                        .build())
+                                .build())
                         .put("checks", Jv.object()
                                 .put("description", "Whether the values of the invoice stand"
                                         + " on the pages of the PDF; null where the document"
@@ -299,7 +326,11 @@ final class OpenApi {
                         .put("value", string)
                         .put("status", names(Arrays.stream(PageCheck.Status.values())
                                 .map(PageCheck.Status::id)))
-                        .put("reason", optional)
+                        .put("reason", Jv.object().put("type", nullable("string"))
+                                .put("enum", Jv.array(Stream.concat(Arrays.stream(
+                                        PageCheck.Reason.values()).map(why -> Jv.of(why.id())),
+                                        Stream.of(Jv.NULL)).toList()))
+                                .build())
                         .put("count", integer)
                         .put("occurrences", list(occurrence))
                         .put("otherIbans", list(string))

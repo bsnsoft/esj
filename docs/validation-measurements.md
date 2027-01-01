@@ -95,6 +95,25 @@ lines, the line VAT rate set to 0 so that `BR-S-05` fails on each, at `-Xmx2g` o
 The artefacts run as published. Along this curve, the 5-minute default of `--max-runtime` ends
 such a run with exit code 7 from about 60,000 failing lines.
 
+### The schema alone
+
+`--schema-only` runs the XML Schema and no Schematron, and builds no tree of the document. Measured
+on one file from `conformance/scale` (`--lines 100000` from the UBL source, 150,104,555 bytes), with
+`--limits large --max-runtime 600`, one run each, JDK 21, macOS 27, on a shared machine (load 5 to 7):
+
+| Command | Heap | Wall clock | Peak RSS | Verdict |
+|---|---|---|---|---|
+| `validate --schema-only` | `-Xmx2g` | 16.1 s | 2.50 GB | INDETERMINATE |
+| `validate --no-syntax` | `-Xmx2g` | 14.3 s | 2.49 GB | INDETERMINATE |
+| `validate --schema-only` | `-Xmx1500m` | 17.1 s | 1.92 GB | INDETERMINATE |
+| `validate --no-syntax` | `-Xmx1500m` | 16.5 s | 1.91 GB | INDETERMINATE |
+| `validate --schema-only` | `-Xmx1g` | 18.6 s | 1.41 GB | exit 3, heap exhausted |
+| `validate --no-syntax` | `-Xmx1g` | 13.8 s | 1.39 GB | exit 3, heap exhausted |
+
+Both need the same heap: the schema adds about two seconds and no memory to the streaming import
+and the native rules. The full run with both Schematron rule sets is what the tables above
+measure.
+
 ## The semantic path on a very large ESJ document
 
 Here `esj validate --no-syntax` runs over an ESJ document that was never XML: the reader, the 3

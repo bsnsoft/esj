@@ -23,6 +23,7 @@ Each takes its own way through the readers. The example invoices are under
 | `utf-16.xml` | declared and written in UTF-16, with a byte order mark | VALID, exit 0 |
 | `schema-invalid.xml` | an element the UBL schema does not define | INVALID, exit 1, with the schema validator's sentence |
 | `datatype-invalid.xml` | an issue date that is no date | INVALID, exit 1, with the schema validator's sentences |
+| `unknown-extension.xml` | the CII invoice with an extension in BT-24 that this build has no rules for | INDETERMINATE, exit 9; the core rules find nothing, with or without `--pack` |
 | `truncated.esj.json` | the ESJ example cut short | `validate` INVALID, exit 1; the other commands exit 2 |
 | `syntax-error.esj.json` | two commas in a row | INVALID, exit 1 |
 | `not-utf8.esj.json` | two bytes that are not UTF-8, in a string | INVALID, exit 1 |

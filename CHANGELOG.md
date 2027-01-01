@@ -4,7 +4,100 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A change to the format itself is
 named here under *Format*.
 
-## [1.5.1] — unreleased
+## [1.6.0] — unreleased
+
+### Added
+
+- **A pack names known defects of the rules it publishes, and they no longer decide.** The
+  member `knownDefects` of `pack.json` names a rule set, a rule, an XPath condition, an issue and
+  one sentence. A fatal finding where the condition holds at its own node is a warning that keeps
+  the artefact's flag; another finding of the same rule stays fatal. Three are named: BR-CO-09 of
+  CEN 1.3.17 refuses the Greek prefix `EL` in UBL and CII
+  ([#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532)), and the CII rules
+  BR-IP-05 to BR-IP-07 of 1.3.17 and BR-AF-05 to BR-AF-07 of 1.3.16 refuse IGIC at 0 %
+  ([#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533)). Every report says
+  at the finding that the published rule is wrong here, with the link, and that a validator that
+  runs the rule unchanged refuses the invoice. `--output json` adds `knownDefect` to the finding.
+  Library: `Pack.knownDefects()`, `SyntaxReport.knownDefects()` and `knownDefect(finding)`
+  (preview). ([`packs/README.md`](packs/README.md#the-manifest))
+- `esj validate --as-published` keeps every finding at the artefact's level, known defects
+  included; `SyntaxOptions.withAsPublished(true)` in the library, `as_published` in `esj serve`
+  and `esj mcp`.
+- `esj validate --schema-only` runs the schema of the syntax and no rule set of the official
+  artefacts. The native rules and the layers run as always. A schema error is `INVALID`;
+  otherwise the verdict is `INDETERMINATE` with the cause `skipped-by-caller` on `profile-rules`.
+  It does not build the document as a tree. `--schema-only` with `--no-syntax` is a usage error
+  (exit 2). `SyntaxOptions.withSchemaOnly(true)` and `SkippedComponent.Reason.SKIPPED_BY_CALLER`
+  in the library (preview).
+- Two facts beside the verdict: whether the invoice meets the rules of the core model of
+  EN 16931 (`met`, `violated`, `not-decided`), and the rules of the profile it names (`met`,
+  `violated`, `not-decided`, or `none` for an invoice that names EN 16931 alone). The text report
+  prints two lines before the verdict, `--output json` the object `conformance`, the HTML and PDF
+  report and `esj view` two rows. Neither changes the verdict or the exit code. An EXTENDED
+  invoice that uses a tolerance of its profile reads "not all met; the profile allows what
+  differs" for the core rules. `pack.json` names profiles in the optional member `profileNames`;
+  `Pack.profileName(id)` (preview).
+- The esj checks compare the delivery date (BT-72), both days of the invoicing period (BT-73,
+  BT-74) and the due date (BT-9) with the pages. The dates are looked for like the invoice date; a
+  period of whole months is also found as the month, `Dezember 2026` or `12/2026`. A due date is found
+  as a date, or as a payment period in days from the invoice date (`Zahlbar innerhalb von 30 Tagen`).
+  Where the due date of the XML is the last day of a cash discount and the same statement of the page
+  grants a longer period without it, the new warning `PAGE-DUE-DATE-DISCOUNT` says so: the XML is due
+  after 10 days, the page grants 30. A due date the page words otherwise is not compared and weighs
+  nothing. A delivery date is also found as its month with the year (`Leistung im Dezember 2026`, as
+  German law lets an invoice name the month) or in a range of dates the page prints, and so is a day of
+  a period within one month as that month. Where the pages were read in full and name no complete date
+  apart from the dates of the invoice (`Lieferdatum siehe Lieferschein`), the delivery date and the
+  period are not compared and weigh nothing; another date, such as an order date, keeps them missing.
+  `PageCheck.Kind` has four more constants, `PageCheck.Reason` seven more
+  ([`docs/page-checks.md`](docs/page-checks.md#the-due-date),
+  [the time of supply](docs/page-checks.md#the-time-of-supply)).
+- [`docs/formats.md`](docs/formats.md): which invoices ESJ reads and checks, by the name in BT-24, with
+  a mark for the core rules and one for those of the profile. A test runs every row. The page for Germany
+  names the formats the BMF takes for an e-invoice ([`docs/legal-de.md`](docs/legal-de.md#which-formats-are-an-e-invoice)).
+
+### Changed
+
+- **An invoice with a Greek VAT identifier (`EL…`) was `INVALID` with exit 1 under the default
+  pack, and is now `VALID` with a warning.** The same holds for a CII invoice with IGIC at 0 %
+  under both bundled XRechnung packs. A pipeline that must give the answer of an unchanged
+  published validator passes `--as-published`.
+- The note for a profile the pack has no rules for no longer speaks of a CIUS. It reads "this pack
+  has no rules for the specification the profile names beyond EN 16931", which is right for a
+  restriction (`#compliant#`) and an extension (`#conformant#`). An invoice that names EN 16931
+  alone gets "the profile names EN 16931 alone: the EN 16931 artefacts ran, and they hold all of
+  its rules".
+- In the text report of an ESJ document, the rows of the artefacts over the written XML are
+  indented under their heading, as the lines around them are.
+- `esj extract` hands out the XML of a ZUGFeRD 1.0 invoice, for software that reads that format. It
+  ended with exit 4. Every other command still refuses the format, because it is no binding of
+  EN 16931.
+
+### Fixed
+
+- **An XML invoice that names another edition of EN 16931 in BT-24 (`urn:cen.eu:en16931:2026`) no longer
+  ends `INVALID` by the schema and the rules of 2017.** That edition has other terms and rules and binds
+  other releases of the syntaxes. The findings are listed as warnings, the verdict is `INDETERMINATE`
+  with exit 9, and a pack named with `--pack` decides as before. `PackSelection.unknownEdition()` is new.
+- **An invoice that names an extension of EN 16931 this build has no rules for no longer ends
+  `INVALID` on the core rules.** BT-24 names an extension with `#conformant#`, as the French
+  profile `urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` does. An
+  extension may relax rules of the standard. In every release so far, the EN 16931 Schematron, the
+  layers L2 and L3 and the native rule pack still judged such an invoice by the core rules, and one
+  finding made it `INVALID` with exit 1. Version 1.3.0 fixed this for ZUGFeRD EXTENDED only, whose
+  rules ESJ carries. Now the findings against the core model are listed as warnings that keep their
+  level in the standard beside them, and the verdict is `INDETERMINATE` with exit 9 and the cause
+  `no-rules-for-profile`. Never `VALID`. XML that does not parse, the schema of the syntax, the
+  checks of a PDF container and `--verapdf` still decide, and so do the layers L1 to L3 for an ESJ
+  document. The text report, the HTML and PDF report and `esj view` say that the verdict is open and
+  how many findings do not decide; `--output json` adds `"coreFindingsOpen": true`.
+  `SyntaxReport.coreFindingsOpen()` and `PackSelection.unknownExtension()` are new. **A pipeline
+  that read exit 1 for such an invoice now gets exit 9.** A pack named with `--pack` or
+  `SyntaxOptions.withPack` decides as before; a core invoice usage specification (`#compliant#`
+  only) that breaks a core rule is still `INVALID`
+  ([`docs/validation.md`](docs/validation.md#when-a-profile-brings-no-rules-with-it)).
+- An ESJ document that names a specification the pack carries no rules for now ends `INDETERMINATE`
+  with the cause `no-rules-for-profile`, as the same invoice in XML does. It was `VALID`.
 
 ## [1.5.0] — 2026-12-31
 

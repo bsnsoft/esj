@@ -239,6 +239,12 @@
       "source": "the rules of EN 16931-1 that carry no assertion in extended/schematron/FACTUR-X_EXTENDED.xslt"
     }
   ],
+  "profileNames": {
+    "urn:cen.eu:en16931:2017#compliant#urn:factur-x.eu:1p0:basic": "Factur-X 1.10 BASIC",
+    "urn:cen.eu:en16931:2017#compliant#urn:zugferd.de:2p0:basic": "ZUGFeRD 2.6 BASIC",
+    "urn:cen.eu:en16931:2017#conformant#urn:factur-x.eu:1p0:extended": "Factur-X 1.10 EXTENDED",
+    "urn:cen.eu:en16931:2017#conformant#urn:zugferd.de:2p0:extended": "ZUGFeRD 2.6 EXTENDED"
+  },
   "files": [
     {
       "path": "LICENSE",

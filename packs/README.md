@@ -40,7 +40,7 @@ re-levels rules. The release date is therefore part of the identity, and every r
 
 ## The manifest
 
-`pack.json` has 4 parts.
+`pack.json` has 6 parts. `knownDefects` and `profileNames` are optional.
 
 **`components`** is what the engine reads, one entry per artefact. An entry gives its `role`
 (`xsd` or `schematron-xslt`), the `entry` file to load per document syntax, the files that belong
@@ -67,6 +67,34 @@ carries no rules for leaves them unused and has been checked less thoroughly tha
 The components cannot tell the two apart, because the same rule sets are skipped in both cases.
 So the manifest says which identifiers are the first case, and only the second leaves the
 engine's verdict `INDETERMINATE`. A pack without the member treats every skipped rule set as a gap.
+
+**`knownDefects`** names rules of a published artefact that are wrong for some documents, as
+reported to their publisher. An entry gives the `component` (a rule set of the pack), the `rule`
+identifier, an XPath `condition`, the `issue` (an `https` URL) and a `note` of one sentence. The
+condition is evaluated at the node of each finding of that rule, with the namespace-agnostic
+`*:` form of the artefacts. Where it holds, the fatal finding is levelled to a warning and keeps
+the artefact's flag; every other finding of the same rule keeps its level. So an invoice with a
+Greek VAT identifier `EL…` passes the 1.3.17 release of BR-CO-09, and a `QQ…` identifier beside
+it still fails. The report says at the finding that the published rule is wrong here, with the
+link, and that a validator that runs the rule unchanged refuses the invoice. `--as-published`
+(`SyntaxOptions.withAsPublished(true)`) gives the artefact's verdict unchanged. A pack without the
+member levels nothing, and a reader that does not know the member ignores it. A test in
+`esj-syntax` keeps a document for every entry and fails when the artefact no longer reports it:
+an entry that matters no more is removed.
+
+| Pack | Rule set | Rule | Issue |
+|---|---|---|---|
+| `xrechnung/3.0.2/2026-10-12` | `en16931-ubl-schematron`, `en16931-cii-schematron` | `BR-CO-09` refuses the prefix `EL` | [#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532) |
+| `xrechnung/3.0.2/2026-10-12` | `en16931-cii-schematron` | `BR-IP-05`, `BR-IP-06`, `BR-IP-07` refuse IGIC at 0 % | [#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533) |
+| `xrechnung/3.0.2/2026-08-31` | `en16931-cii-schematron` | `BR-AF-05`, `BR-AF-06`, `BR-AF-07` refuse IGIC at 0 % | [#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533) |
+
+The UBL rule sets of both releases accept IGIC at 0 %, and the rule sets of `factur-x` accept
+both cases. Issue 540 (UBL `BR-CO-09` over a `PartyTaxScheme` without `CompanyID`) is no entry:
+the schema rule `UBL-SR-53` refuses the same document.
+
+**`profileNames`** maps a specification identifier to a name for a person, such as
+`XRechnung 3.0`. The reports print it beside the rules of the profile. A profile without a name is
+printed by its identifier.
 
 **`files`** is the inventory: every file of the pack except `pack.json` itself, with its SHA-256.
 It makes the pack reviewable. A test in `esj-syntax` recomputes every digest over the bytes as

@@ -93,6 +93,9 @@ public enum Phrase {
     /** A rule set left out because the document failed the schema of its syntax. No argument. */
     SKIPPED_SCHEMA_INVALID,
 
+    /** A rule set left out because the caller asked for the schema alone. No argument. */
+    SKIPPED_BY_CALLER,
+
     /** The row of the format layer of the specification. No argument. */
     ROW_FORMAT_L1,
 
@@ -183,6 +186,20 @@ public enum Phrase {
 
     /** What the complete check was missing. One argument: the components, as the run names them. */
     DETAIL_MISSING,
+
+    /**
+     * What the complete check was missing, for an invoice that names an extension of EN 16931
+     * this build has no rules for. Two arguments: the components, as the run names them, and
+     * how many findings against the core model were listed without deciding.
+     */
+    DETAIL_EXTENSION_OPEN,
+
+    /**
+     * What the complete check was missing, for an invoice that names an edition of EN 16931
+     * this build has no rules for. Two arguments: the components, as the run names them, and
+     * how many findings against the edition of 2017 were listed without deciding.
+     */
+    DETAIL_EDITION_OPEN,
 
     /** A container whose profile is not an EN 16931 invoice. One argument: the profile. */
     DETAIL_NOT_EN16931,

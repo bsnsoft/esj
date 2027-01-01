@@ -86,7 +86,7 @@ final class Results {
 
     /** The members of a validation report a result carries as they are. */
     private static final Set<String> REPORT = Set.of("verdict", "detected", "semanticModel",
-            "reasons", "notChecked");
+            "reasons", "notChecked", "conformance");
 
     /** The members of the container block a result carries. */
     private static final List<String> CONTAINER = List.of("ok", "attachment", "kind", "profile");
@@ -308,6 +308,7 @@ final class Results {
                 .put("reasons", validation.report.getOrDefault("reasons", Jv.array(List.of())))
                 .put("notChecked", validation.report.getOrDefault("notChecked",
                         Jv.array(List.of())))
+                .put("conformance", validation.report.getOrDefault("conformance", Jv.NULL))
                 .put("findingCounts", countObject.build())
                 .put("findingsTotal", validation.total)
                 .put("findings", Jv.array(shown));

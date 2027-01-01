@@ -33,7 +33,9 @@ import java.util.Optional;
  *       ({@link #WRITTEN_SYNTAX}). No artefact will look at a document that was never XML,
  *       so the document is written into a syntax binding first and the artefacts read
  *       that; {@link WrittenCheck} says when the two are the same document and when they
- *       are not. {@code --rules none} and {@code --no-syntax} each take one of the two
+ *       are not. Where they ran, every rule set the specification the document names asks
+ *       for is required too ({@link #PROFILE_RULES}), as it is for an XML input.
+ *       {@code --rules none} and {@code --no-syntax} each take one of the two
  *       rows out, and the row is then a gap like any other a caller asked for.</li>
  *   <li><b>a PDF input</b> needs the container checks of this tool, which always run once
  *       the file was opened, and the rows of the XML inside it. The PDF/A conformance of
@@ -97,6 +99,11 @@ record Coverage(List<Row> rows) {
         List<Row> rows = new ArrayList<>();
         if (report.syntax() == InputSyntax.ESJ) {
             rows.add(Row.of(WRITTEN_SYNTAX, writtenSyntaxCause(report)));
+            if (report.written().checked()) {
+                rows.add(Row.of(PROFILE_RULES, profileRulesCause(
+                        report.written().rulesSkippedByCaller(),
+                        report.written().profileRulesMissing())));
+            }
             rows.add(Row.of(FORMAT_L1, formatLayerCause(report)));
             rows.add(layer(MODEL_L2, report));
             rows.add(layer(CARDINALITY_L3, report));
@@ -105,13 +112,24 @@ record Coverage(List<Row> rows) {
             SyntaxCheck check = report.syntaxCheck();
             rows.add(Row.of(SYNTAX_BINDING, check.checked() ? null : cause(check)));
             if (check.checked()) {
-                rows.add(Row.of(PROFILE_RULES,
-                        check.profileRulesMissing() ? Cause.NO_RULES_FOR_PROFILE : null));
+                rows.add(Row.of(PROFILE_RULES, profileRulesCause(
+                        check.rulesSkippedByCaller(), check.profileRulesMissing())));
             }
             rows.add(layer(MODEL_L2, report));
             rows.add(layer(CARDINALITY_L3, report));
         }
         return new Coverage(rows);
+    }
+
+    /**
+     * Returns why the rules of the profile did not run, where they did not: the caller left
+     * them out, or no pack of this run carries them.
+     */
+    private static Cause profileRulesCause(boolean byCaller, boolean missing) {
+        if (byCaller) {
+            return Cause.SKIPPED_BY_CALLER;
+        }
+        return missing ? Cause.NO_RULES_FOR_PROFILE : null;
     }
 
     /**
