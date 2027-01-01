@@ -1,4 +1,4 @@
-# ESJ: e-invoices, plain and simple
+# ESJ: one invoice for your software
 
 [![CI](https://github.com/bsnsoft/esj/actions/workflows/ci.yml/badge.svg)](https://github.com/bsnsoft/esj/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/bsnsoft/esj?include_prereleases&label=release&color=blue)](https://github.com/bsnsoft/esj/releases)
@@ -6,41 +6,27 @@
 [![Homebrew](https://img.shields.io/badge/homebrew-bsnsoft%2Ftap%2Fesj-blue)](https://github.com/bsnsoft/homebrew-tap)
 [![License](https://img.shields.io/github/license/bsnsoft/esj)](LICENSE)
 
-**Drop in an XRechnung, ZUGFeRD or Factur-X file. ESJ tells you in one line whether it is fine.**
+**E-invoices arrive as UBL, as CII or inside a PDF. ESJ makes the same simple invoice of every one:
+JSON your software can store, search and compare. You never touch the XML again.**
 
-![esj view: Valid e-invoice](docs/images/view-valid.png)
+Where does it say what you have to pay?
 
-| ESJ says | What it means for you |
+| | The amount due |
 |---|---|
-| ![Valid e-invoice](docs/answer/clear-light.svg) | Nothing to do here. |
-| ![Check 2 points](docs/answer/review-light.svg) | Look at two things first. |
-| ![Correction needed](docs/answer/correction-light.svg) | Ask the supplier for a new one. ESJ writes the text. |
-| ![Possible fraud](docs/answer/do-not-pay-light.svg) | The PDF and the data name accounts in different countries. Call first ([how it looks](docs/images/view-fraud.png)). |
-| ![No e-invoice](docs/answer/no-invoice-light.svg) | Only a picture of an invoice. |
+| UBL | `Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount` |
+| CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount` |
+| **ESJ, whatever came in** | **`/BG-22/BT-115`** |
 
-Try it now in the browser: **[esj.bsnsoft.de](https://esj.bsnsoft.de)** (in German; it runs the
-newest release and keeps no file). Or on your machine:
+Try it with an invoice of yours:
 
 ```shell
 brew install bsnsoft/tap/esj
-esj view invoice.pdf
+esj convert invoice.pdf
 ```
 
 Linux, Windows, Docker and the jar: [`docs/install.md`](docs/install.md).
 
-## What do you want to do?
-
-| | Start here |
-|---|---|
-| **Check** an invoice you received | `esj view invoice.pdf` · [what the answers mean](docs/answer.md) |
-| **Send** e-invoices from your software | [the first hour](docs/getting-started.md) · [your letterhead](docs/letter-layout.md) |
-| **Store** invoices in a database | [PostgreSQL, step by step](docs/storage.md) |
-| **Build it in** | [Java](docs/java-api.md) · [TypeScript](docs/bindings-ts.md) · [C#](docs/bindings-csharp.md) · [REST and AI agents](docs/serve.md) |
-| **Find** one answer | [FAQ](docs/faq.md) · [auf Deutsch](docs/faq-de.md) · [all pages](docs/README.md) |
-
-## One invoice, whatever the file
-
-An e-invoice arrives as UBL, as CII or inside a PDF. For your software ESJ makes one thing of it:
+## The invoice
 
 ```json
 {
@@ -56,9 +42,49 @@ An e-invoice arrives as UBL, as CII or inside a PDF. For your software ESJ makes
 }
 ```
 
-`/BT-1` is the invoice number, `/BG-25/0/BT-131` the net amount of the first line: the numbers the
-European standard EN 16931 gives every field. Store it, search it, compare it. When an invoice has
-to leave, ESJ writes UBL or CII again.
+`/BT-1` is the invoice number, `/BG-25/0/BT-131` the net amount of the first line. These are the
+numbers the European standard EN 16931 gives every field. So you learn them once, and they fit
+XRechnung, ZUGFeRD, Factur-X and Peppol.
+
+## In your database
+
+One column holds the invoice. The query stays the same, whatever file it came from:
+
+```sql
+SELECT id,
+       document -> 'values' ->> '/BT-1'                    AS invoice_number,
+       document -> 'values' ->> '/BG-4/BT-27'              AS seller_name,
+      (document -> 'values' ->> '/BG-22/BT-112')::numeric  AS total_with_vat
+  FROM invoice;
+```
+
+PostgreSQL, step by step: [`docs/storage.md`](docs/storage.md).
+
+## What do you want to do?
+
+| | Start here |
+|---|---|
+| **Store** invoices and search them | [PostgreSQL, step by step](docs/storage.md) |
+| **Build it in** | [Java](docs/java-api.md) · [TypeScript](docs/bindings-ts.md) · [C#](docs/bindings-csharp.md) · [REST and AI agents](docs/serve.md) |
+| **Send** e-invoices: ESJ writes the UBL, the CII or the PDF | [the first hour](docs/getting-started.md) · [your letterhead](docs/letter-layout.md) |
+| **Check** an invoice you received | `esj view invoice.pdf` · [what the answers mean](docs/answer.md) |
+| **Find** one answer | [FAQ](docs/faq.md) · [auf Deutsch](docs/faq-de.md) · [all pages](docs/README.md) |
+
+## And is the invoice fine?
+
+ESJ checks it as well, and says so in one line. Try it in the browser, without installing anything:
+**[esj.bsnsoft.de](https://esj.bsnsoft.de)** (in German; it runs the newest release and keeps no
+file).
+
+| ESJ says | What it means for you |
+|---|---|
+| ![Valid e-invoice](docs/answer/clear-light.svg) | Nothing to do here. |
+| ![Check 2 points](docs/answer/review-light.svg) | Look at two things first. |
+| ![Correction needed](docs/answer/correction-light.svg) | Ask the supplier for a new one. ESJ writes the text. |
+| ![Possible fraud](docs/answer/do-not-pay-light.svg) | The PDF and the data name accounts in different countries. Call first. |
+| ![No e-invoice](docs/answer/no-invoice-light.svg) | Only a picture of an invoice. |
+
+![esj view: Valid e-invoice](docs/images/view-valid.png)
 
 ## Can I rely on it?
 

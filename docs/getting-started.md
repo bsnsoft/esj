@@ -2,9 +2,12 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Install `esj` with `brew install bsnsoft/tap/esj` ([other ways](install.md)) and check an invoice:
+One invoice for your software, whether the file was UBL, CII or a PDF. Install `esj` with
+`brew install bsnsoft/tap/esj` ([other ways](install.md)), then turn a file into it or check one:
 
 ```console
+$ esj get examples/standard-invoice.esj.json /BG-22/BT-112
+2915.5
 $ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
 ...
 VALID

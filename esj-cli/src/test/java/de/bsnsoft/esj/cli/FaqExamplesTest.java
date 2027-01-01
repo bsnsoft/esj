@@ -424,6 +424,21 @@ class FaqExamplesTest {
         return target.toString();
     }
 
+    /** The README shows SQL too. It is the SQL of the storage page, which a test runs. */
+    @Test
+    void theReadmeQuotesItsSqlFromTheStoragePage() {
+        List<String> shown = sql("README.md");
+        assertFalse(shown.isEmpty(), "README.md shows a query");
+        List<String> run = sql("docs/storage.md");
+        shown.forEach(query -> assertTrue(run.contains(query),
+                () -> "docs/storage.md has no such statement:\n" + query));
+    }
+
+    private static List<String> sql(String page) {
+        return fences(page).stream().filter(fence -> "sql".equals(fence.language()))
+                .map(fence -> collapse(String.join("\n", fence.body()))).toList();
+    }
+
     /** Returns the commands of a page, in order, each with the code the page states. */
     private static List<Command> commands(String page) {
         List<Command> commands = new ArrayList<>();
