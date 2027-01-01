@@ -1,4 +1,4 @@
-# ESJ: eine Rechnung für Ihre Software
+# ESJ: Wir machen E-Rechnung nutzbar
 
 [English](README.md) · **Deutsch**
 
@@ -8,9 +8,9 @@
 [![Homebrew](https://img.shields.io/badge/homebrew-bsnsoft%2Ftap%2Fesj-blue)](https://github.com/bsnsoft/homebrew-tap)
 [![License](https://img.shields.io/github/license/bsnsoft/esj)](LICENSE)
 
-**E-Rechnungen kommen als UBL, als CII oder in einem PDF. ESJ macht aus jeder dieselbe einfache
-Rechnung: JSON, das Ihre Software speichern, durchsuchen und vergleichen kann. Mit XML haben Sie
-nichts mehr zu tun.**
+**E-Rechnungen kommen als UBL, als CII oder in einem PDF. Ihre Software bekommt aus jeder dieselbe
+einfache Rechnung: JSON, das sie speichern, durchsuchen und vergleichen kann. Mit XML haben Sie nichts
+mehr zu tun.**
 
 Wo steht, was Sie zahlen müssen?
 

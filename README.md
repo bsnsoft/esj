@@ -1,4 +1,4 @@
-# ESJ: one invoice for your software
+# ESJ makes e-invoices usable
 
 **English** · [Deutsch](README.de.md)
 
@@ -8,8 +8,8 @@
 [![Homebrew](https://img.shields.io/badge/homebrew-bsnsoft%2Ftap%2Fesj-blue)](https://github.com/bsnsoft/homebrew-tap)
 [![License](https://img.shields.io/github/license/bsnsoft/esj)](LICENSE)
 
-**E-invoices arrive as UBL, as CII or inside a PDF. ESJ makes the same simple invoice of every one:
-JSON your software can store, search and compare. You never touch the XML again.**
+**E-invoices arrive as UBL, as CII or inside a PDF. Your software gets one simple invoice out of every
+one: JSON it can store, search and compare. You never touch the XML again.**
 
 Where does it say what you have to pay?
 
