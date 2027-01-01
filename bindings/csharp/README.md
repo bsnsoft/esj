@@ -4,6 +4,9 @@
 this page is the .NET implementation of it. Package id, assembly and namespace are `BSNSoft.Esj`,
 versioned with the project; nothing is published on a package registry yet.*
 
+Read an e-invoice in C# by its names: `new Invoice(document).DocumentTotals.AmountDueForPayment!.AsDecimal()`
+is what you have to pay, as an exact decimal ([the snippet](#reading-digesting-validating)).
+
 Status: reader, canonicalizer, digests, structural validation (L1–L3), the JSON rule language of
 [`../../rules/README.md`](../../rules/README.md) and a generated read view. The fixture manifest of
 [`../../conformance/fixtures/`](../../conformance/fixtures/README.md) measures them and holds the

@@ -2,15 +2,22 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-EN 16931 fixed the semantics of an invoice. Your application still reaches them through two
-transport syntaxes, and it builds a model of its own on the way:
+ESJ exists so that your software holds one invoice, not UBL, CII and a PDF. The European
+standard EN 16931 says once what an invoice contains. Your application still reaches it through
+two transport syntaxes, and it builds a model of its own on the way:
 
 ```text
 standard -> two bindings -> parser -> mapping -> internal model -> database -> API
 ```
 
-ESJ takes the parser, the mapping and the internal model out of that chain. The business terms
-are the addresses. The same code reads an invoice whichever syntax it arrived in, and the corpus
+ESJ takes the parser, the mapping and the internal model out of that chain:
+`invoice.seller().name()` is the seller, whatever file came in.
+
+```text
+UBL, CII or PDF -> ESJ -> database -> API
+```
+
+The business terms are the addresses. The same code reads an invoice whichever syntax it arrived in, and the corpus
 measures that ([`conformance.md`](conformance.md)). You write the layer between parser and
 database once, as ESJ ([`storage.md`](storage.md)).
 

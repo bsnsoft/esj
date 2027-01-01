@@ -2,6 +2,31 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+One command for every e-invoice file: `esj` shows it, checks it, hands you one value out of it or
+writes it in another form. It reads UBL, CII and a PDF with the invoice inside alike, so your
+script does not need to know which of them arrived.
+
+What you have to pay, taken from a UBL invoice:
+
+```console
+$ esj get conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml /BG-22/BT-115
+336.9
+```
+
+`/BG-22/BT-115` is where EN 16931 keeps the amount due. The same line reads the CII file of that
+invoice, or a PDF with the invoice inside.
+
+| You want to | Type | Read on |
+|---|---|---|
+| see the invoice in a file | `esj view invoice.pdf` | [view](#view) |
+| know whether it is fine | `esj validate invoice.xml` | [validate](#validate) |
+| take one value for a script | `esj get invoice.pdf /BG-22/BT-115` | [get and list](#get-and-list) |
+| store it as JSON | `esj convert invoice.xml --out invoice.esj.json` | [convert](#convert) |
+| send it as CII | `esj convert invoice.xml --to cii --out invoice.cii.xml` | [Writing UBL and CII](#writing-ubl-and-cii) |
+| send a PDF with the e-invoice inside | `esj render invoice.esj.json --template examples/templates/letter.json --embed cii --out invoice.pdf` | [render](#render) |
+
+Everything below is the reference, command by command.
+
 `esj` reads an invoice and answers on three channels. The document goes to the standard output,
 diagnostics to the standard error stream, and the outcome is the exit code. It recognizes which of
 the three syntaxes the bytes are in. `esj-cli` is the same libraries behind a Unix tool, and this

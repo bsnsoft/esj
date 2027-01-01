@@ -1,9 +1,23 @@
 # Sources
 
-Look up where the material behind this project comes from, what it costs, and under which
-licence you may reuse it. A retrieval date is the day someone last checked the link by hand.
-Nothing here reproduces text from the documents listed; the registry and the specification
-cite clauses.
+**Where everything behind ESJ comes from, what it costs you, and whether you may reuse it.** The
+short answer: the standard of 2017 is free to read, and everything this repository ships is
+either its own work or under an open licence.
+
+| Source | What ESJ uses it for | Free? | In this repository? |
+|---|---|---|---|
+| [EN 16931-1:2017](#en-16931-1--the-semantic-model-itself) | the model: every term and group | yes, in English | facts only, no text |
+| [EN 16931-1:2026](#en-16931-1--the-semantic-model-itself) | the second edition | no, bought | facts only, separable |
+| [CEN validation artefacts](#cen-validation-artefacts) | the official rules of the check | yes, EUPL 1.2 | yes, compiled |
+| [XRechnung and KoSIT](#xrechnung-the-german-cius-and-kosit) | the German rules, the HTML page, the test invoices | yes; the tools Apache-2.0, the specification not open | the tools yes, the specification no |
+| [UBL 2.1 and CII D16B schemas](#schema-modules-of-the-two-syntaxes) | the XML Schema of the check | yes | yes, unmodified |
+| [Code lists](#code-lists-behind-the-rule-pack) | units, countries, currencies | yes | snapshots; licence unknown |
+| [Peppol BIS Billing 3.0](#peppol-bis-billing-30) | the Peppol rules | to read, not to share | no: `esj packs fetch` loads them on your machine |
+| [Factur-X, ZUGFeRD, PDF](#factur-x--zugferd-and-the-pdf-specifications) | the hybrid PDF | yes, not open | facts only; the ZUGFeRD 2.6 rules under Apache-2.0 |
+| [Fonts, colour profile, scripts](#vendored-assets) | what the PDF and the HTML page draw with | yes | yes, unmodified |
+
+A retrieval date below is the day someone last checked the link by hand. Nothing here reproduces
+text from the documents listed; the registry and the specification cite clauses.
 
 ## EN 16931-1 — the semantic model itself
 
@@ -229,7 +243,9 @@ property names, allowed values, conventional names) are in [`pdf-input.md`](pdf-
   travels with the document. Sample files of ZUGFeRD 2.1 use `Data`, those of Factur-X 1.0.05
   `Unspecified`. Read 2026-09-21 in the PDFlib knowledge base article *The ZUGFeRD and Factur-X
   Formats for electronic Invoices*, <https://www.pdflib.com/pdf-knowledge-base/zugferd-and-factur-x/>.
-  The specification documents are behind e-mail-gated downloads.
+  The specification documents are behind e-mail-gated downloads. ESJ wrote such a file,
+  `invoice.esj.json`, from 0.9.0 to 0.9.3 and writes none since 0.9.4
+  ([`design-decisions.md`](design-decisions.md#the-hybrid-pdf-carries-the-esj-document-too-and-only-where-it-is-true)).
 - **ISO 32000-1:2008** (PDF 1.7): the file structure, the cross-reference table, the embedded
   file streams, the name trees and the file identifier of clause 14.4; for the
   [esj checks](page-checks.md), the content stream operators, the text space, the encodings of fonts

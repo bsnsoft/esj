@@ -2,8 +2,58 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Give the PDF your letterhead, logo, colours and margins: write them into a JSON file, the
-template, and pass it with `esj render --template letterhead.json` or in Java:
+**Your invoices in the PDF on your own paper**: your letterhead under them, your logo, colours,
+fonts and margins. You write that once into a small JSON file, the template, and every invoice
+comes out the same way.
+
+```shell
+esj render invoice.xml --template letter.json --out invoice.pdf
+```
+
+This is `examples/templates/letter.json`, the template the README renders. It puts the letter on
+a letterhead PDF of two pages, the first for page one and the second for the rest:
+
+```json
+{
+  "template": "esj-render-template/0.1",
+  "name": "Business letter on the example letterhead",
+  "layout": "letter",
+  "mark": "framed",
+  "letterhead": {
+    "first":     { "file": "letterhead.pdf", "page": 1 },
+    "following": { "file": "letterhead.pdf", "page": 2 }
+  },
+  "logo": { "file": "mark.png", "x": 501, "y": 49, "width": 66, "height": 19.8,
+            "pages": "first" },
+  "colors": {
+    "heading": "#123a63",
+    "tableHeaderText": "#123a63"
+  },
+  "letter": {
+    "addressWindow": "din5008-b",
+    "information": "line",
+    "foldMarks": true,
+    "holeMark": true,
+    "sellerDetails": "footer",
+    "paymentCode": true,
+    "furtherDetails": "none",
+    "codes": "hidden"
+  }
+}
+```
+
+The files it names lie beside it. What people do with a template:
+
+| You want | Write |
+|---|---|
+| your letterhead under every page | `letterhead` ([below](#the-letterhead)) |
+| your logo at a place of your choosing | `logo` ([below](#the-file)) |
+| the text clear of what your paper prints at its edges | `margins` ([below](#the-file)) |
+| prices in € instead of EUR | `"currency": "symbol"` ([below](#the-file)) |
+| other words over the columns of the lines | `lineColumns` ([below](#the-columns-of-the-invoice-lines)) |
+| gross prices for a consumer | `extensionTerms` ([below](#a-letter-to-a-consumer)) |
+
+In Java:
 
 ```java
 RenderTemplate template = RenderTemplate.read(templateFile);
@@ -25,7 +75,7 @@ stay the net ones ([`rendering.md`](rendering.md)). On the command line, use
 | Member | What it does |
 |---|---|
 | `template` | `"esj-render-template/0.1"`, the marker this version reads |
-| `name` | what the template calls itself; it appears nowhere on the page |
+| `name` | what the template calls itself; it appears nowhere in the PDF |
 | `layout` | `"generic"` or `"letter"`, the page layout ([`letter-layout.md`](letter-layout.md)). Default `letter`; a layout the caller names wins |
 | `mark` | `"framed"` (default), `"plain"` or `"none"`: how the first page of a hybrid invoice says that the file carries the invoice, in both layouts ([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). A rendering without an embedded invoice never carries it |
 | `letter` | what the letter layout leaves to the sender, [below](#the-letter); the generic layout ignores it |

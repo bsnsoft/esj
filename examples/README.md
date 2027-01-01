@@ -1,5 +1,16 @@
 # Examples
 
+Invented invoices to try ESJ on, each with the answer `esj validate` gives. Start with
+`standard-invoice.esj.json`, a typical business invoice with three lines:
+
+```console
+$ esj get examples/standard-invoice.esj.json /BG-22/BT-112
+2915.5
+```
+
+That is its total with VAT. The parties, addresses and identifiers are invented, the schemes are
+real ([The invented and the real](#the-invented-and-the-real)).
+
 Twelve synthetic ESJ documents in pretty form (SPEC.md section 7.7): canonical member order,
 canonical path order, two-space indentation, LF line endings, UTF-8. Eleven name the 2017 edition of
 the semantic model, `edition-2026.esj.json` the 2026 one. [`templates/`](templates/README.md) holds

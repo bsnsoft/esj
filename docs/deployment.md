@@ -2,6 +2,20 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+An invoice from a stranger cannot take your service down, if `esj` reads it in a process of its
+own. That process gets a memory ceiling and a deadline, and the worst a hostile file can do is end
+it. Your service lives on and reads the exit code.
+
+```text
+timeout 30 java -Xmx512m -XX:+ExitOnOutOfMemoryError -jar esj.jar \
+    validate - --output json < invoice.xml
+```
+
+Exit code 0 says the complete check ran and found nothing fatal, 1 that it found an error. 7 (a
+limit reached) and 3 (the memory ceiling) say nothing about the invoice. The
+[table below](#the-contract) has every code. The same call works from Java, .NET, PHP, Node,
+Python or Go ([From other runtimes](#from-other-runtimes)).
+
 From a server application, run the command line tool **in a process of its own** for each document,
 with a heap ceiling on its command line, a cap on how many such processes run at once, and a
 timeout you hold. An invoice from a stranger costs memory and time before anything is known about

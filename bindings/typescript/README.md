@@ -4,9 +4,11 @@
 package is one implementation of it. Format version 1.0. The package is
 `@bsnsoft/esj`, versioned with the project; nothing is published on a registry yet.*
 
-Read, canonicalize, digest and validate (L1–L3) ESJ documents and run the semantic rule engine
-in TypeScript, with no runtime dependency. The package implements the specification instead of
-wrapping the Java library. It reads the same registries and the same rule pack as data, and the
+Read an e-invoice in TypeScript by its names, `invoice.seller().name()` and
+`invoice.documentTotals().amountDueForPayment()`, with exact decimals and no runtime dependency
+([The typed view](#the-typed-view)). The package also reads, canonicalizes, digests and validates
+(L1–L3) ESJ documents and runs the semantic rule engine. It implements the specification instead
+of wrapping the Java library. It reads the same registries and the same rule pack as data, and the
 shared fixture manifest measures both.
 
 ```ts

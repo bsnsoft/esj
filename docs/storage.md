@@ -2,10 +2,24 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Keep every invoice in one column of your database, and ask all of them with one query: "all
+invoices of this supplier over 1,000 euros". The query is the same whether the invoice came as
+UBL, as CII or inside a PDF, because ESJ made the same document of each.
+
 Store the invoice, not its transport syntax. A document is a map from semantic path to value.
 You keep the whole invoice in one column and the terms your application cares about in indexes
 and views of their own. Nothing in the schema is coupled to UBL or CII. Do not index UBL, do not
 index CII; index `/BT-1`.
+
+| You want to | Read |
+|---|---|
+| store invoices and list them | [A table and a query](#a-table-and-a-query), then [Views](#views) |
+| find one fast by number, seller or total | [Expression indexes](#expression-indexes) |
+| report over many invoices | [Materialized views](#materialized-views) |
+| keep one row per value, for queries over any term | [The key/value table](#the-keyvalue-table) |
+| keep the file that came in as well | [Source of truth](#source-of-truth) |
+| store what somebody else sent you | [Validate before you store](#validate-before-you-store) |
+| use a key/value store, a document store or a search index | [Other stores](#other-stores) |
 
 The statements need PostgreSQL 14 or newer.
 `esj-xr/src/test/java/de/bsnsoft/esj/xr/StorageExamplesTest.java` runs every one in the order

@@ -2,10 +2,58 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Run `esj validate invoice.xml`, or give it a PDF or an ESJ document. You get one word and an exit
-code: `VALID` (0), `INVALID` (1), or `INDETERMINATE` (9) when a part of the check could not run.
-A limit of the run gives exit code 7 and no word at all. What the result means for the person
-who pays the invoice is on [`answer.md`](answer.md).
+Is this invoice in order? `esj validate` answers in one word, for an XML file, a PDF with the XML
+inside, or an ESJ document. It runs the official rules of CEN and KoSIT and the 217 business rules
+of EN 16931 beside them, and `VALID` comes only when all of them ran.
+
+```text
+$ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
+Input:            conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
+Detected syntax:  UBL Invoice
+Semantic model:   EN16931-1:2017+A1:2019/AC:2020
+Profile:          urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0 (pack xrechnung/3.0.2/2026-10-12)
+
+Syntax
+  XML:                       OK
+  UBL 2.1 XSD:               OK
+  EN 16931 UBL Schematron:   OK
+  XRechnung UBL Schematron:  1 note
+    BR-DE-TMP-32 [information] /Q{urn:oasis:names:specification:ubl:schema:xsd:Invoice-2}Invoice[1]: [BR-DE-TMP-32] Eine Rechnung sollte zur Angabe des Liefer-/Leistungsdatums entweder BT-72 "Actual delivery date", BG-14 "Invoicing period" oder in jeder Rechnungsposition BG-26 "Invoice line period" enthalten.
+
+Semantic
+  ESJ format (L1):           not checked
+  Model (L2):                OK
+  Cardinality (L3):          OK
+  EN 16931 business rules (native, pack en16931/1.3.17): OK
+
+EN 16931 core rules:       met
+Profile rules:             met — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
+
+Answer:                    No issues found
+VALID
+```
+
+The last line is the verdict, and the exit code says the same to a script:
+
+| Last line | Exit | What it means |
+|---|---|---|
+| `VALID` | 0 | every check ran, and none found anything fatal |
+| `INVALID` | 1 | something fatal was found, a broken rule or schema, or a bad PDF container; the lines above name it |
+| `INDETERMINATE` | 9 | nothing fatal, but a part of the check could not run; the line names which |
+| no verdict | 7 | a limit of this run was reached: raise it and try again, do not reject the invoice |
+
+The `Answer:` line says what the result means for the person who pays the invoice
+([`answer.md`](answer.md)).
+
+What people do here, each with one line:
+
+| You want to | Run |
+|---|---|
+| check a ZUGFeRD or Factur-X PDF | `esj validate invoice.pdf` ([container](#the-container), [`pdf-input.md`](pdf-input.md)) |
+| keep a proof of the check | `esj validate invoice.xml --report proof.pdf` ([The report](#the-report)) |
+| feed the result to your program | `esj validate invoice.xml --output json` ([`cli.md`](cli.md#the-json-report)) |
+| check by Peppol BIS | `esj packs fetch peppol-bis-billing --into ~/esj-packs`, then `esj validate --packs ~/esj-packs invoice.xml` ([Packs made on this machine](#packs-made-on-this-machine)) |
+| check a very large file quickly | `esj validate big.xml --schema-only` ([`--no-syntax`, `--schema-only` and `--rules`](#--no-syntax---schema-only-and---rules)) |
 
 ## In depth
 

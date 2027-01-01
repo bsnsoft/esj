@@ -2,6 +2,20 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+What you build on ESJ keeps working until the next major version. An invoice you stored stays
+readable and keeps its fingerprint, a script that reads the exit code keeps working, and a Java
+program written against 1.0 compiles and runs against every later 1.x.
+
+| What you rely on | Within a major version | Not promised |
+|---|---|---|
+| [stored documents](#the-format) | read by every later reader, same digests | — |
+| [the command line](#the-command-line-tool) | command and option names, exit codes, `--output json` | text for people, the layout of reports |
+| [the Java libraries](#the-java-libraries) | the packages marked **API** | `internal`, `@Preview` |
+| [rules and code lists](#data-the-libraries-ship) | — | a newer pack may change a verdict |
+
+Previews (`esj serve`, `esj mcp`, the domain signature, the answer for the person who received
+the invoice, the 2026 edition) may change in any minor release.
+
 From 1.0.0 this project follows semantic versioning. A major release may break what is listed
 below; a minor release adds and never breaks it; a patch release fixes defects. Until then a 0.9
 release may break the Java API, and the changelog names every change under *Migration from*.

@@ -14,6 +14,11 @@ The signature is a **preview**: the format, the options and the Java API may sti
 nothing of it reads and validates the same invoice as before. It is no qualified electronic
 signature, and it signs no PDF.
 
+| You are | What you do |
+|---|---|
+| the one who receives invoices | `esj validate --check-signature invoice.xml` prints `Signature: intact — example.de signed exactly these bytes`, or what is wrong ([Checking an invoice](#checking-an-invoice)) |
+| the one who sends them | make a key once, put one line into your DNS, sign each invoice as the last step ([Setting it up](#setting-it-up)) |
+
 ## Setting it up
 
 **1. Make a key and publish it.** The command writes the private key to a file only you can read and

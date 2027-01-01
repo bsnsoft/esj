@@ -1,5 +1,17 @@
 # `model/bindings/` — where each business term lives in each XML syntax
 
+**Where each business term sits in UBL and in CII, as data.** This is what lets ESJ read both
+syntaxes into one invoice and write either one back. The amount due, BT-115, in the two tables:
+
+```text
+ubl-invoice.json  "id": "BT-115", "xpath": "/Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount"
+cii.json          "id": "BT-115", "xpath": "/rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount",
+                  "flags": ["CAR-2", "CAR-3"]
+```
+
+Two paths, one term, so one place in ESJ: `/BG-22/BT-115`. If you map UBL or CII yourself, you
+find the place of every term here, and the flags tell you where a syntax and the model disagree.
+
 The registry in `model/` says *which* business terms exist. A binding table says *where*
 one of them sits in one XML syntax, and nothing else: the path to its element, the paths of
 its supplementary components, and the flags that warn a reader or a writer where the two do

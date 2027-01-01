@@ -1,5 +1,10 @@
 # Security
 
+Found a way to make `esj` do something it should not, such as read a file it was not given or
+call an invoice valid that the official rules reject? Tell us privately, through the *Security* tab
+of the repository, and the fix goes into the next release. Below: what counts, and how to check
+that a download is the one we published.
+
 ## Supported version
 
 The latest release. Nothing older is patched: a fix goes into the next release. A report against

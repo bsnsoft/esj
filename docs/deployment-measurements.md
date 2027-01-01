@@ -2,6 +2,19 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+One ordinary invoice costs the native executable about a tenth of a second and 110 MiB, so one
+process per invoice is affordable. A heap ceiling of 512 MiB is enough for invoices of ordinary
+size; 80 MB of XML takes the default reader two to four seconds.
+
+| `validate` of a 7 kB UBL invoice | Wall clock | Resident set |
+|---|---|---|
+| native executable | 0.12 s | 110 MiB |
+| runtime image as shipped | 0.50 s | 203 MiB |
+| the jar on a JDK 25 | 1.41 s | 296 MiB |
+
+The conclusions are under [What the numbers say](#what-the-numbers-say), the table above under
+[Start-up](#start-up). Everything in between is the measurement behind them.
+
 You get what one process costs in wall clock and resident memory, at which heap ceiling it stops
 working, and where the cost comes from. These are the numbers behind the process boundary of
 [`deployment.md`](deployment.md#batch-mode-is-not-isolation), and behind the start-up cost a
