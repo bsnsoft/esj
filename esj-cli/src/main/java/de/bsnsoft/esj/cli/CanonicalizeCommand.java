@@ -1,6 +1,8 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.json.Canonicalizer;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
@@ -54,7 +56,7 @@ final class CanonicalizeCommand implements Callable<Integer>, ReadsADocument {
 
     @Override
     public Integer call() {
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         Loaded loaded = Loaded.read(input, Options.from(from), Options.extension(extension),
                 console);
         loaded.reportNotes(console);

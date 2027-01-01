@@ -3,6 +3,14 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.bindings.WriteNote;
 import de.bsnsoft.esj.bindings.WriteResult;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.PackChoice;
+import de.bsnsoft.esj.check.internal.RuleCheck;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.ValidationRun;
 import de.bsnsoft.esj.pdf.EmbedOptions;
 import de.bsnsoft.esj.validate.ValidationLayer;
 import java.util.LinkedHashSet;
@@ -69,8 +77,8 @@ final class MarkCheck {
         try {
             report = judged(new Input("the attached invoice", attached.xml()), extensions,
                     console, deadline.half("checking the attached invoice"));
-        } catch (CliException e) {
-            return leftOut(e.exitCode() == ExitCode.LIMIT ? CUT_SHORT
+        } catch (CheckException e) {
+            return leftOut(ExitCode.of(e) == ExitCode.LIMIT ? CUT_SHORT
                     : "could not be checked: " + e.getMessage());
         }
         if (report.limit().isPresent()) {

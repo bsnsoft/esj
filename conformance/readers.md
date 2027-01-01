@@ -2,7 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-There are two ways into the semantic model in this repository, and they share no code.
+There are two ways into the semantic model in this repository, and they share no code but two
+decisions of `esj-core` both have to make alike: which lines of a ZUGFeRD / Factur-X EXTENDED
+document are no invoice lines, and which due date of several payment terms is BT-9.
 
 The **streaming reader** (`esj-bindings`) pulls a document one element at a time and matches
 each element against the binding tables of `model/bindings/`. It holds one element and the

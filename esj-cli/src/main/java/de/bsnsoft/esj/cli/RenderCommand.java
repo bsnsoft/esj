@@ -1,6 +1,14 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.Bound;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.LimitRefusal;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.Validation;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.pdf.EmbedOptions;
 import de.bsnsoft.esj.render.FurtherDetails;
@@ -275,7 +283,7 @@ final class RenderCommand implements Callable<Integer>, ReadsADocument {
         }
 
         Deadline deadline = Deadline.of(console.options().maxRuntime());
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         Loaded loaded = Loaded.read(input, Options.from(from), extensions, console);
         loaded.reportNotes(console);
         SemanticDocument document = loaded.require(console);

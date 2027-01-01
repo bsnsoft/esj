@@ -9,7 +9,7 @@ what your change has to satisfy to be merged, and what gets declined.
 mvn -B verify
 ```
 
-is the whole check. It builds the 14 modules with a JDK 17, 21 or 25 at release 17, runs every test,
+is the whole check. It builds the 15 modules with a JDK 17, 21 or 25 at release 17, runs every test,
 builds the source and Javadoc jars, and writes the self-contained `esj-cli/target/esj.jar` that
 `bin/esj` runs. Warnings are errors: the compiler runs with `-Xlint:all` and `failOnWarning`,
 Javadoc with `doclint` on every group and `failOnWarnings`. The check needs no network.

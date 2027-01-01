@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.check.internal.RuleCheck;
 import de.bsnsoft.esj.model.Registry;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;

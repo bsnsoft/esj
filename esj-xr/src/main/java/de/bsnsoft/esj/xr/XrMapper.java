@@ -9,6 +9,7 @@ import de.bsnsoft.esj.handler.SemanticHandler;
 import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.imports.ImportReport;
 import de.bsnsoft.esj.internal.Base64Text;
+import de.bsnsoft.esj.internal.PaymentTerms;
 import de.bsnsoft.esj.json.Limits;
 import de.bsnsoft.esj.model.Component;
 import de.bsnsoft.esj.model.Registry;
@@ -386,6 +387,10 @@ final class XrMapper {
             return false;
         }
         if (value == null) {
+            return false;
+        }
+        if (term.id().equals(PaymentTerms.MANDATE) && value.equals(values.get(path))) {
+            // The mandate reference repeated in each payment term is one value.
             return false;
         }
         if (values.containsKey(path)) {

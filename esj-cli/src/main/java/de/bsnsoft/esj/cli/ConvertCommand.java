@@ -9,6 +9,15 @@ import de.bsnsoft.esj.bindings.WriteNote;
 import de.bsnsoft.esj.bindings.WriteReport;
 import de.bsnsoft.esj.bindings.WriteResult;
 import de.bsnsoft.esj.bindings.WriterOptions;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Importer;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.LimitRefusal;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.Transport;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.WrittenCheck;
 import de.bsnsoft.esj.json.EsjWriter;
 import de.bsnsoft.esj.sign.InvoiceSigner;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
@@ -175,7 +184,7 @@ final class ConvertCommand implements Callable<Integer>, ReadsADocument {
                     + " carries no signature; leave it out with --to esj");
         }
 
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         Extensions extensions = Options.extension(extension);
         Loaded loaded = Loaded.read(input, Options.from(from), extensions, console);
         if (!json) {

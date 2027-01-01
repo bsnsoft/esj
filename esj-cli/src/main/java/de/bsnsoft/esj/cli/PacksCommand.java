@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.PackChoice;
 import de.bsnsoft.esj.syntax.PackException;
 import de.bsnsoft.esj.syntax.PackFetcher;
 import de.bsnsoft.esj.syntax.PackRecipe;
@@ -100,7 +101,7 @@ final class PacksCommand implements Callable<Integer> {
         public Integer call() {
             SyntaxPacks.list(console, PackChoice.catalog(packs, console));
             console.line();
-            RuleCheck.list(console);
+            RulePackList.list(console);
             return ExitCode.SUCCESS;
         }
     }

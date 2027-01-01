@@ -46,7 +46,7 @@ Not covered:
 
 - packages whose name contains `internal`;
 - anything marked `@Preview` or documented as preview: the 2026 edition of the semantic model
-  (`…typed.v2026`, `…rules.en16931.v2026`), `…upgrade`, the modules `esj-b2c` and `esj-sign`, and
+  (`…typed.v2026`, `…rules.en16931.v2026`), `…upgrade`, the modules `esj-b2c`, `esj-sign` and `esj-check`, and
   the types their Javadoc names so. They may change in any minor release;
 - `esj-generator` and `esj-cli`, which are tools and are not published as libraries.
 

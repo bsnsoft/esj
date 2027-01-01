@@ -16,8 +16,9 @@ import java.util.Objects;
  *                 otherwise the chain of identifiers or element names from the root
  *                 of the source down to the place concerned, separated by {@code /}
  * @param message  a description in English, which does not reproduce the content of the
- *                 document beyond what a term identifier gives away, and beyond the
- *                 identifier of a line that was left out
+ *                 document beyond what a term identifier gives away, beyond the
+ *                 identifier of a line that was left out, and beyond the dates of
+ *                 payment terms a note of the kind {@link Kind#SEVERAL_VALUES} names
  */
 public record ImportNote(ImportNote.Kind kind,
                          ImportNote.Level level,
@@ -179,7 +180,24 @@ public record ImportNote(ImportNote.Kind kind,
          * only, and the amount of a heading repeats the amounts below it. The note names the
          * line identifier (BT-126) and the status, one note per line.
          */
-        LINE_NOT_COUNTED
+        LINE_NOT_COUNTED,
+
+        /**
+         * The source states more than one element for a term the semantic model holds once,
+         * with values that differ, and the note says which of them the importer wrote, or
+         * that it wrote none.
+         *
+         * <p>The case of this release is the payment due date (BT-9) of a document with
+         * several payment terms: the profile EXTENDED of ZUGFeRD / Factur-X writes one term
+         * per cash discount, each with a due date of its own, and a UBL credit note writes
+         * a due date into each of its payment means. Where exactly one of the terms carries
+         * no cash discount, its date is the due date of the invoice; the note is then of the
+         * level {@link Level#INFORMATION} and names the dates of the others, which have no
+         * place of their own in the semantic model. Where no such rule decides, no date is
+         * written, and the note is a {@link Level#WARNING} that names every date. A date that
+         * is no date is {@link #MALFORMED} as ever.
+         */
+        SEVERAL_VALUES
     }
 
     /**
@@ -191,8 +209,9 @@ public record ImportNote(ImportNote.Kind kind,
      *                 otherwise the chain of identifiers or element names from the root
      *                 of the source down to the place concerned, separated by {@code /}
      * @param message  a description in English, which does not reproduce the content of the
-     *                 document beyond what a term identifier gives away, and beyond the
-     *                 identifier of a line that was left out
+     *                 document beyond what a term identifier gives away, beyond the
+     *                 identifier of a line that was left out, and beyond the dates of
+     *                 payment terms a note of the kind {@link Kind#SEVERAL_VALUES} names
      * @throws NullPointerException if a member is {@code null}
      */
     public ImportNote {

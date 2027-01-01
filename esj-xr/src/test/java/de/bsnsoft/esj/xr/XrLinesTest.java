@@ -60,7 +60,7 @@ class XrLinesTest {
         XdmNode parsed = XrTransformer.parse(xml.getBytes(StandardCharsets.UTF_8));
 
         assertSame(parsed, XrLines.counted(xml.getBytes(StandardCharsets.UTF_8), parsed,
-                InvoiceSyntax.CII).document(), "a document without such a line is parsed once");
+                InvoiceSyntax.CII, terms(parsed)).document(), "a document without such a line is parsed once");
     }
 
     @Test
@@ -81,7 +81,12 @@ class XrLinesTest {
 
     private static XrLines.Counted counted(String xml) {
         byte[] bytes = xml.getBytes(StandardCharsets.UTF_8);
-        return XrLines.counted(bytes, XrTransformer.parse(bytes), InvoiceSyntax.CII);
+        XdmNode parsed = XrTransformer.parse(bytes);
+        return XrLines.counted(bytes, parsed, InvoiceSyntax.CII, terms(parsed));
+    }
+
+    private static XrPaymentTerms.Plan terms(XdmNode parsed) {
+        return XrPaymentTerms.plan(XrTransformer.rootElement(parsed), InvoiceSyntax.CII);
     }
 
     private static String document(String profile, String... content) {

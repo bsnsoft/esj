@@ -6,6 +6,37 @@ named here under *Format*.
 
 ## [1.7.0] — unreleased
 
+### Added
+
+- The module `esj-check` (preview): the complete check of `esj validate` in one call.
+  `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` takes an XML invoice, a hybrid PDF or
+  an ESJ document and returns a `CheckResult` with the verdict, the reasons, the facts about the
+  core model and the profile, every finding with its level, the document, the esj checks of the
+  pages and, on request, the domain signature. A bound or the time limit gives a result without a
+  verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
+  runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
+- The import note `SEVERAL_VALUES` (`ImportNote.Kind`): the source states different due dates for
+  BT-9, and the note says which one was written, or that none was.
+
+### Changed
+
+- **Both importers read the due date of several payment terms by one rule.** A CII invoice, as the
+  profile EXTENDED of ZUGFeRD / Factur-X writes it, may state one payment term per cash discount,
+  each with its own due date. Until now the streaming reader took the first date, often the cash
+  discount deadline, and dropped the other texts; the XSLT path reported `MALFORMED` at `/BT-9` and
+  joined the texts with `;`. Now: where every date belongs to a cash discount
+  (`ApplicableTradePaymentDiscountTerms`) and another term without one states a text but no date
+  ("30 days net"), BT-9 stays empty with a warning, because a discount deadline is no due date;
+  otherwise, where every date is the same, it is BT-9; otherwise the date of the only term without a
+  cash discount is BT-9, with an information note; otherwise, or where a term is a partial payment,
+  BT-9 stays empty with a warning that names the dates. A note names at most ten dates. The same
+  holds for a UBL credit note with a due date in several payment means. One term is read as before.
+  The texts of all terms (BT-20) arrive, joined one per line in the order of the document, in CII and
+  in UBL; the structured cash discount of XRechnung (`#SKONTO#…`) stays intact. A mandate reference
+  (BT-89) repeated unchanged in each term is one value without a note. **The semantic digest of such invoices changes.** Documents with a single
+  payment term, among them the whole conformance corpus, read as before.
+  ([`docs/validation.md`](docs/validation.md#what-the-import-reports))
+
 ## [1.6.0] — 2027-01-01
 
 ### Added

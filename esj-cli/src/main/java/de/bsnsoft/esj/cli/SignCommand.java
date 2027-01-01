@@ -1,5 +1,9 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputDetector;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.ValueText;
 import de.bsnsoft.esj.sign.InvoiceSigner;
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -73,7 +77,7 @@ final class SignCommand implements Callable<Integer>, ReadsADocument {
         if (time != null) {
             signer = signer.withClock(Clock.fixed(moment(time), ZoneOffset.UTC));
         }
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         if (input.isPdf()) {
             throw CliException.unsupported(input.name() + " is a PDF, and the invoice in it is"
                     + " signed before it goes in: esj embed and esj render --embed cii take"

@@ -7,7 +7,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.bindings.WriterOptions;
+import de.bsnsoft.esj.check.internal.Bounds;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.Input;
 import de.bsnsoft.esj.json.Limits;
+import de.bsnsoft.esj.render.RenderOptions;
 import de.bsnsoft.esj.xr.XrImporter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -44,7 +48,8 @@ class LimitsTest {
 
     @Test
     void theDefaultProfileIsTheReferenceConfiguration() {
-        Bounds bounds = Bounds.profile(Bounds.DEFAULT_PROFILE);
+        Bounds bounds = Bounds.profile(Bounds.DEFAULT_PROFILE,
+                RenderOptions.defaults().maxPages());
         assertEquals(Limits.defaults(), bounds.readerLimits());
         assertEquals(XrImporter.defaultMaxInputBytes(), bounds.maxInputBytes());
         assertEquals(WriterOptions.defaults().maxOutputBytes(), bounds.maxOutputBytes());
@@ -52,7 +57,8 @@ class LimitsTest {
 
     @Test
     void theLargeProfileIsSizedForInvoicesOfHundredsOfThousandsOfLines() {
-        Bounds bounds = Bounds.profile(Bounds.LARGE_PROFILE);
+        Bounds bounds = Bounds.profile(Bounds.LARGE_PROFILE,
+                RenderOptions.defaults().maxPages());
         assertEquals(256L * 1024 * 1024, bounds.maxInputBytes());
         assertEquals(1024L * 1024 * 1024, bounds.maxOutputBytes(),
                 "a cross industry invoice is larger than the invoice it came from");
@@ -67,8 +73,9 @@ class LimitsTest {
 
     @Test
     void refusesAProfileThisVersionDoesNotShip() {
-        CliException refused = assertThrows(CliException.class, () -> Bounds.profile("huge"));
-        assertEquals(ExitCode.INPUT, refused.exitCode(), "a mistyped request, not a limit");
+        CheckException refused = assertThrows(CheckException.class,
+                () -> Bounds.profile("huge", RenderOptions.defaults().maxPages()));
+        assertEquals(ExitCode.INPUT, ExitCode.of(refused), "a mistyped request, not a limit");
         assertTrue(refused.getMessage().contains("large"), refused.getMessage());
     }
 

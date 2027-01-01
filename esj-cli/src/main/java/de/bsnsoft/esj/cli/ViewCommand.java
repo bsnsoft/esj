@@ -2,6 +2,19 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.Container;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputDetector;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.PackChoice;
+import de.bsnsoft.esj.check.internal.SyntaxCheck;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.ValidationRun;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.pdf.AttachmentKind;
 import de.bsnsoft.esj.pdf.EmbeddedFile;
@@ -332,7 +345,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private SemanticDocument read(Extensions extensions, PackChoice chosen,
                                   Deadline deadline) {
         input = deadline.within(Input.label(file) + ": reading the input",
-                () -> Input.read(file, console));
+                () -> Inputs.read(file, console));
         if (report) {
             ValidationRun run = new ValidationRun(console, from, extensions,
                     null, false, true, Options.level(null));
@@ -373,7 +386,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         SemanticDocument document;
         try {
             document = read(extensions, chosen, deadline);
-        } catch (CliException e) {
+        } catch (CheckException e) {
             return deadEnd(content, directory, e);
         }
         if (input.isPdf()) {
@@ -405,7 +418,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             return letterLimited ? ExitCode.LIMIT : ExitCode.SUCCESS;
         }
         boolean delivered = reports(content, directory, stem, extensions, deadline, language);
-        int verdict = Validation.exitCode(validation);
+        int verdict = ExitCode.of(validation);
         // As esj validate: a report asked for and not delivered is an output missing,
         // unless the verdict is invalid, which is the answer the caller came for.
         return delivered || verdict == ExitCode.VALIDATION ? verdict : ExitCode.OUTPUT;
@@ -427,10 +440,10 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         SemanticDocument document;
         try {
             document = read(extensions, chosen, deadline);
-        } catch (CliException e) {
+        } catch (CheckException e) {
             console.error(e.getMessage());
             console.line(ViewPage.state(deadEndOf(e), language, report));
-            return e.exitCode();
+            return ExitCode.of(e);
         }
         Optional<Finding> limit = validation == null ? Optional.empty() : validation.limit();
         if (limit.isPresent()) {
@@ -460,8 +473,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                                 Editions.require(document, extensions), language, columns,
                                 further, console));
                 console.bytes(rendered);
-            } catch (CliException e) {
-                if (e.exitCode() == ExitCode.LIMIT && !report) {
+            } catch (CheckException e) {
+                if (ExitCode.of(e) == ExitCode.LIMIT && !report) {
                     console.error(e.getMessage());
                     return ExitCode.LIMIT;
                 }
@@ -475,7 +488,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         }
         validationLines(columns);
         signature.ifPresent(found -> found.text(console));
-        return Validation.exitCode(validation);
+        return ExitCode.of(validation);
     }
 
     /** Prints the lines {@code esj validate} prints, under a rule. */
@@ -494,7 +507,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
      *
      * @return the exit code of the refusal, which is the one every other command leaves with
      */
-    private int deadEnd(ViewPage.Content content, Path directory, CliException e) {
+    private int deadEnd(ViewPage.Content content, Path directory, CheckException e) {
         ViewPage.DeadEnd end = deadEndOf(e);
         state = switch (end.kind()) {
             case NO_INVOICE -> "no-invoice";
@@ -513,11 +526,11 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         if (input != null && input.isPdf() && end.kind() != ViewPage.DeadEnd.Kind.ENCRYPTED) {
             received(content, directory);
         }
-        return e.exitCode();
+        return ExitCode.of(e);
     }
 
     /** Returns the dead end a refusal of the read is: which, its candidates, its bound. */
-    private ViewPage.DeadEnd deadEndOf(CliException e) {
+    private ViewPage.DeadEnd deadEndOf(CheckException e) {
         ViewPage.DeadEnd.Kind kind = kind(e);
         return switch (kind) {
             case SEVERAL -> ViewPage.DeadEnd.several(candidates(e));
@@ -544,11 +557,11 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     }
 
     /** Returns which dead end a refusal of the read is, by its exit code and its cause. */
-    static ViewPage.DeadEnd.Kind kind(CliException e) {
-        if (e.exitCode() == ExitCode.LIMIT) {
+    static ViewPage.DeadEnd.Kind kind(CheckException e) {
+        if (ExitCode.of(e) == ExitCode.LIMIT) {
             return ViewPage.DeadEnd.Kind.LIMIT;
         }
-        if (e.exitCode() == ExitCode.UNSUPPORTED) {
+        if (ExitCode.of(e) == ExitCode.UNSUPPORTED) {
             return ViewPage.DeadEnd.Kind.UNSUPPORTED;
         }
         for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
@@ -567,7 +580,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     }
 
     /** Returns the rows of the table of candidates a refusal of several names. */
-    private List<ViewPage.Candidate> candidates(CliException e) {
+    private List<ViewPage.Candidate> candidates(CheckException e) {
         for (Throwable cause = e.getCause(); cause != null; cause = cause.getCause()) {
             if (cause instanceof Container.Several several) {
                 List<ViewPage.Candidate> rows = new ArrayList<>();
@@ -643,7 +656,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                     written.put("marked", copy);
                     name = copy.getFileName().toString();
                 }
-            } catch (CliException e) {
+            } catch (CheckException e) {
                 console.warning(e.getMessage());
             }
             if (name == null) {
@@ -697,8 +710,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             pdf = deadline.within(loaded.name() + ": rendering the letter",
                     () -> RenderCommand.pdf(document, Editions.require(document, extensions),
                             chosen, console)).pdf();
-        } catch (CliException e) {
-            if (e.exitCode() == ExitCode.LIMIT) {
+        } catch (CheckException e) {
+            if (ExitCode.of(e) == ExitCode.LIMIT) {
                 if (report) {
                     console.warning("the letter was not written: " + e.getMessage());
                 } else {
@@ -738,7 +751,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             result = deadline.within(loaded.name() + ": rendering the HTML page",
                     () -> RenderCommand.html(document, Editions.require(document, extensions),
                             options, console));
-        } catch (CliException e) {
+        } catch (CheckException e) {
             console.warning("the HTML rendering was not written: " + e.getMessage());
             return;
         }
@@ -788,9 +801,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                            Extensions extensions, Deadline deadline, ReportOptions options) {
         byte[] bytes;
         try {
-            bytes = ValidationRun.report(pdf, input, loaded, validation, signature, extensions,
+            bytes = RunReport.report(pdf, input, loaded, validation, signature, extensions,
                     deadline, options);
-        } catch (CliException | EsjLimitException e) {
+        } catch (CheckException | EsjLimitException e) {
             console.error("no " + (pdf ? "PDF" : "HTML") + " report was written: "
                     + e.getMessage());
             return false;
@@ -839,7 +852,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         }
         if (!Files.isRegularFile(path) || !Files.isReadable(path)) {
             // Input says why, in the words every other command uses.
-            Input.read(argument, console);
+            Inputs.read(argument, console);
             throw CliException.input("cannot read " + argument);
         }
         if (path.getFileName() == null) {

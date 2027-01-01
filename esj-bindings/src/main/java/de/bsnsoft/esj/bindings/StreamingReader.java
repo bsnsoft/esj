@@ -5,6 +5,7 @@ import de.bsnsoft.esj.EsjLimitException;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.handler.DocumentCollector;
 import de.bsnsoft.esj.imports.InvoiceReader;
+import de.bsnsoft.esj.internal.PaymentTerms;
 import de.bsnsoft.esj.internal.XmlBytes;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.model.Component;
@@ -392,6 +393,9 @@ public final class StreamingReader implements InvoiceReader {
          */
         private final long valueCharacterBound;
 
+        /** The chain of elements down to one that states a due date ({@link PaymentTerms}). */
+        private final List<PaymentTerms.Step> paymentTermsContainer;
+
         private int depth;
         private int skipping;
         private long heldCharacters;
@@ -401,7 +405,9 @@ public final class StreamingReader implements InvoiceReader {
             this.trie = MatchTrie.of(syntax);
             this.emitter = new SemanticEmitter(options.registry(), options.limits(),
                     envelopeBytes(syntax), options.mode() == ReaderMode.REPAIR,
-                    options.mode() == ReaderMode.STRICT, boundGroups(syntax));
+                    options.mode() == ReaderMode.STRICT, boundGroups(syntax),
+                    PaymentTerms.Layout.of(syntax));
+            this.paymentTermsContainer = PaymentTerms.Layout.of(syntax).container();
             this.valueCharacterBound = Math.max(options.limits().maxStringBytes(),
                     options.limits().maxBinaryValueBytes());
             this.frames = new Frame[options.maxElementDepth() + 1];
@@ -464,6 +470,7 @@ public final class StreamingReader implements InvoiceReader {
                 skipping++;
                 return;
             }
+            paymentTermsChild(namespace, localName);
             List<MatchTrie.Node> candidates = candidates(namespace, localName);
             if (candidates.isEmpty() && frames[depth].descendants.isEmpty()) {
                 skipping = 1;
@@ -481,6 +488,7 @@ public final class StreamingReader implements InvoiceReader {
             if (skipping > 0) {
                 skipping++;
             } else {
+                paymentTermsChild(node.namespace(), node.localName());
                 List<MatchTrie.Node> candidates =
                         candidates(node.namespace(), node.localName());
                 if (candidates.isEmpty() && frames[depth].descendants.isEmpty()) {
@@ -542,6 +550,10 @@ public final class StreamingReader implements InvoiceReader {
                 }
             }
             frame.reference = referenceAt();
+            if (isPaymentTermsContainer()) {
+                frame.paymentTerms = true;
+                emitter.paymentTerms().open();
+            }
             boolean wantsText = frame.reference != null;
             long bound = options.limits().maxStringBytes();
             boolean binary = false;
@@ -604,6 +616,9 @@ public final class StreamingReader implements InvoiceReader {
                 return;
             }
             Frame frame = frames[depth--];
+            if (frame.paymentTerms) {
+                emitter.paymentTerms().close();
+            }
             if (frame.overlong) {
                 overlong(frame);
                 return;
@@ -708,6 +723,35 @@ public final class StreamingReader implements InvoiceReader {
             }
             pathNamespaces.remove(pathNamespaces.size() - 1);
             pathNames.remove(pathNames.size() - 1);
+        }
+
+        /**
+         * Tells whether the element just entered is one that states at most one due date:
+         * the chain of open elements is the one {@link PaymentTerms.Layout} names.
+         */
+        private boolean isPaymentTermsContainer() {
+            if (paymentTermsContainer.isEmpty() || depth != paymentTermsContainer.size()) {
+                return false;
+            }
+            for (int i = 0; i < depth; i++) {
+                PaymentTerms.Step step = paymentTermsContainer.get(i);
+                if (!step.localName().equals(pathNames.get(i))
+                        || !step.namespace().equals(pathNamespaces.get(i))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /**
+         * Tells the payment terms about a child of the element that states a due date,
+         * before the reader decides whether to read it: the elements that say a date is one
+         * of a cash discount carry no business term, so the reader would pass over them.
+         */
+        private void paymentTermsChild(String namespace, String localName) {
+            if (depth > 0 && frames[depth].paymentTerms) {
+                emitter.paymentTerms().child(namespace, localName);
+            }
         }
 
         /**
@@ -1036,6 +1080,7 @@ public final class StreamingReader implements InvoiceReader {
         private boolean readAttributes;
         private boolean overlong;
         private boolean binaryValue;
+        private boolean paymentTerms;
         private long textBound;
 
         /**
@@ -1053,6 +1098,7 @@ public final class StreamingReader implements InvoiceReader {
             readAttributes = false;
             overlong = false;
             binaryValue = false;
+            paymentTerms = false;
             textBound = Long.MAX_VALUE;
             text.setLength(0);
             groups.clear();
