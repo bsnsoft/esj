@@ -9,7 +9,7 @@
     "instances": 86,
     "identical": 74,
     "differing": 12,
-    "differingPaths": 13
+    "differingPaths": 12
   },
   "causes": [
     {
@@ -28,15 +28,6 @@
       "pathPattern": "^/BG-24/\\d+/BT-122$",
       "instances": 6,
       "paths": 6,
-      "where": "xslt"
-    },
-    {
-      "id": "tax-point-date-code-list",
-      "kind": "overcome",
-      "side": "differing-value",
-      "pathPattern": "^/BT-8$",
-      "instances": 1,
-      "paths": 1,
       "where": "xslt"
     }
   ],

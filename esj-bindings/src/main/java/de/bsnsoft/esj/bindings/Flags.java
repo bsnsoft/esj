@@ -28,7 +28,7 @@ final class Flags {
 
     /**
      * The bound element states the code in UNTDID 2475 while the term's code list is
-     * UNTDID 2005. {@link TaxPointDateCode} translates between the two.
+     * UNTDID 2005. {@link de.bsnsoft.esj.internal.TaxPointDateCode} translates between the two.
      */
     static final String CODE_LIST_2475 = "code-list-2475";
 

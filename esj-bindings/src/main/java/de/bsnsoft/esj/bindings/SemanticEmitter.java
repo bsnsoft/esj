@@ -285,14 +285,21 @@ final class SemanticEmitter {
         if (!fits(path, term)) {
             return false;
         }
+        SemanticValue value = build(term, content, components, dateFormat102, path);
+        if (value == null) {
+            return false;
+        }
         if (alternatives && values.containsKey(path)) {
             // The term is bound to several XPaths and one of them has already been read.
             // A syntax that offers two spellings of one value and writes both says the
-            // same thing twice; the first is the value and the second is not a loss.
-            return false;
-        }
-        SemanticValue value = build(term, content, components, dateFormat102, path);
-        if (value == null) {
+            // same thing twice; the first is the value and the second is not a loss. A
+            // second spelling that says something else is, and it is reported like any
+            // other second value at a path that is taken.
+            if (!value.canonicalContent().equals(values.get(path).canonicalContent())) {
+                notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, path.toString(),
+                        "a second element carrying " + termId + " in another of its"
+                                + " spellings states a different value, so it was skipped"));
+            }
             return false;
         }
         boolean written = subjectCodeTerm != null && correcting

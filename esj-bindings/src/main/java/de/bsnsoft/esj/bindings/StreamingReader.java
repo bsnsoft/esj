@@ -6,6 +6,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.handler.DocumentCollector;
 import de.bsnsoft.esj.imports.InvoiceReader;
 import de.bsnsoft.esj.internal.PaymentTerms;
+import de.bsnsoft.esj.internal.TaxPointDateCode;
 import de.bsnsoft.esj.internal.XmlBytes;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.model.Component;

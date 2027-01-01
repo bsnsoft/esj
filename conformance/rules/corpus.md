@@ -54,9 +54,9 @@ withdrawn instead of the report. `technical-cases/cius/01.02_comprehensive_test_
 carries a value added tax point date code (BT-8) of `5`, which is the UNTDID 2475 code a cross
 industry invoice writes; the standard binds the term to a restriction of UNTDID 2005, in which
 the same meaning is `3`. The binding table now marks that element with the flag
-`code-list-2475` and the streaming reader translates it, so the value this pack sees is the code
-of the standard whichever syntax the invoice arrived in, and `BR-CL-06` is a rule of the pack
-like any other.
+`code-list-2475` and both readers translate it — the XSLT path since 1.7.0, with the same
+table — so the value this pack sees is the code of the standard whichever syntax the invoice
+arrived in and whichever reader read it, and `BR-CL-06` is a rule of the pack like any other.
 
 ## The findings on the examples
 
