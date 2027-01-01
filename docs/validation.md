@@ -526,7 +526,7 @@ container, a refusal of `--verapdf`, and, for an ESJ document, the layers L1 to 
 The text report says so under the syntax block, and its last line says how many findings are listed
 and do not decide. `--output json` adds `"coreFindingsOpen": true`.
 
-Naming an extension never yields `VALID`. Before version 1.5.1 every such invoice with a finding
+Naming an extension never yields `VALID`. Before version 1.6.0 every such invoice with a finding
 against the core model ended `INVALID` with exit 1. It now ends with exit 9. There are two ways on:
 
 - Bring the rules of the extension: a pack that carries them, in a directory given with `--packs`.
