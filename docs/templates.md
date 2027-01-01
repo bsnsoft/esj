@@ -2,6 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Give the PDF your letterhead, logo, colours and margins: write them into a JSON file, the
+template, and pass it with `esj render --template letterhead.json` or in Java:
+
 ```java
 RenderTemplate template = RenderTemplate.read(templateFile);
 byte[] pdf = new PdfRenderer().render(document, RenderOptions.defaults().withTemplate(template));

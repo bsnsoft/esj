@@ -2,8 +2,17 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Read an invoice, write one, store it and check it from the shell. A test runs every snippet and
-every transcript on this page; each section names its test.
+Install `esj` with `brew install bsnsoft/tap/esj` ([other ways](install.md)) and check an invoice:
+
+```console
+$ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
+...
+VALID
+```
+
+The rest of this page is the first hour for a developer: build from source, read an invoice,
+write one, store it and check it from the shell. A test runs every snippet and every transcript
+on this page; each section names its test.
 
 ## Build it
 

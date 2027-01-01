@@ -2,9 +2,11 @@
 
 *Teil von [EN16931 Semantic JSON](../README.md).* Englisch: [`faq.md`](faq.md).
 
-Eine Frage, ein Befehl oder ein Ausschnitt. `invoice.xml` steht für eine UBL- oder CII-Rechnung,
-`invoice.pdf` für eine Factur-X- oder ZUGFeRD-Datei, `invoice.esj.json` für ein ESJ-Dokument,
-`letterhead.json` für eine Render-Vorlage und `pages.pdf` für eine PDF/A-3-Datei ohne Rechnung.
+Jede Frage beantwortet ein Befehl oder ein Ausschnitt. Setzen Sie Ihre eigene Datei ein, wo eine
+Zeile `invoice.xml` (UBL oder CII), `invoice.pdf` (Factur-X oder ZUGFeRD), `invoice.esj.json` (ein
+ESJ-Dokument), `letterhead.json` (eine Render-Vorlage) oder `pages.pdf` (eine PDF/A-3-Datei ohne
+Rechnung) nennt.
+
 Ein Test führt jede `esj`-Zeile über Dateien des Repositorys aus. Ausgenommen sind nur die Zeile,
 die ein installiertes veraPDF braucht, und die, die über das Netz holt. Jeder andere Block steht
 wörtlich auf der verlinkten englischen Seite, und dort führt ein Test ihn aus.
@@ -68,16 +70,16 @@ esj validate invoice.xml                    # das Paket folgt aus BT-24: xrechnu
 esj validate --extension xrechnung invoice.xml   # zusätzlich die Erweiterungsterme der XRechnung
 ```
 
-**Wie prüfe ich eine Rechnung nach Peppol BIS Billing 3.0?** Die Peppol-Artefakte darf niemand
-weitergeben. Deshalb bringt esj ein Rezept mit und baut das Paket auf Ihrem Rechner
+**Wie prüfe ich eine Rechnung nach Peppol BIS Billing 3.0?** Holen Sie die Peppol-Regeln einmal,
+dann prüfen Sie damit. Die Peppol-Artefakte darf niemand weitergeben. Deshalb bringt esj ein Rezept mit und baut das Paket auf Ihrem Rechner
 ([`validation.md`](validation.md#packs-made-on-this-machine)).
 ```sh
 esj packs fetch peppol-bis-billing --into esj-packs   # einmal, über das Netz: Release 3.0.22, SHA-256 geprüft, hier kompiliert
 esj validate --packs esj-packs invoice.xml  # oder ESJ_PACKS=esj-packs; das Paket folgt aus BT-24
 ```
 
-**Wie prüfe ich ein Factur-X- oder ZUGFeRD-PDF, Container und Rechnung?** Für Dateien
-der Profile BASIC und EXTENDED gelten die Regeln des Profils, die von ZUGFeRD 2.6
+**Wie prüfe ich ein Factur-X- oder ZUGFeRD-PDF, Container und Rechnung?** Prüfen Sie das PDF:
+ESJ prüft die Datei und die Rechnung darin. Für Dateien der Profile BASIC und EXTENDED gelten die Regeln des Profils, die von ZUGFeRD 2.6
 ([`validation.md`](validation.md#zugferd-and-factur-x)).
 ```sh
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
@@ -115,8 +117,8 @@ selben Land ist ein Punkt zum Ansehen ([`answer.md`](answer.md#how-much-a-differ
 esj validate invoice.pdf                    # die Zeilen der esj checks, und die Antwort vor dem Urteil
 ```
 
-**Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Der Schlüssel
-gehört Ihnen, sein öffentlicher Teil steht im DNS Ihrer Domain. Der Empfänger sieht, welche Domain
+**Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Unterschreiben
+Sie sie mit Ihrem eigenen Schlüssel, dessen öffentlicher Teil im DNS Ihrer Domain steht. Der Empfänger sieht, welche Domain
 unterschrieben hat und ob die Datei verändert wurde. Eine Vorschau ([`signature.md`](signature.md)).
 ```sh
 esj keys new --out 2027a.pem --domain example.de --selector 2027a   # einmal; gibt den Eintrag für das DNS aus
@@ -147,8 +149,8 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 **Wie unterscheide ich »ungültig« von »konnte nicht geprüft werden«?** Der Exit-Code sagt es: 0
 `VALID`, 1 `INVALID`, 9 `INDETERMINATE` mit `reasons`, 7 ein Limit ohne Urteil ([`cli.md`](cli.md#exit-codes)).
 
-**Warum ist eine Rechnung, die eine Erweiterung nennt, `INDETERMINATE` und nicht `INVALID`?** Eine
-Erweiterung wie die französische `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` darf Regeln der
+**Warum ist eine Rechnung, die eine Erweiterung nennt, `INDETERMINATE` und nicht `INVALID`?** Weil
+ESJ für diese Erweiterung keine Regeln hat. Eine Erweiterung wie die französische `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` darf Regeln der
 EN 16931 lockern. Ohne ihre Regeln werden Befunde gegen das Kernmodell als Warnungen aufgeführt und
 entscheiden nicht. Bringen Sie ihre Regeln mit `--packs` mit, oder nennen Sie ein Paket, um streng
 nach dem Kernmodell zu fragen ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
@@ -157,7 +159,8 @@ esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # die Kernregeln en
 ```
 
 **Warum besteht eine griechische USt-IdNr. `EL…`, obwohl das offizielle Schematron sie ablehnt?**
-Release 1.3.17 des EN-16931-Schematrons lehnt das Präfix `EL` ab, das EN 16931-1 zulässt. Das Paket
+Weil EN 16931-1 das Präfix `EL` zulässt und Release 1.3.17 des EN-16931-Schematrons es irrtümlich
+ablehnt. Das Paket
 nennt das als bekannten Fehler. Der Befund ist eine Warnung mit Link auf das Issue, und die Rechnung
 bleibt `VALID`. Ein Empfänger, dessen Validator die Regel unverändert ausführt, lehnt sie ab;
 `--as-published` gibt diese Antwort ([`validation.md`](validation.md#known-defects-of-published-rules)).

@@ -2,7 +2,8 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-An EN 16931 invoice is a net invoice. Use this extension where you agreed prices gross: with a
+Keep the gross prices your customer saw beside the net invoice the standard asks for. An EN 16931
+invoice is a net invoice. Use this extension where you agreed prices gross: with a
 consumer, the case the name names, or between businesses, as for books at a fixed price. It
 records the gross figures; the invoice stays net. Module `esj-b2c`, package `de.bsnsoft.esj.b2c`.
 

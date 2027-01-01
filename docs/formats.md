@@ -2,6 +2,11 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+ESJ reads XRechnung, ZUGFeRD, Factur-X, Peppol BIS and the e-invoices of other countries built on
+the European standard EN 16931, as XML or inside a PDF. It checks the common core of every one of
+them. On top, it checks the extra rules of XRechnung and ZUGFeRD, and those of Peppol once you
+fetch them. The tables below say it invoice by invoice; ✓ means checked.
+
 An invoice names the rules it follows in BT-24. Many such names are in use, and most of them build
 on one core, EN 16931. ESJ checks that core for every one of them. Whether it also checks what a
 profile adds depends on whether it carries the rules of that profile.

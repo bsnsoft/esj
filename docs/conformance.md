@@ -2,6 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+How far can you trust ESJ's reading of an invoice? It is measured on the 86 files of the KoSIT
+test suite.
+
 The litmus test: import the UBL file and the CII file of one business case and compare their
 semantic digests (`SPEC.md`, section 8.2). A pair that agrees agrees exactly. Where a pair
 disagrees, you get a set of semantic paths, each with the value one side has and the other has

@@ -2,10 +2,12 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).* German: [`faq-de.md`](faq-de.md).
 
-One question, one command or one snippet. `invoice.xml` stands for a UBL or CII invoice,
-`invoice.pdf` for a Factur-X or ZUGFeRD file, `invoice.esj.json` for an ESJ document,
-`letterhead.json` for a render template and `pages.pdf` for a PDF/A-3 file without an invoice. A
-test runs every `esj` line over files of the repository, except the one that needs an installed
+Each question is answered by one command or one snippet. Put your own file where a line says
+`invoice.xml` (UBL or CII), `invoice.pdf` (Factur-X or ZUGFeRD), `invoice.esj.json` (an ESJ
+document), `letterhead.json` (a render template) or `pages.pdf` (a PDF/A-3 file without an
+invoice).
+
+A test runs every `esj` line over files of the repository, except the one that needs an installed
 veraPDF and the one that fetches over the network. Every other block is copied as it stands from
 the page it links to, where a test runs it.
 
@@ -68,16 +70,16 @@ esj validate invoice.xml                    # the pack follows BT-24: xrechnung/
 esj validate --extension xrechnung invoice.xml   # with the extension terms of XRechnung checked too
 ```
 
-**How do I check a Peppol BIS Billing 3.0 invoice?** The Peppol artefacts may not be
-redistributed. So esj carries a recipe and builds the pack on your machine
-([`validation.md`](validation.md#packs-made-on-this-machine)).
+**How do I check a Peppol BIS Billing 3.0 invoice?** Fetch the Peppol rules once, then validate
+with them. The Peppol artefacts may not be redistributed, so esj carries a recipe and builds the
+pack on your machine ([`validation.md`](validation.md#packs-made-on-this-machine)).
 ```sh
 esj packs fetch peppol-bis-billing --into esj-packs   # once, over the network: release 3.0.22, SHA-256 checked, compiled here
 esj validate --packs esj-packs invoice.xml  # or ESJ_PACKS=esj-packs; the pack follows BT-24
 ```
 
-**How do I check a Factur-X or ZUGFeRD PDF, the container and the invoice?** Files of
-BASIC and EXTENDED are judged by the rules of their profile, those of ZUGFeRD 2.6
+**How do I check a Factur-X or ZUGFeRD PDF, the container and the invoice?** Validate the PDF:
+ESJ checks the file and the invoice inside it. Files of BASIC and EXTENDED are judged by the rules of their profile, those of ZUGFeRD 2.6
 ([`validation.md`](validation.md#zugferd-and-factur-x)).
 ```sh
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
@@ -115,8 +117,8 @@ is a point to review ([`answer.md`](answer.md#how-much-a-difference-between-page
 esj validate invoice.pdf                    # the rows of esj checks, and the answer before the verdict
 ```
 
-**How do I show that an invoice comes from me, and check one I received?** The key is your own,
-and its public half stands in the DNS of your domain. The recipient sees which domain signed and
+**How do I show that an invoice comes from me, and check one I received?** Sign it with a key of
+your own whose public half stands in the DNS of your domain. The recipient sees which domain signed and
 whether the file was changed. A preview ([`signature.md`](signature.md)).
 ```sh
 esj keys new --out 2027a.pem --domain example.de --selector 2027a   # once; prints the record for the DNS
@@ -147,8 +149,9 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 **How do I tell "invalid" from "could not be checked"?** Read the exit code: 0 `VALID`, 1 `INVALID`,
 9 `INDETERMINATE` with `reasons`, 7 a limit and no verdict ([`cli.md`](cli.md#exit-codes)).
 
-**Why is an invoice that names an extension `INDETERMINATE`, not `INVALID`?** An extension such as
-the French `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` may relax rules of EN 16931. Without
+**Why is an invoice that names an extension `INDETERMINATE`, not `INVALID`?** Because ESJ has no
+rules for that extension, and an extension such as the French
+`…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` may relax rules of EN 16931. Without
 its rules, findings against the core model are listed as warnings and do not decide. Bring its rules
 with `--packs`, or name a pack to ask strictly for the core model
 ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
@@ -156,8 +159,9 @@ with `--packs`, or name a pack to ask strictly for the core model
 esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # the core rules decide: a broken one is INVALID
 ```
 
-**Why does a Greek VAT identifier `EL…` pass, when the official Schematron refuses it?** Release
-1.3.17 of the EN 16931 Schematron refuses the prefix `EL`, which EN 16931-1 admits. The pack names
+**Why does a Greek VAT identifier `EL…` pass, when the official Schematron refuses it?** Because
+EN 16931-1 admits the prefix `EL`, and release 1.3.17 of the EN 16931 Schematron refuses it by
+mistake. The pack names
 this as a known defect. The finding is a warning with a link to the issue, and the invoice stays
 `VALID`. A recipient whose validator runs the rule unchanged refuses it; `--as-published` gives that
 answer ([`validation.md`](validation.md#known-defects-of-published-rules)).

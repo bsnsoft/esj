@@ -2,11 +2,18 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Run `esj validate invoice.xml`, or give it a PDF or an ESJ document. You get one word and an exit
+code: `VALID` (0), `INVALID` (1), or `INDETERMINATE` (9) when a part of the check could not run.
+A limit of the run gives exit code 7 and no word at all. What the result means for the person
+who pays the invoice is on [`answer.md`](answer.md).
+
+## In depth
+
 `esj validate` runs two engines over one input and gives you one verdict. Below: what each engine
 runs, what a finding means, what a verdict and an exit code promise, and what has been measured.
 [`cli.md`](cli.md) is the reference for every option.
 
-## Two engines
+### Two engines
 
 ```text
                  esj validate
@@ -33,7 +40,7 @@ the binding forbids it. Nor can it show an identifier without the scheme attribu
 requires, or a code in an attribute the importer never reads. An ESJ document that never was XML is
 written out through a binding table in memory, so the artefacts read it too.
 
-## The packs
+### The packs
 
 A **validation pack** is a directory of the official artefacts for one profile. Each file is
 unmodified, executable by a machine, under its own licence.
@@ -90,7 +97,7 @@ carries `syntax.pack.source` (`bundled`, `supplied` or `directory`) and `syntax.
 directory ESJ read the files from. A new release needs a directory, a manifest, the provenance rows
 and a line in the index, and no code: [`../packs/README.md`](../packs/README.md#adding-a-release).
 
-### ZUGFeRD and Factur-X
+#### ZUGFeRD and Factur-X
 
 | Profile | BT-24 | What judges it |
 |---|---|---|
@@ -121,7 +128,7 @@ relax rules of the standard, as EXTENDED does, and only its own rules say which.
 this run carries them, the findings against the core model are listed as warnings and the verdict is
 `INDETERMINATE` ([When a profile brings no rules with it](#when-a-profile-brings-no-rules-with-it)).
 
-### Packs made on this machine
+#### Packs made on this machine
 
 Some artefacts may be used but not redistributed. The Peppol BIS Billing 3.0 validation artefacts,
 as OpenPeppol publishes them, carry no open-source licence. OpenPeppol permits no redistribution
@@ -197,7 +204,7 @@ no level table. The Peppol rules run for
 that begins with it, for Invoice and CreditNote alike. No document of another profile gets this
 pack.
 
-## The check table
+### The check table
 
 The rows of the syntax block are the components of the chosen pack, in manifest order. The rows of
 the semantic block are the layers. Every row reads `OK`, a count of findings, a reason it did not
@@ -237,7 +244,7 @@ native pack what the import carried into the model. The lines and the report fil
 under the native findings. `--output json` keeps `syntax.findings` and `rules.findings` apart, the
 engine on every finding.
 
-## The rule pack
+### The rule pack
 
 [`../packs/`](../packs/README.md) holds other people's artefacts, [`../rules/`](../rules/README.md)
 this project's own. A **rule pack** is a directory of rules written over business terms. It holds
@@ -257,7 +264,7 @@ categories `L` and `M`. `esj validate` runs the newer one. The pack `en16931-202
 like its edition, has no release behind it
 ([`editions.md`](editions.md#what-works-for-a-2026-document-today)).
 
-### The rule language, in short
+#### The rule language, in short
 
 A rule is a JSON object with seven parts: the identifier the standard gives it, a severity, the
 business group it is a statement about, the terms it reads, an assertion built from a closed set of
@@ -270,7 +277,7 @@ fixed-scale amounts of the standard; a unit price, a quantity and a percentage h
 limit, and no rule rounds or cuts them. A rule the closed operator set cannot express is written in
 Java: same identifier, same pack, same finding.
 
-### What it covers, and what it does not
+#### What it covers, and what it does not
 
 Every identifier of the official validation artefacts of release 1.3.17 is either implemented here
 or named with a reason. A test of `esj-rules` reads the table that says which:
@@ -292,7 +299,7 @@ standard. [`../conformance/rules/coverage.md`](../conformance/rules/coverage.md)
 by rule; [`../conformance/rules/corpus.md`](../conformance/rules/corpus.md) shows what the pack says
 about invoices known to be good.
 
-## What the import reports
+### What the import reports
 
 The layers and the native rule pack can only decide what the import carried, so the import reports
 what it did *not* carry. Four rules govern it.
@@ -357,7 +364,7 @@ on the error stream, collapsed and cut off; `--verbose` adds the information-lev
 ([`cli.md`](cli.md#the-report)) a warning is a finding of the engine `importer`, and an
 information-level note stands under *Before the check*.
 
-## Finding categories
+### Finding categories
 
 One validation produces findings from several rule sets at once. ESJ therefore gives every finding a
 category, derived from the identifier the artefact reported:
@@ -380,7 +387,7 @@ family of a later release that is not in the table lands in `OTHER` with its ide
 Beside the category, a finding carries the rule identifier, the artefact's message, the node it
 names, the pack and engine it came from, and two levels.
 
-### Two publishers, two levels
+#### Two publishers, two levels
 
 The artefact flags each of its rules. The core invoice usage specification a document names may say
 something else about that rule for its own profile. XRechnung does both: it levels `BR-CL-13` down
@@ -394,7 +401,7 @@ recorded in [`../packs/SOURCES.md`](../packs/SOURCES.md). Nothing in the code le
 the 149 documents of the ledger below, 19 carry a finding whose two levels differ. On 7 of those,
 the verdict would be the other one without the tables.
 
-## The complete check
+### The complete check
 
 **You get `VALID` and exit code 0 only where the complete check for that kind of input ran and found
 nothing fatal.** ESJ defines that check per input kind:
@@ -446,7 +453,7 @@ which this row rests on.
 names a validator. Its refusal makes the container `INVALID`. Without it, the row reads what the
 file declares ([`pdf-input.md`](pdf-input.md)).
 
-## Verdict and exit code
+### Verdict and exit code
 
 The verdict is one word over both engines, and there are three of them:
 
@@ -481,6 +488,8 @@ it. Whether you get a report depends on whether the document had been built by t
 missing from the check: …` and names each component with its cause. `--output json` carries the same
 as a `reasons` array of `{component, cause}`, from a closed vocabulary:
 
+<details><summary>Every cause, one row each</summary>
+
 | `cause` | What happened |
 |---|---|
 | `skipped-by-caller` | `--no-syntax`, or `--level l2` |
@@ -498,7 +507,9 @@ as a `reasons` array of `{component, cause}`, from a closed vocabulary:
 | `element-not-in-model` | the same where no business term names the element and the table states no value for it |
 | `written-over-bound` | the XML an ESJ document was written to is longer than `--max-output-bytes` or `--max-input-bytes` allows this run, so the artefacts had nothing to read; the other components keep their answer. A clock that ran out is not this cause: it leaves no verdict and exit code 7 |
 
-### The container
+</details>
+
+#### The container
 
 A PDF input adds two more ways for the verdict to be `INVALID`. Both are about the container, not
 the invoice: a container whose own checks failed, and a container whose profile carries no invoice
@@ -507,7 +518,7 @@ line reading `NOT CHECKED (profile MINIMUM)`, so that nobody books a conformant 
 bad invoice. The report keeps the two apart, in two lines and two members
 ([`pdf-input.md`](pdf-input.md)).
 
-### Exit codes
+#### Exit codes
 
 | Code | When | What a pipeline should do |
 |---|---|---|
@@ -526,7 +537,7 @@ bad invoice. The report keeps the two apart, in two lines and two members
 the model, running the artefacts, and a validator lent by `--verapdf`. When it stops a run, the
 message names the step the time ran out in.
 
-### When a profile brings no rules with it
+#### When a profile brings no rules with it
 
 A document may name a specification in BT-24 that the pack carries no rules for. ESJ then runs what
 the pack has for EN 16931 itself: the schema of the syntax and the EN 16931 Schematron. The verdict
@@ -575,7 +586,7 @@ against the core model ended `INVALID` with exit 1. It now ends with exit 9. The
 esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml
 ```
 
-### Known defects of published rules
+#### Known defects of published rules
 
 A published rule can be wrong. Release 1.3.17 of the EN 16931 Schematron refuses the Greek VAT
 prefix `EL`, which EN 16931-1 admits
@@ -598,7 +609,7 @@ report still names the defect. The JSON finding carries `knownDefect` with `issu
 `text`. The native rule pack is not concerned: it follows the standard. A pack fetched from a
 recipe, such as Peppol BIS, names no known defects: its rules decide as published.
 
-### Core rules and profile rules
+#### Core rules and profile rules
 
 The verdict answers for the profile the document names. Two lines before it say which rules an
 invoice meets. They never change the verdict or the exit code.
@@ -629,7 +640,7 @@ allow what differs". `--output json` writes the object `conformance`
 ([`cli.md`](cli.md#the-json-report)); the HTML and PDF report and `esj view` show two rows under the
 verdict.
 
-## The report
+### The report
 
 `esj validate --report proof.html` (or `.pdf`) writes the same run as one file you can keep: the
 verdict, the rows and the exit code the command printed, never a second run
@@ -650,7 +661,7 @@ carries both levels. ESJ reports a document that no renderer of this build takes
 the sentence that says what refused it where the invoice would be. The same holds for a document
 whose rendering would be larger than the HTML form carries ([`cli.md`](cli.md#the-report)).
 
-## `--no-syntax`, `--schema-only` and `--rules`
+### `--no-syntax`, `--schema-only` and `--rules`
 
 `--no-syntax` leaves the official artefacts out and runs the semantic engine alone. Use it for a
 document too large to pay the Schematron for, or in a pipeline that validated the XML elsewhere
@@ -680,7 +691,7 @@ completely. Over the corpus the artefacts accept 85 of the 86, all but the one w
 binding does not cover; UBL requires elements EN 16931-1 states no term for. Pass `--via ubl` if
 your documents travel as UBL and you want that syntax's artefacts to judge them.
 
-### A native finding is levelled by the profile, as an artefact's is
+#### A native finding is levelled by the profile, as an artefact's is
 
 The native pack states what the standard states, at the level the rule declares. The level table of
 the pack may level a rule identifier for the profile the document names in BT-24 (**Two publishers,
@@ -705,12 +716,12 @@ ESJ levels a document by the table of the syntax it arrived in. Where the target
 the stricter one, `esj convert` and `esj render --embed` say so in an `info:` line
 ([`design-decisions.md`](design-decisions.md#business-rules-are-a-layer-of-their-own-and-are-checked)).
 
-## The oracle: measured, not asserted
+### The oracle: measured, not asserted
 
 Each engine ran beside the published thing it could be wrong about, over the same bytes, finding by
 finding.
 
-### The syntax engine, beside the official validator
+#### The syntax engine, beside the official validator
 
 [`../conformance/syntax/ledger.md`](../conformance/syntax/ledger.md) is the record.
 
@@ -746,7 +757,7 @@ proof of equivalence on documents nobody has run. The oracle is not part of the 
 running it needs a download of the official validator. The build keeps its answer, with a test that
 re-runs this engine over the mutation set and pins every identifier it must report.
 
-### The Peppol pack, beside OpenPeppol's own tests
+#### The Peppol pack, beside OpenPeppol's own tests
 
 `esj packs fetch` compiles a pack on the machine that runs it. The question is whether the compiled
 rule sets say what their publisher's tests say they say. Nothing of OpenPeppol is in this
@@ -804,7 +815,7 @@ Fetching and compiling the pack takes about 5 seconds with the jar and about 2 w
 executable; about a second of it is the download. A document then takes what a bundled pack takes:
 0.2 to 0.3 seconds for each of OpenPeppol's examples with the native executable.
 
-### The rule pack, beside the official Schematron
+#### The rule pack, beside the official Schematron
 
 The rules are written over business terms, so reading them cannot show whether they decide an
 invoice the way the artefacts of CEN/TC 434 decide it. The same bytes go through both engines,

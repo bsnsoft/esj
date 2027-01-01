@@ -2,8 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Every snippet `README.md` and [`getting-started.md`](getting-started.md) show, and every one they
-leave out. `SPEC.md` is the normative specification of the format.
+Read, build, check and write e-invoices in Java: add `esj-bom` and the modules you need, then
+follow the snippet for your task. Every snippet `README.md` and
+[`getting-started.md`](getting-started.md) show is here, and every one they leave out. `SPEC.md` is the normative specification of the format.
 
 ## The reference implementation
 

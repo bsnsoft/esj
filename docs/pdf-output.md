@@ -2,7 +2,9 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-A hybrid invoice is a PDF a person reads, with the electronic invoice attached to it. This page
+Write a ZUGFeRD or Factur-X invoice: `esj render invoice.esj.json --embed cii` draws the PDF and
+attaches the invoice data to it, and `esj embed` attaches it to a PDF you already have. Such a
+hybrid invoice is a PDF a person reads, with the electronic invoice attached to it. This page
 is the writing side; [`pdf-input.md`](pdf-input.md) reads, [`rendering.md`](rendering.md) draws.
 
 | Command | What it does |

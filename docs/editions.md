@@ -2,7 +2,8 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-EN 16931-1 has more than one edition, and a semantic path is an address relative to one.
+Every document says which edition of EN 16931-1 it follows, and ESJ reads it by that edition;
+`esj upgrade` moves it to another. EN 16931-1 has more than one edition, and a semantic path is an address relative to one.
 `/BT-20` is the payment terms at the root of a 2017 document. In a 2026 one that term sits in a
 group, and `/BT-20` is no path at all. Every document names its edition in `semanticModel`,
 every registry describes exactly one, and no tool reads a document by the registry of another
