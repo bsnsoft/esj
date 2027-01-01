@@ -104,6 +104,16 @@
       <version>${project.version}</version>
     </dependency>
     <!--
+      The check of an invoice that esj validate, esj inspect and esj view run: reading the
+      input, the engines over it and the one verdict over all of them. This module words and
+      prints what it found.
+    -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-check</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!--
       Argument parsing, usage text and the command tree. picocli is a dependency of this
       module and of no other: it is a property of the command line, not of the format.
       Apache License, Version 2.0; see the NOTICE file of the repository.

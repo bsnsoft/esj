@@ -3,6 +3,11 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.EsjFormatException;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputDetector;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.json.EsjWriter;
 import de.bsnsoft.esj.model.MinorUnits;
 import de.bsnsoft.esj.model.Registry;
@@ -134,7 +139,7 @@ final class UpgradeCommand implements Callable<Integer>, ReadsADocument {
         for (String path : drop) {
             droppable.add(dropped(path));
         }
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         if (input.isPdf() || InputDetector.detect(input.bytes())
                 .filter(syntax -> syntax != InputSyntax.ESJ).isPresent()) {
             throw CliException.input(input.name() + " is not an ESJ document, and esj upgrade"

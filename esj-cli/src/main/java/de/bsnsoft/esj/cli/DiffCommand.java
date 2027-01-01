@@ -3,6 +3,11 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.ValueText;
 import de.bsnsoft.esj.json.Canonicalizer;
 import java.util.ArrayList;
 import java.util.List;
@@ -149,7 +154,7 @@ final class DiffCommand implements Callable<Integer>, ReadsADocument {
 
     private SemanticDocument load(String argument, InputSyntax syntax,
                                   Extensions extensions) {
-        Loaded loaded = Loaded.read(Input.read(argument, console), syntax, extensions, console);
+        Loaded loaded = Loaded.read(Inputs.read(argument, console), syntax, extensions, console);
         loaded.reportNotes(console);
         return loaded.require(console);
     }

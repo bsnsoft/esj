@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.ValueText;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Handler;

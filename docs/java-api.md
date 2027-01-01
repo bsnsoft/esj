@@ -26,6 +26,7 @@ module is built for Java 17 and depends on `esj-core`. From 0.9.0 they are on Ma
 | `esj-sign` | the domain signature of an invoice file: keys, signing, the check against the DNS ([`signature.md`](signature.md)); a preview | — |
 | `esj-pdf` | hybrid PDFs: the embedded invoice read, and an invoice written into a PDF/A-3 file | `esj-bindings`, `esj-sign`, PDFBox |
 | `esj-render` | the XR export, the HTML page and the PDF/A-3b rendering, plain or on a template | `esj-xr`, PDFBox, ZXing |
+| `esj-check` | the complete check of `esj validate` in one call: verdict, reasons, findings, document ([below](#checking-an-invoice)); a preview | `esj-bindings`, `esj-syntax`, `esj-rules`, `esj-pdf`, `esj-sign` |
 | `esj-generator` | generates the sources of `esj-typed` and the per-term schema, under `-Pgenerate`; a build tool, not published | — |
 | `esj-cli` | the `esj` command line tool | every module above but `esj-invoice`, picocli |
 | `esj-bom` | the version of every module above but the two tools | — |
@@ -94,7 +95,8 @@ minor release. **Internal** is public only because another module needs it ([`co
 | `.sign` | `esj-sign` | preview | the domain signature: `InvoiceSigner`, `SignatureCheck`, `SignatureKeys`, `DomainRecords` |
 | `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `PageChecks`, `MarkedCopy`, `EmbedOptions.withSigner` preview) |
 | `.render` | `esj-render` | API | HTML and PDF rendering |
-| `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal` | | internal | |
+| `.check` | `esj-check` | preview | the complete check: `InvoiceCheck`, `CheckOptions`, `CheckResult` |
+| `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal`, `.check.internal` | | internal | |
 
 Every snippet below is a test, in the `ReadmeExamplesTest.java` of the module it shows.
 
@@ -1063,6 +1065,50 @@ it does not, and what it comes to beside the official artefacts.
 [`../rules/README.md`](../rules/README.md) is the rule language. These findings are a layer of
 their own and never ESJ conformance (`SPEC.md` 9.4). CEN/TC 434 and the core invoice usage
 specifications remain the authority on the rules.
+
+## Checking an invoice
+
+`InvoiceCheck` of `esj-check` runs what `esj validate` runs, in one call: the container of a PDF,
+the official XSD and Schematron of the profile, the structural layers, the native business rules,
+the written syntax of an ESJ document and the esj checks of the pages. It takes the bytes of an XML
+invoice, of a hybrid PDF or of an ESJ document. It is a preview.
+
+```java
+InvoiceCheck check = InvoiceCheck.with(CheckOptions.defaults());
+try {
+    CheckResult result = check.check(Files.readAllBytes(file));
+    System.out.println(result.verdict().map(Enum::name).orElse("no verdict"));
+    for (CheckReason reason : result.reasons()) {
+        System.out.println(reason.component() + ": " + reason.cause());
+    }
+    for (CheckFinding finding : result.findings()) {
+        if (finding.severity() == Severity.ERROR) {
+            System.out.println(finding.code() + ": " + finding.message());
+        }
+    }
+} catch (InvoiceCheckException e) {
+    System.out.println(e.reason() + ": " + e.getMessage());
+}
+```
+
+`with` reads the packs once. The check is immutable and can be shared between threads.
+`CheckOptions.defaults()` are the defaults of `esj validate`, except that `ESJ_PACKS` is not read:
+`withPackDirectories` names pack directories. The other `with` methods match the options of the
+command: `withNativeRules`, `withOfficialArtefacts` (`FULL`, `SCHEMA_ONLY`, `NONE`),
+`withAsPublished`, `withPack`, `withExtensions`, `withPageCheck`, `withSignatureCheck`,
+`withMaxRuntime` and the bounds.
+
+The verdict, the `reasons`, `core()` and `profile()` are those of `esj validate --output json`.
+Every finding has its part of the check, its engine and code, the level that counted and the level
+the rule declares, and the business term paths where they are known. `document()` is the semantic
+document that was read, `pages()` the esj checks of a PDF, `signature()` the domain signature where
+it was asked for.
+
+A bound or the time limit is no exception: the result then has no verdict, and `limit()` names
+what was met. Bytes that carry no invoice throw `InvoiceCheckException`; its `reason()` is
+`NO_INVOICE_IN_PDF`, `SEVERAL_INVOICES`, `UNKNOWN_KIND`, `NOT_WELL_FORMED`, `UNSUPPORTED` or
+`UNREADABLE`. The check runs in the caller's process: for input from strangers, run the command
+line as a process of its own ([`deployment.md`](deployment.md)).
 
 ## Does the page show the invoice
 

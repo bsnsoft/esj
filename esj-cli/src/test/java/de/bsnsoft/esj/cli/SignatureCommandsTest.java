@@ -5,6 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.model.Registry;

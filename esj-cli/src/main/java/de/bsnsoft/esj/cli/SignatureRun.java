@@ -1,11 +1,13 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.SignatureStep;
+import de.bsnsoft.esj.check.internal.ValueText;
 import de.bsnsoft.esj.sign.DnsRecords;
 import de.bsnsoft.esj.sign.DomainRecords;
-import de.bsnsoft.esj.sign.SellerDomains;
-import de.bsnsoft.esj.sign.SignatureCheck;
-import de.bsnsoft.esj.sign.SignatureReason;
-import de.bsnsoft.esj.sign.SignatureResult;
 import java.net.InetSocketAddress;
 import java.time.DateTimeException;
 import java.time.LocalDate;
@@ -112,31 +114,8 @@ final class SignatureRun {
      * @return what the check found
      */
     SignatureOutcome check(Input input, Loaded loaded, Deadline deadline) {
-        byte[] xml = loaded.xml(input).bytes();
-        return new SignatureOutcome(found(xml, loaded, records, deadline),
-                loaded.container().isPresent());
-    }
-
-    private SignatureResult found(byte[] xml, Loaded loaded, DomainRecords from,
-                                  Deadline deadline) {
-        String step = "asking the DNS about the signature";
-        try {
-            return deadline.half(step).within(step, () -> result(xml, loaded, from));
-        } catch (CliException e) {
-            // What the file says of itself needs no DNS, so it is told even now. Every
-            // lookup of this second run ends at once, and the reason is replaced by the time.
-            SignatureResult said = result(xml, loaded, name -> DomainRecords.Answer.failed(""));
-            return said.reason() != SignatureReason.NO_ANSWER ? said
-                    : new SignatureResult(SignatureReason.OUT_OF_TIME, List.of(), said.domain(),
-                            said.selector(), said.time(), said.sellerDomains());
-        }
-    }
-
-    private SignatureResult result(byte[] xml, Loaded loaded, DomainRecords from) {
-        SignatureCheck check = SignatureCheck.of(from);
-        return loaded.document().map(invoice -> check.check(xml, invoice, received))
-                .orElseGet(() -> check.check(xml, SellerDomains.none(), Optional.empty(),
-                        received));
+        return new SignatureOutcome(new SignatureStep(records, received)
+                .check(input, loaded, deadline), loaded.container().isPresent());
     }
 
     /**

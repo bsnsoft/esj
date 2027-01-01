@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.Bounds;
+import de.bsnsoft.esj.check.internal.CheckException;
+
 /**
  * A condition the tool reports to its caller: one line on the error stream and one exit
  * code.
@@ -19,25 +22,36 @@ package de.bsnsoft.esj.cli;
  * fourth: the work was done and the result did not reach its destination. {@link
  * #constrained} is the fifth: the input was read and understood, and the target syntax
  * cannot carry all of it under a constraint the caller set.
+ *
+ * <p>It is a {@link CheckException}, the condition the check of an invoice ends with, so that
+ * one handler answers both; {@link ExitCode#of(CheckException)} turns either into its code.
  */
-final class CliException extends RuntimeException {
+final class CliException extends CheckException {
 
     private static final long serialVersionUID = 1L;
 
-    private final transient int exitCode;
-
     private CliException(int exitCode, String message, Throwable cause) {
-        super(message, cause);
-        this.exitCode = exitCode;
+        super(kind(exitCode), null, message, cause);
+    }
+
+    private static Kind kind(int exitCode) {
+        return switch (exitCode) {
+            case ExitCode.INPUT -> Kind.INPUT;
+            case ExitCode.UNSUPPORTED -> Kind.UNSUPPORTED;
+            case ExitCode.LIMIT -> Kind.LIMIT;
+            case ExitCode.OUTPUT -> Kind.OUTPUT;
+            case ExitCode.CONSTRAINED -> Kind.CONSTRAINED;
+            default -> throw new IllegalArgumentException("no condition leaves with " + exitCode);
+        };
     }
 
     /** Returns a condition of the input, which the tool leaves with {@link ExitCode#INPUT}. */
-    static CliException input(String message) {
+    public static CliException input(String message) {
         return new CliException(ExitCode.INPUT, message, null);
     }
 
     /** Returns a condition of the input that another exception reported. */
-    static CliException input(String message, Throwable cause) {
+    public static CliException input(String message, Throwable cause) {
         return new CliException(ExitCode.INPUT, message, cause);
     }
 
@@ -49,12 +63,12 @@ final class CliException extends RuntimeException {
      * the same bytes, and a caller that meets this asks for more rather than recording an
      * invalid invoice.
      */
-    static CliException limit(String message) {
+    public static CliException limit(String message) {
         return new CliException(ExitCode.LIMIT, message, null);
     }
 
     /** Returns a bound of this run that another exception reported. */
-    static CliException limit(String message, Throwable cause) {
+    public static CliException limit(String message, Throwable cause) {
         return new CliException(ExitCode.LIMIT, message, cause);
     }
 
@@ -93,12 +107,12 @@ final class CliException extends RuntimeException {
     }
 
     /** Returns a request the tool understands and does not serve in this version. */
-    static CliException unsupported(String message) {
+    public static CliException unsupported(String message) {
         return new CliException(ExitCode.UNSUPPORTED, message, null);
     }
 
     /** Returns the exit code this condition leaves with. */
     int exitCode() {
-        return exitCode;
+        return ExitCode.of(this);
     }
 }

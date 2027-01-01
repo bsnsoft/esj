@@ -1,6 +1,22 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.CheckRun;
+import de.bsnsoft.esj.check.internal.Coverage;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.LimitRefusal;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.PackChoice;
+import de.bsnsoft.esj.check.internal.RuleCheck;
+import de.bsnsoft.esj.check.internal.SyntaxCheck;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.ValidationRun;
+import de.bsnsoft.esj.check.internal.ValueText;
+import de.bsnsoft.esj.check.internal.Verapdf;
+import de.bsnsoft.esj.check.internal.WrittenCheck;
 import de.bsnsoft.esj.pdf.MarkedCopy;
 import de.bsnsoft.esj.render.RenderLanguage;
 import de.bsnsoft.esj.render.internal.ReportOptions;
@@ -262,22 +278,20 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             throw CliException.input("--schema-only and --no-syntax exclude each other:"
                     + " the first runs the schema of the syntax, the second nothing of it");
         }
-        PackChoice chosen = deadline.within("reading the validation packs",
-                () -> PackChoice.of(pack, packs, console)).with(asPublished, schemaOnly);
-        ValidationRun run = new ValidationRun(console, from, extensions, via, noSyntax,
-                businessRules, layer);
+        CheckRun run = CheckRun.prepare(console, new CheckRun.Settings(from, extensions, via,
+                noSyntax, schemaOnly, asPublished, businessRules, layer, pack, packs,
+                !noPageCheck), deadline);
+        PackChoice chosen = run.chosen();
 
         Input input = deadline.within(Input.label(file) + ": reading the input",
-                () -> Input.read(file, console));
+                () -> Inputs.read(file, console));
         Loaded loaded = run.load(input, deadline);
         loaded.reportNotes(console);
         signatureRun.ifPresent(any -> SignatureRun.requireXml(loaded));
-        ValidationRun.Result checked = run.check(input, loaded, chosen,
+        CheckRun.Result checked = run.check(input, loaded,
                 () -> pdfa(input, loaded, deadline), deadline);
         SyntaxCheck syntax = checked.syntax();
-        Validation.Report validation = noPageCheck ? checked.report()
-                : checked.report().withPageChecks(
-                        PageCheckStep.over(input, loaded, console, deadline));
+        Validation.Report validation = checked.report();
         Validation.RuleRequest request = businessRules
                 ? Validation.RuleRequest.pack(chosen)
                 : Validation.RuleRequest.notRun(RuleCheck.BY_OPTION);
@@ -301,7 +315,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     .refusal(validation.input(), limit.orElseThrow().message()));
             return ExitCode.LIMIT;
         }
-        int verdict = SignatureRun.exitCode(Validation.exitCode(validation), signature);
+        int verdict = SignatureRun.exitCode(ExitCode.of(validation), signature);
         // A file the caller asked for and did not get is an output that was not written
         // in full, and code 0 is a claim that everything the caller asked for was
         // delivered. A verdict of invalid outranks it: it is the answer the caller came
@@ -362,7 +376,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     validation.pageChecks().orElseThrow(), MarkedCopy.TITLE,
                     console.options().bounds().pdfLimits(), deadline), console);
             return true;
-        } catch (CliException e) {
+        } catch (CheckException e) {
             console.error(e.getMessage());
             return false;
         }
@@ -460,7 +474,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     Validation.run(recoded, none, unwritten, request, layer, extensions,
                             chosen);
             Reports.text(console, second);
-        } catch (CliException e) {
+        } catch (CheckException e) {
             console.line("  the recoded bytes could not be read either: " + e.getMessage());
         }
         console.line();
@@ -563,10 +577,10 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                 Options.pageSize("--report-page", reportPage));
         byte[] bytes;
         try {
-            bytes = ValidationRun.report(form == ReportForm.PDF, input, loaded, validation,
+            bytes = RunReport.report(form == ReportForm.PDF, input, loaded, validation,
                     signature, extensions, deadline, options);
-        } catch (CliException e) {
-            if (e.exitCode() != ExitCode.LIMIT) {
+        } catch (CheckException e) {
+            if (ExitCode.of(e) != ExitCode.LIMIT) {
                 throw e;
             }
             console.error("no report was written: the " + deadline.total().toMillis()
@@ -580,8 +594,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         }
         try {
             Output.write(report, bytes, console);
-        } catch (CliException e) {
-            if (e.exitCode() != ExitCode.OUTPUT) {
+        } catch (CheckException e) {
+            if (ExitCode.of(e) != ExitCode.OUTPUT) {
                 throw e;
             }
             // The destination is the other way the file does not reach the caller, and it
@@ -698,10 +712,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
      * without having to make a document outlast a clock in the step this is asked in,
      * which is not a thing a test can time.
      */
-    static boolean overBound(CliException e) {
-        return e.exitCode() == ExitCode.LIMIT
-                && e.getCause() instanceof EsjLimitException limit
-                && !LimitRefusal.outOfTime(limit);
+    static boolean overBound(CheckException e) {
+        return ValidationRun.overBound(e);
     }
 
     private static boolean json(String token) {

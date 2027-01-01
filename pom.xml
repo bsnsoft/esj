@@ -62,6 +62,7 @@
     <module>esj-sign</module>
     <module>esj-pdf</module>
     <module>esj-render</module>
+    <module>esj-check</module>
     <module>esj-cli</module>
     <module>esj-bom</module>
   </modules>

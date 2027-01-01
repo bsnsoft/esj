@@ -1,6 +1,9 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.bindings.UblWriter;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.WrittenCheck;
 import de.bsnsoft.esj.render.PageSize;
 import de.bsnsoft.esj.validate.ValidationLayer;
 
@@ -21,10 +24,10 @@ final class Options {
     static final String NONE = "none";
 
     /** The cross industry invoice, which {@code --via} writes an ESJ document to by default. */
-    static final String VIA_CII = "CII";
+    static final String VIA_CII = WrittenCheck.VIA_CII;
 
     /** The OASIS UBL document {@code --via ubl} writes an ESJ document to instead. */
-    static final String VIA_UBL = "UBL";
+    static final String VIA_UBL = WrittenCheck.VIA_UBL;
 
     private Options() {
         throw new AssertionError("no instances");
@@ -38,7 +41,7 @@ final class Options {
      * @throws CliException if the token names no syntax
      */
     static InputSyntax from(String token) {
-        return token == null ? null : InputSyntax.ofToken(token);
+        return InputSyntax.from(token);
     }
 
     /**
@@ -110,13 +113,7 @@ final class Options {
      * @throws CliException if the token names no syntax this version writes
      */
     static String via(String token) {
-        if (token == null || "cii".equals(token)) {
-            return VIA_CII;
-        }
-        if ("ubl".equals(token)) {
-            return VIA_UBL;
-        }
-        throw CliException.input("--via takes cii or ubl, not '" + token + "'");
+        return WrittenCheck.via(token);
     }
 
     /**

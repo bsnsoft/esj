@@ -8,6 +8,13 @@ named here under *Format*.
 
 ### Added
 
+- The module `esj-check` (preview): the complete check of `esj validate` in one call.
+  `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` takes an XML invoice, a hybrid PDF or
+  an ESJ document and returns a `CheckResult` with the verdict, the reasons, the facts about the
+  core model and the profile, every finding with its level, the document, the esj checks of the
+  pages and, on request, the domain signature. A bound or the time limit gives a result without a
+  verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
+  runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
 - **A pack names known defects of the rules it publishes, and they no longer decide.** The
   member `knownDefects` of `pack.json` names a rule set, a rule, an XPath condition, an issue and
   one sentence. A fatal finding where the condition holds at its own node is a warning that keeps

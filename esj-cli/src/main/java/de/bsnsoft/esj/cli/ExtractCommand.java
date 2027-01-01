@@ -1,5 +1,7 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.Container;
+import de.bsnsoft.esj.check.internal.Input;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
@@ -57,7 +59,7 @@ final class ExtractCommand implements Callable<Integer>, ReadsADocument {
 
     @Override
     public Integer call() {
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         if (!input.isPdf()) {
             throw CliException.input(input.name() + " is not a PDF, and esj extract takes"
                     + " the electronic invoice out of a PDF; an XML invoice needs nothing"

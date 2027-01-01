@@ -8,6 +8,13 @@ import de.bsnsoft.esj.bindings.BindingEditionException;
 import de.bsnsoft.esj.bindings.CiiWriter;
 import de.bsnsoft.esj.bindings.WriteResult;
 import de.bsnsoft.esj.bindings.WriterOptions;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.LimitRefusal;
+import de.bsnsoft.esj.check.internal.ValueText;
+import de.bsnsoft.esj.check.internal.Verapdf;
 import de.bsnsoft.esj.pdf.EmbedOptions;
 import de.bsnsoft.esj.pdf.EmbedRefusedException;
 import de.bsnsoft.esj.pdf.EmbedResult;
@@ -168,7 +175,7 @@ final class Embedding {
     }
 
     /** Returns the refusal both the check above and the writer below leave with. */
-    private static CliException editionRefusal(SemanticDocument document) {
+    private static CheckException editionRefusal(SemanticDocument document) {
         return Editions.refuse(document, "the CII binding table of the attachment binds "
                 + CiiWriter.semanticModel());
     }

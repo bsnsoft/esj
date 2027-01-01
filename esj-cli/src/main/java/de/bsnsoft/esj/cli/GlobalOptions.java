@@ -1,5 +1,9 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.Bound;
+import de.bsnsoft.esj.check.internal.Bounds;
+import de.bsnsoft.esj.check.internal.Importer;
+import de.bsnsoft.esj.render.RenderOptions;
 import de.bsnsoft.esj.syntax.SyntaxOptions;
 import java.time.Duration;
 import java.util.EnumMap;
@@ -156,7 +160,7 @@ final class GlobalOptions {
      */
     Bounds bounds() {
         if (bounds == null) {
-            Bounds built = Bounds.profile(profile);
+            Bounds built = Bounds.profile(profile, RenderOptions.defaults().maxPages());
             for (Map.Entry<Bound, Long> override : overrides.entrySet()) {
                 built = built.with(override.getKey(), override.getValue());
             }

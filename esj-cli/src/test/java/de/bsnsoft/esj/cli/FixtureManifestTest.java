@@ -15,6 +15,7 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.TermKind;
 import de.bsnsoft.esj.bindings.ReaderOptions;
 import de.bsnsoft.esj.bindings.StreamingReader;
+import de.bsnsoft.esj.check.internal.Bound;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.Limits;

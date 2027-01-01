@@ -1,6 +1,12 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.Esj;
+import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.Bounds;
+import de.bsnsoft.esj.check.internal.Context;
+import de.bsnsoft.esj.check.internal.Importer;
+import de.bsnsoft.esj.check.internal.XsltReader;
+import de.bsnsoft.esj.pdf.PageCheckReport;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -46,7 +52,7 @@ import java.util.Optional;
  * from what the stream is attached to and not from the words the platform wrote into the
  * exception; see {@link OutputSink}.
  */
-final class Console {
+final class Console implements Context {
 
     private final InputStream in;
     private final OutputStream out;
@@ -85,6 +91,51 @@ final class Console {
     /** Returns the flags that were given on the command line. */
     GlobalOptions options() {
         return options;
+    }
+
+    @Override
+    public Bounds bounds() {
+        return options.bounds();
+    }
+
+    @Override
+    public boolean strict() {
+        return options.strict();
+    }
+
+    @Override
+    public boolean verbose() {
+        return options.verbose();
+    }
+
+    @Override
+    public Importer importer() {
+        return options.importer();
+    }
+
+    @Override
+    public Optional<XsltReader> xslt() {
+        return Optional.of(XsltImport.READER);
+    }
+
+    @Override
+    public String attachment() {
+        return options.attachment();
+    }
+
+    @Override
+    public Integer attachmentIndex() {
+        return options.attachmentIndex();
+    }
+
+    @Override
+    public Optional<String> environment(String name) {
+        return options.environment(name);
+    }
+
+    @Override
+    public void rehearse(PageCheckReport report, SemanticDocument invoice) {
+        PageCheckStep.rehearse(report, invoice);
     }
 
     /** Writes bytes to the standard output, unchanged. */
@@ -149,7 +200,8 @@ final class Console {
      * stream stays below the lines it points at. Where nothing is buffered that costs
      * nothing.
      */
-    void diagnostic(String text) {
+    @Override
+    public void diagnostic(String text) {
         flush(out);
         write(err, (terminalSafe(text) + "\n").getBytes(StandardCharsets.UTF_8));
         flush(err);
@@ -223,7 +275,8 @@ final class Console {
     }
 
     /** Writes a warning to the standard error stream. */
-    void warning(String text) {
+    @Override
+    public void warning(String text) {
         diagnostic("warning: " + text);
     }
 
@@ -244,12 +297,14 @@ final class Console {
      *
      * @param text the line, without its line ending and without a prefix
      */
-    void information(String text) {
+    @Override
+    public void information(String text) {
         diagnostic("info: " + text);
     }
 
     /** Writes a line to the standard error stream if {@code --verbose} was given. */
-    void verbose(String text) {
+    @Override
+    public void verbose(String text) {
         if (options.verbose()) {
             information(text);
         }

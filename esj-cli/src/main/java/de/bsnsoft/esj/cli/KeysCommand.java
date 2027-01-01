@@ -1,5 +1,7 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.ValueText;
 import de.bsnsoft.esj.sign.SignatureKeys;
 import java.io.IOException;
 import java.nio.ByteBuffer;

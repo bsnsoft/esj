@@ -2,6 +2,8 @@ package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjFormatException;
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.LimitRefusal;
 import de.bsnsoft.esj.internal.HeapRoom;
 import de.bsnsoft.esj.xml.XmlEncodingException;
 import de.bsnsoft.esj.xr.XrException;
@@ -332,20 +334,20 @@ public final class Main {
      * output.
      */
     private static int report(Exception exception, Console console) {
-        if (exception instanceof CliException cli) {
+        if (exception instanceof CheckException cli) {
             console.error(cli.getMessage());
             trace(exception, console);
-            return cli.exitCode();
+            return ExitCode.of(cli);
         }
         if (exception instanceof EsjLimitException limit) {
             // A bound of a library, met in a step a command did not word the refusal of.
             // It is not a defect of the document, so it is not ExitCode.INPUT; see
             // ExitCode.LIMIT and LimitRefusal, which decides the code for every bound.
-            CliException refused = LimitRefusal.refused(reached -> console.options().bounds()
+            CheckException refused = LimitRefusal.refused(reached -> console.options().bounds()
                     .refusal("the input", reached.getMessage()), limit);
             console.error(refused.getMessage());
             trace(exception, console);
-            return refused.exitCode();
+            return ExitCode.of(refused);
         }
         if (exception instanceof EsjFormatException
                 || exception instanceof XmlEncodingException

@@ -130,7 +130,7 @@ class Edition2026PathsTest {
             "pom.xml",
             "bin/without-edition-2026.sh",
             "esj-core/src/main/java/de/bsnsoft/esj/Esj.java",
-            "esj-cli/src/main/java/de/bsnsoft/esj/cli/Editions.java",
+            "esj-check/src/main/java/de/bsnsoft/esj/check/internal/Editions.java",
             "esj-render/src/main/java/de/bsnsoft/esj/render/internal/LetterLayout.java",
             "esj-typed/src/main/java/de/bsnsoft/esj/typed/package-info.java",
             "packs/factur-x/1.10/2026-12-08/extended/schematron/FACTUR-X_EXTENDED.xslt",

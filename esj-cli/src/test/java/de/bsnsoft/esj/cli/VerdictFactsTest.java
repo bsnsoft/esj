@@ -4,10 +4,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import de.bsnsoft.esj.cli.VerdictFacts.Facts;
-import de.bsnsoft.esj.cli.VerdictFacts.Inputs;
-import de.bsnsoft.esj.cli.VerdictFacts.Named;
-import de.bsnsoft.esj.cli.VerdictFacts.State;
+import de.bsnsoft.esj.check.internal.VerdictFacts;
+import de.bsnsoft.esj.check.internal.VerdictFacts.Facts;
+import de.bsnsoft.esj.check.internal.VerdictFacts.Inputs;
+import de.bsnsoft.esj.check.internal.VerdictFacts.Named;
+import de.bsnsoft.esj.check.internal.VerdictFacts.State;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 

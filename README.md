@@ -229,6 +229,7 @@ run as one file; [`docs/validation.md`](docs/validation.md) has the table per in
 | Constrained builder | `InvoiceBuilder.create(Profile.EN16931)` | the structure of the model as step interfaces, generated from the registry | `esj-typed` |
 | Domain API | `Invoice.create(Profile.XRECHNUNG_3_0)` | invoice objects with enums, profile defaults and derived totals | `esj-invoice` |
 | B2C overlay | `Gross.on(invoice)` | the gross figures a consumer was shown, and the policies that derive the net invoice | `esj-b2c` |
+| Complete check | `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` | the verdict of `esj validate` in a Java program; a preview | `esj-check` |
 | Command line | `esj validate invoice.pdf` | every runtime that is not Java, and a process boundary | `esj-cli` |
 
 ## Status
