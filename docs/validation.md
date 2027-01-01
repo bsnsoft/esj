@@ -589,10 +589,13 @@ Profile rules:             violated — XRechnung 3.0 (urn:cen.eu:en16931:2017#c
 | ZUGFeRD EXTENDED using a tolerance of the profile | `violated` | `met` | `VALID` |
 | XRechnung without BT-10 | `met` | `violated` | `INVALID` |
 | an extension this build has no rules for, core rules sound | `met` | `not-decided` | `INDETERMINATE` |
+| the same with a core rule broken | `violated` | `not-decided` | `INDETERMINATE` |
+| another edition of EN 16931 in XML, whatever the rules of 2017 find | `not-decided` | `not-decided`, or `none` | `INDETERMINATE` |
 | Peppol BIS without its pack | `met` | `not-decided` | `INDETERMINATE` |
 
 Where the core rules are broken and the profile allows it, the text reads "not all met; the profile
-allows what differs". `--output json` writes the object `conformance`
+allows what differs"; where the rules of an extension did not run, "not all met; the extension may
+allow what differs". `--output json` writes the object `conformance`
 ([`cli.md`](cli.md#the-json-report)); the HTML and PDF report and `esj view` show two rows under the
 verdict.
 
