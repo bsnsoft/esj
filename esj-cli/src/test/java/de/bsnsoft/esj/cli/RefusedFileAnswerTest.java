@@ -50,10 +50,10 @@ class RefusedFileAnswerTest {
         String json = run.text();
         assertTrue(json.contains("\"reason\": \"zugferd-1\""), json);
         assertTrue(json.contains("\"dataThere\": true"), json);
-        assertTrue(json.contains("\"de\": \"Die Rechnung hat das alte Format ZUGFeRD 1.0 von"
-                + " 2014. Es entspricht nicht EN 16931.\""), json);
-        assertTrue(json.contains("\"en\": \"The invoice uses the old format ZUGFeRD 1.0 of"
-                + " 2014. It does not meet EN 16931.\""), json);
+        assertTrue(json.contains("\"de\": \"Altes Format ZUGFeRD 1.0 von 2014, nicht nach"
+                + " EN 16931.\""), json);
+        assertTrue(json.contains("\"en\": \"Old format ZUGFeRD 1.0 of 2014, not under"
+                + " EN 16931.\""), json);
     }
 
     @Test
@@ -64,8 +64,7 @@ class RefusedFileAnswerTest {
         String json = Cli.run("validate", "--output", "json", file).text();
 
         assertTrue(json.contains("\"reason\": \"zugferd-1\""), json);
-        assertTrue(json.contains("Die Rechnung hat das alte Format ZUGFeRD 1.0 von 2014."),
-                json);
+        assertTrue(json.contains("Altes Format ZUGFeRD 1.0 von 2014"), json);
     }
 
     @ParameterizedTest
@@ -83,10 +82,10 @@ class RefusedFileAnswerTest {
         assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
         String json = run.text();
         assertTrue(json.contains("\"reason\": \"other-format\""), json);
-        assertTrue(json.contains("\"de\": \"Die Rechnung hat das Format " + format
-                + ". Es entspricht nicht EN 16931.\""), json);
-        assertTrue(json.contains("\"en\": \"The invoice uses the format " + format
-                + ". It does not meet EN 16931.\""), json);
+        assertTrue(json.contains("\"de\": \"Format " + format + ", nicht nach EN 16931.\""),
+                json);
+        assertTrue(json.contains("\"en\": \"Format " + format + ", not under EN 16931.\""),
+                json);
     }
 
     @Test
@@ -98,8 +97,8 @@ class RefusedFileAnswerTest {
         String json = Cli.run("validate", "--output", "json", file).text();
 
         assertTrue(json.contains("\"reason\": \"other-xml\""), json);
-        assertTrue(json.contains("\"de\": \"Die XML-Datei ist keine Rechnung in einem Format,"
-                + " das EN 16931 kennt.\""), json);
+        assertTrue(json.contains("\"de\": \"XML, aber keine Rechnung in einem Format der"
+                + " EN 16931.\""), json);
     }
 
     @Test

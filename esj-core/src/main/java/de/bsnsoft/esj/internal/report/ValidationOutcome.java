@@ -264,19 +264,44 @@ public record ValidationOutcome(Identity identity,
      * six it is, its headline, its points and its remarks. It is derived from the verdict and
      * the other checks of the run, and changes none of them.
      *
-     * @param kind     {@code clear}, {@code review}, {@code correction}, {@code do-not-pay},
-     *                 {@code no-invoice} or {@code partial}
-     * @param headline the headline
-     * @param points   the points, the most important first
-     * @param remarks  the small differences between the pages and the data, which weigh
-     *                 nothing for the kind
-     * @param checked  what was checked, in one sentence
+     * @param kind       {@code clear}, {@code review}, {@code correction}, {@code do-not-pay},
+     *                   {@code no-invoice} or {@code partial}
+     * @param headline   the headline
+     * @param points     the points, the most important first
+     * @param remarks    the small differences between the pages and the data, which weigh
+     *                   nothing for the kind
+     * @param details    further sentences: why there is no e-invoice, what was left out, what
+     *                   the check did not count
+     * @param checked    what was checked, in one sentence
+     * @param notChecked what no check of a file can answer, in one sentence
      */
     public record Answer(String kind, Said headline, List<AnswerPoint> points,
-                         List<AnswerPoint> remarks, Said checked) {
+                         List<AnswerPoint> remarks, List<Said> details, Said checked,
+                         Said notChecked) {
 
         /**
          * Copies the lists and refuses a missing member.
+         *
+         * @param kind       the kind of the answer
+         * @param headline   the headline
+         * @param points     the points
+         * @param remarks    the remarks
+         * @param details    the further sentences
+         * @param checked    what was checked
+         * @param notChecked what was not checked
+         */
+        public Answer {
+            Objects.requireNonNull(kind, "kind");
+            Objects.requireNonNull(headline, "headline");
+            points = List.copyOf(points);
+            remarks = List.copyOf(remarks);
+            details = List.copyOf(details);
+            Objects.requireNonNull(checked, "checked");
+            Objects.requireNonNull(notChecked, "notChecked");
+        }
+
+        /**
+         * Creates an answer without further sentences and without what was not checked.
          *
          * @param kind     the kind of the answer
          * @param headline the headline
@@ -284,12 +309,9 @@ public record ValidationOutcome(Identity identity,
          * @param remarks  the remarks
          * @param checked  what was checked
          */
-        public Answer {
-            Objects.requireNonNull(kind, "kind");
-            Objects.requireNonNull(headline, "headline");
-            points = List.copyOf(points);
-            remarks = List.copyOf(remarks);
-            Objects.requireNonNull(checked, "checked");
+        public Answer(String kind, Said headline, List<AnswerPoint> points,
+                      List<AnswerPoint> remarks, Said checked) {
+            this(kind, headline, points, remarks, List.of(), checked, new Said("", ""));
         }
 
         /**

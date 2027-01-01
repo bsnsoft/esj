@@ -613,10 +613,12 @@ final class ReportContent {
             case INVOICE_NUMBER -> value.value();
             case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE ->
                     Formats.date(value.value(), language);
-            case VAT_RATE -> Formats.percentageAsWritten(value.value(), language);
+            // A number and its unit stay on one line: a no-break space between them.
+            case VAT_RATE -> Formats.percentageAsWritten(value.value(), language)
+                    .replace(" %", "\u00a0%");
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     Formats.value(SemanticType.AMOUNT, value.value(), language)
-                            + (currency.isEmpty() ? "" : " " + currency);
+                            + (currency.isEmpty() ? "" : "\u00a0" + currency);
         };
         return cut(Characters.oneLine(plain(shown)), language);
     }

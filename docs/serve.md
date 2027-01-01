@@ -58,8 +58,8 @@ $ curl -s --data-binary @conformance/pdf/factur-x.pdf http://127.0.0.1:8080/api/
   "answer": {
     "kind": "clear",
     "headline": {
-      "de": "Keine Auffälligkeiten",
-      "en": "No issues found"
+      "de": "Gültige E-Rechnung",
+      "en": "Valid e-invoice"
     },
 ...
 }

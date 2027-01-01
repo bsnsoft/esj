@@ -669,23 +669,23 @@ class ReportRendererTest {
         String page = renderer.html(outcome, null, ReportOptions.defaults());
         String pdf = Pdf.text(renderer.pdf(outcome, null, ReportOptions.defaults()));
 
-        assertTrue(page.contains("<h2>esj checks</h2>"), page);
+        assertTrue(page.contains("<h2>Im PDF gefunden</h2>"), page);
         assertTrue(page.contains("<tr><td>IBAN: DE79 0000 0000 1234 5678 90</td><td"
-                + " class=\"status\"><b>nicht auf der Seite, dort steht ein anderes Konto: DE89"
+                + " class=\"status\"><b>nicht im PDF, dort steht ein anderes Konto: DE89"
                 + " 3704 0044 0532 0130 00</b></td><td></td></tr>"), page);
         assertTrue(page.contains("<tr><td>Rechnungsnummer: &lt;b&gt;4711&lt;/b&gt;</td><td"
                 + " class=\"status\">gefunden</td><td>1, 3</td></tr>"), page);
-        assertTrue(page.contains("<span>Nicht auf der PDF-Seite:</span> IBAN, Gesamtbetrag"
+        assertTrue(page.contains("<span>Nicht im PDF:</span> IBAN, Gesamtbetrag"
                 + " brutto"), "the verdict names what is missing: " + page);
-        for (String text : List.of("esj checks", "DE79 0000 0000 1234 5678 90",
+        for (String text : List.of("Im PDF gefunden", "DE79 0000 0000 1234 5678 90",
                 "DE89 3704 0044 0532 0130 00", "Rechnungsnummer: <b>4711</b>",
-                "gefunden, Seiten 1, 3", "Gesamtbetrag brutto: 1.190,00 EUR",
-                "Nicht auf der PDF-Seite")) {
+                "gefunden, Seiten 1, 3", "Gesamtbetrag brutto: 1.190,00\u00a0EUR",
+                "Nicht im PDF")) {
             assertTrue(Pdf.shows(pdf, text), text + " in " + pdf);
         }
 
         assertFalse(renderer.html(Outcomes.valid(), null, ReportOptions.defaults())
-                .contains("esj checks"), "nothing was compared, nothing is said of it");
+                .contains("Im PDF gefunden"), "nothing was compared, nothing is said of it");
     }
 
     /** Where nothing could be compared, one sentence says why, and nothing calls it a fault. */
@@ -703,7 +703,7 @@ class ReportRendererTest {
         assertTrue(page.contains("<p>Not compared: a page carries no text.</p>"), page);
         assertTrue(Pdf.shows(pdf, "Not compared: a page carries no text."), pdf);
         assertFalse(page.contains("4711"), page);
-        assertFalse(page.contains("Not on the PDF page"), page);
+        assertFalse(page.contains("Not in the PDF"), page);
     }
 
     /** Returns the outcome of a PDF with a comparison of its pages. */
@@ -738,7 +738,7 @@ class ReportRendererTest {
         String pdf = Pdf.text(renderer.pdf(outcome, null, ReportOptions.defaults()));
 
         assertFalse(page.contains(ReportWord.NOTHING_FOUND.in(RenderLanguage.GERMAN)), page);
-        assertTrue(page.contains("<h3>esj checks</h3>\n<article class=\"finding finding-warning"
+        assertTrue(page.contains("<h3>Im PDF gefunden</h3>\n<article class=\"finding finding-warning"
                 + "\">\n<p class=\"finding-head\">PAGE-VALUE-MISSING [warning] — page, esj"
                 + " checks</p>\n<p class=\"finding-where\">/BG-22/BT-112</p>\n"
                 + "<p class=\"finding-message\">the total with VAT 1190.00 is not in the text of"
@@ -760,10 +760,10 @@ class ReportRendererTest {
                         List.of("DE89370400440532013000")));
         String page = renderer.html(outcome, null, ReportOptions.defaults());
         assertTrue(page.contains("<tr><td>IBAN: DE79 0000 0000 1234 5678 90<br><span"
-                + " class=\"note\">außerdem auf der Seite: DE89 3704 0044 0532 0130 00</span>"
+                + " class=\"note\">außerdem im PDF: DE89 3704 0044 0532 0130 00</span>"
                 + "</td><td class=\"status\">gefunden</td><td>1</td></tr>"), page);
         String pdf = Pdf.text(renderer.pdf(outcome, null, ReportOptions.defaults()));
-        assertTrue(Pdf.shows(pdf, "außerdem auf der Seite: DE89 3704 0044 0532 0130 00"), pdf);
+        assertTrue(Pdf.shows(pdf, "außerdem im PDF: DE89 3704 0044 0532 0130 00"), pdf);
     }
 
     /** Every reason has words in both languages, and none of them is empty. */

@@ -23,8 +23,8 @@ public final class AnswerIcon {
             case "clear" -> "<path d=\"M2.5 8.6 6.2 12.3 13.5 4.2\"/>";
             case "review" -> "<path d=\"M1.3 8C3 5 5.3 3.5 8 3.5S13 5 14.7 8C13 11 10.7 12.5 8"
                     + " 12.5S3 11 1.3 8Z\"/><circle cx=\"8\" cy=\"8\" r=\"2\"/>";
-            case "correction" -> "<path d=\"M5.8 3 2.3 6.5 5.8 10\"/><path d=\"M2.3 6.5H10a3.5"
-                    + " 3.5 0 0 1 0 7H7\"/>";
+            case "correction" -> "<circle cx=\"8\" cy=\"8\" r=\"6.2\"/><path d=\"M5.7 5.7"
+                    + " 10.3 10.3M10.3 5.7 5.7 10.3\"/>";
             case "do-not-pay" -> "<path d=\"M7.1 2.4a1 1 0 0 1 1.8 0l5.8 10.4a1 1 0 0 1-.9 1.5H2.2a1"
                     + " 1 0 0 1-.9-1.5Z\"/><path d=\"M8 6.2V9.4\"/><path d=\"M8 11.8V11.9\"/>";
             case "no-invoice" -> "<path d=\"M9.5 1.8H4.3a1 1 0 0 0-1 1V13.2a1 1 0 0 0 1 1H11.7a1"

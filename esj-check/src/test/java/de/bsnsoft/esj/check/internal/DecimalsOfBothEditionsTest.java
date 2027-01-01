@@ -37,9 +37,9 @@ class DecimalsOfBothEditionsTest {
         SemanticDocument document = example("standard-invoice.esj.json",
                 "\"/BG-22/BT-106\": \"2450\"", "\"/BG-22/BT-106\": \"2450.125\"");
         AnswerPoint point = rule(document, "/BG-22/BT-106");
-        assertTrue(point.text().de().endsWith("mehr als zwei Nachkommastellen. Erlaubt sind"
-                + " zwei."), point.text().de());
-        assertTrue(point.text().en().endsWith("more than two decimals. Only two are allowed."),
+        assertTrue(point.text().de().endsWith("2.450,125\u00a0EUR: erlaubt sind zwei."),
+                point.text().de());
+        assertTrue(point.text().en().endsWith("2,450.125\u00a0EUR: two are allowed."),
                 point.text().en());
     }
 
@@ -48,23 +48,23 @@ class DecimalsOfBothEditionsTest {
         SemanticDocument euro = example("edition-2026.esj.json",
                 "\"/BG-25/0/BT-131\": \"1000\"", "\"/BG-25/0/BT-131\": \"1000.125\"");
         AnswerPoint amount = rule(euro, "/BG-25/0/BT-131");
-        assertTrue(amount.text().de().contains("mehr als zwei Nachkommastellen. Erlaubt sind"
-                + " zwei."), amount.text().de());
+        assertTrue(amount.text().de().endsWith("1.000,125\u00a0EUR: erlaubt sind zwei."),
+                amount.text().de());
 
         SemanticDocument price = example("edition-2026.esj.json",
                 "\"/BG-25/0/BG-29/BT-146\": \"250\"", "\"/BG-25/0/BG-29/BT-146\": \"250.123456\"");
         AnswerPoint unit = rule(price, "/BG-25/0/BG-29/BT-146");
-        assertTrue(unit.text().de().contains("mehr als vier Nachkommastellen. Erlaubt sind"
-                + " vier."), unit.text().de());
-        assertTrue(unit.text().en().contains("more than four decimals. Only four are"
-                + " allowed."), unit.text().en());
+        assertTrue(unit.text().de().endsWith("250,123456\u00a0EUR: erlaubt sind vier."),
+                unit.text().de());
+        assertTrue(unit.text().en().endsWith("250.123456\u00a0EUR: four are allowed."),
+                unit.text().en());
 
         SemanticDocument yen = example("edition-2026.esj.json", "\"/BT-5\": \"EUR\"",
                 "\"/BT-5\": \"JPY\"");
         AnswerPoint whole = rule(yen, "/BG-25/0/BT-131");
-        assertTrue(whole.text().de().endsWith("Nachkommastellen. Erlaubt sind keine."),
+        assertTrue(whole.text().de().endsWith("JPY: erlaubt sind keine."),
                 whole.text().de());
-        assertTrue(whole.text().en().endsWith("with decimals. None are allowed."),
+        assertTrue(whole.text().en().endsWith("JPY: none are allowed."),
                 whole.text().en());
     }
 
@@ -73,7 +73,8 @@ class DecimalsOfBothEditionsTest {
         SemanticDocument yen = example("edition-2026.esj.json", "\"/BG-23/0/BT-116\":",
                 "\"/BG-23/0/BT-184\": \"JPY\", \"/BG-23/0/BT-116\":");
         AnswerPoint tax = rule(yen, "/BG-23/0/BT-117");
-        assertTrue(tax.text().de().endsWith("Erlaubt sind keine."), tax.text().de());
+        assertTrue(tax.text().de().endsWith("\u00a0JPY: erlaubt sind keine."),
+                tax.text().de());
     }
 
     @Test
@@ -81,7 +82,7 @@ class DecimalsOfBothEditionsTest {
         SemanticDocument document = example("edition-2026.esj.json", "\"/BT-5\": \"EUR\"",
                 "\"/BT-5\": \"XYZ\"");
         AnswerPoint point = rule(document, "/BG-25/0/BT-131");
-        assertTrue(point.text().de().endsWith("zu viele Nachkommastellen."), point.text().de());
-        assertTrue(point.text().en().endsWith("too many decimals."), point.text().en());
+        assertEquals("Position 1, Nettobetrag 1.000\u00a0XYZ.", point.text().de());
+        assertEquals("Line 1, net amount 1,000\u00a0XYZ.", point.text().en());
     }
 }

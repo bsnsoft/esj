@@ -16,36 +16,43 @@ named here under *Format*.
   verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
   runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
 - **An answer for the person who received the invoice** (preview). Beside the verdict, every
-  check gives one of six answers: *No issues found*, *Please review: n points*, *Ask for a
-  correction*, *Do not pay: check the account*, *No e-invoice found* or *Only partly checked*, with
-  its points in German and English, what was checked, and what ESJ never checks. A point names the rule and the business
-  terms apart from its words; where two amounts disagree, both stand as values; an answer that asks
-  for a correction gives every point a text to send to the supplier. The answer changes neither the
-  verdict nor the exit code. `esj validate --output json` has the member `answer`, the text output
-  the line `Answer:` before the verdict, `esj view` and the reports show it at the top, and
-  `esj serve` and `esj mcp` return it from `validate`. `CheckResult.answer()` and
+  check gives one of six answers: *Gültige E-Rechnung* / *Valid e-invoice*, *n Punkte prüfen* /
+  *Check n points*, *Berichtigung nötig* / *Correction needed*, *Betrug möglich* / *Possible
+  fraud*, *Keine E-Rechnung* / *No e-invoice* or *Teilweise geprüft* / *Partly checked*, with its
+  points in German and English, what was checked ("Geprüft: Aufbau, EN 16931, XRechnung, Werte im
+  PDF, Aufbau des PDF.") and what no check of a file answers ("Nicht geprüft: Bestellung,
+  Lieferung, Inhaber des Kontos."). A point has a title of at most five words and a short text
+  with the values and what to do; it names the rule and the business terms apart from its words;
+  where two amounts disagree, both stand as values ("In der Rechnung 90,00 EUR, richtig 100,00
+  EUR."); two or more amounts not in the PDF are one point; an answer that asks for a correction
+  gives every point a polite text to send to the supplier. Numbers follow the language. The
+  answer changes neither the verdict nor the exit code. `esj validate --output json` has the
+  member `answer`; the text output starts with the answer and its points before `Input:`, and the
+  verdict stays the last line; `esj view` and the reports show it at the top, and `esj serve` and
+  `esj mcp` return it from `validate`. `CheckResult.answer()` and
   `InvoiceCheckException.answer()` give it in Java. ([`docs/answer.md`](docs/answer.md))
-- **Do not pay: check the account.** Where the page names an account in another country than the
-  account of the data, or the data one in another country than every account on the page, the
-  answer is *Nicht zahlen: Konto prüfen* / *Do not pay: check the account*, before every other
-  answer but *No e-invoice found*. The point *Account in another country* names both accounts and
-  both countries and asks to call the supplier on a number already known; this answer gives no
-  text to send. The points of a correction stand below it. One table in `esj-check` weighs every
-  difference between page and data, with its reason
-  ([`docs/answer.md`](docs/answer.md#how-much-a-difference-between-page-and-data-weighs)).
-- **Small differences.** A date or a VAT rate that differs between page and data is a remark, no
+- **Possible fraud.** Where the PDF names an account in another country than the account of the
+  data, or the data one in another country than every account in the PDF, the answer is *Betrug
+  möglich* / *Possible fraud*, before every other answer but *No e-invoice*. The point *Konto in
+  anderem Land* / *Account in another country* names both countries and says what to do: "Konto
+  im PDF: Litauen. Konto in den Daten: Deutschland. Rufen Sie den Lieferanten an, bevor Sie
+  zahlen." This answer gives no text to send. The points of a correction stand below it. One table
+  in `esj-check` weighs every difference between PDF and data, with its reason
+  ([`docs/answer.md`](docs/answer.md#how-much-a-difference-between-pdf-and-data-weighs)).
+- **Small differences.** A date or a VAT rate that differs between PDF and data is a remark, no
   point: `Answer.remarks()`, `answer.remarks` in `--output json`, `esj serve` and `esj mcp`, a line
-  `small difference:` under the answer in the text output, and a quiet list *Kleine Unterschiede* /
-  *Small differences* in `esj view` and both reports. An answer with remarks only is *No issues
-  found*. Where the page names another value, the remark gives both: "Die Daten nennen als
-  Lieferdatum 30.01.2026, die Seite 31.01.2026."
-- **A PDF with a password** has its own answer: *PDF mit Passwort* / *PDF with a password*, and
+  `small difference:` under the answer in the text output, *Kleine Unterschiede und Hinweise* in
+  the details of `esj view`, and *Kleine Unterschiede* in both reports. An answer with remarks only
+  is *Valid e-invoice*. Where the PDF names another value, the remark gives both: "Anderes
+  Lieferdatum: PDF: 31.01.2026. Daten: 30.01.2026."
+- **A PDF with a password** has its own answer: *PDF mit Passwort* / *PDF with password*, and
   the request for a file without one, in `--output json`, the badge, `esj view`, the reports,
   `esj serve` and `esj mcp`. The exit code stays 2.
 - **The badge** (preview): `esj validate --badge answer.svg` draws the answer as one line of SVG,
   also where the exit code is not 0 and for a file without an e-invoice; `--badge-lang de|en`,
   `--badge-dark`, and `badge=light|dark` in `esj serve` and `esj mcp`. It holds nothing of the
-  invoice and loads nothing: its text is drawn as outlines of Liberation Sans, made by
+  invoice and loads nothing: every badge has the same size, in both languages and for every
+  answer up to *99 Punkte prüfen*; its text is drawn as outlines of Liberation Sans, made by
   `dist/artwork/Glyphs.java`. `Badge.svg` draws it in Java. It carries no `id`, so several badges
   can stand in one page; `role="img"` and `aria-label` name it.
 - `CheckResult.imported()`: what the reading of the file noticed, such as a value left out or a
@@ -59,7 +66,7 @@ named here under *Format*.
   last day of a cash discount, the value names the later day the page grants. The finding ends with
   `; the pages name 2026-05-15`, `--output json` has `onPage`, `days` and `pageDays`, and
   `esj validate`, the report, `esj view`, `esj serve` and `esj-check` show it as
-  *On the page: 15.05.2026*. The same names another first or last day behind a word for the
+  *Im PDF: 15.05.2026* / *In the PDF: 2026-05-15*. The same names another first or last day behind a word for the
   invoicing period: `Leistungszeitraum 01.03.2026 bis 31.03.2027`.
   ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
 - The import note `SEVERAL_VALUES` (`ImportNote.Kind`): the source states different due dates for
@@ -109,32 +116,51 @@ named here under *Format*.
   So it does for an empty file and for one over the bound of its kind, which are refused while
   they are read, and `--badge` draws their badge. The exit code is unchanged. The refusal of `validate` in `esj serve` and `esj mcp`
   carries the same `answer`.
-- `esj view` shows the answer in a small card at the top right and its points in the left column
-  under the facts of the invoice; the tabs move up, and a narrow screen shows one column, the card
-  first. The line that named another account and the values not on the page is gone: they are
-  points of the answer. A file without an e-invoice, and one that was not read, opens with the
-  headline and the icon of its badge. So does a page for several invoices and for a limit.
+- **The page of `esj view` is new: one look, and you know.** At the top the answer, in a card
+  tinted by its kind: *Gültige E-Rechnung* alone; one point with its text; several points as
+  titles that open to their text, the first three and the rest under *n weitere*. A doubt about
+  the signature stands in the card too. Under it one row of views, *PDF · Rechnung · KoSIT*, and
+  *Details* at the right, and the selected view on a sheet as high as the window; the PDF is shown
+  without the tools of the viewer. *Details* holds, in quiet type, the invoice in five lines, the
+  small differences and notes, the table *Im PDF gefunden*, *Geprüft* and *Nicht geprüft*, the
+  files, and with `--report` the technical report, closed. Nothing is said twice. `esj view`
+  checks the invoice always, also without `--report`, and `esj view --output json` has the member
+  `answer`; the exit codes stay. A page that leads nowhere says in one sentence what the file is
+  and in a second what to ask the sender for: "Die Datei ist leer." A limit is *Kein Ergebnis* /
+  *No result*. The title of the browser tab is the headline and the file name. A narrow screen
+  shows one column.
+- **The report opens with the answer.** `esj validate --report` in HTML shows the answer with all
+  its points, one line of what the invoice is, and the invoice on a sheet; the technical report is
+  folded under *Technischer Prüfbericht*. The PDF report has the answer, the facts and what was
+  checked on its first page, then the invoice, then the *Technischer Anhang* on pages of its own.
+- **Shorter words, in the PDF.** Every title, text, list and line says *im PDF* / *in the PDF*
+  where it said *auf der Seite* / *on the page*; only a page number says *Seite 2*. The text
+  output of `esj validate` and `esj embed` too: `not in the PDF`, `in the PDF:`. The icon of
+  *Correction needed* is a circle with a cross.
 - The findings `PAGE-VALUE-MISSING` of a date or a VAT rate and `PAGE-DUE-DATE-DISCOUNT` have the
   severity information instead of warning: such a difference changes neither whom nor how much is
   paid. Their codes, the status of the value and `checks.status` stay. `esj validate`, `esj embed`
   and the reports count them as information; `esj view` marks the value in a quiet colour.
 - The sentence of a rule on decimals names the number its edition allows: two for an amount of
   2017, the minor unit of the currency for 2026, none where it is not known. It names the business
-  term in words and its value, and the line where it is one: "In Position 3 hat der Nettobetrag
-  mit 250.125 mehr als zwei Nachkommastellen." Where the finding names no path, the value is
-  looked up in the document.
+  term in words and its value, and the line where it is one: *Zu viele Nachkommastellen*:
+  "Position 1, Nettobetrag 250,125 EUR: erlaubt sind zwei." Where the finding names no path, the
+  value is looked up in the document.
 - A rule of EN 16931 that the named profile allows to be broken is no point. Where the profile
   checks a rule of its own in its place and that one is broken too (`BR-FXEXT-CO-10` for
   `BR-CO-10` in ZUGFeRD EXTENDED), it is one point, worded as the core rule, with both rules in
   `rules`. A ZUGFeRD EXTENDED invoice with one wrong sum had four points.
 - A PDF whose scripts or actions a viewer may run (`PDF-ACTIVE-CONTENT` at warning) is a point of
-  *Please review*, after accounts and amounts: *PDF enthält aktive Inhalte* / *PDF with active
+  *Check n points*, after accounts and amounts: *PDF enthält aktive Inhalte* / *PDF with active
   content*. A link a person has to click stays information and no point.
 - The answer says what kind of file it is. An empty file, also one of blanks only: "Die Datei ist
-  leer." An XML file of ZUGFeRD 1.0, and a PDF that carries one: "Die Rechnung hat das alte Format
-  ZUGFeRD 1.0 von 2014. Es entspricht nicht EN 16931." An XML invoice in FatturaPA, KSeF FA or
-  Facturae is named by its format (`other-format`), XML of any other kind is "keine Rechnung in
-  einem Format, das EN 16931 kennt" (`other-xml`). `NoInvoiceReason` has `EMPTY`, `OTHER_FORMAT`
+  leer." An XML file of ZUGFeRD 1.0, and a PDF that carries one: "Altes Format ZUGFeRD 1.0 von
+  2014, nicht nach EN 16931." An XML invoice in FatturaPA, KSeF FA or Facturae is named by its
+  format, "Format FatturaPA, nicht nach EN 16931." (`other-format`); XML of any other kind is "XML,
+  aber keine Rechnung in einem Format der EN 16931." (`other-xml`). An invoice ESJ recognizes and
+  has no rules for is `InvoiceCheckException.Reason.NOT_CHECKABLE`; `UNSUPPORTED` is ZUGFeRD 1.0
+  only. An invoice that is INVALID only because of the description in the PDF is *Valid
+  e-invoice*, and one sentence says why, also in the text output of `esj validate`. `NoInvoiceReason` has `EMPTY`, `OTHER_FORMAT`
   and `OTHER_XML`, `InvoiceCheckException.Reason` has `EMPTY`, `OTHER_FORMAT` and `OTHER_XML`, and
   `InvoiceCheckException.format()` names the format.
 - The native image carries the German and the English locale, so that the names of countries are

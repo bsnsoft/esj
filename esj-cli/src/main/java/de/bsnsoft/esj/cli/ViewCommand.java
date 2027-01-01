@@ -59,15 +59,16 @@ import picocli.CommandLine.Parameters;
 
 /**
  * {@code esj view}: show an invoice to the person who received it — in the browser, as one
- * page with a tab per view, or with {@code --text} in the terminal.
+ * page with the answer on top and a view each under it, or with {@code --text} in the
+ * terminal.
  *
  * <p>An electronic invoice has no file type of its own. A double-click on one shows raw XML,
  * or a PDF without the data inside it; this command is what a file manager can open
  * instead. It reads what every other command reads, writes a directory — the page, a copy of
  * the received PDF, the letter rendered from the data, the KoSIT visualization, and with
  * {@code --report} the report as an HTML file and as a PDF — and hands the page to the
- * browser of the desktop. The page says at the top what the invoice is and, with
- * {@code --report}, whether it is valid; under it the views are tabs. Nothing is fetched and
+ * browser of the desktop. The page checks the invoice always and says the answer at the top;
+ * under it the views are tabs, and <em>Details</em> holds the rest. Nothing is fetched and
  * nothing is sent, but for the question to the DNS that {@code --check-signature} asks for;
  * the page runs no script. {@code docs/view.md} says what is on it.
  *
@@ -96,9 +97,9 @@ import picocli.CommandLine.Parameters;
  * command has ended, and the page says where it lies.
  */
 @Command(name = "view",
-        description = "Show an invoice: in the browser, as one page with a tab each for the"
-                + " PDF as received, the invoice rendered from its data, the KoSIT view and,"
-                + " with --report, the validation report; with --text in the terminal."
+        description = "Show an invoice: in the browser, as one page with the answer on top"
+                + " and a view each for the PDF, the invoice rendered from its data and the"
+                + " KoSIT view, and Details with the rest; with --text in the terminal."
                 + " See docs/view.md.",
         sortOptions = false)
 final class ViewCommand implements Callable<Integer>, ReadsADocument {
@@ -131,9 +132,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private String file;
 
     @Option(order = 10, names = "--report",
-            description = "Check the invoice as esj validate does and show the report in a"
-                    + " tab of its own, also kept beside the page as an HTML file and as a"
-                    + " PDF. The exit code is then the verdict's.")
+            description = "Also write the report of esj validate: folded into Details, and"
+                    + " kept beside the page as an HTML file and as a PDF. The exit code is"
+                    + " then the verdict's. The page checks the invoice without it too.")
     private boolean report;
 
     @Option(order = 15, names = "--text",
@@ -176,9 +177,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private String details;
 
     @Option(order = 38, names = "--no-page-check",
-            description = "Leave the esj checks out: show a PDF as it came, without looking"
-                    + " for the values of the invoice on its pages and without marking"
-                    + " them.")
+            description = "Leave the esj checks out: show a copy of the PDF, without looking"
+                    + " for the values of the invoice in it and without marking them.")
     private boolean noPageCheck;
 
     @Option(order = 40, names = "--out", paramLabel = "<directory>",
@@ -199,20 +199,20 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private String extension;
 
     @Option(order = 70, names = "--pack", paramLabel = "<directory|id>",
-            description = "With --report, run this validation pack instead of the one that"
+            description = "Run this validation pack instead of the one that"
                     + " recognizes the profile, as esj validate --pack does.")
     private String pack;
 
     @Option(order = 72, names = "--packs", paramLabel = "<directory>",
-            description = "With --report, add a pack directory, as esj validate --packs"
+            description = "Add a pack directory, as esj validate --packs"
                     + " does. Repeatable, and added to the directories ESJ_PACKS names.")
     private List<String> packs = new ArrayList<>();
 
     @Option(order = 80, names = "--output", paramLabel = "<text|json>", defaultValue = "text",
             description = "What is printed: the path of the page, or an object with the page,"
-                    + " the directory, whether it was opened, the state, the files written,"
-                    + " the message, the esj checks and, with --report, the validation"
-                    + " esj validate --output json prints.")
+                    + " the directory, whether it was opened, the answer, the state, the files"
+                    + " written, the message, the esj checks and, with --report, the"
+                    + " validation esj validate --output json prints.")
     private String output;
 
     @Mixin
@@ -268,15 +268,9 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         if (signatureRun.isPresent()) {
             requireXml(source);
         }
-        if (!report && (pack != null || !packs.isEmpty())) {
-            console.warning("--pack and --packs choose the pack of the validation --report"
-                    + " runs; without --report nothing is validated");
-        }
         Deadline deadline = Deadline.of(console.options().maxRuntime());
-        PackChoice chosen = report
-                ? deadline.within("reading the validation packs",
-                        () -> PackChoice.of(pack, packs, console))
-                : null;
+        PackChoice chosen = deadline.within("reading the validation packs",
+                () -> PackChoice.of(pack, packs, console));
         if (text) {
             int code = text(language, extensions, chosen, signatureRun, deadline, columns);
             return SignatureRun.exitCode(code, signature);
@@ -319,7 +313,10 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     /** The error text of a dead end, for the JSON object. */
     private String message;
 
-    /** What the validation found, with {@code --report}. */
+    /** The answer to a file that leads nowhere. */
+    private Answer refused;
+
+    /** What the validation found. */
     private Validation.Report validation;
 
     /** What the syntax engine did, with {@code --report}. */
@@ -348,25 +345,28 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                                   Deadline deadline) {
         input = deadline.within(Input.label(file) + ": reading the input",
                 () -> Inputs.read(file, console));
-        if (report) {
-            ValidationRun run = new ValidationRun(console, from, extensions,
-                    null, false, true, Options.level(null));
-            loaded = run.load(input, deadline);
-            loaded.reportNotes(console);
-            ValidationRun.Result checked =
-                    run.check(input, loaded, chosen, Optional::empty, deadline);
-            syntax = checked.syntax();
-            pages(deadline);
-            validation = checked.report().withPageChecks(pages);
-            return loaded.document().orElse(null);
+        // The page always says what the check found: the run is validate's, with and
+        // without --report, which adds the files of the report and its technical part.
+        ValidationRun run = new ValidationRun(console, from, extensions,
+                null, false, true, Options.level(null));
+        loaded = run.load(input, deadline);
+        if (!report && (loaded.document().isEmpty() || loaded.formatFindings().stream()
+                .anyMatch(Finding::isError))) {
+            // Without --report a file that esj render refuses leads where it always led, with
+            // the exit code it always had.
+            Loaded plain = deadline.within(input.name() + ": reading the document into the"
+                            + " semantic model",
+                    () -> Loaded.read(input, Options.from(from), extensions, console));
+            plain.reportNotes(console);
+            plain.require(console);
         }
-        loaded = deadline.within(input.name() + ": reading the document into the"
-                        + " semantic model",
-                () -> Loaded.read(input, Options.from(from), extensions, console));
         loaded.reportNotes(console);
-        SemanticDocument document = loaded.require(console);
+        ValidationRun.Result checked =
+                run.check(input, loaded, chosen, Optional::empty, deadline);
+        syntax = checked.syntax();
         pages(deadline);
-        return document;
+        validation = checked.report().withPageChecks(pages);
+        return loaded.document().orElse(null);
     }
 
     /** Looks for the values of the invoice on the pages of a PDF, unless told not to. */
@@ -407,7 +407,11 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                     .refusal(validation.input(), limit.orElseThrow().message());
             console.error(message);
             content.deadEnd(ViewPage.DeadEnd.limit(limit(message)));
-            reports(content, directory, stem, extensions, deadline, language);
+            if (report) {
+                reports(content, directory, stem, extensions, deadline, language);
+            } else {
+                content.report(judged(), null);
+            }
             return ExitCode.LIMIT;
         }
 
@@ -417,6 +421,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                 extensions, branded, deadline);
         kosit(content, directory, stem, document, language, extensions, deadline);
         if (!report) {
+            content.report(judged(), null);
             return letterLimited ? ExitCode.LIMIT : ExitCode.SUCCESS;
         }
         boolean delivered = reports(content, directory, stem, extensions, deadline, language);
@@ -534,7 +539,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         content.deadEnd(end);
         // Every file that leads nowhere says what its badge says, under the same headline and
         // icon. A bound still says which it was, and several candidates stand in their table.
-        content.deadEndAnswer(Outcome.deadEnd(Answers.refused(e)));
+        refused = Answers.refused(e);
+        content.deadEndAnswer(Outcome.deadEnd(refused));
         // An encrypted file is not copied: nothing of it was read, and a page that framed it
         // would hand the reader a file this tool refused to open.
         if (input != null && input.isPdf() && end.kind() != ViewPage.DeadEnd.Kind.ENCRYPTED) {
@@ -815,10 +821,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
     private boolean reports(ViewPage.Content content, Path directory, String stem,
                             Extensions extensions, Deadline deadline, RenderLanguage language) {
         ReportOptions options = ReportOptions.defaults().withLanguage(language);
-        ValidationOutcome judged = Outcome.answered(Outcome.of(input, loaded, validation),
-                answer());
-        ValidationOutcome outcome = signature
-                .map(found -> Outcome.with(judged, found.block())).orElse(judged);
+        ValidationOutcome outcome = judged();
         String html = stem + ".report.html";
         String pdf = stem + ".report.pdf";
         boolean htmlWritten = report(false, directory.resolve(html), "reportHtml", input, loaded,
@@ -827,6 +830,13 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
                 extensions, deadline, options);
         content.report(outcome, pdfWritten ? pdf : null);
         return htmlWritten && pdfWritten;
+    }
+
+    /** Returns what the run came to, with the answer and what the signature check found. */
+    private ValidationOutcome judged() {
+        ValidationOutcome judged = Outcome.answered(Outcome.of(input, loaded, validation),
+                answer());
+        return signature.map(found -> Outcome.with(judged, found.block())).orElse(judged);
     }
 
     private boolean report(boolean pdf, Path target, String member, Input input, Loaded loaded,
@@ -1032,6 +1042,12 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             } else {
                 generator.writeFieldName("validation");
                 Reports.json(generator, validation);
+            }
+            Answer said = refused != null ? refused : validation == null ? null : answer();
+            if (said == null) {
+                generator.writeNullField("answer");
+            } else {
+                AnswerJson.member(generator, said);
             }
             generator.writeEndObject();
         });

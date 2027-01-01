@@ -192,7 +192,7 @@ public final class Container {
         if (use == Use.READ && chosen.kind() == AttachmentKind.ZUGFERD_1) {
             throw CheckException.unsupported(input.name() + " carries " + describe(chosen)
                     + ": ZUGFeRD 1.0 predates EN 16931 and is no binding of it, so this"
-                    + " project does not read it");
+                    + " project does not read it").as(CheckException.Refusal.ZUGFERD_1);
         }
         AttachmentContent content = chosen.file().content();
         if (content.truncated()) {
@@ -667,9 +667,11 @@ public final class Container {
     private static CheckException refuse(PdfException e, Input input) {
         String name = input.name();
         if (e instanceof UnsupportedInvoiceException unsupported) {
-            return CheckException.unsupported(name + " carries "
+            CheckException refused = CheckException.unsupported(name + " carries "
                     + describe(unsupported.attachment()) + ", which is no binding of"
                     + " EN 16931 and is not read by this project");
+            return unsupported.attachment().kind() == AttachmentKind.ZUGFERD_1
+                    ? refused.as(CheckException.Refusal.ZUGFERD_1) : refused;
         }
         if (e instanceof NoInvoiceAttachmentException none) {
             return CheckException.refused(CheckException.Refusal.NO_INVOICE_IN_PDF,

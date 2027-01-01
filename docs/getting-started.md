@@ -176,6 +176,9 @@ specification. ESJ checks the container beside them:
 
 ```console
 $ esj validate conformance/pdf/factur-x.pdf
+Answer:                    Valid e-invoice
+  No readable text in the PDF, values not compared.
+
 Input:            conformance/pdf/factur-x.pdf
 Detected:         PDF (hybrid invoice container)
 Embedded invoice: "factur-x.xml" (CII, 9622 bytes declared), position 1

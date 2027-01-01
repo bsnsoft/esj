@@ -88,11 +88,11 @@ final class PageLines {
             console.line(label(check.kind().label()) + check.shownValue() + ": "
                     + result(check, report));
             if (check.status() == PageCheck.Status.FOUND && !check.otherIbans().isEmpty()) {
-                console.line("    also on the page: "
+                console.line("    also in the PDF: "
                         + String.join(", ", check.shownOtherIbans()));
             }
             if (!check.onPage().isEmpty()) {
-                console.line("    on the page: " + String.join(", ", check.shownOnPage()));
+                console.line("    in the PDF: " + String.join(", ", check.shownOnPage()));
             }
             for (PageFinding finding : report.findings()) {
                 if (finding.path().equals(Optional.of(check.path()))) {
@@ -133,7 +133,7 @@ final class PageLines {
                 case IN_A_RANGE -> ", in a range of dates";
                 default -> "";
             }).orElse("");
-            case MISSING -> "not on the page";
+            case MISSING -> "not in the PDF";
             case NOT_COMPARED -> "not compared";
         };
     }
@@ -227,7 +227,7 @@ final class PageLines {
                     : Optional.of("NOT COMPARED (" + (open.isEmpty() ? reason(report) : open)
                             + ")");
         }
-        return Optional.of("MISMATCH (not on the page: " + missing.stream()
+        return Optional.of("MISMATCH (not in the PDF: " + missing.stream()
                 .map(check -> check.kind().label()).distinct()
                 .collect(Collectors.joining(", "))
                 + (open.isEmpty() ? "" : "; not compared: " + open) + ")");

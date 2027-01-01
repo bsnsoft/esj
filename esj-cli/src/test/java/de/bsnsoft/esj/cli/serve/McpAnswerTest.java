@@ -46,17 +46,17 @@ class McpAnswerTest {
                 answer);
         assertTrue(answer.contains("\"kind\":\"no-invoice\""), answer);
         assertTrue(answer.contains("\"reason\":\"password\""), answer);
-        assertTrue(answer.contains("Die PDF-Datei ist mit einem Passwort gesch"), answer);
-        assertTrue(answer.contains("The PDF is protected by a password. Ask the supplier for a"
-                + " file without one."), answer);
+        assertTrue(answer.contains("Bitten Sie den Lieferanten um eine Datei ohne Passwort."),
+                answer);
+        assertTrue(answer.contains("Ask the supplier for a file without a password."), answer);
     }
 
     @Test
     void anAccountAbroadSaysDoNotPayAndAsksTheSupplierNothing() throws IOException {
         String answer = validate(PageWeightCommandsTest.lithuanian(files));
         assertTrue(answer.contains("\"kind\":\"do-not-pay\""), answer);
-        assertTrue(answer.contains("Do not pay: check the account"), answer);
-        assertTrue(answer.contains("Konto in einem anderen Land"), answer);
+        assertTrue(answer.contains("Possible fraud"), answer);
+        assertTrue(answer.contains("Konto in anderem Land"), answer);
         assertTrue(answer.contains("LT12 1000 0111 0100 1000"), answer);
         assertFalse(answer.contains("\"request\""), answer);
     }

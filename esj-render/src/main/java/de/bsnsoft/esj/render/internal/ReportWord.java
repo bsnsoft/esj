@@ -166,11 +166,11 @@ enum ReportWord {
     /** What stands where no engine found anything. */
     NOTHING_FOUND("Nothing was found.", "Nichts gefunden."),
 
-    /**
-     * The heading over the comparison of the invoice with the pages of its PDF: the name of
-     * the check, the same in every language.
-     */
-    PAGES("esj checks", "esj checks"),
+    /** The heading over the technical part of a PDF report, on a page of its own. */
+    APPENDIX("Technical appendix", "Technischer Anhang"),
+
+    /** The heading over the comparison of the invoice with the values in its PDF. */
+    PAGES("Found in the PDF", "Im PDF gefunden"),
 
     /** What the comparison is about, and that the verdict does not depend on it. */
     PAGES_SCOPE("Do the figures of the e-invoice stand in the text of the PDF pages? The"
@@ -179,7 +179,7 @@ enum ReportWord {
                     + " nicht ab."),
 
     /** The label of the line that names the values missing on the pages, under the verdict. */
-    PAGES_MISMATCH("Not on the PDF page", "Nicht auf der PDF-Seite"),
+    PAGES_MISMATCH("Not in the PDF", "Nicht im PDF"),
 
     /** The label of the line that says what was not compared with the pages, and why. */
     PAGES_OPEN("Not compared with the PDF", "Nicht mit dem PDF verglichen"),
@@ -203,24 +203,24 @@ enum ReportWord {
             "gefunden als %1$s Tage ab Rechnungsdatum"),
 
     /** A value that is on none. */
-    PAGES_MISSING("not on the page", "nicht auf der Seite"),
+    PAGES_MISSING("not in the PDF", "nicht im PDF"),
 
     /** The account the pages name instead. One argument: the IBAN. */
-    PAGES_OTHER_IBAN("not on the page, which names another account: %1$s",
-            "nicht auf der Seite, dort steht ein anderes Konto: %1$s"),
+    PAGES_OTHER_IBAN("not in the PDF, which names another account: %1$s",
+            "nicht im PDF, dort steht ein anderes Konto: %1$s"),
 
     /** Several of them. One argument: the IBANs. */
-    PAGES_OTHER_IBANS("not on the page, which names other accounts: %1$s",
-            "nicht auf der Seite, dort stehen andere Konten: %1$s"),
+    PAGES_OTHER_IBANS("not in the PDF, which names other accounts: %1$s",
+            "nicht im PDF, dort stehen andere Konten: %1$s"),
 
     /**
      * What the page names in the place of a value that is not on it. One argument: the
      * values, as the layouts of an invoice write them.
      */
-    PAGES_ON_PAGE("On the page: %1$s", "Auf der Seite: %1$s"),
+    PAGES_ON_PAGE("In the PDF: %1$s", "Im PDF: %1$s"),
 
     /** Other accounts beside the one of the invoice. One argument: the IBANs. */
-    PAGES_ALSO("also on the page: %1$s", "außerdem auf der Seite: %1$s"),
+    PAGES_ALSO("also in the PDF: %1$s", "außerdem im PDF: %1$s"),
 
     /** A value, or all of them, that could not be compared. One argument: why. */
     PAGES_NOT_COMPARED("not compared: %1$s", "nicht verglichen: %1$s"),
@@ -297,19 +297,19 @@ enum ReportWord {
             "die E-Rechnung nennt dafür keinen gültigen Wert"),
 
     /** Why: a rate in a column of its own. */
-    PAGES_NO_PERCENT("the number is on the page without a percent sign",
+    PAGES_NO_PERCENT("the number is in the PDF without a percent sign",
             "die Zahl steht dort ohne Prozentzeichen"),
 
     /** Why: a whole number that may be the amount. */
-    PAGES_NO_CURRENCY("the number is on the page without a currency",
+    PAGES_NO_CURRENCY("the number is in the PDF without a currency",
             "die Zahl steht dort ohne Währung"),
 
     /** Why: an amount that may be the end of a larger one. */
-    PAGES_NUMBER_BEFORE("the number is on the page right behind another one",
+    PAGES_NUMBER_BEFORE("the number is in the PDF right behind another one",
             "die Zahl steht dort direkt hinter einer anderen"),
 
     /** Why: a month in a word this check does not know. */
-    PAGES_MONTH("the month is on the page in another language",
+    PAGES_MONTH("the month is in the PDF in another language",
             "der Monat steht dort in einer anderen Sprache"),
 
     /** Why: a letterhead or a whole page that is a picture. */
@@ -329,13 +329,13 @@ enum ReportWord {
             "als Zahl von Tagen ab Rechnungsdatum"),
 
     /** Why a due date counts as missing: it ends the cash discount. */
-    PAGES_CASH_DISCOUNT("it is the last day of the cash discount, and the page grants longer"
-            + " without it", "es ist der letzte Tag der Skontofrist, und die Seite gewährt"
+    PAGES_CASH_DISCOUNT("it is the last day of the cash discount, and the PDF grants longer"
+            + " without it", "es ist der letzte Tag der Skontofrist, und das PDF gewährt"
                     + " ohne Skonto länger"),
 
     /** Why a due date was not compared: the page words the terms another way. */
-    PAGES_NO_PAYMENT_PERIOD("the page states the terms of payment in other words",
-            "die Seite nennt die Zahlungsbedingungen in anderen Worten"),
+    PAGES_NO_PAYMENT_PERIOD("the PDF states the terms of payment in other words",
+            "das PDF nennt die Zahlungsbedingungen in anderen Worten"),
 
     /** Why a due date was not compared: it is the invoice date. */
     PAGES_INVOICE_DAY("it is the invoice date", "es ist das Rechnungsdatum"),
@@ -347,14 +347,14 @@ enum ReportWord {
     PAGES_FOUND_RANGE("found in a range of dates", "gefunden in einem Zeitraum"),
 
     /** How a time of supply was found: the page names its month. */
-    PAGES_BY_MONTH("the page names the month", "die Seite nennt den Monat"),
+    PAGES_BY_MONTH("the PDF names the month", "das PDF nennt den Monat"),
 
     /** How a delivery date was found: the page names a range of dates. */
-    PAGES_IN_A_RANGE("the page names a range of dates it lies in",
-            "die Seite nennt einen Zeitraum, in dem es liegt"),
+    PAGES_IN_A_RANGE("the PDF names a range of dates it lies in",
+            "das PDF nennt einen Zeitraum, in dem es liegt"),
 
     /** Why a time of supply was not compared: the page names no other date. */
-    PAGES_NO_OTHER_DATE("the page names no other date", "die Seite nennt kein anderes Datum"),
+    PAGES_NO_OTHER_DATE("the PDF names no other date", "das PDF nennt kein anderes Datum"),
 
     /** The heading over what was done to the bytes before they were read. */
     PROVENANCE("Before the check", "Vor der Prüfung"),

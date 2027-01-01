@@ -66,8 +66,9 @@ class ViewActiveContentTest {
     void aMarkedPageIsACopyAndTheReceivedFileIsADownload() throws IOException {
         Path directory = view("marked", hostile(MARKED, Field.NONE));
         String page = page(directory);
-        assertTrue(page.contains("<iframe src=\"marked.marked.pdf\""), page);
-        assertTrue(page.contains("<a href=\"marked.copy.pdf\" target=\"_blank\""), page);
+        assertTrue(page.contains("<iframe src=\"marked.marked.pdf#"), page);
+        assertTrue(page.contains("<a href=\"marked.copy.pdf\" target=\"_blank\" rel=\"noopener noreferrer\">Copy of the"
+                + " PDF without marks</a>"), page);
         assertTrue(page.contains("<a href=\"received/marked.pdf\" download target=\"_blank\" rel=\"noopener noreferrer\">"), page);
         assertInert(directory, "marked.marked.pdf", MARKED);
         assertInert(directory, "marked.copy.pdf", MARKED);
@@ -77,7 +78,7 @@ class ViewActiveContentTest {
     void aFormFieldThatDrawsItsValueIsMarkedAsAPicture() throws IOException {
         Path directory = view("drawn", hostile(MARKED, Field.DRAWN));
         String page = page(directory);
-        assertTrue(page.contains("<iframe src=\"drawn.marked.pdf\""), page);
+        assertTrue(page.contains("<iframe src=\"drawn.marked.pdf#"), page);
         assertFalse(page.contains("Form fields"), page);
         assertInert(directory, "drawn.marked.pdf", MARKED);
     }
@@ -87,10 +88,9 @@ class ViewActiveContentTest {
         Path directory = view("field", hostile(MARKED, Field.UNDRAWN));
         String page = page(directory);
         assertFramesOnlyTheCopy(page, "field.copy.pdf");
-        assertTrue(page.contains("<p class=\"note\">The places could not be marked in this"
-                + " PDF.</p>"), page);
-        assertTrue(page.contains("<p class=\"note\">Form fields whose value only a PDF viewer"
-                + " would draw are empty here.</p>"), page);
+        assertTrue(page.contains("<li>The places could not be marked in this PDF.</li>"), page);
+        assertTrue(page.contains("<li>Form fields whose value only a PDF viewer would draw are"
+                + " empty here.</li>"), page);
         assertInert(directory, "field.copy.pdf", MARKED);
         assertFalse(everything(Files.readAllBytes(directory.resolve("field.copy.pdf")))
                 .contains("undrawn-value"), "the value the viewer would draw is not there");
@@ -175,9 +175,8 @@ class ViewActiveContentTest {
 
         assertTrue(after.contains("\"rule\": \"PDF-ACTIVE-CONTENT\""), after);
         assertTrue(after.contains("\"de\": \"PDF enthält aktive Inhalte\""), after);
-        assertTrue(after.contains("Die PDF-Datei enthält Skripte oder Aktionen, die ein"
-                + " Anzeigeprogramm ausführen könnte. Eine Rechnung braucht das nicht. Klären"
-                + " Sie den Absender, bevor Sie die Datei öffnen."), after);
+        assertTrue(after.contains("Skripte oder Aktionen, die eine Rechnung nicht braucht. Erst"
+                + " den Absender klären."), after);
         assertTrue(after.contains("\"kind\": \"review\""), after);
         assertFalse(before.contains("\"rule\": \"PDF-ACTIVE-CONTENT\""), before);
         assertTrue(link.contains("\"code\": \"PDF-ACTIVE-CONTENT\""), link);
@@ -253,7 +252,7 @@ class ViewActiveContentTest {
         List<String> frames = new ArrayList<>();
         Matcher frame = Pattern.compile("<iframe[^>]* src=\"([^\"]*)\"").matcher(page);
         while (frame.find()) {
-            frames.add(frame.group(1));
+            frames.add(frame.group(1).replaceFirst("#.*", ""));
         }
         assertTrue(frames.contains(copy), frames + " " + page);
         assertTrue(frames.stream().noneMatch(name -> name.startsWith("received/")), page);

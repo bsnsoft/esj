@@ -75,7 +75,6 @@ final class ReportLayout {
     /** Draws the report, leaving the sheet open for whatever follows it. */
     void draw() {
         title();
-        answer();
         identity();
         checks();
         pages();
@@ -153,6 +152,11 @@ final class ReportLayout {
         sheet.down(4f);
         sheet.rule();
         sheet.down(SECTION_GAP);
+        verdict();
+    }
+
+    /** Writes the verdict, the verdicts of the subjects and the scope of the verdict. */
+    private void verdict() {
         sheet.block(ReportWord.VERDICT.in(language), sheet.left(), sheet.width(),
                 sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
         sheet.block(ReportContent.verdict(outcome), sheet.left(), sheet.width(),
@@ -171,47 +175,78 @@ final class ReportLayout {
     }
 
     /**
-     * Writes the answer for the person who received the invoice, where the run made one: the
-     * headline and the points under it, above every table of the report.
+     * Draws the first page of a report that carries an answer: the headline, the points with
+     * their texts, one line of what the invoice is, what was checked and what was not, and a
+     * small line with the version. Nothing technical: that follows the invoice, on pages of
+     * its own.
+     *
+     * @param facts seller, number, date and amount due in one line; empty for none
      */
-    private void answer() {
-        if (outcome.answer().isEmpty()) {
-            return;
-        }
-        ValidationOutcome.Answer answer = outcome.answer().get();
+    void drawAnswer(String facts) {
+        ValidationOutcome.Answer answer = outcome.answer().orElseThrow();
         boolean german = language == RenderLanguage.GERMAN;
-        sheet.down(SECTION_GAP);
-        sheet.require(Sheet.lineHeight(VERDICT_SIZE) + Sheet.lineHeight(FIELD_SIZE) * 2);
         sheet.block(answer.headline().in(german), sheet.left(), sheet.width(),
-                sheet.fonts().bold(), VERDICT_SIZE, sheet.palette().text());
-        int number = 1;
+                sheet.fonts().bold(), TITLE_SIZE + 3f, sheet.palette().text());
+        sheet.down(6f);
+        if (answer.points().isEmpty() && !"clear".equals(answer.kind())) {
+            answer.details().stream().findFirst().ifPresent(detail -> sheet.block(
+                    detail.in(german), sheet.left(), sheet.width(), sheet.fonts().regular(),
+                    SECTION_SIZE, sheet.palette().text()));
+        }
         for (ValidationOutcome.AnswerPoint point : answer.points()) {
             sheet.down(FINDING_GAP);
-            sheet.require(Sheet.lineHeight(FIELD_SIZE) * 2);
-            sheet.block(number++ + ". " + point.title().in(german), sheet.left(),
-                    sheet.width(), sheet.fonts().bold(), FIELD_SIZE, sheet.palette().text());
-            sheet.block(point.text().in(german), sheet.left(), sheet.width(),
-                    sheet.fonts().regular(), FIELD_SIZE, sheet.palette().text());
+            sheet.require(Sheet.lineHeight(SECTION_SIZE) * 2);
+            sheet.block(point.title().in(german), sheet.left(), sheet.width(),
+                    sheet.fonts().bold(), SECTION_SIZE, sheet.palette().text());
+            if (!AnswerCard.titleOnly(point, german)) {
+                sheet.block(point.text().in(german), sheet.left(), sheet.width(),
+                        sheet.fonts().regular(), SECTION_SIZE, sheet.palette().text());
+            }
         }
-        if (answer.remarks().isEmpty()) {
-            return;
-        }
-        // The remarks weigh nothing for the answer: what was checked, then the small
-        // differences, in the quiet colour of the report.
-        sheet.down(FINDING_GAP);
-        sheet.require(Sheet.lineHeight(FIELD_SIZE) * 3);
-        if (!answer.checked().in(german).isEmpty()) {
-            sheet.block(answer.checked().in(german), sheet.left(), sheet.width(),
+        if (!facts.isEmpty()) {
+            sheet.down(SECTION_GAP);
+            sheet.block(ReportContent.plain(facts), sheet.left(), sheet.width(),
                     sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
         }
-        sheet.block(ReportWord.REMARKS.in(language), sheet.left(), sheet.width(),
-                sheet.fonts().bold(), FIELD_SIZE, sheet.palette().muted());
-        for (ValidationOutcome.AnswerPoint remark : answer.remarks()) {
-            sheet.require(Sheet.lineHeight(FIELD_SIZE));
-            sheet.block(remark.title().in(german) + ": " + remark.text().in(german),
-                    sheet.left(), sheet.width(), sheet.fonts().regular(), FIELD_SIZE,
-                    sheet.palette().muted());
+        if (!answer.remarks().isEmpty()) {
+            sheet.down(SECTION_GAP);
+            sheet.require(Sheet.lineHeight(FIELD_SIZE) * 2);
+            sheet.block(ReportWord.REMARKS.in(language), sheet.left(), sheet.width(),
+                    sheet.fonts().bold(), FIELD_SIZE, sheet.palette().muted());
+            for (ValidationOutcome.AnswerPoint remark : answer.remarks()) {
+                sheet.block(AnswerCard.line(remark, german), sheet.left(), sheet.width(),
+                        sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
+            }
         }
+        sheet.down(SECTION_GAP);
+        for (ValidationOutcome.Said said : List.of(answer.checked(), answer.notChecked())) {
+            if (!said.in(german).isEmpty()) {
+                sheet.block(said.in(german), sheet.left(), sheet.width(),
+                        sheet.fonts().regular(), FIELD_SIZE, sheet.palette().muted());
+            }
+        }
+        sheet.down(SECTION_GAP);
+        sheet.block(ReportContent.plain(outcome.identity().tool()), sheet.left(),
+                sheet.width(), sheet.fonts().regular(), WHERE_SIZE, sheet.palette().muted());
+    }
+
+    /**
+     * Draws the technical appendix of a report that carries an answer, on a page of its own:
+     * the verdict, what was judged, the checks, the values in the PDF, the findings and what
+     * was done to the bytes before they were read.
+     */
+    void drawTechnical() {
+        sheet.block(ReportWord.APPENDIX.in(language), sheet.left(), sheet.width(),
+                sheet.fonts().bold(), TITLE_SIZE, sheet.palette().text());
+        sheet.down(4f);
+        sheet.rule();
+        sheet.down(SECTION_GAP);
+        verdict();
+        identity();
+        checks();
+        pages();
+        findings();
+        provenance();
     }
 
     private void identity() {

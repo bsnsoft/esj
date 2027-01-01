@@ -1,25 +1,27 @@
-# esj checks: does the page show the invoice?
+# esj checks: does the PDF show the invoice?
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-A hybrid PDF is one invoice twice: an XML document a program books, and pages a person approves.
-Nothing in the file keeps the two alike. The esj checks ask whether the page shows what the XML
-says: the IBAN, the invoice number, the dates, the totals and the VAT, and on which page.
+A hybrid PDF is one invoice twice: data a program books, and pages a person approves. Nothing in
+the file keeps the two alike. ESJ looks for the IBAN, the invoice number, the dates, the totals and
+the VAT of the data in the PDF, and names the page. Another account in the PDF makes the answer
+*Betrug möglich* / *Possible fraud*; a missing amount is a point to check
+([`answer.md`](answer.md)).
 
 ```console
 $ esj validate dist/pages/differs.pdf
 ...
 esj checks
-  IBAN                       DE79 0000 0000 1234 5678 90: not on the page
+  IBAN                       DE79 0000 0000 1234 5678 90: not in the PDF
     PAGE-IBAN-OTHER [warning] the IBAN of the invoice, DE79 0000 0000 1234 5678 90, is not in the text of the pages; the pages name another account, DE89 3704 0044 0532 0130 00
   invoice number             123456XX: page 1
   invoice date               2016-04-04: page 1
-  total without VAT          314.86: not on the page
+  total without VAT          314.86: not in the PDF
     PAGE-VALUE-MISSING [warning] the total without VAT 314.86 is not in the text of the pages
 ...
 Container:        OK
 Invoice:          VALID
-Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total)
+Pages:            MISMATCH (not in the PDF: IBAN, total without VAT, total with VAT, amount due, VAT total)
 $ echo $?
 0
 ```
@@ -46,9 +48,9 @@ and the run goes on.
 |---|---|
 | `esj validate <pdf>` | the block above; `--output json` has the same under [`checks`](#the-json-member), with the place of every value |
 | `esj validate --marked <file.pdf>` | a copy of the pages with a green box around every value found |
-| `esj validate --report` | a section *esj checks* with value, result and page, and the warnings among the findings |
-| [`esj view`](view.md) | the PDF tab shows the marked copy with the list beside it, the header counts and names what is missing |
-| [`esj embed`](cli.md#embed) | a warning per value that is not on the page, before the file goes out; the file is written |
+| `esj validate --report` | the points in the answer at the top, and the section *Im PDF gefunden* / *Found in the PDF* with value, result and page in the technical report |
+| [`esj view`](view.md) | the view *PDF* shows the marked copy; the card names what is missing; *Details* has the table *Im PDF gefunden* |
+| [`esj embed`](cli.md#embed) | a warning per value that is not in the PDF, before the file goes out; the file is written |
 | [`esj serve`, `esj mcp`](serve.md) | `checks` in the result of `validate` |
 | Java | [`PageChecks`](java-api.md#does-the-page-show-the-invoice) |
 
@@ -88,7 +90,7 @@ the column before `119,00` does not make 1119.00. Where the space is that narrow
 1119.00, and 119.00 is *not compared*: it may be the amount behind a quantity. The sign does not
 count, because a credit note may print −119,00 where the XML says 119.00, or the other way round.
 
-**Another IBAN.** Where the IBAN of the invoice is not on the pages and they carry another valid
+**Another IBAN.** Where the IBAN of the invoice is not in the PDF and they carry another valid
 one, the finding is `PAGE-IBAN-OTHER` and names it, also where not every page could be read. That is
 the case to stop a payment for. Where the IBAN of the invoice is there, other accounts beside it are
 normal: they are no finding, and the list names them in one line under the IBAN.
@@ -112,14 +114,14 @@ invoice date and 30 days. So the due date is looked for in this order:
 |---|---|---|
 | 1 | shows the date | found |
 | 2 | names a payment period of N days, the invoice date and N days on the calendar are the due date, and the same statement names no longer period without discount | found, as N days from the invoice date |
-| 3 | grants a cash discount for N days and a longer period without it in the same statement, and the due date is the end of the discount | not on the page: `PAGE-DUE-DATE-DISCOUNT` |
+| 3 | grants a cash discount for N days and a longer period without it in the same statement, and the due date is the end of the discount | not in the PDF: `PAGE-DUE-DATE-DISCOUNT` |
 | 4 | anything else | not compared, for information |
 
 Case 3 is the one to look at. The XML says the invoice is due after 10 days, the page grants 30:
 
 ```text
-  due date                   2026-12-11: not on the page
-    on the page: 2026-12-31
+  due date                   2026-12-11: not in the PDF
+    in the PDF: 2026-12-31
     PAGE-DUE-DATE-DISCOUNT [info] the due date 2026-12-11 is the last day of the cash discount: the XML is due after 10 days, the pages grant 30 days without discount, until 2026-12-31
 ```
 
@@ -158,7 +160,7 @@ and the two days of the invoicing period are therefore looked for in this order:
 | 2 | names the month it lies in, with the year: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12` | found, as its month (`month`) |
 | 3 | for a delivery date: prints a range of two dates it lies in, `01.12.2026 – 15.12.2026`, that is not the invoicing period of the XML | found, in a range (`in-a-range`) |
 | 4 | was read in full and shows no complete date apart from those of the invoice | not compared, for information (`no-other-date`) |
-| 5 | shows another complete date | not on the page |
+| 5 | shows another complete date | not in the PDF |
 
 Case 2 is for a delivery date, and for each day of a period that is not made of whole months: the first
 day needs its month, the last day its own, wherever they stand, in one line or two. A
@@ -213,7 +215,7 @@ another label, is never named.
 | Answer | When |
 |---|---|
 | on page n | the text of the page contains the value, where a reader sees it |
-| not on the page | every page was read, and none contains it |
+| not in the PDF | every page was read, and none contains it |
 | not compared | the pages do not let that be said; the reason is beside it |
 
 ESJ never guesses, and a false alarm is worse than none. What is not found on the pages is *not
@@ -258,14 +260,14 @@ neither do the words on a button.
 |---|---|---|
 | `PAGE-IBAN-OTHER` | warning | the pages name another account |
 | `PAGE-IBAN-MISSING` | warning | the pages name no valid account, or another one of the invoice, which the message names |
-| `PAGE-VALUE-MISSING` | warning | an amount or the invoice number is not on the pages |
-| `PAGE-VALUE-MISSING` | info | a date or a VAT rate is not on the pages |
+| `PAGE-VALUE-MISSING` | warning | an amount or the invoice number is not in the PDF |
+| `PAGE-VALUE-MISSING` | info | a date or a VAT rate is not in the PDF |
 | `PAGE-DUE-DATE-DISCOUNT` | info | the due date ends the cash discount, and the pages grant longer without it |
 | `PAGE-NOT-COMPARED` | info | a value was not compared, and why; one finding for all of them where none was |
 
 A date or a rate that differs is a small difference for the [answer](answer.md#how-much-a-difference-between-page-and-data-weighs):
 it is shown, and it makes no point. An account on the page in another country than the account of
-the data makes the answer *Do not pay: check the account*.
+the data makes the answer *Betrug möglich* / *Possible fraud*.
 
 ## What it does not notice
 

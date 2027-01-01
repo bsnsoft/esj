@@ -121,8 +121,9 @@ public final class ReportRenderer {
                        ReportOptions options) {
         Objects.requireNonNull(outcome, "outcome");
         Objects.requireNonNull(options, "options");
+        String facts = facts(document, options);
         if (!wanted(document, options)) {
-            return ReportHtml.of(outcome, options, ReportInvoice.none());
+            return ReportHtml.of(outcome, options, facts, ReportInvoice.none());
         }
         // The frame of the HTML report is the vendored XRechnung visualization, which is
         // written for one edition of the semantic model and has nowhere to put a business
@@ -133,7 +134,7 @@ public final class ReportRenderer {
         // no such refusal.
         Registry stylesheets = Registry.en16931WithXrechnung();
         if (!stylesheets.describes(document.semanticModel())) {
-            return ReportHtml.of(outcome, options, ReportInvoice.refused(
+            return ReportHtml.of(outcome, options, facts, ReportInvoice.refused(
                     "the vendored visualization renders " + stylesheets.semanticModel()
                             + " and this document names " + document.semanticModel()));
         }
@@ -142,19 +143,19 @@ public final class ReportRenderer {
         // trying to save and would lose a verdict that had already been reached.
         int estimate = ReportContent.renderingCharacters(document);
         if (estimate > ReportContent.MAX_INVOICE_CHARACTERS) {
-            return ReportHtml.of(outcome, options,
+            return ReportHtml.of(outcome, options, facts,
                     ReportInvoice.tooLargeDocument(document.values().size()));
         }
         try {
-            return ReportHtml.of(outcome, options, framed(new HtmlRenderer(registry)
+            return ReportHtml.of(outcome, options, facts, framed(new HtmlRenderer(registry)
                     .renderWithReport(document, options.rendering())));
         } catch (IllegalArgumentException | RenderContentException e) {
-            return ReportHtml.of(outcome, options, ReportInvoice.refused(refusal(e)));
+            return ReportHtml.of(outcome, options, facts, ReportInvoice.refused(refusal(e)));
         } catch (EsjLimitException e) {
             // The estimate above came out low enough to let the rendering begin and the
             // bound on an HTML rendering stopped it: the same answer as a document the
             // estimate had refused, because no rendering was made either way.
-            return ReportHtml.of(outcome, options,
+            return ReportHtml.of(outcome, options, facts,
                     ReportInvoice.tooLargeDocument(document.values().size()));
         }
     }
@@ -183,6 +184,15 @@ public final class ReportRenderer {
      * and an estimate that came out too low must not be the last word on a page a reader
      * has to open.
      */
+    /** Returns seller, number, date and amount due in one line, or empty without a document. */
+    private String facts(SemanticDocument document, ReportOptions options) {
+        if (document == null) {
+            return "";
+        }
+        Registry terms = Registry.forSemanticModel(document.semanticModel()).orElse(registry);
+        return new InvoiceFacts(document, terms, options.language()).line();
+    }
+
     private static ReportInvoice framed(RenderResult result) {
         String rendering = result.html();
         if (rendering.length() > ReportContent.MAX_INVOICE_CHARACTERS) {
@@ -242,6 +252,23 @@ public final class ReportRenderer {
     private void pages(ValidationOutcome outcome, SemanticDocument document,
                        ReportOptions options, Sheet sheet) {
         ReportLayout report = new ReportLayout(outcome, options, sheet);
+        if (outcome.answer().isPresent()) {
+            // First the answer, then the invoice, then the technical appendix.
+            report.drawAnswer(facts(document, options));
+            ReportInvoice invoice = !wanted(document, options) ? ReportInvoice.none()
+                    : refusal(document).map(ReportInvoice::refused)
+                            .orElseGet(ReportInvoice::none);
+            if (wanted(document, options) && invoice.refusal().isEmpty()) {
+                sheet.newPage();
+                new PdfLayout(document, registry, options.language(), sheet, null, null)
+                        .drawContent();
+            }
+            sheet.newPage();
+            report.drawTechnical();
+            report.invoiceSection(invoice);
+            finish(report, sheet, options);
+            return;
+        }
         report.draw();
         if (!wanted(document, options)) {
             finish(report, sheet, options);

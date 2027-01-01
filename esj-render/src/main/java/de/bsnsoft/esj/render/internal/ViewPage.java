@@ -1,43 +1,38 @@
 package de.bsnsoft.esj.render.internal;
 
 import de.bsnsoft.esj.SemanticDocument;
-import de.bsnsoft.esj.SemanticPath;
-import de.bsnsoft.esj.SemanticType;
-import de.bsnsoft.esj.SemanticValue;
-import de.bsnsoft.esj.internal.report.AnswerIcon;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Phrase;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
 import de.bsnsoft.esj.model.Registry;
-import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.render.RenderLanguage;
-import de.bsnsoft.esj.validate.Severity;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
  * The page {@code esj view} writes: one HTML file that shows an invoice to the person who
  * received it.
  *
- * <p>At the top the header says what the invoice is — seller and buyer, number, date, the
- * amount due — and, at the right, the short verdict: one word and the findings counted by
- * severity, and where the run checked the domain signature, who signed. Under it, one row
- * of tabs, each a view of its own: a clean copy of the pages of the PDF, or the copy that
- * marks the values of the invoice with the list of them beside it, the invoice rendered
- * from its data, the KoSIT visualization, and the validation report. A tab is there only where its content
- * is. A file that leads nowhere — a PDF without an invoice, one with several candidates, a
- * file that is not one — replaces the verdict with what it is and one sentence that says
- * what to ask the sender for.
+ * <p>From top to bottom and nothing else: the card of the answer, with its icon, its headline
+ * and under it only what the headline does not say; a control of the views — the pages of the
+ * PDF, the invoice rendered from its data, the KoSIT visualization — with {@code Details} at
+ * its right end; and the sheet of the view that is chosen. A view is there only where its
+ * content is. The details hold what the invoice is, the small differences and the notes, the
+ * values found in the PDF, what was checked and what was not, the files beside the page, and
+ * with {@code --report} the technical report, folded. A file that leads nowhere says what it
+ * is in the card, with one sentence.
  *
  * <h2>Inert</h2>
  *
- * <p>The page fetches nothing and runs nothing. The tabs are radio buttons and labels, shown
+ * <p>The page fetches nothing and runs nothing. The views are radio buttons and labels, shown
  * and hidden by the style sheet; the head carries a content security policy that allows
  * nothing but the style sheet and the frames of its own files: no script, no base and no
  * form. A frame never shows the received PDF itself, which could run a script in the viewer
@@ -53,9 +48,9 @@ import java.util.function.UnaryOperator;
  *
  * <h2>One style sheet</h2>
  *
- * <p>{@link ReportHtml#STYLE} comes first and unchanged — the colours, the type, the card,
- * the table and the finding of the report — and the rules of the page after it, which add
- * the header, the tabs, the frames and the printout. The page adds no colour of its own.
+ * <p>{@link ReportHtml#STYLE} comes first, so that the technical report looks as it does in
+ * the report, then {@link AnswerCard#STYLE}, the card the HTML report shows as well, and the
+ * rules of the page after them.
  */
 public final class ViewPage {
 
@@ -67,144 +62,85 @@ public final class ViewPage {
     static final String POLICY = "default-src 'none'; style-src 'unsafe-inline';"
             + " frame-src 'self' file:; base-uri 'none'; form-action 'none'";
 
-    /** The heading level of the sections of the report in its tab. */
-    private static final int REPORT_LEVEL = 2;
+    /** The heading level of the sections of the technical report in the details. */
+    private static final int REPORT_LEVEL = 3;
 
-    /** The rules of the page, after the report's. */
+    /** The rules of the page, after the report's and the card's. */
     private static final String STYLE = """
-            :root { color-scheme: light; }
-            body { padding: 0; }
-            main { max-width: none; margin: 0; }
-            a { color: var(--ink); }
-            a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-            .view { max-width: 110rem; margin: 0 auto; padding: 1.5rem; }
-            h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
-            .summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
-                       gap: .8rem 1.5rem; align-items: start; }
-            .summary > .result { grid-column: 2; grid-row: 1 / span 2; }
-            .summary > .facts { grid-column: 1; grid-row: 1; }
-            .summary > .points { grid-column: 1; grid-row: 2; max-width: 46rem; }
-            .facts p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
-            .facts .kind { font-weight: 600; }
-            .facts .parties { font-size: 1.05rem; }
-            .facts .meta { color: var(--soft); }
-            .facts dl { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-                        gap: .6rem 1.2rem; margin: .6rem 0 0; }
-            .facts dl div { min-width: 0; }
-            .facts dt { font-size: .8rem; }
-            .facts .due dd { font-weight: 700; font-size: 1.25rem;
-                             font-variant-numeric: tabular-nums; }
-            .result p { margin: 0; }
-            .result .counts { margin-top: .3rem; color: var(--soft); }
-            .result .open { margin-top: .5rem; color: var(--soft); }
-            .card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
-            .card.state.limit { border-left-color: var(--none); }
-            .card.state p { margin: .5rem 0 0; }
-            .card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
-            .card.state.answer { margin-top: 0; border-left-color: var(--none); }
-            .card.state.answer-correction, .card.state.answer-do-not-pay {
-              border-left-color: var(--bad); }
-            .card.state.answer-review { border-left-color: var(--warn); }
-            .card.state .answer-head { margin: 0; }
-            code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-                   font-size: .85em; }
-            code.command { user-select: all; }
-            table.candidates { margin: .8rem 0 .2rem; }
-            table.candidates td { overflow-wrap: anywhere; }
-            table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; }
-            .tabs { display: flex; flex-wrap: wrap; margin-top: 1rem; }
-            .tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
-                            pointer-events: none; }
-            .tabs > label { padding: .45rem 1.1rem; cursor: pointer; color: var(--soft);
-                            border-bottom: 2px solid transparent; }
-            .tabs > input:checked + label { color: var(--ink); font-weight: 600;
-                                            border-bottom-color: var(--ink); }
-            .tabs > input:focus-visible + label { outline: 2px solid var(--ink);
-                                                  outline-offset: -2px; }
-            .pane { display: none; order: 1; flex: 0 0 100%; min-width: 0; padding-top: 1rem;
-                    border-top: 1px solid var(--rule); }
-            #tab-pdf:checked ~ #pane-pdf, #tab-invoice:checked ~ #pane-invoice,
-            #tab-kosit:checked ~ #pane-kosit, #tab-report:checked ~ #pane-report {
+            .r { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+                 pointer-events: none; }
+            nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+                  margin: 20px 0 14px; font-size: 14px; }
+            nav label { cursor: pointer; }
+            .p { display: flex; gap: 2px; padding: 3px; border-radius: 10px;
+                 background: #e0e5eb; }
+            .p label { padding: 5px 15px; border-radius: 8px; color: #56616f; }
+            nav .d { margin-left: auto; padding: 5px 8px; border-radius: 8px; color: #56616f; }
+            #tab-pdf:checked ~ nav [for="tab-pdf"],
+            #tab-invoice:checked ~ nav [for="tab-invoice"],
+            #tab-kosit:checked ~ nav [for="tab-kosit"] {
+              background: #fff; color: #1b2430; font-weight: 600;
+              box-shadow: 0 1px 3px rgba(20, 30, 45, .14); }
+            #tab-details:checked ~ nav .d { color: #1b2430; font-weight: 600;
+                                            text-decoration: underline; text-underline-offset: 4px; }
+            #tab-pdf:focus-visible ~ nav [for="tab-pdf"],
+            #tab-invoice:focus-visible ~ nav [for="tab-invoice"],
+            #tab-kosit:focus-visible ~ nav [for="tab-kosit"],
+            #tab-details:focus-visible ~ nav [for="tab-details"] {
+              outline: 2px solid #1b2430; outline-offset: 2px; }
+            .pane { display: none; }
+            #tab-pdf:checked ~ main #pane-pdf, #tab-invoice:checked ~ main #pane-invoice,
+            #tab-kosit:checked ~ main #pane-kosit, #tab-details:checked ~ main #pane-details {
               display: block; }
-            .pane iframe { height: calc(100vh - 4rem); min-height: 30rem; }
-            .pane > p { margin: 0 0 .6rem; }
-            .pane .caption { color: var(--soft); font-size: .85rem; }
-            .pages { display: grid; grid-template-columns: minmax(0, 1fr) 17rem;
-                     gap: 1.2rem; align-items: start; }
-            .pages .values { grid-column: 2; grid-row: 1; }
-            .pages .sheet { grid-column: 1; grid-row: 1; min-width: 0; }
-            .values h2 { margin: 0 0 .4rem; }
-            .values p { margin: 0 0 .8rem; }
-            .values dl { display: block; margin: 0 0 .8rem; }
-            .values dl div { padding: .3rem 0 .3rem .6rem; margin: 0 0 .35rem;
-                             border-left: 3px solid var(--ok); }
-            .values dl .found { display: grid; grid-template-columns: 1fr auto; }
-            .values .found dd { grid-row: 2; grid-column: 1 / 3; }
-            .values .found dd.on { grid-row: 1; grid-column: 2; }
-            .values dl .missing { border-left-color: var(--warn); }
-            .values dl .open, .values dl .minor { border-left-color: var(--rule); }
-            .values dt { font-size: .8rem; }
-            .values dd.on { color: var(--soft); font-size: .85rem; }
-            .values .missing dd.on { color: var(--ink); font-weight: 600; }
-            .values .minor dd.on { color: var(--soft); font-weight: 400; }
-            .values dd.also { color: var(--soft); font-size: .8rem; }
-            .values .found dd.also { grid-row: 3; }
-            .report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
-            .report .save { margin: 0 0 1rem; }
-            footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
-                     color: var(--soft); font-size: .85rem; overflow-wrap: anywhere; }
-            footer p { margin: 0; }
-            footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-            @media (max-width: 64rem) {
-              .summary, .pages { grid-template-columns: minmax(0, 1fr); }
-              .summary > .result, .summary > .facts, .summary > .points {
-                grid-column: 1; grid-row: auto; }
-              .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
-              .values dl { display: flex; flex-direction: column; max-width: 36rem;
-                           font-size: .85rem; }
-              .values dl .missing { order: -1; }
-              .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
-                                                  align-items: baseline;
-                                                  gap: 0 .6rem; margin: 0; }
-              .values dl div { padding: .1rem 0 .1rem .6rem; }
-              .values dl dd.on { margin-left: auto; font-size: inherit; }
-              .values dl dd.also { flex-basis: 100%; }
-            }
-            @media (max-width: 40rem) {
-              .view { padding: 1rem; }
+            .w { border-radius: 6px; overflow: hidden; background: #fff;
+                 height: max(600px, calc(100vh - 48px));
+                 box-shadow: 0 1px 3px rgba(20, 30, 45, .12), 0 12px 34px rgba(20, 30, 45, .13); }
+            .w iframe { display: block; border: 0; border-radius: 0; width: 100%; height: 100%; }
+            .w.pdf iframe { width: calc(100% + 28px); height: calc(100% + 4px);
+                            margin: -4px 0 0 -14px; }
+            .x { max-width: 760px; font-size: 15px; color: #1b2430; }
+            .x h2 { margin: 22px 0 6px; font-size: 13px; font-weight: 600; color: #56616f;
+                    letter-spacing: .02em; }
+            .x > h2:first-child { margin-top: 4px; }
+            .x p, .x ul { margin: 0; }
+            .x ul { padding-left: 1.1rem; }
+            .x li { margin: 2px 0; overflow-wrap: anywhere; }
+            .x dl { margin: 0; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 18px; }
+            .x dt { color: #56616f; }
+            .x table { width: 100%; font-size: 14px; }
+            .x th { font-weight: 600; color: #56616f; border-bottom: 1px solid #cfd6de; }
+            .x td { border-bottom: 1px solid #dde2e8; overflow-wrap: break-word; }
+            .x table.f td:first-child { white-space: nowrap; }
+            .x tr.m td { font-weight: 600; }
+            .x tr.minor td:last-child { font-style: italic; }
+            .x small { color: #56616f; font-size: 13px; }
+            .x a { color: #1b2430; }
+            .x a:focus-visible, .tech summary:focus-visible {
+              outline: 2px solid #1b2430; outline-offset: 2px; }
+            .x code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+            table.candidates td { overflow-wrap: anywhere; }
+            table.candidates .size { text-align: right; }
+            .tech { margin-top: 22px; }
+            .tech summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #56616f; }
+            .tech .card { margin-top: 10px; background: #fff; }
+            .tech h3 { font-size: 14px; }
+            footer { margin-top: 28px; color: #56616f; font-size: 13px; overflow-wrap: anywhere; }
+            @media (max-width: 600px) {
+              nav .d { margin-left: 0; }
+              .p label { padding: 5px 11px; }
+              .w { height: max(480px, calc(100vh - 32px)); }
+              .x table.f tr { display: grid; grid-template-columns: minmax(0, 1fr) auto;
+                              border-bottom: 1px solid #dde2e8; padding: 4px 0; }
+              .x table.f th { display: none; }
+              .x table.f td { border: 0; padding: 0; }
+              .x table.f td:first-child { white-space: normal; }
+              .x table.f td:nth-child(2) { grid-column: 1 / 3; grid-row: 2; color: #414c5a; }
+              .x table.f td:last-child { grid-column: 2; grid-row: 1; }
             }
             @media print {
-              @page { margin: 15mm; }
-              body { font-size: 10.5pt; }
-              .view { padding: 0; max-width: none; }
-              .tabs > label { display: none; }
-              .pane { border-top: 0; padding-top: 0; }
-              .report { max-height: none; overflow: visible; }
-              .pane iframe { height: 24cm; }
-              .card, .finding, tr, .facts { break-inside: avoid; }
-              .pages { display: block; }
+              nav, .r { display: none; }
+              .w { box-shadow: none; height: 24cm; }
             }
-            """;
-
-    /** The rules of the answer in the result card, on a page that carries one. */
-    private static final String ANSWER_STYLE = """
-            .result.answer { margin-top: 0; padding: .7rem .9rem; }
-            .result .answer-head { font-size: 1.1rem; }
-            .points ol { margin: 0; }
-            .points li { margin: 0 0 .5rem; }
-            .result .technical { margin-top: .4rem; color: var(--soft); font-size: .85rem; }
-            .result .technical b { font-size: inherit; letter-spacing: .03em; }
-            """;
-
-    /** The rules of the signature in the result card, on a page that carries one. */
-    private static final String SIGNATURE_STYLE = """
-            .result .signature { margin-top: .8rem; padding-top: .8rem; font-weight: 600;
-                                 border-top: 1px solid var(--rule); overflow-wrap: anywhere; }
-            .result .signature-doubt { color: var(--bad); }
-            .result .signature-open { color: var(--warn); }
-            .result .advice { margin-top: .3rem; color: var(--soft); font-size: .9rem;
-                              overflow-wrap: anywhere; }
-            .result code { font-size: .95em; }
             """;
 
     private final Content content;
@@ -371,126 +307,40 @@ public final class ViewPage {
                 .append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
                 .append(POLICY).append("\">\n")
                 .append("<title>").append(escape(title())).append("</title>\n<style>\n")
-                .append(ReportHtml.STYLE).append(STYLE)
-                .append(content.signature == null ? "" : SIGNATURE_STYLE)
-                .append(answer().isPresent() || content.deadEndAnswer != null
-                        ? ReportHtml.ANSWER_STYLE + ANSWER_STYLE : "")
+                .append(ReportHtml.STYLE).append(AnswerCard.STYLE).append(STYLE)
                 .append("</style>\n</head>\n")
-                .append("<body>\n<div class=\"view\">\n");
-        header();
+                .append("<body>\n<div class=\"v\">\n");
+        card();
         tabs();
         footer();
         out.append("</div>\n</body>\n</html>\n");
     }
 
-    /** Returns the title: the file, then what became of it, then the tool. */
+    /** Returns the title: the headline, then the file. */
     private String title() {
-        String state;
-        if (content.deadEndAnswer != null) {
-            state = content.deadEndAnswer.headline().in(language == RenderLanguage.GERMAN);
-        } else if (content.deadEnd != null) {
-            String head = head(content.deadEnd, language, content.reportAsked);
-            state = head.endsWith(".") ? head.substring(0, head.length() - 1) : head;
-        } else {
-            state = verdictWord();
-        }
-        return text(content.fileName) + " · " + state + " · esj";
+        return headline() + " – " + text(content.fileName);
     }
 
-    /** Returns the verdict as the page writes it, or "not checked" without a report. */
+    /** Returns the headline the card stands under. */
+    private String headline() {
+        boolean german = language == RenderLanguage.GERMAN;
+        if (content.deadEndAnswer != null) {
+            return content.deadEndAnswer.headline().in(german);
+        }
+        if (content.deadEnd != null) {
+            if (content.deadEnd.kind() == DeadEnd.Kind.LIMIT) {
+                return ViewWord.NO_RESULT.in(language);
+            }
+            String head = head(content.deadEnd, language, content.reportAsked);
+            return head.endsWith(".") ? head.substring(0, head.length() - 1) : head;
+        }
+        return answer().map(found -> found.headline().in(german)).orElse(verdictWord());
+    }
+
+    /** Returns the verdict as the page writes it, or "not checked" where nothing was checked. */
     private String verdictWord() {
         return content.outcome == null ? ViewWord.NOT_CHECKED.in(language)
                 : word(ReportContent.verdict(content.outcome), language);
-    }
-
-    // ------------------------------------------------------------------- the header
-
-    private void header() {
-        out.append("<header>\n<h1>").append(escape(text(content.fileName))).append("</h1>\n");
-        if (content.deadEnd != null) {
-            deadEnd();
-        } else {
-            // The card comes first: on a narrow screen the page is one column, and what to do
-            // is read before what the invoice says.
-            out.append("<div class=\"summary\">\n");
-            result();
-            facts();
-            answer().ifPresent(found -> {
-                if (!found.points().isEmpty() || !found.remarks().isEmpty()) {
-                    out.append("<div class=\"points\">\n");
-                    ReportHtml.points(out, found.points(), language);
-                    ReportHtml.remarks(out, found, language);
-                    out.append("</div>\n");
-                }
-            });
-            out.append("</div>\n");
-        }
-        out.append("</header>\n");
-    }
-
-    /** Writes what the invoice says: who to whom, its type, number, date and amount due. */
-    private void facts() {
-        out.append("<div class=\"facts\">\n");
-        if (content.document != null) {
-            Facts facts = new Facts(content.document, content.registry, language);
-            facts.kind().ifPresent(kind -> out.append("<p class=\"kind\">")
-                    .append(escape(kind)).append("</p>\n"));
-            out.append("<p class=\"parties\">").append(escape(facts.parties()))
-                    .append("</p>\n<dl>\n");
-            boolean credit = facts.creditNote();
-            fact(credit ? Word.CREDIT_NOTE_NUMBER.in(language) : ViewWord.NUMBER.in(language),
-                    facts.number(), false);
-            fact(credit ? Word.CREDIT_NOTE_DATE.in(language) : ViewWord.DATE.in(language),
-                    facts.date(), false);
-            fact(credit ? Word.AMOUNT_CREDITED.in(language) : ViewWord.DUE.in(language),
-                    facts.due(), true);
-            out.append("</dl>\n");
-        }
-        if (content.notEn16931 != null) {
-            out.append("<p class=\"meta\">").append(escape(ReportWord.DETAIL_NOT_EN16931.in(
-                    language, List.of(text(content.notEn16931))))).append("</p>\n");
-        }
-        out.append("</div>\n");
-    }
-
-    private void fact(String label, String value, boolean due) {
-        if (value.isEmpty()) {
-            return;
-        }
-        out.append(due ? "<div class=\"due\">" : "<div>").append("<dt>").append(escape(label))
-                .append("</dt><dd>").append(escape(value)).append("</dd></div>\n");
-    }
-
-    /**
-     * Writes the short verdict: one word, the findings counted by severity, and where the run
-     * checked the signature, what that came to.
-     */
-    private void result() {
-        String kind = content.outcome == null ? "NONE"
-                : content.outcome.verdict().map(Enum::name).orElse("NONE");
-        Optional<ValidationOutcome.Answer> answer = answer();
-        if (answer.isPresent()) {
-            answer(answer.get(), kind);
-        } else {
-            out.append("<section class=\"card result\" aria-label=\"")
-                    .append(escape(ReportWord.VERDICT.in(language))).append("\">\n")
-                    .append("<p class=\"verdict verdict-").append(kind).append("\"><b>")
-                    .append(escape(verdictWord())).append("</b></p>\n");
-            if (content.outcome != null) {
-                out.append("<p class=\"counts\">").append(escape(counts(content.outcome)))
-                        .append("</p>\n");
-            }
-        }
-        if (content.outcome != null) {
-            extensionOpen(content.outcome);
-        }
-        // The signature speaks for the data alone. Where the pages name another account, that
-        // is a point of the answer, which comes first.
-        open();
-        if (content.signature != null) {
-            signature(content.signature);
-        }
-        out.append("</section>\n");
     }
 
     /** Returns the answer for the person who received the invoice, where the page has one. */
@@ -498,89 +348,86 @@ public final class ViewPage {
         return content.outcome == null ? Optional.empty() : content.outcome.answer();
     }
 
+    // ------------------------------------------------------------------- the card
+
     /**
-     * Opens the small result card with the answer for the person who received the invoice:
-     * its icon and headline, and the technical verdict in a small line under them, where a
-     * reader who needs the word still finds it. The points stand under the facts.
+     * Writes the card: the icon and the headline of the answer, and under it only what the
+     * headline does not say. Everything else is in the details.
      */
-    private void answer(ValidationOutcome.Answer answer, String kind) {
+    private void card() {
         boolean german = language == RenderLanguage.GERMAN;
-        String headline = answer.headline().in(german);
-        out.append("<section class=\"card result answer answer-").append(answer.kind())
-                .append("\" aria-label=\"").append(escape(headline)).append("\">\n")
-                .append("<p class=\"answer-head\">").append(AnswerIcon.inline(answer.kind(), 20))
-                .append("<span>").append(escape(headline)).append("</span></p>\n");
-        out.append("<p class=\"technical verdict-").append(kind).append("\">")
-                .append(escape(ReportWord.VERDICT.in(language))).append(": <b>")
-                .append(escape(verdictWord())).append("</b> · ")
-                .append(escape(counts(content.outcome))).append("</p>\n");
-    }
-
-    /**
-     * Writes why the verdict is open although findings are counted above it, where the
-     * invoice names an extension or an edition this build has no rules for: without it, a
-     * reader sees errors of the core model and a verdict that is not a rejection.
-     */
-    private void extensionOpen(ValidationOutcome outcome) {
-        outcome.detail()
-                .filter(Text.Phrased.class::isInstance)
-                .map(Text.Phrased.class::cast)
-                .filter(detail -> detail.phrase() == Phrase.DETAIL_EXTENSION_OPEN
-                        || detail.phrase() == Phrase.DETAIL_EDITION_OPEN)
-                .ifPresent(detail -> out.append("<p class=\"open\">").append(escape(
-                        (detail.phrase() == Phrase.DETAIL_EDITION_OPEN
-                                ? ViewWord.EDITION_OPEN : ViewWord.EXTENSION_OPEN).in(language,
-                                List.of(detail.arguments().get(1)))))
-                        .append("</p>\n"));
-    }
-
-    /**
-     * Writes what the check of the signature came to. The domains stand in the type of code:
-     * the reader compares them letter by letter, and in the type of the page an i and an l
-     * are the same.
-     */
-    private void signature(Signature signature) {
-        String look = signature.kind().doubt() ? " signature-doubt"
-                : signature.kind().open() ? " signature-open" : "";
-        // Neither a domain nor a sentence has a brace, so the pair marks a domain until the
-        // text is escaped.
-        List<String> said = sentences(signature, language, domain -> "{" + domain + "}")
-                .stream().map(sentence -> escape(sentence).replace("{", "<code>")
-                        .replace("}", "</code>")).toList();
-        out.append("<p class=\"signature").append(look).append("\">").append(said.get(0))
-                .append("</p>\n");
-        for (String sentence : said.subList(1, said.size())) {
-            out.append("<p class=\"advice\">").append(sentence).append("</p>\n");
-        }
-    }
-
-    /** Returns the findings counted by severity, the severities with none left out. */
-    private String counts(ValidationOutcome outcome) {
-        int errors = 0;
-        int warnings = 0;
-        int notes = 0;
-        for (ValidationOutcome.Finding finding : ReportContent.findings(outcome)) {
-            if (finding.severity() == Severity.ERROR) {
-                errors++;
-            } else if (finding.severity() == Severity.WARNING) {
-                warnings++;
+        if (content.deadEnd != null) {
+            DeadEnd end = content.deadEnd;
+            DeadEndAnswer answer = content.deadEndAnswer;
+            String sentence;
+            if (answer == null || end.kind() == DeadEnd.Kind.NOT_ESTABLISHED
+                    || end.kind() == DeadEnd.Kind.LIMIT) {
+                sentence = head(end, language, content.reportAsked);
             } else {
-                notes++;
+                sentence = answer.sentences().isEmpty() ? ""
+                        : answer.sentences().get(0).in(german);
             }
+            // What to do about it, where the sentence does not say it already.
+            Optional<String> then = answer != null && answer.sentences().size() > 1
+                    && end.kind() != DeadEnd.Kind.LIMIT
+                    ? Optional.of(answer.sentences().get(1).in(german))
+                    : ask(end.kind()).map(said -> said.in(language));
+            then = then.filter(said -> !said.equals(sentence));
+            String kind = answer == null ? "partial" : answer.kind();
+            shown.add(sentence);
+            then.ifPresent(shown::add);
+            AnswerCard.write(out, kind, headline(), List.of(),
+                    sentence.isEmpty() ? Optional.empty() : Optional.of(sentence), then,
+                    language, AnswerCard.Points.FOLDED);
+            doubt();
+            return;
         }
-        List<String> parts = new ArrayList<>();
-        count(parts, errors, ViewWord.ERROR, ViewWord.ERRORS);
-        count(parts, warnings, ViewWord.WARNING, ViewWord.WARNINGS);
-        count(parts, notes, ViewWord.NOTE, ViewWord.NOTES);
-        return parts.isEmpty() ? ViewWord.NO_FINDINGS.in(language) : String.join(" · ", parts);
+        Optional<ValidationOutcome.Answer> found = answer();
+        if (found.isEmpty()) {
+            AnswerCard.write(out, "partial", headline(), List.of(), Optional.empty(), language,
+                    AnswerCard.Points.FOLDED);
+            doubt();
+            return;
+        }
+        ValidationOutcome.Answer answer = found.get();
+        Optional<String> sentence = answer.points().isEmpty() && !"clear".equals(answer.kind())
+                ? answer.details().stream().map(said -> said.in(german)).findFirst()
+                : Optional.empty();
+        sentence.ifPresent(shown::add);
+        for (ValidationOutcome.AnswerPoint point : answer.points()) {
+            shown.add(point.title().in(german));
+            shown.add(point.text().in(german));
+            shown.add(AnswerCard.line(point, german));
+        }
+        AnswerCard.write(out, answer.kind(), headline(), answer.points(), sentence, language,
+                AnswerCard.Points.FOLDED);
+        doubt();
     }
 
-    private void count(List<String> parts, int count, ViewWord one, ViewWord several) {
-        if (count > 0) {
-            parts.add((count == 1 ? one : several).in(language,
-                    List.of(Integer.toString(count))));
+    /**
+     * Adds a doubt about the signature to the card just written: whoever pays should read it
+     * before the details. A signature without doubt is a note in the details.
+     */
+    private void doubt() {
+        if (content.signature == null || !content.signature.kind().asks()) {
+            return;
+        }
+        int end = out.lastIndexOf("</div>\n</section>\n");
+        StringBuilder lines = new StringBuilder();
+        for (String said : sentences(content.signature, language)) {
+            shown.add(said);
+            lines.append("<p class=\"t\">").append(escape(said)).append("</p>\n");
+        }
+        out.insert(end, lines);
+        int card = out.lastIndexOf("<section class=\"a ");
+        int one = out.indexOf(" one\"", card);
+        if (one > 0 && one < out.indexOf(">", card)) {
+            out.delete(one, one + 4);
         }
     }
+
+    /** The texts the card shows, which the details do not repeat. */
+    private final Set<String> shown = new HashSet<>();
 
     // ------------------------------------------------------------------- dead ends
 
@@ -619,59 +466,6 @@ public final class ViewPage {
                     .in(language);
             case PAGES -> ViewWord.LIMIT_PAGES.in(language);
         };
-    }
-
-    private void deadEnd() {
-        DeadEnd end = content.deadEnd;
-        DeadEndAnswer answer = content.deadEndAnswer;
-        out.append("<section class=\"card state")
-                .append(end.kind() == DeadEnd.Kind.LIMIT ? " limit" : "");
-        if (answer != null) {
-            // The headline and the icon of the badge, and the sentences of the answer: the
-            // page says what the badge of the same file says.
-            boolean german = language == RenderLanguage.GERMAN;
-            out.append(" answer answer-").append(answer.kind()).append("\">\n")
-                    .append("<p class=\"answer-head\">")
-                    .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
-                    .append(escape(answer.headline().in(german))).append("</span></p>\n");
-            // A PDF whose attachments were not classified, and a bound that was met, are
-            // more than the answer can say: the page keeps what it knows, under the
-            // headline of the answer.
-            if (end.kind() == DeadEnd.Kind.NOT_ESTABLISHED
-                    || end.kind() == DeadEnd.Kind.LIMIT) {
-                out.append("<p>").append(escape(head(end, language, content.reportAsked)))
-                        .append("</p>\n");
-            } else {
-                for (ValidationOutcome.Said sentence : answer.sentences()) {
-                    out.append("<p>").append(escape(sentence.in(german))).append("</p>\n");
-                }
-            }
-        } else {
-            out.append("\">\n").append("<p class=\"state-head\">")
-                    .append(escape(head(end, language, content.reportAsked))).append("</p>\n");
-        }
-        if (end.kind() == DeadEnd.Kind.SEVERAL) {
-            candidates(end.candidates());
-        }
-        // The answer to a PDF with a password and to one with several invoices says itself
-        // what to ask the sender.
-        if (answer == null || end.kind() != DeadEnd.Kind.ENCRYPTED
-                && end.kind() != DeadEnd.Kind.SEVERAL) {
-            ask(end.kind()).ifPresent(sentence -> out.append("<p>")
-                    .append(escape(sentence.in(language))).append("</p>\n"));
-        }
-        if (end.kind() == DeadEnd.Kind.LIMIT) {
-            option(end.limit());
-        }
-        out.append("</section>\n");
-    }
-
-    /** Writes the option that raises a bound, as code on a line of its own. */
-    private void option(Limit limit) {
-        if (limit.option() != null) {
-            out.append("<p><code>").append(escape(text(limit.option())))
-                    .append("</code></p>\n");
-        }
     }
 
     /** Writes the attachments that could each be the invoice, with the command that opens each. */
@@ -713,10 +507,10 @@ public final class ViewPage {
 
     // ------------------------------------------------------------------- the tabs
 
-    /** The tabs of the page, in the order they stand in. */
+    /** The views of the page, in the order they stand in. */
     private enum Tab {
 
-        PDF("pdf"), INVOICE("invoice"), KOSIT("kosit"), REPORT("report");
+        PDF("pdf"), INVOICE("invoice"), KOSIT("kosit"), DETAILS("details");
 
         private final String id;
 
@@ -725,22 +519,29 @@ public final class ViewPage {
         }
     }
 
-    /** Returns the tabs that have content, in their order. */
+    /** Returns the views that have content, in their order. */
     private List<Tab> present() {
         List<Tab> tabs = new ArrayList<>();
-        if (content.received != null) {
+        if (sheet() != null) {
             tabs.add(Tab.PDF);
         }
-        if (content.deadEnd == null && content.document != null && content.letter != null) {
+        if (content.deadEnd == null && content.document != null && content.letter != null
+                && content.letter.file().isPresent()) {
             tabs.add(Tab.INVOICE);
         }
         if (content.deadEnd == null && content.kosit != null) {
             tabs.add(Tab.KOSIT);
         }
-        if (content.outcome != null) {
-            tabs.add(Tab.REPORT);
-        }
+        tabs.add(Tab.DETAILS);
         return tabs;
+    }
+
+    /** Returns the copy of the pages the PDF view shows, or {@code null} where there is none. */
+    private String sheet() {
+        if (content.received == null) {
+            return null;
+        }
+        return content.marked != null ? content.marked : content.copy;
     }
 
     private String label(Tab tab) {
@@ -748,184 +549,332 @@ public final class ViewPage {
             case PDF -> ViewWord.TAB_PDF.in(language);
             case INVOICE -> ViewWord.TAB_INVOICE.in(language);
             case KOSIT -> ViewWord.TAB_KOSIT.in(language);
-            case REPORT -> ReportWord.TITLE.in(language);
+            case DETAILS -> ViewWord.DETAILS.in(language);
         };
     }
 
     /**
-     * Writes the tabs: one radio button and its label per tab, the first checked, and a
-     * pane per tab that the style sheet shows while its button is checked.
+     * Writes the control and the views: one radio button per view, the first checked, the
+     * labels in the control above the sheet, and a view per button that the style sheet
+     * shows while its button is checked. The buttons come first, so that the rules reach the
+     * labels and the views without a script.
      */
     private void tabs() {
         List<Tab> tabs = present();
-        if (tabs.isEmpty()) {
-            return;
-        }
-        out.append("<main class=\"tabs\">\n");
+        int mark = out.length();
         boolean first = true;
         for (Tab tab : tabs) {
-            out.append("<input type=\"radio\" name=\"tab\" id=\"tab-").append(tab.id)
-                    .append('"').append(first ? " checked" : "").append("><label for=\"tab-")
-                    .append(tab.id).append("\">").append(escape(label(tab)))
-                    .append("</label>\n");
+            out.append("<input class=\"r\" type=\"radio\" name=\"view\" id=\"tab-").append(tab.id)
+                    .append("\" aria-label=\"").append(escape(label(tab))).append('"')
+                    .append(first ? " checked" : "").append(">\n");
             first = false;
         }
+        out.append("<nav aria-label=\"").append(escape(ViewWord.DETAILS.in(language)))
+                .append("\">");
+        List<Tab> sheets = tabs.stream().filter(tab -> tab != Tab.DETAILS).toList();
+        if (!sheets.isEmpty()) {
+            out.append("<div class=\"p\">");
+            for (Tab tab : sheets) {
+                out.append("<label for=\"tab-").append(tab.id).append("\">")
+                        .append(escape(label(tab))).append("</label>");
+            }
+            out.append("</div>");
+        }
+        out.append("<label class=\"d\" for=\"tab-details\">")
+                .append(escape(label(Tab.DETAILS))).append("</label></nav>\n<main>\n");
         for (Tab tab : tabs) {
             out.append("<section class=\"pane\" id=\"pane-").append(tab.id)
                     .append("\" aria-label=\"").append(escape(label(tab))).append("\">\n");
             switch (tab) {
-                case PDF -> pdf();
-                case INVOICE -> invoice();
-                case KOSIT -> kosit();
-                case REPORT -> report();
+                case PDF -> frame(sheet(), label(Tab.PDF), true, false);
+                case INVOICE -> frame(content.letter.file().orElseThrow(), label(Tab.INVOICE),
+                        true, false);
+                case KOSIT -> frame(content.kosit, label(Tab.KOSIT), false, true);
+                case DETAILS -> details();
             }
             out.append("</section>\n");
         }
         out.append("</main>\n");
-    }
-
-    /**
-     * Writes that the account of the invoice or an amount to pay was not compared with the
-     * pages, as the information it is: a letterhead that is a picture is no reason to be
-     * alarmed.
-     */
-    private void open() {
-        if (content.pages != null) {
-            ReportContent.open(content.pages, language).ifPresent(what ->
-                    out.append("<p class=\"open\">").append(escape(
-                            ViewWord.OPEN.in(language, List.of(what))))
-                            .append("</p>\n"));
+        if (tabs.equals(List.of(Tab.DETAILS))
+                && out.lastIndexOf("<div class=\"x\">\n</div>\n") == out.length()
+                - "<div class=\"x\">\n</div>\n</section>\n</main>\n".length()) {
+            // Details with nothing in them are no tab.
+            out.setLength(mark);
         }
     }
 
     /**
-     * Writes the pages of the received PDF: the copy that marks the values of the invoice, with
-     * the list of them beside it, or the copy without marks. The frame never shows the file
-     * itself, which may run a script or carry a link over its page; the file is offered for
-     * download.
+     * Writes a sheet: a frame of a file beside the page, in the shadow of a sheet of paper.
+     * A PDF is shown without the tools of the viewer, at the width of the sheet, and its
+     * dark edge is cut off. The KoSIT visualization runs its own script for its own tabs,
+     * in a sandbox of its own origin.
      */
-    private void pdf() {
-        String received = "received/" + content.received;
-        String sheet = content.marked != null ? content.marked : content.copy;
-        if (content.pages == null) {
-            sheet(sheet, received);
+    private void frame(String file, String title, boolean pdf, boolean sandboxed) {
+        out.append("<div class=\"w").append(pdf ? " pdf" : "").append("\"><iframe")
+                .append(sandboxed ? " sandbox=\"allow-scripts\"" : "").append(" src=\"")
+                .append(href(file)).append(pdf ? "#toolbar=0&amp;navpanes=0&amp;view=FitH" : "")
+                .append("\" title=\"").append(escape(title)).append("\"></iframe></div>\n");
+    }
+
+    // ------------------------------------------------------------------- the details
+
+    /**
+     * Writes the details: what the invoice is, the small differences and the notes, the
+     * values found in the PDF, what was checked, the files, and with {@code --report} the
+     * technical report, folded.
+     */
+    private void details() {
+        out.append("<div class=\"x\">\n");
+        facts();
+        notes();
+        found();
+        checked();
+        candidates();
+        files();
+        technical();
+        out.append("</div>\n");
+    }
+
+    private void section(String heading) {
+        out.append("<h2>").append(escape(heading)).append("</h2>\n");
+    }
+
+    /** Writes what the invoice says: seller, buyer, type, number, date and amount due. */
+    private void facts() {
+        if (content.document == null || content.deadEnd != null) {
             return;
         }
-        out.append("<div class=\"pages\">\n<div class=\"values\">\n<h2>")
-                .append(escape(ReportWord.PAGES.in(language))).append("</h2>\n");
+        InvoiceFacts facts = new InvoiceFacts(content.document, content.registry, language);
+        section(ViewWord.TAB_INVOICE.in(language));
+        out.append("<dl>\n");
+        fact(ViewWord.SELLER.in(language), facts.seller());
+        fact(ViewWord.BUYER.in(language), facts.buyer());
+        facts.kind().ifPresent(kind -> fact(ViewWord.TYPE.in(language), kind));
+        boolean credit = facts.creditNote();
+        fact(credit ? Word.CREDIT_NOTE_NUMBER.in(language) : ViewWord.NUMBER.in(language),
+                facts.number());
+        fact(credit ? Word.CREDIT_NOTE_DATE.in(language) : ViewWord.DATE.in(language),
+                facts.date());
+        fact(credit ? Word.AMOUNT_CREDITED.in(language) : ViewWord.DUE.in(language),
+                facts.due());
+        out.append("</dl>\n");
+    }
+
+    private void fact(String label, String value) {
+        if (!value.isEmpty()) {
+            out.append("<dt>").append(escape(label)).append("</dt><dd>").append(escape(value))
+                    .append("</dd>\n");
+        }
+    }
+
+    /**
+     * Writes the small differences and the notes: the remarks of the answer, its further
+     * sentences, the signature, what was not compared or not drawn. A sentence the card says
+     * is not said again.
+     */
+    private void notes() {
+        boolean german = language == RenderLanguage.GERMAN;
+        List<String> lines = new ArrayList<>();
+        Optional<ValidationOutcome.Answer> answer = answer();
+        answer.ifPresent(found -> {
+            found.remarks().forEach(remark -> lines.add(AnswerCard.line(remark, german)));
+            found.details().forEach(detail -> lines.add(detail.in(german)));
+        });
+        if (content.deadEndAnswer != null) {
+            content.deadEndAnswer.sentences().forEach(said -> lines.add(said.in(german)));
+        }
+        if (content.deadEnd != null && content.deadEndAnswer == null) {
+            ask(content.deadEnd.kind()).ifPresent(said -> lines.add(said.in(language)));
+        }
+        if (answer.isEmpty() && content.notEn16931 != null) {
+            lines.add(ReportWord.DETAIL_NOT_EN16931.in(language,
+                    List.of(text(content.notEn16931))));
+        }
+        if (answer.isEmpty() && content.outcome != null) {
+            extensionOpen(content.outcome).ifPresent(lines::add);
+        }
+        if (content.signature != null) {
+            lines.addAll(sentences(content.signature, language));
+        }
+        if (content.pages != null) {
+            ReportContent.open(content.pages, language)
+                    .ifPresent(what -> lines.add(ViewWord.OPEN.in(language, List.of(what))));
+        }
+        if (content.notMarked) {
+            lines.add(ViewWord.NOT_MARKED.in(language));
+        }
+        if (content.valuesNotDrawn && sheet() != null && sheet().equals(content.copy)) {
+            lines.add(ViewWord.VALUES_NOT_DRAWN.in(language));
+        }
+        if (content.received != null && sheet() == null
+                && (content.deadEnd == null
+                        || content.deadEnd.kind() != DeadEnd.Kind.ENCRYPTED)) {
+            lines.add(ViewWord.NO_COPY.in(language));
+        }
+        if (content.deadEnd == null && content.letter != null
+                && content.letter.file().isEmpty()) {
+            lines.add(content.letter.limit().map(bound -> limit(bound, language,
+                    content.reportAsked)).orElse(ViewWord.NOT_RENDERED.in(language)));
+        }
+        if (content.deadEnd == null && content.kosit != null
+                && !content.exportNotes.isEmpty()) {
+            lines.add(ViewWord.KOSIT_INCOMPLETE.in(language));
+        }
+        List<String> said = new ArrayList<>();
+        for (String line : lines) {
+            String plain = text(line);
+            if (!plain.isEmpty() && !shown.contains(line) && !said.contains(plain)) {
+                said.add(plain);
+            }
+        }
+        Optional<Limit> bound = content.deadEnd != null
+                && content.deadEnd.kind() == DeadEnd.Kind.LIMIT
+                ? Optional.of(content.deadEnd.limit())
+                : content.letter == null ? Optional.empty() : content.letter.limit();
+        Optional<String> option = bound.map(Limit::option).filter(Objects::nonNull);
+        if (said.isEmpty() && option.isEmpty()) {
+            return;
+        }
+        section(ViewWord.SECTION_NOTES.in(language));
+        out.append("<ul>\n");
+        for (String line : said) {
+            out.append("<li>").append(escape(line)).append("</li>\n");
+        }
+        option.ifPresent(code -> out.append("<li><code>").append(escape(text(code)))
+                .append("</code></li>\n"));
+        out.append("</ul>\n");
+    }
+
+    /**
+     * Returns why the verdict is open although findings are counted, where the invoice names
+     * an extension or an edition this build has no rules for.
+     */
+    private Optional<String> extensionOpen(ValidationOutcome outcome) {
+        return outcome.detail()
+                .filter(Text.Phrased.class::isInstance)
+                .map(Text.Phrased.class::cast)
+                .filter(detail -> detail.phrase() == Phrase.DETAIL_EXTENSION_OPEN
+                        || detail.phrase() == Phrase.DETAIL_EDITION_OPEN)
+                .map(detail -> (detail.phrase() == Phrase.DETAIL_EDITION_OPEN
+                        ? ViewWord.EDITION_OPEN : ViewWord.EXTENSION_OPEN).in(language,
+                        List.of(detail.arguments().get(1))));
+    }
+
+    /** Writes the values of the invoice found in the PDF, in a plain table of three columns. */
+    private void found() {
+        if (content.pages == null) {
+            return;
+        }
+        section(ReportWord.PAGES.in(language));
         Optional<String> notCompared = ReportContent.notCompared(content.pages, language);
         if (notCompared.isPresent()) {
             out.append("<p>").append(escape(notCompared.orElseThrow())).append("</p>\n");
-        } else {
-            out.append("<dl>\n");
-            ReportContent.pages(content.pages, language).forEach(this::value);
-            out.append("</dl>\n");
+            return;
+        }
+        out.append("<table class=\"f\">\n<tr><th>")
+                .append(escape(ViewWord.COLUMN_WHAT.in(language))).append("</th><th>")
+                .append(escape(ViewWord.COLUMN_VALUE.in(language))).append("</th><th>")
+                .append(escape(ViewWord.COLUMN_PAGE.in(language))).append("</th></tr>\n");
+        for (ReportContent.PageLine line : ReportContent.pages(content.pages, language)) {
+            String on = line.onPages(language);
+            boolean missing = line.state() == PageComparison.State.MISMATCH && !line.minor();
+            boolean minor = line.state() == PageComparison.State.MISMATCH && line.minor();
+            out.append("<tr").append(missing ? " class=\"m\"" : minor ? " class=\"minor\"" : "")
+                    .append("><td>")
+                    .append(escape(line.label())).append("</td><td>")
+                    .append(escape(line.value()));
+            if (!line.also().isEmpty()) {
+                out.append("<br><small>").append(escape(line.also())).append("</small>");
+            }
+            String page = on.isEmpty() ? line.result() : on;
+            out.append("</td><td>").append(escape(page.isEmpty() ? page
+                    : Character.toUpperCase(page.charAt(0)) + page.substring(1)))
+                    .append("</td></tr>\n");
+        }
+        out.append("</table>\n");
+    }
+
+    /** Writes what was checked and what no check of a file answers. */
+    private void checked() {
+        boolean german = language == RenderLanguage.GERMAN;
+        answer().ifPresent(found -> {
+            said(ViewWord.SECTION_CHECKED, found.checked().in(german));
+            said(ViewWord.SECTION_NOT_CHECKED, found.notChecked().in(german));
+        });
+    }
+
+    /** Writes a sentence of the form "Heading: list." under its heading, as the list alone. */
+    private void said(ViewWord heading, String sentence) {
+        if (sentence.isEmpty()) {
+            return;
+        }
+        String list = sentence;
+        int colon = sentence.indexOf(": ");
+        if (colon > 0 && colon < 20) {
+            list = sentence.substring(colon + 2);
+        }
+        section(heading.in(language));
+        out.append("<p>").append(escape(text(list))).append("</p>\n");
+    }
+
+    /** Writes the attachments that could each be the invoice, where there are several. */
+    private void candidates() {
+        if (content.deadEnd != null && content.deadEnd.kind() == DeadEnd.Kind.SEVERAL) {
+            section(ViewWord.SECTION_CANDIDATES.in(language));
+            candidates(content.deadEnd.candidates());
+        }
+    }
+
+    /**
+     * Writes the files beside the page: the received file to download, the copy of its pages
+     * without marks, and the report as a PDF.
+     */
+    private void files() {
+        List<String[]> links = new ArrayList<>();
+        if (content.received != null && !(content.deadEnd != null
+                && content.deadEnd.kind() == DeadEnd.Kind.ENCRYPTED)) {
+            links.add(new String[] {"received/" + content.received,
+                    ViewWord.RECEIVED_FILE.in(language), "download"});
         }
         if (content.marked != null && content.copy != null) {
-            out.append("<p><a href=\"").append(href(content.copy))
-                    .append("\" target=\"_blank\" rel=\"noopener\">")
-                    .append(escape(ViewWord.WITHOUT_MARKS.in(language))).append("</a></p>\n");
-        } else if (content.notMarked) {
-            out.append("<p class=\"note\">").append(escape(ViewWord.NOT_MARKED.in(language)))
-                    .append("</p>\n");
+            links.add(new String[] {content.copy, ViewWord.COPY_LINK.in(language), ""});
         }
-        out.append("</div>\n<div class=\"sheet\">\n");
-        sheet(sheet, received);
-        out.append("</div>\n</div>\n");
-    }
-
-    /**
-     * Writes the frame of a copy of the pages and the link that downloads the received file;
-     * where there is no copy, one sentence in the place of the frame.
-     */
-    private void sheet(String copy, String received) {
-        if (copy == null) {
-            out.append("<p>").append(escape(ViewWord.NO_COPY.in(language))).append("</p>\n");
-        } else if (content.valuesNotDrawn && copy.equals(content.copy)) {
-            out.append("<p class=\"note\">").append(escape(ViewWord.VALUES_NOT_DRAWN
-                    .in(language))).append("</p>\n");
-        }
-        // A browser that does not download a file of a page opened from the disk opens it:
-        // then in a tab of its own, so that this page stays where it is.
-        out.append("<p><a href=\"").append(href(received))
-                .append("\" download target=\"_blank\" rel=\"noopener noreferrer\">")
-                .append(escape(ViewWord.RECEIVED_FILE.in(language))).append("</a></p>\n");
-        if (copy != null) {
-            frame(copy, label(Tab.PDF), false);
-        }
-    }
-
-    /** Writes one value of the list: what it is, what it says, and where it is on the pages. */
-    private void value(ReportContent.PageLine line) {
-        String on = line.onPages(language);
-        out.append(switch (line.state()) {
-            case MATCH -> "<div class=\"found\">";
-            case MISMATCH -> line.minor() ? "<div class=\"minor\">" : "<div class=\"missing\">";
-            case NOT_COMPARED -> "<div class=\"open\">";
-        }).append("<dt>").append(escape(line.label())).append("</dt><dd>")
-                .append(escape(line.value())).append("</dd><dd class=\"on\">")
-                .append(escape(on.isEmpty() ? line.result()
-                        : Character.toUpperCase(on.charAt(0)) + on.substring(1)))
-                .append("</dd>");
-        if (!line.also().isEmpty()) {
-            out.append("<dd class=\"also\">").append(escape(line.also())).append("</dd>");
-        }
-        out.append("</div>\n");
-    }
-
-    private void frame(String file, String title, boolean sandboxed) {
-        out.append("<iframe").append(sandboxed ? " sandbox=\"allow-scripts\"" : "")
-                .append(" src=\"").append(href(file)).append("\" title=\"")
-                .append(escape(title)).append("\"></iframe>\n");
-    }
-
-    /** Writes the letter, or why there is none. */
-    private void invoice() {
-        Letter letter = content.letter;
-        if (letter.file().isPresent()) {
-            out.append("<p class=\"caption\">").append(escape(ViewWord.CAPTION_INVOICE
-                    .in(language))).append("</p>\n");
-            frame(letter.file().get(), label(Tab.INVOICE), false);
-        } else if (letter.limit().isPresent()) {
-            out.append("<p>").append(escape(limit(letter.limit().get(), language,
-                    content.reportAsked))).append("</p>\n");
-            option(letter.limit().get());
-        } else {
-            out.append("<p>").append(escape(ViewWord.NOT_RENDERED.in(language)))
-                    .append("</p>\n");
-        }
-    }
-
-    /**
-     * Writes the KoSIT visualization in a sandboxed frame: its script runs for its own tabs,
-     * in an origin of its own, and reaches nothing of the page.
-     */
-    private void kosit() {
-        if (!content.exportNotes.isEmpty()) {
-            out.append("<p class=\"caption\">").append(escape(ViewWord.KOSIT_INCOMPLETE
-                    .in(language))).append("</p>\n");
-        }
-        frame(content.kosit, label(Tab.KOSIT), true);
-    }
-
-    /** Writes the report: its one link, the verdict in the page's words, and its sections. */
-    private void report() {
-        out.append("<div class=\"report\">\n");
         if (content.reportPdf != null) {
-            out.append("<p class=\"save\"><a href=\"").append(href(content.reportPdf))
-                    .append("\" download>").append(escape(ViewWord.SAVE_PDF.in(language)))
-                    .append("</a></p>\n");
+            links.add(new String[] {content.reportPdf, ViewWord.REPORT_PDF.in(language),
+                    "download"});
         }
+        if (links.isEmpty()) {
+            return;
+        }
+        section(ViewWord.SECTION_FILES.in(language));
+        out.append("<ul>\n");
+        for (String[] link : links) {
+            // A browser that does not download a file of a page opened from the disk opens
+            // it: then in a tab of its own, so that this page stays where it is.
+            out.append("<li><a href=\"").append(href(link[0])).append('"')
+                    .append(link[2].isEmpty() ? "" : " download")
+                    .append(" target=\"_blank\" rel=\"noopener noreferrer\">")
+                    .append(escape(link[1])).append("</a></li>\n");
+        }
+        out.append("</ul>\n");
+    }
+
+    /** Writes the technical report, folded: the verdict and the sections of the report. */
+    private void technical() {
+        if (!content.reportAsked || content.outcome == null) {
+            return;
+        }
+        out.append("<details class=\"tech\">\n<summary>")
+                .append(escape(ViewWord.TECHNICAL.in(language))).append("</summary>\n");
         ReportOptions options = ReportOptions.defaults().withLanguage(language);
         ReportHtml.card(out, content.outcome, options, token -> word(token, language));
         ReportHtml.sections(out, content.outcome, options, REPORT_LEVEL);
-        out.append("</div>\n");
+        out.append("</details>\n");
     }
 
     private void footer() {
-        out.append("<footer>\n<p>").append(escape(ViewWord.FOLDER.in(language)))
-                .append(" <span>").append(escape(text(content.directory))).append("</span> · ")
-                .append(escape(text(content.tool))).append("</p>\n</footer>\n");
+        out.append("<footer>").append(escape(text(content.tool))).append(" · ")
+                .append(escape(text(content.directory))).append("</footer>\n");
     }
 
     // ------------------------------------------------------------------- helpers
@@ -963,80 +912,6 @@ public final class ViewPage {
             }
         }
         return encoded.toString();
-    }
-
-    // ------------------------------------------------------------------- the facts
-
-    /** The facts of the header, read from the document and written as the letter writes them. */
-    private static final class Facts {
-
-        private final SemanticDocument document;
-        private final Registry registry;
-        private final RenderLanguage language;
-
-        Facts(SemanticDocument document, Registry registry, RenderLanguage language) {
-            this.document = document;
-            this.registry = registry;
-            this.language = language;
-        }
-
-        /** Returns the type of the document by name, where it is not a plain invoice. */
-        Optional<String> kind() {
-            String code = content("/BT-3");
-            if (code.isEmpty() || "380".equals(code)) {
-                return Optional.empty();
-            }
-            return Optional.of(codeList("BT-3").flatMap(DisplayNames.CodeList::of)
-                    .flatMap(list -> DisplayNames.of(list, code, language))
-                    .orElse(code));
-        }
-
-        /** Returns who the invoice is from and to whom it goes. */
-        String parties() {
-            return orAbsent(content("/BG-4/BT-27")) + " → " + orAbsent(content("/BG-7/BT-44"));
-        }
-
-        String number() {
-            return content("/BT-1");
-        }
-
-        String date() {
-            return formatted("/BT-2", SemanticType.DATE);
-        }
-
-        /** Returns the amount the invoice closes with, the currency of the document behind it. */
-        String due() {
-            String amount = formatted("/BG-22/BT-115", SemanticType.AMOUNT);
-            if (amount.isEmpty()) {
-                return "";
-            }
-            String currency = content("/BT-5");
-            return currency.isEmpty() ? amount : amount + " " + currency;
-        }
-
-        /** Tells whether the document is a credit note, as the letter tells it. */
-        boolean creditNote() {
-            return LetterLayout.CREDIT_NOTES.contains(content("/BT-3"));
-        }
-
-        private String content(String path) {
-            return document.value(SemanticPath.of(path)).map(SemanticValue::content)
-                    .map(ReportContent::plain).map(Characters::oneLine).orElse("");
-        }
-
-        private String formatted(String path, SemanticType type) {
-            String value = content(path);
-            return value.isEmpty() ? "" : Formats.value(type, value, language);
-        }
-
-        private Optional<String> codeList(String termId) {
-            return registry == null ? Optional.empty()
-                    : registry.term(termId).flatMap(Term::codeList);
-        }
-
-        private String orAbsent(String value) {
-            return value.isEmpty() ? ViewWord.ABSENT.in(language) : value;
-        }
     }
 
     // ------------------------------------------------------------------- the content

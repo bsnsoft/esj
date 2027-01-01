@@ -1108,8 +1108,8 @@ it was asked for.
 
 A bound or the time limit is no exception: the result then has no verdict, and `limit()` names
 what was met. Bytes that carry no invoice throw `InvoiceCheckException`; its `reason()` is
-`NO_INVOICE_IN_PDF`, `SEVERAL_INVOICES`, `UNKNOWN_KIND`, `NOT_WELL_FORMED`, `UNSUPPORTED` or
-`UNREADABLE`. The check runs in the caller's process: for input from strangers, run the command
+`NO_INVOICE_IN_PDF`, `SEVERAL_INVOICES`, `UNKNOWN_KIND`, `NOT_WELL_FORMED`, `UNSUPPORTED` (ZUGFeRD
+1.0), `NOT_CHECKABLE` (an invoice ESJ recognizes and has no rules for) or `UNREADABLE`. The check runs in the caller's process: for input from strangers, run the command
 line as a process of its own ([`deployment.md`](deployment.md)).
 
 ### The answer
@@ -1135,7 +1135,10 @@ Files.writeString(badgeFile,
         Badge.svg(answer, AnswerLanguage.DE, Badge.Appearance.LIGHT));
 ```
 
-The answer changes neither the verdict nor the findings.
+The answer changes neither the verdict nor the findings. Its headlines are *Gültige E-Rechnung* /
+*Valid e-invoice*, *n Punkte prüfen* / *Check n points*, *Berichtigung nötig* / *Correction
+needed*, *Betrug möglich* / *Possible fraud*, *Keine E-Rechnung* / *No e-invoice* and *Teilweise
+geprüft* / *Partly checked*. Every badge has the same size, so a program can place it once.
 
 ### What the reading noticed
 

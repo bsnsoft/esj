@@ -121,19 +121,19 @@
   "answer": {
     "kind": "clear",
     "headline": {
-      "de": "Keine Auffälligkeiten",
-      "en": "No issues found"
+      "de": "Gültige E-Rechnung",
+      "en": "Valid e-invoice"
     },
     "points": [],
     "remarks": [],
     "details": [],
     "checked": {
-      "de": "Geprüft: der Aufbau der Datei und die Regeln der EN 16931.",
-      "en": "Checked: the structure of the file and the rules of EN 16931."
+      "de": "Geprüft: Aufbau, EN 16931.",
+      "en": "Checked: structure, EN 16931."
     },
     "neverChecked": {
-      "de": "Nie geprüft: ob die Ware bestellt und geliefert wurde und ob das Konto dem Lieferanten gehört.",
-      "en": "Never checked: whether the goods were ordered and delivered, and whether the account belongs to the supplier."
+      "de": "Nicht geprüft: Bestellung, Lieferung, Inhaber des Kontos.",
+      "en": "Not checked: order, delivery, holder of the account."
     }
   }
 }

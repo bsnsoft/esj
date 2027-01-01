@@ -257,7 +257,7 @@ class ViewCommandTest {
     }
 
     @Test
-    void withoutReportNoReportIsWrittenAndTheInvoiceIsNotChecked() throws IOException {
+    void withoutReportNoReportIsWrittenAndTheInvoiceIsCheckedAllTheSame() throws IOException {
         Path directory = out.resolve("plain");
         Cli.Run run = view("view", "--out", directory.toString(), "--lang", "en",
                 copy(UBL));
@@ -268,12 +268,18 @@ class ViewCommandTest {
                     files.map(path -> path.getFileName().toString()).sorted().toList());
         }
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<b>NOT CHECKED</b>"), page);
-        assertFalse(page.contains("id=\"tab-report\""), page);
-        assertTrue(page.contains("<input type=\"radio\" name=\"tab\" id=\"tab-invoice\" checked>"),
+        assertTrue(page.contains("<h1 id=\"answer\">Valid e-invoice</h1>"),
+                "the page always checks and answers: " + page);
+        assertFalse(page.contains("class=\"tech\""), "no technical report asked: " + page);
+        assertTrue(page.contains("<input class=\"r\" type=\"radio\" name=\"view\""
+                + " id=\"tab-invoice\" aria-label=\"Invoice\" checked>"),
                 "without a PDF the invoice is the first tab: " + page);
         assertTrue(page.contains("<iframe sandbox=\"allow-scripts\""
                 + " src=\"01.01a-INVOICE_ubl.kosit.html\""), page);
+        Cli.Run json = view("view", "--out", out.resolve("plain-json").toString(), "--output",
+                "json", copy(UBL));
+        assertTrue(json.text().contains("\"answer\": {"), json.text());
+        assertTrue(json.text().contains("\"en\": \"Valid e-invoice\""), json.text());
     }
 
     // ------------------------------------------------------------------- the page
@@ -322,10 +328,8 @@ class ViewCommandTest {
                         TestPdfs.ZUGFERD_1_INVOICE, "BASIC")));
         assertEquals(ExitCode.UNSUPPORTED, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<span>No e-invoice found</span></p>\n<p>The invoice uses the"
-                + " old format ZUGFeRD 1.0 of 2014. It does not meet EN 16931.</p>\n<p>Ask the"
-                + " sender for an EN 16931 e-invoice.</p>"),
-                page);
+        assertTrue(page.contains("<h1 id=\"answer\">No e-invoice</h1>"), page);
+        assertTrue(page.contains("ZUGFeRD 1.0"), page);
         assertTrue(Files.isRegularFile(directory.resolve("received/old.pdf")),
                 "the received file is shown");
         assertTrue(run.err().startsWith("error: "), run.err());
@@ -339,14 +343,14 @@ class ViewCommandTest {
         Cli.Run run = view("view", "--out", directory.toString(), "--lang", "de", file);
         assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<span>Keine E-Rechnung gefunden</span></p>\n<p>Die Datei ist"
-                + " weder ein PDF noch eine XML-Rechnung.</p>\n<p>Bitten Sie den Absender, die"
-                + " E-Rechnung erneut zu senden.</p>"), page);
+        assertTrue(page.contains("<h1 id=\"answer\">Keine E-Rechnung</h1>\n<p class=\"s\">Die"
+                + " Datei ist weder ein PDF noch eine XML-Rechnung.</p>\n<p class=\"t\">Bitten"
+                + " Sie den Absender, die E-Rechnung erneut zu senden.</p>"), page);
         assertFalse(page.contains("<pre"), "the message of the run is for the terminal: " + page);
-        assertTrue(page.contains("<title>broken.xml · Keine E-Rechnung gefunden · esj</title>"),
+        assertTrue(page.contains("<title>Keine E-Rechnung – broken.xml</title>"),
                 page);
         Cli.run("validate", "--badge", badge.toString(), "--badge-lang", "de", file);
-        assertTrue(Files.readString(badge).contains("<title>Keine E-Rechnung gefunden (ESJ)"),
+        assertTrue(Files.readString(badge).contains("<title>Keine E-Rechnung (ESJ)"),
                 "the page says what the badge says");
         assertFalse(Files.exists(directory.resolve("received")), "no PDF, nothing received");
         assertFalse(page.contains("<main"), "a page without a view has no tabs");
@@ -368,11 +372,10 @@ class ViewCommandTest {
                 write("five.pdf", several(5)));
         assertEquals(ExitCode.INPUT, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<span>Please review: 1 point</span></p>\n<p>The PDF holds"
-                + " more than one invoice. Ask the sender which one counts.</p>"), page);
-        assertTrue(page.contains("</p>\n<table class=\"candidates\">"), page);
-        assertFalse(page.contains("class=\"state-head\""), "no head of its own: " + page);
-        assertFalse(page.contains("<details"), "the table is the guidance and stands open");
+        assertTrue(page.contains("<h1 id=\"answer\">Check 1 point</h1>\n<p class=\"s\">Several"
+                + " invoices in the PDF</p>\n<p class=\"t\">Ask the sender which one counts.</p>"),
+                page);
+        assertTrue(page.contains("<table class=\"candidates\">"), page);
         for (int position = 1; position <= 5; position++) {
             assertTrue(page.contains("esj view --report --attachment-index " + position + " "),
                     "row " + position + " carries its command: " + page);
@@ -387,7 +390,7 @@ class ViewCommandTest {
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
         assertTrue(page.contains("<label for=\"tab-invoice\">Invoice</label>"), page);
-        assertTrue(page.contains("<p class=\"parties\">"), page);
+        assertTrue(page.contains("<dt>Seller</dt>"), page);
     }
 
     @Test
@@ -407,10 +410,12 @@ class ViewCommandTest {
                 "--max-values", "3", copy(EXAMPLE));
         assertEquals(ExitCode.LIMIT, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<p class=\"state-head\">The file is larger than this check"
-                + " allows.</p>\n<p><code>--max-values</code></p>"), page);
-        assertTrue(page.contains("id=\"tab-report\" checked>"),
-                "the report is the one tab: " + page);
+        assertTrue(page.contains("<h1 id=\"answer\">No result</h1>\n<p class=\"s\">The file is"
+                + " larger than this check allows.</p>"), page);
+        assertTrue(page.contains("<li><code>--max-values</code></li>"), page);
+        assertTrue(page.contains("id=\"tab-details\" aria-label=\"Details\" checked>"),
+                "the details are the one tab: " + page);
+        assertTrue(page.contains("<details class=\"tech\">"), page);
         assertTrue(page.contains("<p class=\"finding-head\">ESJ-L1-LIMIT [error]"), page);
         assertTrue(Files.isRegularFile(directory.resolve("standard-invoice.esj.report.pdf")));
     }
@@ -423,8 +428,8 @@ class ViewCommandTest {
                 "1", input);
         assertEquals(ExitCode.LIMIT, run.exitCode(), run.err());
         String page = Files.readString(plain.resolve("index.html"));
-        assertTrue(page.contains("<p>The invoice runs to more pages than this view allows.</p>"
-                + "\n<p><code>--max-pages</code></p>"), page);
+        assertTrue(page.contains("<li>The invoice runs to more pages than this view allows."
+                + "</li>\n<li><code>--max-pages</code></li>"), page);
 
         Path checked = out.resolve("pages-report");
         Cli.Run withReport = view("view", "--out", checked.toString(), "--lang", "en",
@@ -447,7 +452,7 @@ class ViewCommandTest {
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
         assertFalse(page.contains("id=\"tab-kosit\""), "no tab for a file not written: " + page);
-        assertTrue(page.contains("<iframe src=\"edition-2026.esj.letter.pdf\""),
+        assertTrue(page.contains("<iframe src=\"edition-2026.esj.letter.pdf#"),
                 "the letter renders it: " + page);
     }
 
@@ -460,7 +465,7 @@ class ViewCommandTest {
                 write("future.esj.json", document.getBytes(StandardCharsets.UTF_8)));
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<p>This invoice cannot be shown here.</p>"), page);
+        assertTrue(page.contains("<li>This invoice cannot be shown here.</li>"), page);
         assertTrue(run.err().contains("this build carries no registry of the edition"
                 + " EN16931-1:2099"), run.err());
     }
@@ -492,8 +497,8 @@ class ViewCommandTest {
         Path plain = out.resolve("basicwl");
         assertEquals(ExitCode.SUCCESS, view("view", "--out", plain.toString(), "--lang", "en",
                 input).exitCode());
-        assertTrue(Files.readString(plain.resolve("index.html"))
-                .contains("profile BASIC WL: not an EN 16931 invoice"));
+        String page = Files.readString(plain.resolve("index.html"));
+        assertTrue(page.contains("BASIC WL"), page);
         Path checked = out.resolve("basicwl-report");
         assertEquals(ExitCode.VALIDATION, view("view", "--out", checked.toString(), "--lang",
                 "en", "--report", input).exitCode());
@@ -505,8 +510,8 @@ class ViewCommandTest {
         view("view", "--out", directory.toString(), "--lang", "de",
                 copy("examples/credit-note.esj.json"));
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<dt>Gutschriftsbetrag</dt><dd>355,81 EUR</dd>"), page);
-        assertTrue(page.contains("<p class=\"kind\">Gutschrift</p>"), page);
+        assertTrue(page.contains("<dt>Gutschriftsbetrag</dt><dd>355,81\u00a0EUR</dd>"), page);
+        assertTrue(page.contains("<dt>Art</dt><dd>Gutschrift</dd>"), page);
     }
 
     @Test
@@ -522,12 +527,13 @@ class ViewCommandTest {
         String page = Files.readString(directory.resolve("index.html"));
         assertTrue(page.contains("<a href=\"received/Rechnung%20%234711%20100%25%20%C3%BC.pdf\""
                 + " download target=\"_blank\" rel=\"noopener noreferrer\">"), page);
-        assertTrue(page.contains("<iframe src=\"Rechnung%20_4711%20100_%20%C3%BC.copy.pdf\""),
+        assertTrue(page.contains("<iframe src=\"Rechnung%20_4711%20100_%20%C3%BC.copy.pdf#"),
                 page);
         assertTrue(Files.isRegularFile(directory.resolve("received/Rechnung #4711 100% ü.pdf")));
-        assertTrue(page.contains("src=\"Rechnung%20_4711%20100_%20%C3%BC.letter.pdf\""), page);
+        assertTrue(page.contains("src=\"Rechnung%20_4711%20100_%20%C3%BC.letter.pdf#"), page);
         assertTrue(page.contains("href=\"Rechnung%20_4711%20100_%20%C3%BC.report.pdf\""
-                + " download>"), "the link of the report: " + page);
+                + " download target=\"_blank\" rel=\"noopener noreferrer\">"),
+                "the link of the report: " + page);
     }
 
     // ------------------------------------------------------------------- refusals without a page
@@ -719,11 +725,11 @@ class ViewCommandTest {
     private static final Map<String, List<String>> ALL_SIGNED =
             Map.of("_esj.example.de", List.of("v=ESJ1; all=2027-02-01"));
 
-    /** The lines of the result card, without the markup. */
+    /** The card and the notes of the details, without the markup. */
     private static String card(Path directory) throws IOException {
         String page = Files.readString(directory.resolve("index.html"));
-        int card = page.indexOf("<section class=\"card result");
-        return page.substring(card, page.indexOf("</section>", card))
+        int card = page.indexOf("<section class=\"a ");
+        return page.substring(card, page.indexOf("</footer>", card))
                 .replaceAll("<[^>]*>", "");
     }
 

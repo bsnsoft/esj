@@ -171,12 +171,6 @@ public class CheckException extends RuntimeException {
     }
 
     /**
-     * Returns a request this version understands and does not serve.
-     *
-     * @param message the sentence
-     * @return the condition
-     */
-    /**
      * Returns the refusal of a run whose time ran out.
      *
      * @param message what was still running, or what did not start
@@ -187,6 +181,12 @@ public class CheckException extends RuntimeException {
         return new CheckException(message, cause);
     }
 
+    /**
+     * Returns a request this version understands and does not serve.
+     *
+     * @param message the sentence
+     * @return the condition
+     */
     public static CheckException unsupported(String message) {
         return new CheckException(Kind.UNSUPPORTED, null, message, null);
     }

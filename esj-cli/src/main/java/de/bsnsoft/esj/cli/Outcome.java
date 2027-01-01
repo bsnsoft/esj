@@ -232,7 +232,8 @@ final class Outcome {
     static ValidationOutcome answered(ValidationOutcome outcome, Answer answer) {
         return outcome.withAnswer(new ValidationOutcome.Answer(answer.kind().token(),
                 said(answer.headline()), shown(answer.points()), shown(answer.remarks()),
-                said(answer.checked())));
+                answer.details().stream().map(Outcome::said).toList(), said(answer.checked()),
+                said(answer.neverChecked())));
     }
 
     private static List<ValidationOutcome.AnswerPoint> shown(List<AnswerPoint> points) {
@@ -242,14 +243,18 @@ final class Outcome {
 
     /**
      * Returns the answer to a file that leads nowhere, as the page of {@code esj view} shows
-     * it: the headline and the icon of the badge, the details and the texts of the points.
+     * it: the headline and the icon of the badge, the title and the text of each point, then
+     * the details.
      *
      * @param answer the answer
      * @return what the page shows of it
      */
     static ViewPage.DeadEndAnswer deadEnd(Answer answer) {
         List<ValidationOutcome.Said> sentences = new ArrayList<>();
-        answer.points().forEach(point -> sentences.add(said(point.text())));
+        answer.points().forEach(point -> {
+            sentences.add(said(point.title()));
+            sentences.add(said(point.text()));
+        });
         answer.details().forEach(detail -> sentences.add(said(detail)));
         return new ViewPage.DeadEndAnswer(answer.kind().token(), said(answer.headline()),
                 sentences);

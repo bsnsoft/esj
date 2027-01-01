@@ -34,10 +34,16 @@ public final class InvoiceCheckException extends RuntimeException {
         NOT_WELL_FORMED,
 
         /**
-         * An invoice in a format that is no binding of EN 16931, such as ZUGFeRD 1.0, which
-         * is recognized and not read.
+         * An invoice of ZUGFeRD 1.0, a format older than EN 16931 that is no binding of it,
+         * which is recognized and not read.
          */
         UNSUPPORTED,
+
+        /**
+         * An invoice ESJ recognizes and cannot check, such as one of an edition or a syntax
+         * this build carries no rules for.
+         */
+        NOT_CHECKABLE,
 
         /** A PDF that is protected by a password, which ESJ does not take. */
         PASSWORD,

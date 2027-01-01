@@ -251,9 +251,10 @@ class UnknownExtensionCommandTest {
 
         assertEquals(ExitCode.INDETERMINATE, run.exitCode(), run.err());
         String page = Files.readString(view.resolve("index.html"));
-        assertTrue(page.contains("<p class=\"open\">This program has no rules for the"
-                + " extension this invoice names, so the verdict is open. Findings against the"
-                + " core model that do not decide: 4.</p>"), page);
+        assertTrue(page.contains("<h1 id=\"answer\">Check 1 point</h1>\n<p class=\"s\">Unknown"
+                + " extension</p>"), page);
+        assertTrue(page.contains("This build has no rules for the extension the invoice names"
+                + " in BT-24, so the verdict is open."), "the technical report says why: " + page);
     }
 
     /** The extensions this build carries rules for are judged by them, as before. */

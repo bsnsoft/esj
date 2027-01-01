@@ -85,14 +85,14 @@ ESJ checks the file and the invoice inside it. Files of BASIC and EXTENDED are j
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
-**How do I check that the page shows what the XML says?** The checks look for the IBAN, the number,
-the dates, the totals and the VAT of the XML in the text of the pages, and warn
+**How do I check that the PDF shows what the XML says?** The checks look for the IBAN, the number,
+the dates, the totals and the VAT of the XML in the text of the PDF, and warn
 ([`page-checks.md`](page-checks.md)). A due date may stand there as days: `Zahlbar innerhalb von
-30 Tagen`. If the XML names the last day of the cash discount and the page grants longer, that is a
-warning too. The delivery date may stand there as its month, `Leistung im Dezember 2026`, and where
-the page names no other date, it is not compared. The verdict stays.
+30 Tagen`. If the XML names the last day of the cash discount and the PDF grants longer, that is a
+small difference. The delivery date may stand there as its month, `Leistung im Dezember 2026`, and
+where the PDF names no other date, it is not compared. The verdict stays.
 ```sh
-esj validate invoice.pdf                    # esj checks: each value with its page, or "not on the page"
+esj validate invoice.pdf                    # esj checks: each value with its page, or "not in the PDF"
 esj validate invoice.pdf --marked marked.pdf   # the pages with a green box around each value found
 ```
 
@@ -102,19 +102,19 @@ esj validate invoice.pdf --report proof.pdf # or proof.html: digests, packs, fin
 ```
 
 **What should I do with an invoice I received?** Beside the verdict, ESJ gives one of six answers,
-such as *No issues found* or *Ask for a correction*, with its points in German and English. A
+such as *Valid e-invoice* or *Correction needed*, with its points in German and English. A
 preview ([`answer.md`](answer.md)).
 ```sh
-esj validate invoice.xml                    # Answer: No issues found, on the line before the verdict
+esj validate invoice.xml                    # Answer: Valid e-invoice, on the first line
 esj validate invoice.xml --badge answer.svg   # the answer as a small SVG picture; --badge-lang en for English
 ```
 
-**The page names another account. What now?** Do not pay yet. Where the account on the page is in
-another country than the one in the data, or the other way round, the answer is *Do not pay: check
-the account*: call the supplier on a number you already know. Another account in the same country
-is a point to review ([`answer.md`](answer.md#how-much-a-difference-between-page-and-data-weighs)).
+**The PDF names another account. What now?** Do not pay yet. Where the account in the PDF is in
+another country than the one in the data, or the other way round, the answer is *Possible fraud*:
+call the supplier on a number you already know. Another account in the same country is a point to
+check ([`answer.md`](answer.md#how-much-a-difference-between-pdf-and-data-weighs)).
 ```sh
-esj validate invoice.pdf                    # the rows of esj checks, and the answer before the verdict
+esj validate invoice.pdf                    # the answer first, then the rows of esj checks
 ```
 
 **How do I show that an invoice comes from me, and check one I received?** Sign it with a key of

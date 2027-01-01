@@ -67,11 +67,11 @@ class ReadmeExamplesTest {
         Files.writeString(broken, "<Invoice xmlns=\"urn:oasis:names:specification:ubl:"
                 + "schema:xsd:Invoice-2\"><cbc:ID", StandardCharsets.UTF_8);
 
-        assertEquals(List.of("Keine Auffälligkeiten"), answer(invoice));
-        assertEquals(List.of("Berichtigung anfordern", "- Datei nicht lesbar: Die Datei ist"
-                + " beschädigt oder unvollständig und lässt sich nicht lesen."), answer(broken));
+        assertEquals(List.of("Gültige E-Rechnung"), answer(invoice));
+        assertEquals(List.of("Berichtigung nötig", "- Datei beschädigt: Sie lässt sich nicht"
+                + " lesen."), answer(broken));
         assertTrue(Files.readString(directory.resolve("answer.svg"), StandardCharsets.UTF_8)
-                .contains("<title>Berichtigung anfordern (ESJ)</title>"));
+                .contains("<title>Berichtigung nötig (ESJ)</title>"));
     }
 
     @Test

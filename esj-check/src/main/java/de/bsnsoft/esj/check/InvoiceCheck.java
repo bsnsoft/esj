@@ -152,8 +152,12 @@ public final class InvoiceCheck {
                     && LimitRefusal.outOfTime(limit));
             return Outcomes.limited(new CheckLimit(time, e.getMessage(), bound));
         }
+        // Only ZUGFeRD 1.0 is a format that is recognized and not read; an invoice of an
+        // edition or a syntax this build cannot check is another case.
         InvoiceCheckException.Reason reason = e.kind() == CheckException.Kind.UNSUPPORTED
-                ? InvoiceCheckException.Reason.UNSUPPORTED
+                ? e.refusal().filter(found -> found == CheckException.Refusal.ZUGFERD_1)
+                        .map(found -> InvoiceCheckException.Reason.UNSUPPORTED)
+                        .orElse(InvoiceCheckException.Reason.NOT_CHECKABLE)
                 : e.refusal().map(InvoiceCheck::reason)
                         .orElse(InvoiceCheckException.Reason.UNREADABLE);
         throw new InvoiceCheckException(reason, e.format().orElse(null), e.getMessage(), e);

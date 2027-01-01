@@ -71,25 +71,26 @@ class SentencesTest {
                 if (NUMBER.matcher(words).find()) {
                     broken.add(language + " " + key + ": a number of a rule or a term");
                 }
-                if (key.endsWith(".title")) {
-                    int count = words.trim().split("\\s+").length;
-                    if (count < 2 || count > 6) {
+                if (key.endsWith(".title") || key.contains(".title.")) {
+                    // At most five words; an article of English is no word of its own.
+                    int count = words.trim().replaceAll("\\b(the|a|an) ", "").split("\\s+")
+                            .length;
+                    if (count < 2 || count > 5) {
                         broken.add(language + " " + key + ": a title of " + count + " words");
                     }
                 } else if (!key.startsWith("request") && !key.endsWith(".request")
                         && !key.equals("never") && !key.startsWith("checked")) {
                     for (String sentence : words.split(SENTENCE_END)) {
                         int count = sentence.trim().split("\\s+").length;
-                        if (count > 16) {
+                        if (count > 12) {
                             broken.add(language + " " + key + ": a sentence of " + count
                                     + " words");
                         }
                     }
-                    // The warning of an account abroad, and the one of a PDF with active
-                    // content, say what is seen, what it means and what to do; they are the
-                    // texts that need three sentences.
+                    // Two accounts and what to do: the warning of an account abroad and of
+                    // another account in the PDF are the texts that need three sentences.
                     int most = key.startsWith("page.abroad.")
-                            || key.equals("active-content.text") ? 3 : 2;
+                            || key.equals("page.account.text") ? 3 : 2;
                     if (words.split(SENTENCE_END).length > most) {
                         broken.add(language + " " + key + ": more than " + most + " sentences");
                     }
@@ -127,21 +128,84 @@ class SentencesTest {
 
     @Test
     void theHeadlinesCountThePoints() {
-        assertEquals("Bitte ansehen: 1 Punkt", Sentences.headline(AnswerKind.REVIEW, 1).de());
-        assertEquals("Bitte ansehen: 3 Punkte", Sentences.headline(AnswerKind.REVIEW, 3).de());
-        assertEquals("Please review: 1 point", Sentences.headline(AnswerKind.REVIEW, 1).en());
-        assertEquals("Please review: 3 points", Sentences.headline(AnswerKind.REVIEW, 3).en());
-        assertEquals("Keine Auffälligkeiten", Sentences.headline(AnswerKind.CLEAR, 0).de());
-        assertEquals("Ask for a correction", Sentences.headline(AnswerKind.CORRECTION, 2).en());
-        assertEquals("Keine E-Rechnung gefunden",
-                Sentences.headline(AnswerKind.NO_INVOICE, 0).de());
-        assertEquals("Only partly checked", Sentences.headline(AnswerKind.PARTIAL, 0).en());
-        assertEquals("Nicht zahlen: Konto prüfen", Sentences.headline(AnswerKind.DO_NOT_PAY,
+        assertEquals("1 Punkt prüfen", Sentences.headline(AnswerKind.REVIEW, 1).de());
+        assertEquals("3 Punkte prüfen", Sentences.headline(AnswerKind.REVIEW, 3).de());
+        assertEquals("Check 1 point", Sentences.headline(AnswerKind.REVIEW, 1).en());
+        assertEquals("Check 3 points", Sentences.headline(AnswerKind.REVIEW, 3).en());
+        assertEquals("Gültige E-Rechnung", Sentences.headline(AnswerKind.CLEAR, 0).de());
+        assertEquals("Valid e-invoice", Sentences.headline(AnswerKind.CLEAR, 0).en());
+        assertEquals("Berichtigung nötig", Sentences.headline(AnswerKind.CORRECTION, 2).de());
+        assertEquals("Correction needed", Sentences.headline(AnswerKind.CORRECTION, 2).en());
+        assertEquals("Keine E-Rechnung", Sentences.headline(AnswerKind.NO_INVOICE, 0).de());
+        assertEquals("No e-invoice", Sentences.headline(AnswerKind.NO_INVOICE, 0).en());
+        assertEquals("Teilweise geprüft", Sentences.headline(AnswerKind.PARTIAL, 0).de());
+        assertEquals("Partly checked", Sentences.headline(AnswerKind.PARTIAL, 0).en());
+        assertEquals("Betrug möglich", Sentences.headline(AnswerKind.DO_NOT_PAY,
                 Optional.empty(), 2).de());
-        assertEquals("Do not pay: check the account", Sentences.headline(AnswerKind.DO_NOT_PAY,
+        assertEquals("Possible fraud", Sentences.headline(AnswerKind.DO_NOT_PAY,
                 Optional.empty(), 1).en());
+        assertEquals("PDF with password", Sentences.headline(AnswerKind.NO_INVOICE,
+                Optional.of(NoInvoiceReason.PASSWORD), 0).en());
         assertEquals("PDF mit Passwort", Sentences.headline(AnswerKind.NO_INVOICE,
                 Optional.of(NoInvoiceReason.PASSWORD), 0).de());
+    }
+
+    /**
+     * A text never repeats its title: it is the title with a full stop where there is
+     * nothing to add, and otherwise does not begin with the title.
+     */
+    @Test
+    void aTextDoesNotRepeatItsTitle() {
+        List<String> broken = new ArrayList<>();
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            for (String key : Sentences.keys(language)) {
+                if (!key.endsWith(".title")) {
+                    continue;
+                }
+                String title = Sentences.template(language, key).orElseThrow();
+                String base = key.substring(0, key.length() - ".title".length());
+                for (String suffix : List.of(".text", ".plain", ".text.one", ".text.many")) {
+                    Sentences.template(language, base + suffix).ifPresent(text -> {
+                        if (!text.equals(title + ".") && text.startsWith(title)) {
+                            broken.add(language + " " + base + suffix);
+                        }
+                    });
+                }
+            }
+        }
+        assertEquals(List.of(), broken);
+    }
+
+    /** None of the openings the words give up is left. */
+    @Test
+    void noSentenceOpensWithTheWordsOfAReport() {
+        List<String> broken = new ArrayList<>();
+        Pattern banned = Pattern.compile("Die Rechnung nennt|Die Daten nennen|Eine Angabe der"
+                + " Rechnung|auf der Seite|on the page|The invoice names|The data give");
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            for (String key : Sentences.keys(language)) {
+                if (banned.matcher(Sentences.template(language, key).orElseThrow()).find()) {
+                    broken.add(language + " " + key);
+                }
+            }
+        }
+        assertEquals(List.of(), broken);
+    }
+
+    /** A number and its currency or percent sign are held together by a no-break space. */
+    @Test
+    void aPercentSignStandsBehindANoBreakSpace() {
+        List<String> broken = new ArrayList<>();
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            for (String key : Sentences.keys(language)) {
+                if (Pattern.compile("\\d[ %]|\\d%").matcher(
+                        Sentences.template(language, key).orElseThrow()).find()
+                        && Sentences.template(language, key).orElseThrow().contains("%")) {
+                    broken.add(language + " " + key);
+                }
+            }
+        }
+        assertEquals(List.of(), broken);
     }
 
     private static Set<String> places(String text) {

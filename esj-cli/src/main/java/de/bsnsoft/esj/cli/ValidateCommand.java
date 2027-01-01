@@ -519,6 +519,9 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
      */
     static void lines(Console printer, Validation.Report validation, SyntaxCheck syntax,
                       Optional<Answer> answer) {
+        // The answer first: it is what the person who received the invoice reads. The
+        // verdict stays the last line, which scripts read.
+        answer.ifPresent(found -> Reports.answer(printer, found));
         printer.line("Input:            " + validation.input());
         Reports.container(printer, validation);
         printer.line("Detected syntax:  " + validation.syntax().label());

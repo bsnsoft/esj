@@ -90,9 +90,9 @@ code is open source (Apache 2.0).
   field where DIN 5008 puts it, a reference line across the text area and an EPC QR code in the
   payment block ([`docs/pdf-output.md`](docs/pdf-output.md),
   [`docs/letter-layout.md`](docs/letter-layout.md)).
-- **Look at** an invoice: `esj view invoice.pdf` opens one page with the PDF as it came, the
-  letter drawn from its data, the KoSIT view and, with `--report`, the validation report;
-  `--text` prints it in the terminal. The Linux packages and the macOS archive offer it under
+- **Look at** an invoice: `esj view invoice.pdf` opens one page with the answer on top and, under
+  it, the PDF, the letter drawn from its data and the KoSIT view; *Details* holds the rest, and
+  with `--report` the validation report. `--text` prints the invoice in the terminal. The Linux packages and the macOS archive offer it under
   *Open with* for XML and PDF files ([`docs/view.md`](docs/view.md)).
 - **Keep the gross figures** a consumer was shown beside the net ones of the standard
   ([`docs/b2c.md`](docs/b2c.md)).

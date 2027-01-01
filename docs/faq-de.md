@@ -85,14 +85,14 @@ ESJ prüft die Datei und die Rechnung darin. Für Dateien der Profile BASIC und 
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
-**Wie prüfe ich, ob auf der Seite steht, was in der XML steht?** Die Prüfung sucht IBAN, Nummer,
-die Daten, Summen und Umsatzsteuer der XML im Text der Seiten und warnt
+**Wie prüfe ich, ob im PDF steht, was in der XML steht?** Die Prüfung sucht IBAN, Nummer,
+die Daten, Summen und Umsatzsteuer der XML im Text des PDF und warnt
 ([`page-checks.md`](page-checks.md)). Das Fälligkeitsdatum darf dort als Frist stehen: `Zahlbar
-innerhalb von 30 Tagen`. Nennt die XML den letzten Tag der Skontofrist und gewährt die Seite länger,
-warnt sie auch. Das Lieferdatum darf als Monat stehen, `Leistung im Dezember 2026`, und nennt die
-Seite gar kein anderes Datum, bleibt es ungeprüft. Das Urteil bleibt.
+innerhalb von 30 Tagen`. Nennt die XML den letzten Tag der Skontofrist und gewährt das PDF länger,
+ist das ein kleiner Unterschied. Das Lieferdatum darf als Monat stehen, `Leistung im Dezember 2026`,
+und nennt das PDF gar kein anderes Datum, bleibt es ungeprüft. Das Urteil bleibt.
 ```sh
-esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not on the page"
+esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not in the PDF"
 esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Kasten um jeden gefundenen Wert
 ```
 
@@ -102,19 +102,19 @@ esj validate invoice.pdf --report proof.pdf # oder proof.html: Digests, Pakete, 
 ```
 
 **Was mache ich mit einer Rechnung, die ich bekommen habe?** Neben dem Urteil gibt ESJ eine von
-sechs Antworten, etwa *Keine Auffälligkeiten* oder *Berichtigung anfordern*, mit ihren Punkten auf
+sechs Antworten, etwa *Gültige E-Rechnung* oder *Berichtigung nötig*, mit ihren Punkten auf
 Deutsch und Englisch. Eine Vorschau ([`answer.md`](answer.md)).
 ```sh
-esj validate invoice.xml                    # Answer: No issues found, in der Zeile vor dem Urteil
+esj validate invoice.xml                    # Answer: Valid e-invoice, in der ersten Zeile
 esj validate invoice.xml --badge answer.svg   # die Antwort als kleines SVG-Bild; --badge-lang en für Englisch
 ```
 
-**Auf der Seite steht ein anderes Konto. Was nun?** Noch nicht zahlen. Steht das Konto der Seite in
-einem anderen Land als das der Daten, oder umgekehrt, lautet die Antwort *Nicht zahlen: Konto
-prüfen*: Rufen Sie den Lieferanten unter einer Nummer an, die Sie schon kennen. Ein anderes Konto im
-selben Land ist ein Punkt zum Ansehen ([`answer.md`](answer.md#how-much-a-difference-between-page-and-data-weighs)).
+**Im PDF steht ein anderes Konto. Was nun?** Noch nicht zahlen. Steht das Konto im PDF in einem
+anderen Land als das der Daten, oder umgekehrt, lautet die Antwort *Betrug möglich*: Rufen Sie den
+Lieferanten unter einer Nummer an, die Sie schon kennen. Ein anderes Konto im selben Land ist ein
+Punkt zum Prüfen ([`answer.md`](answer.md#how-much-a-difference-between-pdf-and-data-weighs)).
 ```sh
-esj validate invoice.pdf                    # die Zeilen der esj checks, und die Antwort vor dem Urteil
+esj validate invoice.pdf                    # zuerst die Antwort, dann die Zeilen der esj checks
 ```
 
 **Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Unterschreiben

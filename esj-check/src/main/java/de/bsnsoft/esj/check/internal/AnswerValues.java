@@ -2,6 +2,7 @@ package de.bsnsoft.esj.check.internal;
 
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.check.AnswerLanguage;
 import de.bsnsoft.esj.model.Registry;
@@ -46,6 +47,12 @@ public final class AnswerValues {
 
     /** The longest value a sentence names. */
     static final int MAX_LENGTH = 60;
+
+    /** The space between a number and its currency or its percent sign, which never breaks. */
+    static final String NBSP = "\u00a0";
+
+    /** The start of the path of a VAT breakdown, which may name a currency of its own. */
+    private static final Pattern BREAKDOWN = Pattern.compile("/BG-23/\\d+/");
 
     private static final DateTimeFormatter GERMAN_DATE = DateTimeFormatter.ofPattern("dd.MM.uuuu");
 
@@ -427,6 +434,17 @@ public final class AnswerValues {
     }
 
     /**
+     * Returns the currency of the amount at a path: that of its VAT breakdown where the
+     * breakdown names one of its own, else the currency of its term.
+     */
+    private Optional<String> currencyAt(String path, String term) {
+        Matcher group = BREAKDOWN.matcher(path);
+        Optional<String> own = group.lookingAt() ? raw(group.group() + "BT-184")
+                .filter(code -> code.matches("[A-Z]{3}")) : Optional.empty();
+        return own.or(() -> currency(term));
+    }
+
+    /**
      * Returns the currency an amount of a term is written in: the tax currency for the total
      * VAT in that currency, the invoice currency for every other amount.
      *
@@ -549,11 +567,51 @@ public final class AnswerValues {
         format.setMinimumFractionDigits(scaled.scale());
         format.setMaximumFractionDigits(scaled.scale());
         format.setGroupingUsed(true);
-        return format.format(scaled) + currency.map(code -> " " + code).orElse("");
+        return format.format(scaled) + currency.map(code -> NBSP + code).orElse("");
     }
 
     /**
-     * Formats a percentage: {@code 19 %} in German, {@code 19%} in English.
+     * Returns the first value a finding names as a number of the language, with every
+     * decimal it has: an amount with its currency, a percentage with its sign, any other
+     * number bare. A value that is no number is given as the document writes it.
+     *
+     * @param paths    the paths of the finding
+     * @param language the language
+     * @return the value, empty where none of the paths has one
+     */
+    Optional<String> exact(List<String> paths, AnswerLanguage language) {
+        for (String path : paths) {
+            Optional<String> raw = raw(path);
+            if (raw.isEmpty()) {
+                continue;
+            }
+            Optional<BigDecimal> number = decimal(raw.orElseThrow());
+            if (number.isEmpty()) {
+                return Optional.of(safe(raw.orElseThrow()));
+            }
+            String id = path.substring(path.lastIndexOf('/') + 1);
+            Optional<SemanticType> type = document.flatMap(found -> Registry.forSemanticModel(
+                    found.semanticModel())).flatMap(registry -> registry.term(id))
+                    .flatMap(Term::datatype);
+            DecimalFormat format = format(language);
+            BigDecimal value = number.orElseThrow();
+            format.setMinimumFractionDigits(Math.max(0, value.scale()));
+            format.setMaximumFractionDigits(Math.max(0, value.scale()));
+            format.setGroupingUsed(true);
+            String shown = format.format(value);
+            return Optional.of(switch (type.orElse(SemanticType.QUANTITY)) {
+                case AMOUNT, UNIT_PRICE_AMOUNT -> shown + currencyAt(path, id)
+                        .map(code -> NBSP + code).orElse("");
+                case PERCENTAGE -> shown + NBSP + "%";
+                default -> shown;
+            });
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Formats a percentage: {@code 19 %} in German and {@code 19 %} in English, with a
+     * no-break space before the sign.
      *
      * @param number   the rate
      * @param language the language
@@ -568,7 +626,7 @@ public final class AnswerValues {
         format.setMinimumFractionDigits(plain.scale());
         format.setMaximumFractionDigits(plain.scale());
         format.setGroupingUsed(false);
-        return format.format(plain) + (language == AnswerLanguage.DE ? " %" : "%");
+        return format.format(plain) + NBSP + "%";
     }
 
     /**

@@ -18,16 +18,16 @@ public record AnswerValue(Role role, AnswerText value) {
     public enum Role {
 
         /** The value the invoice states. */
-        STATED("stated", new AnswerText("angegeben", "stated")),
+        STATED("stated", new AnswerText("in der Rechnung", "in the invoice")),
 
         /** The value the rule computes from other values of the invoice. */
-        COMPUTED("computed", new AnswerText("nachgerechnet", "computed")),
+        COMPUTED("computed", new AnswerText("richtig", "correct")),
 
         /** The value in the data of the invoice, the XML. */
         IN_DATA("in-data", new AnswerText("in den Daten", "in the data")),
 
         /** The value on the pages of the PDF. */
-        ON_PAGE("on-page", new AnswerText("auf der Seite", "on the page"));
+        ON_PAGE("on-page", new AnswerText("im PDF", "in the PDF"));
 
         private final String token;
         private final AnswerText label;

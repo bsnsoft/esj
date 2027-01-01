@@ -24,6 +24,7 @@ import de.bsnsoft.esj.syntax.SyntaxFinding;
 import de.bsnsoft.esj.syntax.SyntaxReport;
 import de.bsnsoft.esj.validate.Finding;
 import de.bsnsoft.esj.validate.Severity;
+import de.bsnsoft.esj.validate.ValidationStatus;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.ArrayList;
@@ -103,7 +104,12 @@ public final class Answers {
             return limited();
         }
         if (refused.kind() == CheckException.Kind.UNSUPPORTED) {
-            return refused(InvoiceCheckException.Reason.UNSUPPORTED, refused.getMessage());
+            // ZUGFeRD 1.0 is the one format that is recognized and not read; an edition or a
+            // syntax this build cannot check is said to be what it is.
+            return refused(refused.refusal().filter(found -> found
+                    == CheckException.Refusal.ZUGFERD_1).isPresent()
+                    ? InvoiceCheckException.Reason.UNSUPPORTED
+                    : InvoiceCheckException.Reason.NOT_CHECKABLE, refused.getMessage());
         }
         InvoiceCheckException.Reason reason = switch (refused.refusal()
                 .orElse(CheckException.Refusal.UNREADABLE)) {
@@ -156,6 +162,8 @@ public final class Answers {
                     format.map(AnswerValues::safe));
             case PASSWORD -> noInvoice(NoInvoiceReason.PASSWORD, Optional.empty());
             case UNSUPPORTED -> noInvoice(NoInvoiceReason.ZUGFERD_1, Optional.empty());
+            case NOT_CHECKABLE -> new Answer(AnswerKind.PARTIAL, Optional.empty(), List.of(),
+                    List.of(Sentences.text("detail.not-checkable")), nothing);
             case NOT_WELL_FORMED -> new Answer(AnswerKind.CORRECTION, Optional.empty(),
                     List.of(point(AnswerPoint.Topic.NOT_WELL_FORMED, "not-well-formed",
                             Optional.empty(), Optional.ofNullable(message), Optional.empty())),
@@ -200,19 +208,41 @@ public final class Answers {
     private static AnswerPoint point(AnswerPoint.Topic topic, String key, Optional<String> rule,
                                      Optional<String> ruleText, Optional<String> number) {
         AnswerText text = Sentences.text(key + ".text");
-        return new AnswerPoint(topic, rule, List.of(), Sentences.text(key + ".title"), text,
-                Optional.of(request(text, number)), List.of(), ruleText.map(Answers::ruleText));
+        AnswerText title = Sentences.text(key + ".title");
+        return new AnswerPoint(topic, rule, List.of(), title, text,
+                Optional.of(request(title, text, number)), List.of(),
+                ruleText.map(Answers::ruleText));
     }
 
-    /** The text for the supplier, with the words of the point in it. */
-    private static AnswerText request(AnswerText text, Optional<String> number) {
+    /**
+     * The text for the supplier: a polite, complete message that carries the title of the
+     * point, and its text where the text says more than the title.
+     */
+    static AnswerText request(AnswerText title, AnswerText text, Optional<String> number) {
         BiFunction<String, AnswerLanguage, Optional<String>> values = (name, language) ->
                 switch (name) {
                     case "number" -> number;
+                    case "title" -> Optional.of(title.in(language));
                     case "text" -> Optional.of(text.in(language));
                     default -> Optional.empty();
                 };
-        return Sentences.fillOrPlain("request", values).orElseThrow();
+        AnswerText full = Sentences.fillOrPlain("request", values).orElseThrow();
+        AnswerText short_ = Sentences.fillOrPlain("request.short", values).orElseThrow();
+        return new AnswerText(repeats(title, text, AnswerLanguage.DE) ? short_.de() : full.de(),
+                repeats(title, text, AnswerLanguage.EN) ? short_.en() : full.en());
+    }
+
+    /**
+     * Tells whether a text says no more than its title: the title with a full stop, which
+     * every surface shows once.
+     *
+     * @param title    the title
+     * @param text     the text
+     * @param language the language
+     * @return whether the text repeats the title
+     */
+    public static boolean repeats(AnswerText title, AnswerText text, AnswerLanguage language) {
+        return text.in(language).equals(title.in(language) + ".");
     }
 
     /**
@@ -303,7 +333,7 @@ public final class Answers {
         return line.length() <= 600 ? line : line.substring(0, 599) + "…";
     }
 
-    /** What was checked, as one sentence. */
+    /** What was checked, as a list. */
     private static AnswerText checked(Validation.Report report,
                                       Optional<SignatureResult> signature, boolean small) {
         if (report.limit().isPresent()) {
@@ -355,16 +385,9 @@ public final class Answers {
                 ? Optional.of(list.in(language)) : Optional.empty()).orElseThrow();
     }
 
+    /** The items of a list of what was checked, separated by commas. */
     private static String join(List<AnswerText> items, AnswerLanguage language) {
-        String and = Sentences.template(language, "checked.and").orElseThrow();
-        StringBuilder out = new StringBuilder();
-        for (int i = 0; i < items.size(); i++) {
-            if (i > 0) {
-                out.append(i == items.size() - 1 ? " " + and + " " : ", ");
-            }
-            out.append(items.get(i).in(language));
-        }
-        return out.toString();
+        return String.join(", ", items.stream().map(item -> item.in(language)).toList());
     }
 
     /** The name of the profile the invoice names, for a person. */
@@ -473,7 +496,20 @@ public final class Answers {
                         default -> Optional.empty();
                     };
             List<AnswerText> details = new ArrayList<>();
-            for (String key : derived.details()) {
+            List<String> keys = new ArrayList<>(derived.details());
+            // Only the description inside the PDF is wrong: the verdict is invalid and the
+            // answer is clear. One sentence says why, so that the two words are never left
+            // to contradict each other.
+            if (derived.kind() == AnswerKind.CLEAR
+                    && report.status() == ValidationStatus.INVALID) {
+                int at = keys.indexOf("detail.metadata");
+                if (at >= 0) {
+                    keys.set(at, "detail.description-only");
+                } else {
+                    keys.add("detail.description-only");
+                }
+            }
+            for (String key : keys) {
                 Sentences.fillOrPlain(key, fill).ifPresent(text -> {
                     if (!details.contains(text)) {
                         details.add(text);
@@ -657,6 +693,11 @@ public final class Answers {
             Optional<PageCheck> start = remark(all, PageCheck.Kind.PERIOD_START);
             Optional<PageCheck> end = remark(all, PageCheck.Kind.PERIOD_END);
             boolean period = start.isPresent() && end.isPresent();
+            // Amounts that are not in the PDF at all are one cause: the PDF shows no totals
+            // that can be read. Two or more of them are one point, where the first stood.
+            List<PageCheck> amounts = new ArrayList<>();
+            List<String> amountCodes = new ArrayList<>();
+            int amountsAt = -1;
             for (PageCheck value : all) {
                 Optional<AnswerRules.PageRow> row = AnswerRules.row(value, all);
                 if (row.isEmpty()) {
@@ -669,6 +710,12 @@ public final class Answers {
                         if (value.kind() == PageCheck.Kind.IBAN
                                 && !value.otherIbans().isEmpty()) {
                             accounts.add(another(value, code));
+                        } else if (absentAmount(value)) {
+                            if (amounts.isEmpty()) {
+                                amountsAt = missing.size();
+                            }
+                            amounts.add(value);
+                            amountCodes.add(code);
                         } else {
                             missing.add(missing(value, code));
                         }
@@ -685,6 +732,47 @@ public final class Answers {
                     }
                 }
             }
+            if (amounts.size() == 1) {
+                missing.add(amountsAt, missing(amounts.get(0), amountCodes.get(0)));
+            } else if (amounts.size() > 1) {
+                missing.add(amountsAt, amounts(amounts, amountCodes));
+            }
+        }
+
+        /** Tells whether a value is an amount the PDF does not show at all. */
+        private static boolean absentAmount(PageCheck value) {
+            boolean amount = switch (value.kind()) {
+                case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT -> true;
+                default -> false;
+            };
+            return amount && value.onPage().isEmpty()
+                    && value.reason().orElse(null) != PageCheck.Reason.CASH_DISCOUNT;
+        }
+
+        /**
+         * The one point of several amounts the PDF does not show: every path, and every value
+         * in the order of the paths.
+         */
+        private AnswerPoint amounts(List<PageCheck> amounts, List<String> codes) {
+            List<String> rules = codes.stream().distinct().toList();
+            List<String> paths = amounts.stream().map(value -> value.path().toString())
+                    .toList();
+            List<AnswerValue> shown = new ArrayList<>();
+            List<AnswerText> named = new ArrayList<>();
+            for (PageCheck value : amounts) {
+                Optional<String> currency = currency(value);
+                AnswerText data = both(language -> shown(value, currency, language));
+                shown.add(new AnswerValue(AnswerValue.Role.IN_DATA, data));
+                AnswerText label = Sentences.text("page.short." + value.kind().id());
+                named.add(both(language -> label.in(language) + " " + data.in(language)));
+            }
+            AnswerText text = Sentences.fill("page.amounts.text", (name, language) ->
+                    "list".equals(name) ? Optional.of(String.join(", ", named.stream()
+                            .map(found -> found.in(language)).toList())) : Optional.empty())
+                    .orElseThrow();
+            return new AnswerPoint(AnswerPoint.Topic.PAGE_VALUE, Optional.of(rules.get(0)),
+                    rules, paths, Sentences.text("page.amounts.title"), text, Optional.empty(),
+                    shown, Optional.empty());
         }
 
         /** The value of one kind, where it is a remark. */
@@ -766,8 +854,8 @@ public final class Answers {
             if (value.reason().orElse(null) == PageCheck.Reason.CASH_DISCOUNT) {
                 return discount(value, code, data, page);
             }
-            return differs(value.kind(), List.of(value.path().toString()), code, label, data,
-                    page);
+            return differs(value.kind().id(), List.of(value.path().toString()), code, label,
+                    data, page);
         }
 
         /** The remark of both days of a period that the page gives otherwise. */
@@ -780,12 +868,17 @@ public final class Answers {
                     ? Optional.of(both(language -> range(from.orElseThrow().in(language),
                             to.orElseThrow().in(language), language)))
                     : Optional.empty();
-            return differs(PageCheck.Kind.PERIOD_START, List.of(start.path().toString(),
+            return differs("period", List.of(start.path().toString(),
                     end.path().toString()), code, Sentences.text("page.label.period"), data,
                     page);
         }
 
-        private static AnswerPoint differs(PageCheck.Kind kind, List<String> paths, String code,
+        /**
+         * The point of a value that is not in the PDF, or that the PDF gives otherwise. The
+         * title of a value the PDF gives otherwise is a whole title per kind, so that its word
+         * agrees with the noun: Anderes Lieferdatum, Andere Rechnungsnummer.
+         */
+        private static AnswerPoint differs(String id, List<String> paths, String code,
                                            AnswerText label, AnswerText data,
                                            Optional<AnswerText> page) {
             String key = page.isPresent() ? "page.differs" : "page.value";
@@ -796,9 +889,10 @@ public final class Answers {
                         case "page" -> page.map(found -> found.in(language));
                         default -> Optional.empty();
                     }).orElseThrow();
-            AnswerText title = Sentences.fill(key + ".title", (name, language) ->
-                    "label".equals(name) ? Optional.of(capitalized(label.in(language)))
-                            : Optional.empty()).orElseThrow();
+            AnswerText title = page.isPresent() ? Sentences.text("page.differs.title." + id)
+                    : Sentences.fill(key + ".title", (name, language) ->
+                            "label".equals(name) ? Optional.of(capitalized(label.in(language)))
+                                    : Optional.empty()).orElseThrow();
             List<AnswerValue> shown = new ArrayList<>();
             shown.add(new AnswerValue(AnswerValue.Role.IN_DATA, data));
             page.ifPresent(found -> shown.add(new AnswerValue(AnswerValue.Role.ON_PAGE, found)));
@@ -1073,25 +1167,34 @@ public final class Answers {
                         case "subject" -> term.flatMap(found ->
                                 AnswerValues.amountName(found, language, false))
                                 .map(Rule::capital);
-                        case "value" -> values.first(at);
+                        case "value" -> decimals ? values.exact(at, language)
+                                : values.first(at);
                         case "line" -> values.line(at);
                         default -> value(name, language, sums);
                     };
             AnswerText title = Sentences.fill(key + ".title", fill).orElseThrow();
             String general = profileRule ? "profile.general" : "rule.general";
             String named = sentence + ".named";
-            AnswerText text = Sentences.fill(named + ".line", fill)
+            Optional<AnswerText> sentenceOwn = Sentences.fill(named + ".line", fill)
                     .or(() -> Sentences.fill(named + ".text", fill))
                     .or(() -> Sentences.fill(named + ".plain", fill))
                     .or(() -> Sentences.fill(sentence + ".line", fill))
                     .or(() -> Sentences.fill(sentence + ".text", fill))
-                    .or(() -> Sentences.fill(sentence + ".plain", fill))
-                    .or(() -> Sentences.fill(general + ".text", fill))
+                    .or(() -> Sentences.fill(sentence + ".plain", fill));
+            AnswerText text = sentenceOwn.or(() -> Sentences.fill(general + ".text", fill))
                     .orElseGet(() -> Sentences.fill(general + ".plain", fill).orElseThrow());
             if (alone) {
-                AnswerText context = Sentences.text("profile.context");
-                text = new AnswerText(text.de() + " " + context.de(),
-                        text.en() + " " + context.en());
+                // A rule only the format asks for: the text says when it matters, and where
+                // the text had nothing to add to the title, it says only that. The general
+                // text names the format, and so does the context.
+                AnswerText context = Sentences.fillOrPlain("profile.context", fill)
+                        .orElseThrow();
+                AnswerText before = text;
+                boolean nothing = sentenceOwn.isEmpty() && profileRule;
+                text = new AnswerText(nothing || repeats(title, before, AnswerLanguage.DE)
+                        ? context.de() : before.de() + " " + context.de(),
+                        nothing || repeats(title, before, AnswerLanguage.EN) ? context.en()
+                                : before.en() + " " + context.en());
             }
             AnswerText said = text;
             // The general sentence points to the details of this page, which the supplier
@@ -1104,7 +1207,7 @@ public final class Answers {
                                         case "rule" -> Optional.of(AnswerValues.safe(code));
                                         default -> Optional.empty();
                                     })
-                            : Optional.of(request(said, number)));
+                            : Optional.of(request(title, said, number)));
             List<AnswerValue> shown = new ArrayList<>();
             sums.ifPresent(found -> {
                 shown.add(new AnswerValue(AnswerValue.Role.STATED, found.stated()));

@@ -41,23 +41,23 @@ public final class Glyphs {
 
     /**
      * Every character a headline of the badge or its mark is written with: the letters of
-     * the fourteen headlines in German and English, the digits of a number of points, and the
+     * the sixteen headlines in German and English, the digits of a number of points, and the
      * punctuation between them.
      */
-    private static final String CHARACTERS = "Keine Auffälligkeiten"
-            + "Bitte ansehen: Punkte Punkt"
-            + "Berichtigung anfordern"
-            + "Keine E-Rechnung gefunden"
-            + "Nur teilweise geprüft"
-            + "No issues found"
-            + "Please review: points point"
-            + "Ask for a correction"
-            + "No e-invoice found"
-            + "Only partly checked"
-            + "Nicht zahlen: Konto prüfen"
-            + "Do not pay: check the account"
+    private static final String CHARACTERS = "Gültige E-Rechnung"
+            + "Punkt Punkte prüfen"
+            + "Berichtigung nötig"
+            + "Betrug möglich"
+            + "Keine E-Rechnung"
+            + "Teilweise geprüft"
             + "PDF mit Passwort"
-            + "PDF with a password"
+            + "Valid e-invoice"
+            + "Check point points"
+            + "Correction needed"
+            + "Possible fraud"
+            + "No e-invoice"
+            + "Partly checked"
+            + "PDF with password"
             + "0123456789"
             + "ESJ";
 

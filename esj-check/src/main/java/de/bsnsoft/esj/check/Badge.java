@@ -2,16 +2,22 @@ package de.bsnsoft.esj.check;
 
 import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.check.internal.BadgeGlyphs;
+import de.bsnsoft.esj.check.internal.Sentences;
 import de.bsnsoft.esj.internal.report.AnswerIcon;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Properties;
 
 /**
  * Draws an {@link Answer} as a small picture of one line, which any software can show beside
  * an invoice: an icon, the headline, a thin line and {@code ESJ}.
+ *
+ * <p>Every badge has the same size, in both languages and for every kind of answer: the line
+ * stands where the longest headline leaves room for it. Software can place a badge once and
+ * swap it without moving anything.
  *
  * <p>The picture is an SVG file that holds everything it needs: no script, no link, no font,
  * no style sheet, nothing it would load. The text is drawn as outlines of Liberation Sans
@@ -37,6 +43,21 @@ public final class Badge {
     /** The height of a badge, in pixels. */
     public static final int HEIGHT = 28;
 
+    /** Where the headline starts, right of the icon. */
+    private static final double TEXT_X = 32;
+
+    /** The baseline of the headline. */
+    private static final double BASELINE = 18.6;
+
+    /** The size of the headline. */
+    private static final double SIZE = 13;
+
+    /** The least space between the end of a headline and the line before the mark. */
+    static final double GAP = 9;
+
+    /** Where the line before the mark stands on every badge. */
+    static final double LINE = line();
+
     private static final String VERSION = version();
 
     private Badge() {
@@ -59,8 +80,12 @@ public final class Badge {
         String ground = colours[1];
         String edge = colours[2];
         String text = answer.headline().in(language);
-        BadgeGlyphs.Run headline = BadgeGlyphs.run(BadgeGlyphs.Face.BOLD, text, 32, 18.6, 13);
-        double line = Math.rint(headline.end() + 9) + .5;
+        BadgeGlyphs.Run headline = BadgeGlyphs.run(BadgeGlyphs.Face.BOLD, text, TEXT_X,
+                BASELINE, SIZE);
+        // Every badge has one width: the one the widest headline needs, of every kind in
+        // both languages and up to 99 points. Only a headline wider than that, of a hundred
+        // points or more, makes its badge wider.
+        double line = Math.max(LINE, Math.rint(headline.end() + GAP) + .5);
         BadgeGlyphs.Run mark = BadgeGlyphs.run(BadgeGlyphs.Face.REGULAR, "ESJ", line + 8.5,
                 18.4, 12);
         int width = (int) Math.rint(mark.end() + 9);
@@ -103,6 +128,30 @@ public final class Badge {
             case NO_INVOICE, PARTIAL -> dark ? new String[] {"#cfd5dc", "#262b31", "#5b6570"}
                     : new String[] {"#3f4650", "#f2f4f6", "#b4bcc6"};
         };
+    }
+
+    /**
+     * Returns where the line before the mark stands: behind the widest headline of every
+     * kind, in both languages, of up to 99 points.
+     */
+    private static double line() {
+        double widest = 0;
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            for (AnswerKind kind : AnswerKind.values()) {
+                for (int points : kind == AnswerKind.REVIEW ? new int[] {1, 99} : new int[] {1}) {
+                    widest = Math.max(widest, width(Sentences.headline(kind, points)
+                            .in(language)));
+                }
+            }
+            widest = Math.max(widest, width(Sentences.headline(AnswerKind.NO_INVOICE,
+                    Optional.of(NoInvoiceReason.PASSWORD), 0).in(language)));
+        }
+        return Math.rint(widest + GAP) + .5;
+    }
+
+    /** Returns where a headline ends. */
+    static double width(String headline) {
+        return BadgeGlyphs.run(BadgeGlyphs.Face.BOLD, headline, TEXT_X, BASELINE, SIZE).end();
     }
 
     private static String escape(String text) {

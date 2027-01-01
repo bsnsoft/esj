@@ -115,9 +115,15 @@ class AnswerWordsTest {
         assertEquals(AnswerValue.Role.STATED, point.values().get(0).role());
         assertEquals(AnswerValue.Role.COMPUTED, point.values().get(1).role());
         assertNotEquals(point.values().get(0).value(), point.values().get(1).value());
-        assertTrue(point.values().get(0).value().de().endsWith(" EUR"));
+        assertTrue(point.values().get(0).value().de().endsWith("\u00a0EUR"));
+        assertTrue(point.text().de().startsWith("In der Rechnung 1"), point.text().de());
+        assertTrue(point.text().de().contains(", richtig "), point.text().de());
+        assertTrue(point.text().en().startsWith("In the invoice 1"), point.text().en());
         assertFalse(point.text().de().contains("{"));
         assertTrue(point.request().orElseThrow().de().startsWith("In Ihrer Rechnung "),
+                point.request().orElseThrow().de());
+        assertTrue(point.request().orElseThrow().de().contains(
+                " stimmt etwas nicht: Bruttobetrag falsch berechnet. In der Rechnung "),
                 point.request().orElseThrow().de());
     }
 
@@ -125,19 +131,23 @@ class AnswerWordsTest {
     void aRuleWhoseValueCannotBeFoundKeepsItsOwnWordsWithoutTheValue() {
         AnswerPoint point = Answers.rule("BR-CL-10", List.of(), "words", Optional.empty(),
                 Optional.empty());
-        assertEquals("Ein Code der Rechnung steht in keiner zulässigen Liste.",
-                point.text().de());
+        assertEquals("Unbekannter Code.", point.text().de());
+        assertTrue(Answers.repeats(point.title(), point.text(), AnswerLanguage.DE));
+        assertEquals("In Ihrer Rechnung stimmt etwas nicht: Unbekannter Code. Bitte senden Sie"
+                + " uns eine berichtigte E-Rechnung.", point.request().orElseThrow().de());
         assertEquals("Unbekannter Code", point.title().de());
     }
 
     @Test
     void theExampleOfTheBriefIsWordedAsItSays() {
-        assertEquals("1.100,00 EUR", AnswerValues.amount(new java.math.BigDecimal("1100"),
+        assertEquals("1.100,00\u00a0EUR", AnswerValues.amount(new java.math.BigDecimal("1100"),
                 Optional.of("EUR"), AnswerLanguage.DE));
-        assertEquals("1,100.00 EUR", AnswerValues.amount(new java.math.BigDecimal("1100"),
+        assertEquals("1,100.00\u00a0EUR", AnswerValues.amount(new java.math.BigDecimal("1100"),
                 Optional.of("EUR"), AnswerLanguage.EN));
-        assertEquals("19 %", AnswerValues.percent(new java.math.BigDecimal("19"),
+        assertEquals("19\u00a0%", AnswerValues.percent(new java.math.BigDecimal("19"),
                 AnswerLanguage.DE));
+        assertEquals("19\u00a0%", AnswerValues.percent(new java.math.BigDecimal("19"),
+                AnswerLanguage.EN));
     }
 
     private static SemanticDocument example(String name, String from, String to)
@@ -156,13 +166,13 @@ class AnswerWordsTest {
         rule.native_(List.of("/BG-7"), "BT-44 is declared 1..1 and is missing");
         rule.subject("BT-44");
         AnswerPoint point = rule.point(false, false);
-        assertEquals("In der Rechnung fehlt: Name des Käufers.", point.text().de());
-        assertEquals("Missing from the invoice: Buyer name.", point.text().en());
+        assertEquals("Es fehlt: Name des Käufers.", point.text().de());
+        assertEquals("Missing: Buyer name.", point.text().en());
         assertEquals("Pflichtangabe fehlt", point.title().de());
         rule.subject("BG-8");
-        assertEquals("In der Rechnung fehlt: Name des Käufers und Anschrift des Käufers.",
+        assertEquals("Es fehlt: Name des Käufers und Anschrift des Käufers.",
                 rule.point(false, false).text().de());
-        assertEquals("Missing from the invoice: Buyer name and Buyer postal address.",
+        assertEquals("Missing: Buyer name and Buyer postal address.",
                 rule.point(false, false).text().en());
     }
 
@@ -185,10 +195,10 @@ class AnswerWordsTest {
                 "\"/BG-7/BT-48\": \"DE987654321\"", "\"/BG-7/BT-48\": \"987654321\"");
         AnswerPoint point = Answers.rule("BR-CO-09", List.of("/BG-4/BT-31", "/BG-7/BT-48"),
                 "words", Optional.of(document), Optional.empty());
-        assertEquals("Die USt-IdNr. „987654321“ beginnt nicht mit einem Ländercode. Richtig"
-                + " ist eine Form wie „DE123456789“.", point.text().de());
-        assertEquals("The VAT number \"987654321\" does not begin with a country code. The"
-                + " right form is like \"DE123456789\".", point.text().en());
+        assertEquals("In der Rechnung „987654321“, richtig etwa „DE123456789“.",
+                point.text().de());
+        assertEquals("In the invoice \"987654321\", correct a form like \"DE123456789\".",
+                point.text().en());
         String json = Files.readString(Path.of("..", "examples", "standard-invoice.esj.json"))
                 .replace("\"/BG-7/BG-8/BT-55\": \"DE\"", "\"/BG-7/BG-8/BT-55\": \"AT\"")
                 .replace("\"/BG-7/BT-48\": \"DE987654321\"", "\"/BG-7/BT-48\": \"U1234\"");
@@ -207,15 +217,17 @@ class AnswerWordsTest {
                 Optional.of(document), Optional.empty());
         String line = document.values().get(de.bsnsoft.esj.SemanticPath.of("/BG-25/0/BT-126"))
                 .canonicalContent();
-        assertEquals("In Position " + line + " hat der Nettobetrag mit 250.125 mehr als zwei"
-                + " Nachkommastellen. Erlaubt sind zwei.", point.text().de());
-        assertEquals("In line " + line + ", the net amount is 250.125, with more than two"
-                + " decimals. Only two are allowed.", point.text().en());
+        // German writes the number as German writes it, with every decimal it has.
+        assertEquals("Position " + line + ", Nettobetrag 250,125\u00a0EUR: erlaubt sind zwei.",
+                point.text().de());
+        assertEquals("Line " + line + ", net amount 250.125\u00a0EUR: two are allowed.",
+                point.text().en());
+        assertEquals("Zu viele Nachkommastellen", point.title().de());
         AnswerPoint total = Answers.rule("BR-DEC-09", List.of("/BG-22/BT-106"), "words",
                 Optional.of(document), Optional.empty());
-        assertTrue(total.text().de().startsWith("Die Summe der Positionen hat mit "),
+        assertTrue(total.text().de().startsWith("Summe der Positionen "),
                 total.text().de());
-        assertTrue(total.text().en().startsWith("The sum of the lines is "),
+        assertTrue(total.text().en().startsWith("Sum of the lines "),
                 total.text().en());
     }
 
@@ -225,10 +237,8 @@ class AnswerWordsTest {
                 "\"/BG-22/BT-115\": \"2915.5\"", "\"/BG-22/BT-115\": \"2915.505\"");
         AnswerPoint point = Answers.rule("BR-DEC-18", List.of(), "words",
                 Optional.of(document), Optional.empty());
-        assertTrue(point.text().de().startsWith("Der Zahlbetrag hat mit "), point.text().de());
-        assertTrue(point.text().de().endsWith(" mehr als zwei Nachkommastellen. Erlaubt sind"
-                + " zwei."), point.text().de());
-        assertTrue(point.text().en().startsWith("The amount due is "), point.text().en());
+        assertEquals("Zahlbetrag 2.915,505\u00a0EUR: erlaubt sind zwei.", point.text().de());
+        assertEquals("Amount due 2,915.505\u00a0EUR: two are allowed.", point.text().en());
         assertEquals(List.of("/BG-22/BT-115"), point.paths());
     }
 
@@ -236,9 +246,8 @@ class AnswerWordsTest {
     void aLineOfWhichNoValueIsFoundIsNamedAsALine() {
         AnswerPoint point = Answers.rule("BR-DEC-23", List.of("/BG-25/*/BT-131"), "words",
                 Optional.empty(), Optional.empty());
-        assertEquals("Der Nettobetrag einer Position hat zu viele Nachkommastellen.",
-                point.text().de());
-        assertEquals("The net amount of a line has too many decimals.", point.text().en());
+        assertEquals("Nettobetrag einer Position.", point.text().de());
+        assertEquals("Net amount of a line.", point.text().en());
     }
 
     @Test
@@ -274,8 +283,11 @@ class AnswerWordsTest {
         AnswerPoint point = points.get(0);
         assertEquals(Optional.of("BR-S-09"), point.rule());
         assertEquals(List.of("BR-S-09", "BR-CO-17"), point.rules());
-        assertTrue(point.request().orElseThrow().de().contains(" passt der Steuerbetrag von "),
-                "the request is the own wording of BR-CO-17: " + point.request());
+        assertTrue(point.request().orElseThrow().de().contains(
+                " stimmt etwas nicht: Umsatzsteuer falsch berechnet. 19\u00a0% auf "),
+                "the request carries the title and the text: " + point.request());
+        assertTrue(point.text().de().contains(" sind "), point.text().de());
+        assertTrue(point.text().de().contains(", in der Rechnung stehen "), point.text().de());
     }
 
     @Test

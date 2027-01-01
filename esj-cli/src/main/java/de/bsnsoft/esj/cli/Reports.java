@@ -5,6 +5,7 @@ import de.bsnsoft.esj.bindings.WriteNote;
 import de.bsnsoft.esj.bindings.WriteReport;
 import de.bsnsoft.esj.check.Answer;
 import de.bsnsoft.esj.check.AnswerPoint;
+import de.bsnsoft.esj.check.AnswerText;
 import de.bsnsoft.esj.check.internal.Container;
 import de.bsnsoft.esj.check.internal.Coverage;
 import de.bsnsoft.esj.check.internal.Editions;
@@ -484,13 +485,11 @@ final class Reports {
     }
 
     /**
-     * Writes the two blocks, their findings, the answer for the person who received the
-     * invoice and the verdict.
+     * Writes the two blocks, their findings and the verdict.
      *
      * @param console the streams of the process
      * @param report  what both engines found
-     * @param answer  the answer, in a line of its own before the verdict, with a line under it
-     *                for each remark; empty for none
+     * @param answer  not written here any more; {@link #answer} writes it before the input
      */
     static void text(Console console, Validation.Report report, Optional<Answer> answer) {
         console.line(SYNTAX_HEADING);
@@ -507,16 +506,36 @@ final class Reports {
             console.line(pad("Profile rules:") + VerdictFacts.profileWords(facts));
             console.line();
         }
-        if (answer.isPresent()) {
-            console.line(pad("Answer:") + answer.get().headline().en());
-            // A remark weighs nothing for the answer; it stands under it with a word of its
-            // own, so that nobody counts it as a point.
-            for (AnswerPoint remark : answer.get().remarks()) {
-                console.line("  small difference: " + remark.title().en() + ": "
-                        + remark.text().en());
-            }
-        }
         console.line(verdict(report));
+    }
+
+    /**
+     * Writes the answer for the person who received the invoice, first: its headline, a line
+     * for each point, a line for each small difference with a word of its own so that nobody
+     * counts it as a point, and the further sentences.
+     *
+     * @param console the streams of the process
+     * @param answer  the answer
+     */
+    static void answer(Console console, Answer answer) {
+        console.line(pad("Answer:") + answer.headline().en());
+        for (AnswerPoint point : answer.points()) {
+            console.line("  - " + line(point));
+        }
+        for (AnswerPoint remark : answer.remarks()) {
+            console.line("  small difference: " + line(remark));
+        }
+        for (AnswerText detail : answer.details()) {
+            console.line("  " + detail.en());
+        }
+        console.line();
+    }
+
+    /** Returns a point in one line: its title, and its text where that adds anything. */
+    private static String line(AnswerPoint point) {
+        String title = point.title().en();
+        String text = point.text().en();
+        return text.isEmpty() || text.equals(title + ".") ? title + "." : title + ". " + text;
     }
 
     /**

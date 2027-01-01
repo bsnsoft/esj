@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
-<title>factur-x.pdf · VALID · esj</title>
+<title>Valid e-invoice – factur-x.pdf</title>
 <style>
 :root {
   --ink: #16191d; --soft: #5b6470; --rule: #d7dce2; --panel: #f6f8fa;
@@ -57,198 +57,189 @@ iframe { width: 100%; height: 1400px; border: 1px solid var(--rule);
   iframe { height: 24cm; page-break-before: always; }
 }
 :root { color-scheme: light; }
-body { padding: 0; }
-main { max-width: none; margin: 0; }
-a { color: var(--ink); }
-a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.view { max-width: 110rem; margin: 0 auto; padding: 1.5rem; }
-h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
-.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem);
-           gap: .8rem 1.5rem; align-items: start; }
-.summary > .result { grid-column: 2; grid-row: 1 / span 2; }
-.summary > .facts { grid-column: 1; grid-row: 1; }
-.summary > .points { grid-column: 1; grid-row: 2; max-width: 46rem; }
-.facts p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
-.facts .kind { font-weight: 600; }
-.facts .parties { font-size: 1.05rem; }
-.facts .meta { color: var(--soft); }
-.facts dl { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-            gap: .6rem 1.2rem; margin: .6rem 0 0; }
-.facts dl div { min-width: 0; }
-.facts dt { font-size: .8rem; }
-.facts .due dd { font-weight: 700; font-size: 1.25rem;
-                 font-variant-numeric: tabular-nums; }
-.result p { margin: 0; }
-.result .counts { margin-top: .3rem; color: var(--soft); }
-.result .open { margin-top: .5rem; color: var(--soft); }
-.card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
-.card.state.limit { border-left-color: var(--none); }
-.card.state p { margin: .5rem 0 0; }
-.card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
-.card.state.answer { margin-top: 0; border-left-color: var(--none); }
-.card.state.answer-correction, .card.state.answer-do-not-pay {
-  border-left-color: var(--bad); }
-.card.state.answer-review { border-left-color: var(--warn); }
-.card.state .answer-head { margin: 0; }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-       font-size: .85em; }
-code.command { user-select: all; }
-table.candidates { margin: .8rem 0 .2rem; }
-table.candidates td { overflow-wrap: anywhere; }
-table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; }
-.tabs { display: flex; flex-wrap: wrap; margin-top: 1rem; }
-.tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
-                pointer-events: none; }
-.tabs > label { padding: .45rem 1.1rem; cursor: pointer; color: var(--soft);
-                border-bottom: 2px solid transparent; }
-.tabs > input:checked + label { color: var(--ink); font-weight: 600;
-                                border-bottom-color: var(--ink); }
-.tabs > input:focus-visible + label { outline: 2px solid var(--ink);
-                                      outline-offset: -2px; }
-.pane { display: none; order: 1; flex: 0 0 100%; min-width: 0; padding-top: 1rem;
-        border-top: 1px solid var(--rule); }
-#tab-pdf:checked ~ #pane-pdf, #tab-invoice:checked ~ #pane-invoice,
-#tab-kosit:checked ~ #pane-kosit, #tab-report:checked ~ #pane-report {
-  display: block; }
-.pane iframe { height: calc(100vh - 4rem); min-height: 30rem; }
-.pane > p { margin: 0 0 .6rem; }
-.pane .caption { color: var(--soft); font-size: .85rem; }
-.pages { display: grid; grid-template-columns: minmax(0, 1fr) 17rem;
-         gap: 1.2rem; align-items: start; }
-.pages .values { grid-column: 2; grid-row: 1; }
-.pages .sheet { grid-column: 1; grid-row: 1; min-width: 0; }
-.values h2 { margin: 0 0 .4rem; }
-.values p { margin: 0 0 .8rem; }
-.values dl { display: block; margin: 0 0 .8rem; }
-.values dl div { padding: .3rem 0 .3rem .6rem; margin: 0 0 .35rem;
-                 border-left: 3px solid var(--ok); }
-.values dl .found { display: grid; grid-template-columns: 1fr auto; }
-.values .found dd { grid-row: 2; grid-column: 1 / 3; }
-.values .found dd.on { grid-row: 1; grid-column: 2; }
-.values dl .missing { border-left-color: var(--warn); }
-.values dl .open, .values dl .minor { border-left-color: var(--rule); }
-.values dt { font-size: .8rem; }
-.values dd.on { color: var(--soft); font-size: .85rem; }
-.values .missing dd.on { color: var(--ink); font-weight: 600; }
-.values .minor dd.on { color: var(--soft); font-weight: 400; }
-.values dd.also { color: var(--soft); font-size: .8rem; }
-.values .found dd.also { grid-row: 3; }
-.report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
-.report .save { margin: 0 0 1rem; }
-footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
-         color: var(--soft); font-size: .85rem; overflow-wrap: anywhere; }
-footer p { margin: 0; }
-footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-@media (max-width: 64rem) {
-  .summary, .pages { grid-template-columns: minmax(0, 1fr); }
-  .summary > .result, .summary > .facts, .summary > .points {
-    grid-column: 1; grid-row: auto; }
-  .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
-  .values dl { display: flex; flex-direction: column; max-width: 36rem;
-               font-size: .85rem; }
-  .values dl .missing { order: -1; }
-  .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
-                                      align-items: baseline;
-                                      gap: 0 .6rem; margin: 0; }
-  .values dl div { padding: .1rem 0 .1rem .6rem; }
-  .values dl dd.on { margin-left: auto; font-size: inherit; }
-  .values dl dd.also { flex-basis: 100%; }
-}
-@media (max-width: 40rem) {
-  .view { padding: 1rem; }
+body { margin: 0; padding: 0; color: #1b2430; background: #eef1f5; min-height: 100vh;
+       font: 16px/1.5 -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial,
+             sans-serif; }
+.v { max-width: 980px; margin: 0 auto; padding: 28px 24px 40px; }
+.a { display: flex; gap: 18px; align-items: flex-start; padding: 22px 26px;
+     border-radius: 16px; background: linear-gradient(180deg, var(--t1), var(--t2));
+     box-shadow: 0 1px 2px rgba(20, 30, 45, .05); }
+.a.one { align-items: center; }
+.a > div { min-width: 0; }
+.i { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid;
+     place-items: center; background: var(--c); color: #fff;
+     box-shadow: 0 4px 12px var(--g); }
+.a h1 { margin: 0; font-size: 27px; line-height: 1.25; font-weight: 680;
+        letter-spacing: -.01em; color: var(--k); overflow-wrap: anywhere; }
+.a:not(.one) h1 { margin-top: 5px; }
+.a .s { margin: 6px 0 0; color: #2b3644; overflow-wrap: anywhere; }
+.a .t { margin: 2px 0 0; color: #414c5a; overflow-wrap: anywhere; }
+.a .l { margin: 8px 0 0; padding: 0; list-style: none; }
+.a .l li { margin: 2px 0; color: #2b3644; overflow-wrap: anywhere; }
+.a .l summary { cursor: pointer; list-style: none; color: #2b3644; }
+.a .l summary::-webkit-details-marker { display: none; }
+.a .l summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
+                       margin: 0 0 2px 9px; border: solid var(--k);
+                       border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg);
+                       opacity: .75; }
+.a .l details[open] > summary::after { transform: rotate(45deg); }
+.a .l summary:focus-visible { outline: 2px solid var(--k); outline-offset: 2px;
+                              border-radius: 3px; }
+.a .l p { margin: 2px 0 6px; color: #414c5a; }
+.a .l.open li { margin: 0 0 8px; }
+.a .l.open b { display: block; font-weight: 600; color: #2b3644; }
+.cok { --c: #1f8a56; --k: #14603a; --t1: #e6f6ec; --t2: #dcf2e5;
+       --g: rgba(31, 138, 86, .28); }
+.cwarn { --c: #a86f00; --k: #7a4c00; --t1: #fff6df; --t2: #ffefc9;
+         --g: rgba(208, 138, 0, .28); }
+.cbad { --c: #c8322b; --k: #96201a; --t1: #fdeceb; --t2: #fbdfdd;
+        --g: rgba(200, 50, 43, .28); }
+.cnone { --c: #64748b; --k: #374151; --t1: #f8fafc; --t2: #eef1f5;
+         --g: rgba(100, 116, 139, .25); }
+@media (max-width: 600px) {
+  .v { padding: 16px 14px 28px; }
+  .a { gap: 14px; padding: 18px; }
+  .a h1 { font-size: 22px; }
+  .i { width: 38px; height: 38px; }
 }
 @media print {
-  @page { margin: 15mm; }
-  body { font-size: 10.5pt; }
-  .view { padding: 0; max-width: none; }
-  .tabs > label { display: none; }
-  .pane { border-top: 0; padding-top: 0; }
-  .report { max-height: none; overflow: visible; }
-  .pane iframe { height: 24cm; }
-  .card, .finding, tr, .facts { break-inside: avoid; }
-  .pages { display: block; }
+  body { background: #fff; }
+  .a { box-shadow: none; break-inside: avoid; }
 }
-.answer { margin-top: 1rem; }
-.answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
-               font-size: 1.2rem; font-weight: 700; }
-.answer-clear .answer-head { color: var(--ok); }
-.answer-review .answer-head { color: var(--warn); }
-.answer-correction .answer-head, .answer-do-not-pay .answer-head {
-  color: var(--bad); }
-.answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
-.answer-icon { flex: none; }
-.answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
-.answer li, .points li { margin: .25rem 0; }
-.answer li b, .points li b { display: block; }
-.points details { margin-top: .4rem; }
-.points summary { cursor: pointer; color: var(--soft); }
-.remarks { margin-top: .6rem; color: var(--soft); font-size: .9rem; }
-.remarks p { margin: .2rem 0; }
-.remarks .remarks-head { font-weight: 600; }
-.remarks ul { margin: .2rem 0 0; padding-left: 1.2rem; }
-.remarks li { margin: .15rem 0; }
-.result.answer { margin-top: 0; padding: .7rem .9rem; }
-.result .answer-head { font-size: 1.1rem; }
-.points ol { margin: 0; }
-.points li { margin: 0 0 .5rem; }
-.result .technical { margin-top: .4rem; color: var(--soft); font-size: .85rem; }
-.result .technical b { font-size: inherit; letter-spacing: .03em; }
+.r { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+     pointer-events: none; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin: 20px 0 14px; font-size: 14px; }
+nav label { cursor: pointer; }
+.p { display: flex; gap: 2px; padding: 3px; border-radius: 10px;
+     background: #e0e5eb; }
+.p label { padding: 5px 15px; border-radius: 8px; color: #56616f; }
+nav .d { margin-left: auto; padding: 5px 8px; border-radius: 8px; color: #56616f; }
+#tab-pdf:checked ~ nav [for="tab-pdf"],
+#tab-invoice:checked ~ nav [for="tab-invoice"],
+#tab-kosit:checked ~ nav [for="tab-kosit"] {
+  background: #fff; color: #1b2430; font-weight: 600;
+  box-shadow: 0 1px 3px rgba(20, 30, 45, .14); }
+#tab-details:checked ~ nav .d { color: #1b2430; font-weight: 600;
+                                text-decoration: underline; text-underline-offset: 4px; }
+#tab-pdf:focus-visible ~ nav [for="tab-pdf"],
+#tab-invoice:focus-visible ~ nav [for="tab-invoice"],
+#tab-kosit:focus-visible ~ nav [for="tab-kosit"],
+#tab-details:focus-visible ~ nav [for="tab-details"] {
+  outline: 2px solid #1b2430; outline-offset: 2px; }
+.pane { display: none; }
+#tab-pdf:checked ~ main #pane-pdf, #tab-invoice:checked ~ main #pane-invoice,
+#tab-kosit:checked ~ main #pane-kosit, #tab-details:checked ~ main #pane-details {
+  display: block; }
+.w { border-radius: 6px; overflow: hidden; background: #fff;
+     height: max(600px, calc(100vh - 48px));
+     box-shadow: 0 1px 3px rgba(20, 30, 45, .12), 0 12px 34px rgba(20, 30, 45, .13); }
+.w iframe { display: block; border: 0; border-radius: 0; width: 100%; height: 100%; }
+.w.pdf iframe { width: calc(100% + 28px); height: calc(100% + 4px);
+                margin: -4px 0 0 -14px; }
+.x { max-width: 760px; font-size: 15px; color: #1b2430; }
+.x h2 { margin: 22px 0 6px; font-size: 13px; font-weight: 600; color: #56616f;
+        letter-spacing: .02em; }
+.x > h2:first-child { margin-top: 4px; }
+.x p, .x ul { margin: 0; }
+.x ul { padding-left: 1.1rem; }
+.x li { margin: 2px 0; overflow-wrap: anywhere; }
+.x dl { margin: 0; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 18px; }
+.x dt { color: #56616f; }
+.x table { width: 100%; font-size: 14px; }
+.x th { font-weight: 600; color: #56616f; border-bottom: 1px solid #cfd6de; }
+.x td { border-bottom: 1px solid #dde2e8; overflow-wrap: break-word; }
+.x table.f td:first-child { white-space: nowrap; }
+.x tr.m td { font-weight: 600; }
+.x tr.minor td:last-child { font-style: italic; }
+.x small { color: #56616f; font-size: 13px; }
+.x a { color: #1b2430; }
+.x a:focus-visible, .tech summary:focus-visible {
+  outline: 2px solid #1b2430; outline-offset: 2px; }
+.x code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+table.candidates td { overflow-wrap: anywhere; }
+table.candidates .size { text-align: right; }
+.tech { margin-top: 22px; }
+.tech summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #56616f; }
+.tech .card { margin-top: 10px; background: #fff; }
+.tech h3 { font-size: 14px; }
+footer { margin-top: 28px; color: #56616f; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  nav .d { margin-left: 0; }
+  .p label { padding: 5px 11px; }
+  .w { height: max(480px, calc(100vh - 32px)); }
+  .x table.f tr { display: grid; grid-template-columns: minmax(0, 1fr) auto;
+                  border-bottom: 1px solid #dde2e8; padding: 4px 0; }
+  .x table.f th { display: none; }
+  .x table.f td { border: 0; padding: 0; }
+  .x table.f td:first-child { white-space: normal; }
+  .x table.f td:nth-child(2) { grid-column: 1 / 3; grid-row: 2; color: #414c5a; }
+  .x table.f td:last-child { grid-column: 2; grid-row: 1; }
+}
+@media print {
+  nav, .r { display: none; }
+  .w { box-shadow: none; height: 24cm; }
+}
 </style>
 </head>
 <body>
-<div class="view">
-<header>
-<h1>factur-x.pdf</h1>
-<div class="summary">
-<section class="card result answer answer-clear" aria-label="No issues found">
-<p class="answer-head"><svg class="answer-icon" width="20" height="20" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.6 6.2 12.3 13.5 4.2"/></g></svg><span>No issues found</span></p>
-<p class="technical verdict-VALID">Verdict: <b>VALID</b> · 2 notes</p>
-<p class="open">Not compared with the PDF: a page carries no text.</p>
+<div class="v">
+<section class="a cok one" aria-labelledby="answer">
+<span class="i"><svg class="answer-icon" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8.6 6.2 12.3 13.5 4.2"/></g></svg></span>
+<div>
+<h1 id="answer">Valid e-invoice</h1>
+</div>
 </section>
-<div class="facts">
-<p class="parties">[Seller name] → [Buyer name]</p>
-<dl>
-<div><dt>Invoice number</dt><dd>123456XX</dd></div>
-<div><dt>Invoice date</dt><dd>2016-04-04</dd></div>
-<div class="due"><dt>Amount due</dt><dd>336.90 EUR</dd></div>
-</dl>
-</div>
-</div>
-</header>
-<main class="tabs">
-<input type="radio" name="tab" id="tab-pdf" checked><label for="tab-pdf">PDF</label>
-<input type="radio" name="tab" id="tab-invoice"><label for="tab-invoice">Invoice</label>
-<input type="radio" name="tab" id="tab-kosit"><label for="tab-kosit">KoSIT</label>
-<input type="radio" name="tab" id="tab-report"><label for="tab-report">Validation report</label>
+<input class="r" type="radio" name="view" id="tab-pdf" aria-label="PDF" checked>
+<input class="r" type="radio" name="view" id="tab-invoice" aria-label="Invoice">
+<input class="r" type="radio" name="view" id="tab-kosit" aria-label="KoSIT">
+<input class="r" type="radio" name="view" id="tab-details" aria-label="Details">
+<nav aria-label="Details"><div class="p"><label for="tab-pdf">PDF</label><label for="tab-invoice">Invoice</label><label for="tab-kosit">KoSIT</label></div><label class="d" for="tab-details">Details</label></nav>
+<main>
 <section class="pane" id="pane-pdf" aria-label="PDF">
-<div class="pages">
-<div class="values">
-<h2>esj checks</h2>
-<p>Not compared: a page carries no text.</p>
-</div>
-<div class="sheet">
-<p><a href="received/factur-x.pdf" download target="_blank" rel="noopener noreferrer">Received file, unchanged</a></p>
-<iframe src="factur-x.copy.pdf" title="PDF"></iframe>
-</div>
-</div>
+<div class="w pdf"><iframe src="factur-x.copy.pdf#toolbar=0&amp;navpanes=0&amp;view=FitH" title="PDF"></iframe></div>
 </section>
 <section class="pane" id="pane-invoice" aria-label="Invoice">
-<p class="caption">Rendered from the invoice data</p>
-<iframe src="factur-x.letter.pdf" title="Invoice"></iframe>
+<div class="w pdf"><iframe src="factur-x.letter.pdf#toolbar=0&amp;navpanes=0&amp;view=FitH" title="Invoice"></iframe></div>
 </section>
 <section class="pane" id="pane-kosit" aria-label="KoSIT">
-<iframe sandbox="allow-scripts" src="factur-x.kosit.html" title="KoSIT"></iframe>
+<div class="w"><iframe sandbox="allow-scripts" src="factur-x.kosit.html" title="KoSIT"></iframe></div>
 </section>
-<section class="pane" id="pane-report" aria-label="Validation report">
-<div class="report">
-<p class="save"><a href="factur-x.report.pdf" download>Save as PDF</a></p>
+<section class="pane" id="pane-details" aria-label="Details">
+<div class="x">
+<h2>Invoice</h2>
+<dl>
+<dt>Seller</dt><dd>[Seller name]</dd>
+<dt>Buyer</dt><dd>[Buyer name]</dd>
+<dt>Invoice number</dt><dd>123456XX</dd>
+<dt>Invoice date</dt><dd>2016-04-04</dd>
+<dt>Amount due</dt><dd>336.90 EUR</dd>
+</dl>
+<h2>Small differences and notes</h2>
+<ul>
+<li>No readable text in the PDF, values not compared.</li>
+<li>Not compared with the PDF: a page carries no text.</li>
+</ul>
+<h2>Found in the PDF</h2>
+<p>Not compared: a page carries no text.</p>
+<h2>Checked</h2>
+<p>structure, EN 16931, XRechnung 3.0, structure of the PDF.</p>
+<h2>Not checked</h2>
+<p>order, delivery, holder of the account.</p>
+<h2>Files</h2>
+<ul>
+<li><a href="received/factur-x.pdf" download target="_blank" rel="noopener noreferrer">Received file, unchanged</a></li>
+<li><a href="factur-x.report.pdf" download target="_blank" rel="noopener noreferrer">Validation report as PDF</a></li>
+</ul>
+<details class="tech">
+<summary>Technical validation report</summary>
 <section class="card">
 <p class="verdict verdict-VALID"><span>Verdict</span> <b>VALID</b></p>
 <p class="subjects"><span>Container:</span> OK<br><span>Invoice:</span> VALID<br><span>Not compared with the PDF:</span> a page carries no text<br><span>EN 16931 core rules:</span> met<br><span>Profile rules:</span> met — XRechnung 3.0</p>
 <p class="note">Technical conformance with EN 16931; the German VAT classification (BMF letter of 15 October 2026) is a separate question.</p>
 </section>
 <section>
-<h2>Identity</h2>
+<h3>Identity</h3>
 <dl>
 <dt>Input</dt><dd class="mono">${input}/factur-x.pdf</dd>
 <dt>Detected syntax</dt><dd class="mono">CII (from a PDF attachment)</dd>
@@ -265,7 +256,7 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 </dl>
 </section>
 <section>
-<h2>Checks</h2>
+<h3>Checks</h3>
 <table>
 <tr class="block"><th colspan="2">Container</th></tr>
 <tr><td>PDF structure</td><td class="status">OK</td></tr>
@@ -287,36 +278,35 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 </table>
 </section>
 <section>
-<h2>esj checks</h2>
+<h3>Found in the PDF</h3>
 <p class="note">Do the figures of the e-invoice stand in the text of the PDF pages? The verdict does not depend on it.</p>
 <p>Not compared: a page carries no text.</p>
 </section>
 <section>
-<h2>Findings</h2>
-<h3>Syntax</h3>
+<h3>Findings</h3>
+<h4>Syntax</h4>
 <article class="finding finding-info">
 <p class="finding-head">BR-DE-TMP-32 [info] — XR-BR, schematron, pack xrechnung/3.0.2</p>
 <p class="finding-where">/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}CrossIndustryInvoice[1]/Q{urn:un:unece:uncefact:data:standard:CrossIndustryInvoice:100}SupplyChainTradeTransaction[1]</p>
 <p class="finding-message">[BR-DE-TMP-32] Eine Rechnung sollte zur Angabe des Liefer-/Leistungsdatums entweder BT-72 &quot;Actual delivery date&quot;, BG-14 &quot;Invoicing period&quot; oder in jeder Rechnungsposition BG-26 &quot;Invoice line period&quot; enthalten.</p>
 </article>
-<h3>esj checks</h3>
+<h4>Found in the PDF</h4>
 <article class="finding finding-info">
 <p class="finding-head">PAGE-NOT-COMPARED [info] — page, esj checks</p>
 <p class="finding-message">the values were not compared with the pages: the pages carry no text</p>
 </article>
 </section>
 <section>
-<h2>Before the check</h2>
+<h3>Before the check</h3>
 <ul>
 <li>the invoice was taken out of attachment 1 of the file, factur-x.xml</li>
 </ul>
 </section>
+</details>
 </div>
 </section>
 </main>
-<footer>
-<p>Folder: <span>${directory}</span> · esj ${version}</p>
-</footer>
+<footer>esj ${version} · ${directory}</footer>
 </div>
 </body>
 </html>

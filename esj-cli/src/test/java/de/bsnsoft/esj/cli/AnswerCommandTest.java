@@ -57,19 +57,21 @@ class AnswerCommandTest {
     }
 
     @Test
-    void theTextNamesTheAnswerOnALineBeforeTheVerdict() {
+    void theTextNamesTheAnswerFirstAndTheVerdictLast() {
         Cli.Run run = Cli.run("validate", in(INVALID));
         String[] lines = run.text().strip().split("\n");
-        assertEquals("Answer:                    Ask for a correction", lines[lines.length - 2]);
+        assertEquals("Answer:                    Correction needed", lines[0]);
+        assertTrue(lines[1].startsWith("  - "), run.text());
+        assertTrue(run.text().indexOf("Input:") > run.text().indexOf("Answer:"), run.text());
         assertEquals("INVALID", lines[lines.length - 1]);
     }
 
     @Test
     void theBadgeIsWrittenWhateverTheVerdictAndTheExitCodeStays() throws IOException {
-        badge("clear", ExitCode.SUCCESS, "Keine Auffälligkeiten", in(UBL));
-        badge("correction", ExitCode.VALIDATION, "Berichtigung anfordern", in(INVALID));
-        badge("no-invoice", ExitCode.INPUT, "Keine E-Rechnung gefunden", in(NO_INVOICE));
-        badge("not-well-formed", ExitCode.INPUT, "Berichtigung anfordern", in(TRUNCATED));
+        badge("clear", ExitCode.SUCCESS, "Gültige E-Rechnung", in(UBL));
+        badge("correction", ExitCode.VALIDATION, "Berichtigung nötig", in(INVALID));
+        badge("no-invoice", ExitCode.INPUT, "Keine E-Rechnung", in(NO_INVOICE));
+        badge("not-well-formed", ExitCode.INPUT, "Berichtigung nötig", in(TRUNCATED));
     }
 
     @Test
@@ -101,13 +103,13 @@ class AnswerCommandTest {
                 "--badge-dark", in(INVALID));
         assertEquals(ExitCode.VALIDATION, run.exitCode(), run.err());
         String svg = Files.readString(file, StandardCharsets.UTF_8);
-        assertTrue(svg.contains("<title>Ask for a correction (ESJ)</title>"), svg);
+        assertTrue(svg.contains("<title>Correction needed (ESJ)</title>"), svg);
         assertTrue(svg.contains("#3a1717"), svg);
 
         Path german = directory.resolve("de.svg");
         Cli.run("validate", "--badge", german.toString(), "--report-lang", "en", in(UBL));
         assertTrue(Files.readString(german, StandardCharsets.UTF_8)
-                .contains("No issues found"), "--report-lang sets the language of the badge");
+                .contains("Valid e-invoice"), "--report-lang sets the language of the badge");
     }
 
     @Test
@@ -140,9 +142,12 @@ class AnswerCommandTest {
         Cli.run("validate", "--report", report.toString(), "--report-format", "html",
                 "--report-lang", "de", in(INVALID));
         String html = Files.readString(report, StandardCharsets.UTF_8);
-        int answer = html.indexOf("Berichtigung anfordern");
+        int answer = html.indexOf("<h1 id=\"answer\">Berichtigung nötig</h1>");
         assertTrue(answer > 0, html);
-        assertTrue(answer < html.indexOf("<table>"), "the answer stands above the table");
+        assertTrue(answer < html.indexOf("<details class=\"tech\">"), "the answer stands above"
+                + " the technical report");
+        assertTrue(html.indexOf("<details class=\"tech\">") < html.indexOf("<table>"),
+                "the tables are folded under it");
         assertFalse(html.contains("<script"), html);
     }
 

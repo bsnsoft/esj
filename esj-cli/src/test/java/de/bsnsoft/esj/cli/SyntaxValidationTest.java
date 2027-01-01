@@ -73,9 +73,6 @@ class SyntaxValidationTest {
     /** How many copies of one invoice line make an import that takes seconds. */
     private static final int LINES = 1500;
 
-    /** The budget that the steps before the import meet and the import does not. */
-    private static final int BUDGET_MILLIS = 100;
-
     /** An input bound the repeated document is far below, so its size bounds nothing. */
     private static final String ROOM = "16M";
 
@@ -372,35 +369,47 @@ class SyntaxValidationTest {
      * which is why it is the default, and it is the wrong instrument for this assertion
      * rather than a counter-example to it.
      *
-     * <p>Which step a run stops in is what is asserted here, so the budget is chosen
-     * against the steps rather than made small enough to expire anywhere: the document is
-     * {@link #LINES} copies of one invoice line, whose import through that path takes
-     * seconds, while resolving the pack and reading the file takes single milliseconds.
-     * Measured from a cold process: the import of this document runs for about four
-     * seconds, and a budget of five milliseconds is already spent inside it rather than
-     * before it, so {@value #BUDGET_MILLIS} ms sits more than an order of magnitude from
-     * either side. A machine fast enough to import this document inside the budget fails
-     * this test rather than flickering: the run then leaves with 0.
+     * <p>Which step a run stops in is what is asserted here, and it is asserted without
+     * measuring anything: the read of the document is the one step the test hands a
+     * deadline, and that deadline is one nanosecond. Whether the time is gone before the
+     * import starts or while it runs, the answer names the import; no machine imports a
+     * document in a nanosecond, and no load on the machine lets a step before it take the
+     * time, because there is none.
      */
     @Test
     void countsTheImportAgainstTheTimeItWasGiven() throws IOException {
-        // One run over the small invoice first, so that the budget below is spent on the
-        // work of the import and not on loading the classes of the steps before it.
-        Cli.run("--importer", "xslt", "validate", "--no-syntax", Fixtures.file(directory, UBL));
+        GlobalOptions options = new GlobalOptions();
+        options.importer("xslt");
+        Console console = new Console(InputStream.nullInputStream(),
+                new java.io.ByteArrayOutputStream(), new java.io.ByteArrayOutputStream(),
+                options);
+        de.bsnsoft.esj.check.internal.Input input = Inputs.read(manyLines(), console);
+        de.bsnsoft.esj.check.internal.ValidationRun run =
+                new de.bsnsoft.esj.check.internal.ValidationRun(console, null,
+                        Options.extension(null), null, false, true, Options.level(null));
+
+        de.bsnsoft.esj.check.internal.CheckException stopped = assertThrows(
+                de.bsnsoft.esj.check.internal.CheckException.class,
+                () -> run.load(input, Deadline.of(Duration.ofNanos(1))));
+
+        assertEquals(ExitCode.LIMIT, ExitCode.of(stopped), stopped.getMessage());
+        assertTrue(stopped.getMessage().contains("reading the document into the semantic model"),
+                "the message names the step the time ran out in: " + stopped.getMessage());
+    }
+
+    /** A run stopped by its bound writes no report, with the syntax engine and without. */
+    @Test
+    void aRunStoppedByItsBoundWritesNoReport() throws IOException {
         String many = manyLines();
-
-        Cli.Run run = Cli.run("--importer", "xslt", "validate", "--max-input-bytes", ROOM,
-                "--max-runtime", BUDGET_MILLIS + "ms", many);
-
-        assertEquals(ExitCode.LIMIT, run.exitCode(),
-                "the import outlasts a budget it is measured against: " + run.err());
-        assertTrue(run.err().contains("reading the document into the semantic model"),
-                "the message names the half the time ran out in: " + run.err());
-        assertEquals(0, run.out().length, "a run without a verdict writes no report");
-        assertEquals(ExitCode.LIMIT,
-                Cli.run("--importer", "xslt", "validate", "--no-syntax", "--max-input-bytes",
-                        ROOM, "--max-runtime", BUDGET_MILLIS + "ms", many).exitCode(),
-                "and it is the same half with --no-syntax, which leaves the other one out");
+        for (String[] arguments : new String[][] {
+                {"--importer", "xslt", "validate", "--max-input-bytes", ROOM, "--max-runtime",
+                        "1ms", many},
+                {"--importer", "xslt", "validate", "--no-syntax", "--max-input-bytes", ROOM,
+                        "--max-runtime", "1ms", many}}) {
+            Cli.Run run = Cli.run(arguments);
+            assertEquals(ExitCode.LIMIT, run.exitCode(), run.err());
+            assertEquals(0, run.out().length, "a run without a verdict writes no report");
+        }
     }
 
     /**

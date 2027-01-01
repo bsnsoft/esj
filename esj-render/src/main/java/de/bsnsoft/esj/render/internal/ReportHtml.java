@@ -1,6 +1,5 @@
 package de.bsnsoft.esj.render.internal;
 
-import de.bsnsoft.esj.internal.report.AnswerIcon;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Text;
 import de.bsnsoft.esj.internal.report.ValidationOutcome;
@@ -115,40 +114,33 @@ final class ReportHtml {
             """;
 
     /**
-     * The rules of the answer for the person who received the invoice, written after
-     * {@link #STYLE} only where the outcome carries one, so that a report without it keeps
-     * its bytes.
+     * The rules of a report that carries an answer for the person who received the invoice,
+     * after {@link #STYLE} and {@link AnswerCard#STYLE}: the line of facts, the invoice on a
+     * sheet, and the technical report folded under it.
      */
     static final String ANSWER_STYLE = """
-            .answer { margin-top: 1rem; }
-            .answer-head { display: flex; align-items: center; gap: .5rem; margin: 0;
-                           font-size: 1.2rem; font-weight: 700; }
-            .answer-clear .answer-head { color: var(--ok); }
-            .answer-review .answer-head { color: var(--warn); }
-            .answer-correction .answer-head, .answer-do-not-pay .answer-head {
-              color: var(--bad); }
-            .answer-no-invoice .answer-head, .answer-partial .answer-head { color: var(--none); }
-            .answer-icon { flex: none; }
-            .answer ol, .points ol { margin: .6rem 0 0; padding-left: 1.4rem; }
-            .answer li, .points li { margin: .25rem 0; }
-            .answer li b, .points li b { display: block; }
-            .points details { margin-top: .4rem; }
-            .points summary { cursor: pointer; color: var(--soft); }
-            .remarks { margin-top: .6rem; color: var(--soft); font-size: .9rem; }
-            .remarks p { margin: .2rem 0; }
-            .remarks .remarks-head { font-weight: 600; }
-            .remarks ul { margin: .2rem 0 0; padding-left: 1.2rem; }
-            .remarks li { margin: .15rem 0; }
+            .facts { margin: 14px 2px 18px; color: #414c5a; font-size: 15px;
+                     overflow-wrap: anywhere; }
+            .w { border-radius: 6px; overflow: hidden; background: #fff; height: 1400px;
+                 box-shadow: 0 1px 3px rgba(20, 30, 45, .12), 0 12px 34px rgba(20, 30, 45, .13); }
+            .w iframe { display: block; border: 0; border-radius: 0; width: 100%;
+                        height: 100%; }
+            .sheet-note { color: #414c5a; margin: 0 2px 18px; }
+            .rem { margin: -8px 2px 18px; color: #414c5a; font-size: 15px; }
+            .rem > summary { cursor: pointer; }
+            .rem > summary:focus-visible { outline: 2px solid #1b2430; outline-offset: 2px; }
+            .rem ul { margin: 6px 0 0; padding-left: 20px; }
+            .rem li { margin: 3px 0; }
+            .tech { margin-top: 24px; }
+            .tech > summary { cursor: pointer; font-size: 14px; font-weight: 600;
+                              color: #56616f; }
+            .tech > summary:focus-visible { outline: 2px solid #1b2430; outline-offset: 2px; }
+            .tech .card { margin-top: 10px; background: #fff; }
+            @media print {
+              .w { height: 24cm; box-shadow: none; }
+              .tech { break-before: page; }
+            }
             """;
-
-    /**
-     * More points than this, and a person reads the first {@link #READ} and the rest stands
-     * folded under them. The same numbers order the points in {@code esj-check}.
-     */
-    static final int MANY = 5;
-
-    /** The points a person reads of an answer with more than {@link #MANY}. */
-    static final int READ = 3;
 
     /** The heading level of the sections of the report page, under its one h1. */
     private static final int REPORT_LEVEL = 2;
@@ -179,8 +171,22 @@ final class ReportHtml {
      */
     static String of(ValidationOutcome outcome, ReportOptions options,
                      ReportInvoice invoice) {
+        return of(outcome, options, "", invoice);
+    }
+
+    /**
+     * Writes a report as one HTML page, with a line of what the invoice is under the answer.
+     *
+     * @param outcome what the run came to
+     * @param options the language, and the moment the caller passed
+     * @param facts   seller, number, date and amount due in one line; empty for none
+     * @param invoice what this report says about the invoice
+     * @return the page
+     */
+    static String of(ValidationOutcome outcome, ReportOptions options, String facts,
+                     ReportInvoice invoice) {
         ReportHtml page = new ReportHtml(outcome, options, new StringBuilder(), REPORT_LEVEL);
-        page.write(invoice);
+        page.write(invoice, facts);
         return page.out.toString();
     }
 
@@ -224,7 +230,11 @@ final class ReportHtml {
         sections.provenance();
     }
 
-    private void write(ReportInvoice invoice) {
+    private void write(ReportInvoice invoice, String facts) {
+        if (outcome.answer().isPresent()) {
+            answered(invoice, facts);
+            return;
+        }
         String title = ReportWord.TITLE.in(language) + " — "
                 + ReportContent.cut(ReportContent.plain(outcome.identity().input()), language);
         out.append("<!DOCTYPE html>\n<html lang=\"").append(language.code())
@@ -232,18 +242,86 @@ final class ReportHtml {
                 .append("<meta name=\"viewport\" content=\"width=device-width,")
                 .append(" initial-scale=1\">\n<title>").append(escape(title))
                 .append("</title>\n<style>\n").append(STYLE)
-                .append(outcome.answer().isPresent() ? ANSWER_STYLE : "")
                 .append("</style>\n</head>\n")
                 .append("<body>\n<main>\n<h1>").append(escape(ReportWord.TITLE.in(language)))
                 .append("</h1>\n");
         verdict(true, UnaryOperator.identity());
-        answer(out, outcome, language);
         checks();
         pages();
         findings();
         provenance();
         invoice(invoice);
         out.append("</main>\n</body>\n</html>\n");
+    }
+
+    /**
+     * Writes a report that carries an answer: the card with its points open, one quiet line
+     * of what the invoice is, the invoice on a sheet, and everything else folded under one
+     * heading, in its order.
+     */
+    private void answered(ReportInvoice invoice, String facts) {
+        ValidationOutcome.Answer answer = outcome.answer().orElseThrow();
+        boolean german = language == RenderLanguage.GERMAN;
+        String headline = answer.headline().in(german);
+        String title = headline + " – "
+                + ReportContent.cut(ReportContent.plain(outcome.identity().input()), language);
+        out.append("<!DOCTYPE html>\n<html lang=\"").append(language.code())
+                .append("\">\n<head>\n<meta charset=\"UTF-8\">\n")
+                .append("<meta name=\"viewport\" content=\"width=device-width,")
+                .append(" initial-scale=1\">\n<title>").append(escape(title))
+                .append("</title>\n<style>\n").append(STYLE).append(AnswerCard.STYLE)
+                .append(ANSWER_STYLE).append("</style>\n</head>\n")
+                .append("<body>\n<main class=\"v\">\n");
+        Optional<String> sentence = answer.points().isEmpty() && !"clear".equals(answer.kind())
+                ? answer.details().stream().map(said -> said.in(german)).findFirst()
+                : Optional.empty();
+        AnswerCard.write(out, answer.kind(), headline, answer.points(), sentence, language,
+                AnswerCard.Points.OPEN);
+        if (!facts.isEmpty()) {
+            out.append("<p class=\"facts\">").append(escape(ReportContent.plain(facts)))
+                    .append("</p>\n");
+        }
+        if (!answer.remarks().isEmpty()) {
+            out.append("<details class=\"rem\">\n<summary>")
+                    .append(escape(ReportWord.REMARKS.in(language))).append("</summary>\n<ul>\n");
+            for (ValidationOutcome.AnswerPoint remark : answer.remarks()) {
+                out.append("<li>").append(escape(AnswerCard.line(remark, german)))
+                        .append("</li>\n");
+            }
+            out.append("</ul>\n</details>\n");
+        }
+        sheet(invoice);
+        out.append("<details class=\"tech\">\n<summary>")
+                .append(escape(ViewWord.TECHNICAL.in(language))).append("</summary>\n");
+        verdict(true, UnaryOperator.identity());
+        checks();
+        pages();
+        findings();
+        provenance();
+        exportNotes(invoice.notes());
+        out.append("</details>\n</main>\n</body>\n</html>\n");
+    }
+
+    /** Writes the rendered invoice on a sheet, or the sentence that says why it is not here. */
+    private void sheet(ReportInvoice invoice) {
+        if (!invoice.present()) {
+            return;
+        }
+        Optional<String> why = invoice.refusal().map(reason -> ReportWord.INVOICE_REFUSED
+                .in(language) + " " + ReportContent.plain(reason))
+                .or(() -> invoice.oversize().map(size -> ReportWord.INVOICE_TOO_LARGE.in(
+                        language, List.of(Integer.toString(size)))))
+                .or(() -> invoice.oversizeValues().map(size -> ReportWord
+                        .INVOICE_TOO_LARGE_DOCUMENT.in(language,
+                                List.of(Integer.toString(size)))));
+        if (why.isPresent()) {
+            out.append("<p class=\"sheet-note\">").append(escape(why.get())).append("</p>\n");
+            return;
+        }
+        out.append("<div class=\"w\"><iframe sandbox=\"allow-scripts\" title=\"")
+                .append(escape(ReportWord.INVOICE.in(language))).append("\" srcdoc=\"")
+                .append(escape(invoice.rendering().orElseThrow()))
+                .append("\"></iframe></div>\n");
     }
 
     /**
@@ -269,95 +347,6 @@ final class ReportHtml {
             identity();
         }
         out.append("</section>\n");
-    }
-
-    /**
-     * Writes the answer for the person who received the invoice, where the run made one:
-     * its icon, its headline and its points, in the language of the report.
-     *
-     * @param out      where the card is written
-     * @param outcome  what the run came to
-     * @param language the language
-     */
-    static void answer(StringBuilder out, ValidationOutcome outcome, RenderLanguage language) {
-        if (outcome.answer().isEmpty()) {
-            return;
-        }
-        ValidationOutcome.Answer answer = outcome.answer().get();
-        boolean german = language == RenderLanguage.GERMAN;
-        out.append("<section class=\"card answer answer-").append(answer.kind())
-                .append("\">\n<p class=\"answer-head\">")
-                .append(AnswerIcon.inline(answer.kind(), 20)).append("<span>")
-                .append(escape(answer.headline().in(german))).append("</span></p>\n");
-        points(out, answer.points(), language);
-        remarks(out, answer, language);
-        out.append("</section>\n");
-    }
-
-    /**
-     * Writes the remarks of an answer, where it has any: what was checked, and under it the
-     * small differences between the pages and the data as a quiet list, without the colour
-     * of a warning.
-     *
-     * @param out      where the list is written
-     * @param answer   the answer
-     * @param language the language of the page
-     */
-    static void remarks(StringBuilder out, ValidationOutcome.Answer answer,
-                        RenderLanguage language) {
-        if (answer.remarks().isEmpty()) {
-            return;
-        }
-        boolean german = language == RenderLanguage.GERMAN;
-        out.append("<div class=\"remarks\">\n");
-        if (!answer.checked().in(german).isEmpty()) {
-            out.append("<p>").append(escape(answer.checked().in(german))).append("</p>\n");
-        }
-        out.append("<p class=\"remarks-head\">").append(escape(ReportWord.REMARKS.in(language)))
-                .append("</p>\n<ul>\n");
-        for (ValidationOutcome.AnswerPoint remark : answer.remarks()) {
-            out.append("<li><b>").append(escape(remark.title().in(german)))
-                    .append("</b> ").append(escape(remark.text().in(german)))
-                    .append("</li>\n");
-        }
-        out.append("</ul>\n</div>\n");
-    }
-
-    /**
-     * Writes the points of an answer as a list. Of more than {@link #MANY}, the first
-     * {@link #READ} stand open and the rest in a folded part under them, which needs no
-     * script.
-     *
-     * @param out      where the list is written
-     * @param points   the points, in their order
-     * @param language the language of the page
-     */
-    static void points(StringBuilder out, List<ValidationOutcome.AnswerPoint> points,
-                       RenderLanguage language) {
-        if (points.isEmpty()) {
-            return;
-        }
-        int open = points.size() > MANY ? READ : points.size();
-        list(out, points.subList(0, open), 1, language);
-        if (open < points.size()) {
-            out.append("<details>\n<summary>").append(escape(ReportWord.MORE_POINTS.in(
-                    language, List.of(Integer.toString(points.size() - open)))))
-                    .append("</summary>\n");
-            list(out, points.subList(open, points.size()), open + 1, language);
-            out.append("</details>\n");
-        }
-    }
-
-    private static void list(StringBuilder out, List<ValidationOutcome.AnswerPoint> points,
-                             int start, RenderLanguage language) {
-        boolean german = language == RenderLanguage.GERMAN;
-        out.append(start == 1 ? "<ol>\n" : "<ol start=\"" + start + "\">\n");
-        for (ValidationOutcome.AnswerPoint point : points) {
-            out.append("<li><b>").append(escape(point.title().in(german)))
-                    .append("</b> ").append(escape(point.text().in(german)))
-                    .append("</li>\n");
-        }
-        out.append("</ol>\n");
     }
 
     /** Writes the identity of what was judged: the input, the digests, the packs, the tool. */

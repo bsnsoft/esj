@@ -34,11 +34,15 @@ class BadgeTest {
     private static final Path GOLDENS = Path.of("src/test/resources/de/bsnsoft/esj/check/badge");
 
     private static final AnswerText CHECKED = new AnswerText(
-            "Geprüft: der Aufbau der Datei und die Regeln der EN 16931.",
-            "Checked: the structure of the file and the rules of EN 16931.");
+            "Geprüft: Aufbau, EN 16931.", "Checked: structure, EN 16931.");
 
     /** An answer of each kind, as the goldens show it. */
     static Answer answer(AnswerKind kind) {
+        return answer(kind, 2);
+    }
+
+    /** An answer of each kind, with some points where the kind has points. */
+    static Answer answer(AnswerKind kind, int points) {
         AnswerPoint point = new AnswerPoint(AnswerPoint.Topic.RULE, Optional.of("BR-CO-15"),
                 List.of("/BG-22/BT-112"), new AnswerText("Gesamtbetrag stimmt nicht",
                         "Total does not add up"), new AnswerText("Text.", "Text."),
@@ -47,7 +51,7 @@ class BadgeTest {
             case CLEAR, PARTIAL -> new Answer(kind, Optional.empty(), List.of(), List.of(),
                     CHECKED);
             case REVIEW, CORRECTION, DO_NOT_PAY -> new Answer(kind, Optional.empty(),
-                    List.of(point, point), List.of(), CHECKED);
+                    java.util.Collections.nCopies(points, point), List.of(), CHECKED);
             case NO_INVOICE -> new Answer(kind, Optional.of(NoInvoiceReason.NO_INVOICE_IN_PDF),
                     List.of(), List.of(), CHECKED);
         };
@@ -168,10 +172,51 @@ class BadgeTest {
     void theBadgeSaysItsHeadlineAndWhatWasChecked() {
         String svg = Badge.svg(answer(AnswerKind.CORRECTION), AnswerLanguage.DE,
                 Badge.Appearance.LIGHT);
-        assertTrue(svg.contains("aria-label=\"Berichtigung anfordern (ESJ)\""), svg);
-        assertTrue(svg.contains("<title>Berichtigung anfordern (ESJ)</title>"), svg);
-        assertTrue(svg.contains("<desc>Geprüft: der Aufbau der Datei und die Regeln"
-                + " der EN 16931. ESJ "), svg);
+        assertTrue(svg.contains("aria-label=\"Berichtigung nötig (ESJ)\""), svg);
+        assertTrue(svg.contains("<title>Berichtigung nötig (ESJ)</title>"), svg);
+        assertTrue(svg.contains("<desc>Geprüft: Aufbau, EN 16931. ESJ "), svg);
+    }
+
+    /**
+     * Every badge has one size, in both languages and for every kind, up to 99 points: the
+     * width the widest headline needs. No headline reaches the line before the mark.
+     */
+    @Test
+    void everyBadgeHasOneSizeAndNoTextReachesTheLine() {
+        java.util.Set<String> sizes = new java.util.TreeSet<>();
+        java.util.regex.Pattern size = java.util.regex.Pattern.compile(
+                "width=\"(\\d+)\" height=\"(\\d+)\"");
+        java.util.regex.Pattern line = java.util.regex.Pattern.compile(
+                "<path d=\"M([0-9.]+) 7V21\"");
+        for (AnswerKind kind : AnswerKind.values()) {
+            int most = kind == AnswerKind.REVIEW ? 99 : 1;
+            for (int n = 1; n <= most; n++) {
+                for (AnswerLanguage language : AnswerLanguage.values()) {
+                    for (Badge.Appearance appearance : Badge.Appearance.values()) {
+                        Answer answer = answer(kind, n);
+                        String svg = Badge.svg(answer, language, appearance);
+                        java.util.regex.Matcher found = size.matcher(svg);
+                        assertTrue(found.find(), svg);
+                        sizes.add(found.group(1) + "x" + found.group(2));
+                        java.util.regex.Matcher at = line.matcher(svg);
+                        assertTrue(at.find(), svg);
+                        double end = Badge.width(answer.headline().in(language));
+                        assertTrue(end + 4 <= Double.parseDouble(at.group(1)),
+                                answer.headline().in(language) + " reaches the line");
+                    }
+                }
+            }
+        }
+        Answer password = new Answer(AnswerKind.NO_INVOICE,
+                Optional.of(NoInvoiceReason.PASSWORD), List.of(), List.of(),
+                new AnswerText("Geprüft: Art der Datei.", "Checked: kind of file."));
+        for (AnswerLanguage language : AnswerLanguage.values()) {
+            java.util.regex.Matcher found = size.matcher(Badge.svg(password, language,
+                    Badge.Appearance.LIGHT));
+            assertTrue(found.find());
+            sizes.add(found.group(1) + "x" + found.group(2));
+        }
+        assertEquals(1, sizes.size(), sizes.toString());
     }
 
     @Test

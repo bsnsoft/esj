@@ -211,14 +211,14 @@ public class PageWeightCommandsTest {
         String compact = run.text().replaceAll("\\s+(?=([^\"]*\"[^\"]*\")*[^\"]*$)", "");
         assertTrue(compact.contains("\"kind\":\"no-invoice\""), run.text());
         assertTrue(compact.contains("\"reason\":\"password\""), run.text());
-        assertTrue(run.text().contains("Die PDF-Datei ist mit einem Passwort geschützt. Bitten"
-                + " Sie den Lieferanten um eine Datei ohne Passwort."), run.text());
+        assertTrue(run.text().contains("Bitten Sie den Lieferanten um eine Datei ohne"
+                + " Passwort."), run.text());
         assertTrue(run.text().contains("PDF mit Passwort"), run.text());
 
         Path badge = directory.resolve("locked-badge.svg");
         Cli.Run drawn = Cli.run("validate", file.toString(), "--badge", badge.toString());
         assertEquals(ExitCode.INPUT, drawn.exitCode(), drawn.err());
-        assertTrue(Files.readString(badge).contains("PDF with a password")
+        assertTrue(Files.readString(badge).contains("PDF with password")
                 || Files.readString(badge).contains("PDF mit Passwort"), drawn.err());
 
         Path view = directory.resolve("locked-view");
@@ -246,21 +246,19 @@ public class PageWeightCommandsTest {
         String file = hybrid("lithuania", Map.of(), page(grouped(LT)));
         String answer = answer(file);
         assertEquals("do-not-pay", kind(answer));
-        assertTrue(answer.contains("\"headline\":{\"de\":\"Nichtzahlen:Kontoprüfen\""
-                .replace("Nichtzahlen:Kontoprüfen", "Nicht zahlen: Konto prüfen")), answer);
-        assertTrue(points(answer).contains("\"de\":\"KontoineinemanderenLand\""
-                .replace("KontoineinemanderenLand", "Konto in einem anderen Land")), answer);
-        assertTrue(answer.contains("Die Seite nennt ein Konto aus dem Land Litauen, die Daten"
-                + " eines aus dem Land Deutschland."), answer);
-        assertTrue(answer.contains("The page names an account in the country Lithuania, the"
-                + " data one in the country Germany."), answer);
+        assertTrue(answer.contains("\"headline\":{\"de\":\"Betrug möglich\""), answer);
+        assertTrue(points(answer).contains("\"de\":\"Konto in anderem Land\""), answer);
+        assertTrue(answer.contains("Konto im PDF: Litauen. Konto in den Daten: Deutschland."),
+                answer);
+        assertTrue(answer.contains("Account in the PDF: Lithuania. Account in the data:"
+                + " Germany."), answer);
         assertTrue(answer.contains("\"role\":\"on-page\""), answer);
         assertTrue(answer.contains("LT12 1000 0111 0100 1000"), answer);
         assertTrue(answer.contains("DE89 3704 0044 0532 0130 00"), answer);
         assertFalse(answer.contains("\"request\""), "no text for the supplier: " + answer);
 
         Cli.Run text = Cli.run("validate", file);
-        assertTrue(text.text().contains(" Do not pay: check the account\n"),
+        assertTrue(text.text().contains(" Possible fraud\n"),
                 text.text());
         assertTrue(text.text().contains("PAGE-IBAN-OTHER [warning]"), text.text());
     }
@@ -270,8 +268,8 @@ public class PageWeightCommandsTest {
             throws IOException {
         String answer = answer(hybrid("reverse", Map.of(ACCOUNT_PATH, LT), page(grouped(DE))));
         assertEquals("do-not-pay", kind(answer));
-        assertTrue(answer.contains("Die Seite nennt ein Konto aus dem Land Deutschland, die"
-                + " Daten eines aus dem Land Litauen."), answer);
+        assertTrue(answer.contains("Konto im PDF: Deutschland. Konto in den Daten: Litauen."),
+                answer);
     }
 
     @Test
@@ -280,8 +278,8 @@ public class PageWeightCommandsTest {
         two.put("/BG-16/BG-17/1/BT-84", LT);
         String answer = answer(hybrid("two-accounts", two, page(grouped(DE))));
         assertEquals("do-not-pay", kind(answer));
-        assertTrue(answer.contains("aus dem Land Deutschland, die Daten eines aus dem Land"
-                + " Litauen."), answer);
+        assertTrue(answer.contains("im PDF: Deutschland. Konto in den Daten: Litauen."),
+                answer);
     }
 
     @Test
@@ -289,7 +287,7 @@ public class PageWeightCommandsTest {
         String answer = answer(hybrid("lower", Map.of(ACCOUNT_PATH, DE.toLowerCase()),
                 page(grouped(DE_OTHER))));
         assertEquals("review", kind(answer));
-        assertFalse(answer.contains("Konto in einem anderen Land"), answer);
+        assertFalse(answer.contains("Konto in anderem Land"), answer);
     }
 
     @Test
@@ -304,7 +302,7 @@ public class PageWeightCommandsTest {
     void noAccountOnThePageIsAPoint() throws IOException {
         String answer = answer(hybrid("no-account", Map.of(), page("")));
         assertEquals("review", kind(answer));
-        assertTrue(points(answer).contains("IBAN steht nicht auf der Seite"), answer);
+        assertTrue(points(answer).contains("IBAN nicht im PDF"), answer);
     }
 
     @Test
@@ -344,17 +342,15 @@ public class PageWeightCommandsTest {
         String answer = answer(file);
         assertEquals("clear", kind(answer));
         assertEquals("\"points\":[],", points(answer));
-        assertTrue(remarks(answer).contains("Lieferdatum weicht ab"), answer);
-        assertTrue(remarks(answer).contains("Die Daten nennen als Lieferdatum 30.01.2026, die"
-                + " Seite 31.01.2026."), answer);
+        assertTrue(remarks(answer).contains("Anderes Lieferdatum"), answer);
+        assertTrue(remarks(answer).contains("PDF: 31.01.2026. Daten: 30.01.2026."), answer);
         assertTrue(answer.contains("bis auf kleine Unterschiede"), answer);
-        assertTrue(answer.contains("\"headline\":{\"de\":\"KeineAuffälligkeiten\""
-                .replace("KeineAuffälligkeiten", "Keine Auffälligkeiten")), answer);
+        assertTrue(answer.contains("\"headline\":{\"de\":\"Gültige E-Rechnung\""), answer);
 
         Cli.Run text = Cli.run("validate", file);
         done(text);
         assertTrue(text.text().contains("PAGE-VALUE-MISSING [info]"), text.text());
-        assertTrue(text.text().contains("  small difference: Delivery date differs: "),
+        assertTrue(text.text().contains("  small difference: Different delivery date. PDF: 2026-01-31."),
                 text.text());
         assertTrue(text.text().contains("Invoice:          VALID\n"), text.text());
 
@@ -388,9 +384,9 @@ public class PageWeightCommandsTest {
         String remarks = remarks(answer);
         assertEquals(1, remarks.split("\"topic\":").length - 1, Cli.run("validate", file)
                 .text());
-        assertTrue(remarks.contains("Leistungszeitraum weicht ab"), remarks);
-        assertTrue(remarks.contains("Die Daten nennen als Leistungszeitraum 01.01.2026 bis"
-                + " 31.01.2026, die Seite 01.02.2026 bis 28.02.2026."), remarks);
+        assertTrue(remarks.contains("Anderer Leistungszeitraum"), remarks);
+        assertTrue(remarks.contains("PDF: 01.02.2026 bis 28.02.2026. Daten: 01.01.2026 bis"
+                + " 31.01.2026."), remarks);
     }
 
     @Test
