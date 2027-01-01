@@ -1,5 +1,5 @@
 #!/bin/sh
-# Makes the two pictures of `esj view` the README shows, from an invoice of examples/.
+# Makes the pictures of `esj view` the pages show, from an invoice of examples/.
 #
 #   ESJ_CHROME=/path/to/chrome docs/images/make.sh
 #
@@ -10,9 +10,10 @@
 # pictures are taken of the finished page: after it has loaded, and after the PDF viewer in its
 # frame has drawn the pages. ESJ_HEIGHT (default 700) sets how much of the page shows.
 #
-#   view-valid.png  the standard example as a hybrid PDF: Valid e-invoice
-#   view-fraud.png  the same invoice data in a PDF whose pages name an account in Lithuania,
-#                   while the data names one in Germany: Possible fraud
+#   view-valid.png     the standard example as a hybrid PDF: Valid e-invoice
+#   view-valid-de.png  the same page in German, for README.de.md
+#   view-fraud.png     the same invoice data in a PDF whose pages name an account in Lithuania,
+#                      while the data names one in Germany: Possible fraud
 set -eu
 
 chrome=${ESJ_CHROME:?name Chrome for Testing or Chrome in ESJ_CHROME}
@@ -32,8 +33,9 @@ trap 'rm -rf "${work:?}"' EXIT
 esj() { java -jar "$jar" "$@"; }
 
 # The valid invoice: drawn as a letter, its data attached as CII.
-mkdir "$work/valid" "$work/fraud" "$work/profile"
+mkdir "$work/valid" "$work/valid-de" "$work/fraud" "$work/profile"
 esj render "$example" --lang en --embed cii --out "$work/valid/invoice.pdf"
+esj render "$example" --lang de --embed cii --out "$work/valid-de/rechnung.pdf"
 
 # The forged one: pages drawn from a copy with another account, the original data attached.
 sed 's/"DE89370400440532013000"/"LT121000011101001000"/' "$example" > "$work/forged.esj.json"
@@ -43,9 +45,10 @@ esj embed "$work/pages.pdf" "$example" --out "$work/fraud/invoice.pdf"
 
 # view leaves with the exit code of the verdict; the page is written whatever it is.
 esj view "$work/valid/invoice.pdf" --lang en --out "$work/view-valid.page" > /dev/null || true
+esj view "$work/valid-de/rechnung.pdf" --lang de --out "$work/view-valid-de.page" > /dev/null || true
 esj view "$work/fraud/invoice.pdf" --lang en --out "$work/view-fraud.page" > /dev/null || true
 
-# One browser takes both pictures, over its DevTools protocol.
+# One browser takes the pictures, over its DevTools protocol.
 cat > "$work/shoot.mjs" <<'EOF'
 import {spawn} from 'node:child_process';
 import {writeFileSync} from 'node:fs';
@@ -98,9 +101,10 @@ try {
 EOF
 node "$work/shoot.mjs" "$chrome" "$work/profile" "$width" "$height" \
   "$work/view-valid.page/index.html|$work/view-valid.png" \
+  "$work/view-valid-de.page/index.html|$work/view-valid-de.png" \
   "$work/view-fraud.page/index.html|$work/view-fraud.png"
 
-for picture in view-valid view-fraud; do
+for picture in view-valid view-valid-de view-fraud; do
   if command -v pngquant > /dev/null; then
     pngquant --force --quality 60-85 --output "$images/$picture.png" "$work/$picture.png"
   else

@@ -424,6 +424,32 @@ class FaqExamplesTest {
         return target.toString();
     }
 
+    /** The README shows SQL too. It is the SQL of the storage page, which a test runs. */
+    @Test
+    void theReadmeQuotesItsSqlFromTheStoragePage() {
+        List<String> shown = sql("README.md");
+        assertFalse(shown.isEmpty(), "README.md shows a query");
+        List<String> run = sql("docs/storage.md");
+        shown.forEach(query -> assertTrue(run.contains(query),
+                () -> "docs/storage.md has no such statement:\n" + query));
+    }
+
+    /** The German README shows the blocks of the English one, letter by letter. */
+    @Test
+    void theGermanReadmeShowsTheBlocksOfTheEnglishOne() {
+        List<Fence> english = fences("README.md");
+        List<Fence> german = fences("README.de.md");
+        assertFalse(german.isEmpty(), "README.de.md shows blocks");
+        german.forEach(fence -> assertTrue(english.stream().anyMatch(other ->
+                other.language().equals(fence.language()) && other.body().equals(fence.body())),
+                () -> "README.md has no such block:\n" + String.join("\n", fence.body())));
+    }
+
+    private static List<String> sql(String page) {
+        return fences(page).stream().filter(fence -> "sql".equals(fence.language()))
+                .map(fence -> collapse(String.join("\n", fence.body()))).toList();
+    }
+
     /** Returns the commands of a page, in order, each with the code the page states. */
     private static List<Command> commands(String page) {
         List<Command> commands = new ArrayList<>();

@@ -2,6 +2,15 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+You publish a version by pushing one tag and starting one workflow. Everything else, from the
+archives to Maven Central, is built and signed on GitHub, never on a workstation. In short:
+
+1. Set the version, date the changelog and tag: `git tag v0.9.0` ([Cutting a release](#cutting-a-release)).
+2. Push the tag; `release.yml` builds and attaches the archives, the packages and the image.
+3. Start the libraries by hand: `gh workflow run publish.yml --ref v0.9.0 -f tag=v0.9.0`
+   ([The libraries](#the-libraries)).
+4. Go back to a snapshot version and point `esj.api-baseline` at the release.
+
 A release is a tag. From it, `release.yml` builds the archives and the Linux packages of the
 command line tool and attaches them to the GitHub release. It pushes the container image to the
 GitHub container registry and the packages to the apt and dnf repositories at

@@ -1,7 +1,18 @@
 # Contributing
 
-Review and criticism of the format help this project more right now than large pull requests. Below:
-what your change has to satisfy to be merged, and what gets declined.
+You help this project most by telling it where the format is wrong or unclear. An issue that
+names a document ESJ reads wrongly, or a sentence of `SPEC.md` you read two ways, is worth more
+right now than a large pull request.
+
+| You want to | Start here |
+|---|---|
+| report a mistake in the format or a reading | an issue, with the file and `esj --version` |
+| report a vulnerability | [`SECURITY.md`](SECURITY.md), not an issue |
+| change code | `mvn -B verify` green, generated files regenerated ([Build and checks](#build-and-checks)) |
+| add a business rule | [Adding or changing a semantic rule](#adding-or-changing-a-semantic-rule) |
+| change a page of the documentation | [Changing the README and the pages under docs/](#changing-the-readme-and-the-pages-under-docs) |
+
+Below: what your change has to satisfy to be merged, and what gets declined.
 
 ## Build and checks
 
@@ -142,8 +153,8 @@ same commit:
   direction: a document that starts to validate fails as loudly as one that stops.
 * Rewrite the three pages beside those files (`cii-roundtrip.md`, `ubl-roundtrip.md` and
   `matrix.md`) from the run that produced the new figures, and with them the tables of
-  `docs/conformance.md` and the section **Measured against the official validators** of
-  `README.md`.
+  `docs/conformance.md` and the numbers of `README.md` under **Can I rely on it?** and
+  **For the details**.
 
 A figure that moves with no account of why is no ledger entry. It is a defect to find first.
 
@@ -284,14 +295,18 @@ the reference implementation writes into the manifest fails there until both bin
 
 ## Changing the README and the pages under docs/
 
-`README.md` is the entry point: for whom, one sentence in the reader's situation, a probe command,
-**What you can do with it**, **Measured against the official validators**, a quick start,
-persistence, validation, the layers under **Java**, the status, the links and the licence. It
-carries one status sentence and no second disclaimer anywhere. A change adds at most what that frame
-has a slot for: a verb in the first paragraph, a line under **What you can do with it**, a row in
-the table under **Java**, a line in **Status**. Everything else goes into the page that carries it,
-the one the **Documentation** list of `README.md` names for that subject. Every page has a line
-budget, and a page over it is shortened instead of grown.
+`README.md` is the entry point. It opens with what the reader gets, shows the same invoice in UBL,
+CII and ESJ, then code, the table **What ESJ does for you**, how to try it, the database, the
+answer of a check and why you can rely on it. Everything deeper stands under **For the details**,
+folded. It carries one status sentence and no second disclaimer anywhere. A change adds at most
+what that frame has a slot for: a row in **What ESJ does for you**, with one example in one
+sentence, or a line under **For the details**. Everything else goes into the page that carries it.
+
+Every page follows the same pattern. It opens with what the reader gets, in two or three sentences
+somebody without the standard understands. It shows an example before it explains. Code shows
+names (`invoice.seller().name()`), and BT numbers stand where they belong: the stored form, the
+command line, the reference. Depth stays one click away, under a heading that says so or in a
+`<details>` block, and nothing is dropped to make a page shorter.
 
 Every Java snippet of those pages is a test. It stands between a marker comment naming the page and
 its section (`// README: <section>`, `// docs/java-api.md: <section>`) and the assertions. Each
@@ -315,7 +330,8 @@ and gives the reason.
 
 Every command line example is a test too.
 `esj-cli/src/test/java/de/bsnsoft/esj/cli/ReadmeCliExamplesTest.java` reads `README.md`,
-`docs/getting-started.md`, `docs/cli.md` and `docs/b2c.md` from the classpath and runs every fenced
+`docs/getting-started.md`, `docs/cli.md`, `docs/b2c.md`, `docs/signature.md`, `docs/page-checks.md`
+and `docs/answer.md` from the classpath and runs every fenced
 `console` block in the process the test runs in. The class comment of that test is the grammar of a
 transcript. The test also asserts that the pages together show every command at work and that
 `docs/cli.md` lists every exit code. Change the tool first, run the test, paste what it prints.
@@ -332,8 +348,8 @@ and replaced, never edited** to fit a change. A change to an exit code, a bound 
 moves both pages, the exit-code table of `docs/cli.md` and the footer of `esj --help` in the same
 step.
 
-The tables of `docs/conformance.md` and the section **Measured against the official validators** of
-`README.md` state numbers from the ledgers under `conformance/`: the pairs, the readers, the two
+The tables of `docs/conformance.md` and the numbers of `README.md` under **Can I rely on it?** and
+**For the details** state numbers from the ledgers under `conformance/`: the pairs, the readers, the two
 round trips, the matrix and the two oracles. `ConformanceFiguresTest` holds the writer figures of
 both pages to `conformance/writers/*.json`; no test recomputes the others there. If your change to
 the corpus, a reader, a writer or a ledger moves a count, move both pages with it.
@@ -395,7 +411,8 @@ These will be declined, and not because they are bad ideas:
   or without that pack identity and that verification, gets declined. A rule set of a core
   invoice usage specification is a pack of its own and not in 1.0: the syntax engine runs the
   published artefacts for it.
-* Transport, signing, encryption and archiving.
+* Transport, encryption and archiving. Signing goes no further than the domain signature of
+  [`docs/signature.md`](docs/signature.md), a preview.
 * A registry for a semantic model other than EN 16931-1. Its editions live beside each other
   under `model/en16931/` ([`docs/editions.md`](docs/editions.md)).
 * An envelope member for the profile. The profile is BT-24, and two places for one fact is one

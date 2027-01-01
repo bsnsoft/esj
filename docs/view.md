@@ -2,8 +2,8 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-`esj view invoice.pdf` opens the invoice in the browser, with the answer on top: *Gültige
-E-Rechnung*, *2 Punkte prüfen*, *Betrug möglich* and the other answers of [`answer.md`](answer.md).
+`esj view invoice.pdf` opens the invoice in the browser, with the answer on top: *Valid
+e-invoice*, *Check 2 points*, *Possible fraud* and the other answers of [`answer.md`](answer.md).
 Under it you see the PDF, the invoice as a letter, or the KoSIT view. *Details* holds everything
 else. It reads UBL, CII, ESJ, and a PDF that carries one of them; `--text` prints it in the
 terminal instead.
@@ -12,6 +12,8 @@ terminal instead.
 $ esj view --report invoice.pdf
 /home/anna/Downloads/esj-view/esj-view-invoice-4120768315283942113/index.html
 ```
+
+![esj view: Possible fraud](images/view-fraud.png)
 
 ## The page
 

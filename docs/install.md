@@ -2,9 +2,20 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-On a Mac or on Linux, type `brew install bsnsoft/tap/esj`, then `esj view invoice.pdf`. On
-Debian, Ubuntu, Fedora or RHEL, use apt or dnf as shown below. Anywhere else, take an archive of
-the release or the jar; the table says what each one needs.
+You get one program, `esj`, that needs no Java and nothing else. Take the line for your system:
+
+| Your system | Install with |
+|---|---|
+| macOS (Apple silicon), or Linux with Homebrew | `brew install bsnsoft/tap/esj` |
+| Debian, Ubuntu | `sudo apt-get install esj`, after [four lines of setup](#debian-and-ubuntu-apt) |
+| Fedora, RHEL, Rocky Linux, AlmaLinux | `sudo dnf install esj`, after [one line of setup](#fedora-and-rhel-family-dnf) |
+| Docker, or a Linux older than Debian 12 | `docker pull ghcr.io/bsnsoft/esj:latest` ([Container image](#container-image)) |
+| Windows, or anywhere with Java 17 | the jar of a [release](https://github.com/bsnsoft/esj/releases) ([Self-contained jar](#self-contained-jar)) |
+
+Then try it: `esj view invoice.pdf` opens the invoice in your browser, and `esj --version` says
+which version you have.
+
+## What each artefact needs
 
 `brew install bsnsoft/tap/esj` installs the native executable on macOS (Apple silicon) and Linux.
 From 0.9.8 on, `apt-get install esj` and `dnf install esj` install it from the [package

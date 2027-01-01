@@ -2,9 +2,35 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Turn an invoice into something a person reads: `esj render invoice.xml --html` writes an HTML
-page, `esj render invoice.xml` a PDF. `esj-render` draws the HTML through somebody else's
-stylesheet and the PDF through a layout of this project's own.
+**Turn any invoice, UBL, CII, a PDF or ESJ, into something a person reads**: a PDF letter, or
+one HTML page you can open in a browser. Nothing is computed on the way, and every figure is the
+one the invoice states.
+
+```shell
+esj render invoice.xml --out invoice.pdf
+esj render invoice.xml --html --out invoice.html
+```
+
+The second one says, on the error stream:
+
+```text
+warning: this page carries the content of a document somebody else wrote; open it as you would any file from a stranger. See docs/rendering.md
+```
+
+That is meant: an HTML page built from a stranger's invoice belongs in a sandbox
+([below](#what-a-document-from-a-stranger-can-do-to-its-own-html-rendering)).
+
+| You want | Read |
+|---|---|
+| a letter for your customer | [`letter-layout.md`](letter-layout.md), the default PDF |
+| every value of the file, section by section | `--layout generic` ([below](#two-layouts)) |
+| your letterhead under it | [`templates.md`](templates.md) |
+| the e-invoice inside the PDF | `--embed cii`, [`pdf-output.md`](pdf-output.md) |
+| the invoice in a terminal | `--text`, [`cli.md`](cli.md#render) |
+| to show a page from a stranger safely | [below](#what-a-document-from-a-stranger-can-do-to-its-own-html-rendering), the paragraph *What you should do* |
+
+`esj-render` draws the HTML through somebody else's stylesheet and the PDF through a layout of
+this project's own:
 
 | | `HtmlRenderer` | `PdfRenderer` |
 |---|---|---|
@@ -13,6 +39,33 @@ stylesheet and the PDF through a layout of this project's own.
 | Options | language | language, page size, template, page bound |
 | Attachments | carried into the page whole | named, measured, not printed |
 | Determinism | same document, same string | same document, same bytes |
+
+## From the command line
+
+`esj render` gives you both renderers without writing Java, over any input the other commands
+read:
+
+```text
+esj render invoice.xml --out invoice.pdf
+esj render invoice.esj.json --html --lang en --out invoice.html
+esj render invoice.xml --template letterhead.json --embed cii --out hybrid.pdf
+```
+
+`--embed cii` attaches the same invoice as a cross industry invoice; `esj embed` is that step
+over a PDF from elsewhere ([`pdf-output.md`](pdf-output.md)).
+
+The destination is `--out` and has no default; `-` is the standard output, for a pipeline.
+`--lang de|en` sets the language of the page, `--page A4|LETTER` the paper of the PDF and
+`--layout generic|letter` its layout, the letter where neither the command line nor the template
+names one. The HTML page has neither. [`cli.md`](cli.md#render) is the reference: the options,
+what the command writes about values that did not reach an HTML page, and the exit codes.
+
+`esj validate --report` puts either rendering inside the file it writes, with what the rendering
+left behind printed beside it ([`cli.md`](cli.md#the-report)). The PDF report uses the generic
+layout, because a report is a proof and not a letter. Every page of the PDF report names the
+input in its footer. A path too long for the room left of the page count is shortened in its
+middle: the beginning and the file name stay, and an ellipsis stands for the rest. The report
+names it whole among the identity of the run.
 
 ## The HTML rendering is not this project's design
 
@@ -124,11 +177,15 @@ The stylesheets reach outside their own files in three ways, and `esj-render` an
 those three out of its own classpath. The entry point is `xsl/esj-html.xsl`, which imports the
 vendored one:
 
+<details><summary>The three references and what answers them</summary>
+
 | Reference | What the stylesheet asks for | What is answered |
 |---|---|---|
 | `xsl:import` | `xrechnung-html.xsl`, `common-xr.xsl`, transitively `functions.xsl` | those three files |
 | `doc()` | `l10n/de.xml`, `l10n/en.xml` | those two files |
 | `unparsed-text()` | `xrechnung-viewer.css`, `xrechnung-viewer.js`, `FileSaver-v2.0.5.js` | those three files |
+
+</details>
 
 The renderer refuses every other reference. The processor underneath is the one of
 `XmlFrontDoor`, shared with the importer: no extension function, no document type declaration,
@@ -170,7 +227,7 @@ the generic layout.
 | Recipient | in the block of parties | in the address field of a window envelope |
 | Totals | a table | a narrow block against the right edge |
 | Seller | in the block of parties | along the foot of the letter, except BT-31 and BT-32, which stand in the reference line |
-| Every term occurrence on a page | yes, always: the complete view of the document | yes, except a closed list of terms that say nothing about the sale ([the list](letter-layout.md#what-the-letter-leaves-out)); `--details all` prints them too |
+| Every term occurrence in the PDF | yes, always: the complete view of the document | yes, except a closed list of terms that say nothing about the sale ([the list](letter-layout.md#what-the-letter-leaves-out)); `--details all` prints them too |
 
 [`letter-layout.md`](letter-layout.md) is the letter: its blocks, its geometry, the display
 names, the payment code and what a template decides. The rest of this page holds for both, and so
@@ -339,33 +396,6 @@ share the table. Where one word of a header is wider than its column, the column
 spare give it up. Where the widest words of all headers side by side are wider than the table,
 the header row alone is set smaller, down to 6.6 points. Only a table with more columns than the
 paper holds at that size breaks a word.
-
-## From the command line
-
-`esj render` gives you both renderers without writing Java, over any input the other commands
-read:
-
-```text
-esj render invoice.xml --out invoice.pdf
-esj render invoice.esj.json --html --lang en --out invoice.html
-esj render invoice.xml --template letterhead.json --embed cii --out hybrid.pdf
-```
-
-`--embed cii` attaches the same invoice as a cross industry invoice; `esj embed` is that step
-over a PDF from elsewhere ([`pdf-output.md`](pdf-output.md)).
-
-The destination is `--out` and has no default; `-` is the standard output, for a pipeline.
-`--lang de|en` sets the language of the page, `--page A4|LETTER` the paper of the PDF and
-`--layout generic|letter` its layout, the letter where neither the command line nor the template
-names one. The HTML page has neither. [`cli.md`](cli.md#render) is the reference: the options,
-what the command writes about values that did not reach an HTML page, and the exit codes.
-
-`esj validate --report` puts either rendering inside the file it writes, with what the rendering
-left behind printed beside it ([`cli.md`](cli.md#the-report)). The PDF report uses the generic
-layout, because a report is a proof and not a letter. Every page of the PDF report names the
-input in its footer. A path too long for the room left of the page count is shortened in its
-middle: the beginning and the file name stay, and an ellipsis stands for the rest. The report
-names it whole among the identity of the run.
 
 ## Attribution
 

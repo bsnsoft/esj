@@ -2,13 +2,13 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-With `bindings/typescript/` you read, canonicalize, digest and validate ESJ documents in
-TypeScript, with no runtime dependency. It runs the rule pack of [`rules/`](../rules/README.md)
-unchanged. It implements [`SPEC.md`](../SPEC.md) instead of wrapping the Java library: it reads the
-registries of `model/` and the pack of `rules/` as data. The fixture manifest of
-[`conformance/fixtures/`](../conformance/fixtures/README.md) measures both implementations against
-the same material. The syntax binding tables for UBL and CII are another subject, on
-[`bindings.md`](bindings.md).
+Read an e-invoice in TypeScript by its names: `invoice.seller().name()`,
+`invoice.documentTotals().amountDueForPayment()`, exact decimals, no runtime dependency. You also
+check, canonicalize and hash ESJ documents, and run the rule pack of [`rules/`](../rules/README.md)
+unchanged. The package implements [`SPEC.md`](../SPEC.md) itself and reads the registries of
+`model/` and the pack of `rules/` as data; the fixture manifest of
+[`conformance/fixtures/`](../conformance/fixtures/README.md) holds it and Java to the same answers.
+Turning UBL or CII into ESJ is Java's part, on [`bindings.md`](bindings.md).
 
 ## Build and test
 

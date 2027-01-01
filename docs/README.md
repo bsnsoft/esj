@@ -3,6 +3,26 @@
 *Part of [EN16931 Semantic JSON](../README.md).* New here? Start with
 [the first hour](getting-started.md) or the [FAQ](faq.md) ([auf Deutsch](faq-de.md)).
 
+## Store invoices and search them
+
+- [In PostgreSQL, step by step](storage.md).
+- [Turn a file into the one invoice](cli.md): `esj convert`, `esj get`, `esj diff`.
+
+## Build it in
+
+- [Java](java-api.md): every snippet a test.
+- [TypeScript](bindings-ts.md) and [C#](bindings-csharp.md).
+- [The command line](cli.md): every command, option and exit code.
+- [What a release may change](compatibility.md).
+
+## Send invoices from your software
+
+- [The first hour](getting-started.md): from invoice data to a checked PDF.
+- [The invoice as a letter](letter-layout.md), on [your letterhead](templates.md).
+- [The PDF with the invoice inside](pdf-output.md) and [the HTML page](rendering.md).
+- [Gross prices for consumers](b2c.md).
+- [Editions of the standard](editions.md), and `esj upgrade`.
+
 ## Check an invoice you received
 
 - [What the answers mean](answer.md): *Valid e-invoice*, *Correction needed*, *Possible fraud* and the others.
@@ -13,25 +33,6 @@
 - [What a check runs and what a verdict promises](validation.md).
 - [Who signed it](signature.md): sign an invoice with your domain, and check one.
 - [German law](legal-de.md): § 14 UStG and the letters of the BMF.
-
-## Send invoices from your software
-
-- [The first hour](getting-started.md): from invoice data to a checked PDF.
-- [The invoice as a letter](letter-layout.md), on [your letterhead](templates.md).
-- [The PDF with the invoice inside](pdf-output.md) and [the HTML page](rendering.md).
-- [Gross prices for consumers](b2c.md).
-- [Editions of the standard](editions.md), and `esj upgrade`.
-
-## Store invoices
-
-- [In PostgreSQL, step by step](storage.md).
-
-## Build it in
-
-- [Java](java-api.md): every snippet a test.
-- [TypeScript](bindings-ts.md) and [C#](bindings-csharp.md).
-- [The command line](cli.md): every command, option and exit code.
-- [What a release may change](compatibility.md).
 
 ## Run it as a service
 

@@ -294,6 +294,7 @@
         <directory>${project.basedir}/..</directory>
         <includes>
           <include>README.md</include>
+          <include>README.de.md</include>
           <include>docs/getting-started.md</include>
           <include>docs/cli.md</include>
           <include>docs/conformance.md</include>

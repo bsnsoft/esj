@@ -94,16 +94,23 @@ class BadgeTest {
         Path pages = Path.of("..", "docs", "answer");
         List<String> differ = new ArrayList<>();
         for (AnswerKind kind : AnswerKind.values()) {
-            for (Badge.Appearance look : Badge.Appearance.values()) {
-                String svg = Badge.svg(answer(kind), AnswerLanguage.EN, look)
-                        .replaceAll(" ESJ [0-9][0-9A-Za-z.-]*\\.</desc>", " ESJ.</desc>");
-                Path picture = pages.resolve(kind.token() + "-"
-                        + look.name().toLowerCase(Locale.ROOT) + ".svg");
-                if (write) {
-                    Files.createDirectories(pages);
-                    Files.writeString(picture, svg, StandardCharsets.UTF_8);
-                } else if (!svg.equals(Files.readString(picture, StandardCharsets.UTF_8))) {
-                    differ.add(picture.toString());
+            for (AnswerLanguage language : AnswerLanguage.values()) {
+                for (Badge.Appearance look : Badge.Appearance.values()) {
+                    // The English pages show both appearances, README.de.md the light one.
+                    boolean german = language == AnswerLanguage.DE;
+                    if (german && look != Badge.Appearance.LIGHT) {
+                        continue;
+                    }
+                    String svg = Badge.svg(answer(kind), language, look)
+                            .replaceAll(" ESJ [0-9][0-9A-Za-z.-]*\\.</desc>", " ESJ.</desc>");
+                    Path picture = pages.resolve(kind.token() + "-" + (german ? "de-" : "")
+                            + look.name().toLowerCase(Locale.ROOT) + ".svg");
+                    if (write) {
+                        Files.createDirectories(pages);
+                        Files.writeString(picture, svg, StandardCharsets.UTF_8);
+                    } else if (!svg.equals(Files.readString(picture, StandardCharsets.UTF_8))) {
+                        differ.add(picture.toString());
+                    }
                 }
             }
         }

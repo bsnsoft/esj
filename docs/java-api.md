@@ -2,9 +2,23 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Read, build, check and write e-invoices in Java: add `esj-bom` and the modules you need, then
-follow the snippet for your task. Every snippet `README.md` and
-[`getting-started.md`](getting-started.md) show is here, and every one they leave out. `SPEC.md` is the normative specification of the format.
+Read any e-invoice in Java by names, not by XPath: `invoice.seller().name()` is the seller,
+whether the file was UBL, CII or a PDF. Build, check and write invoices the same way. Add `esj-bom`
+and the modules you need ([below](#the-reference-implementation)), then follow the snippet for your
+task.
+
+| You want to | One line that works | Section |
+|---|---|---|
+| read an XML invoice | `new StreamingReader().read(Files.readAllBytes(xmlFile)).document()` | [Reading UBL and CII without a tree](#reading-ubl-and-cii-without-a-tree) |
+| read a hybrid PDF | `PdfInvoiceImporter.importPdf(Files.readAllBytes(pdfFile)).document()` | [`pdf-input.md`](pdf-input.md) |
+| ask it by name | `En16931.view(document).seller().name()` | [Layers](#layers) |
+| write a new invoice | `Invoice.create(Profile.EN16931)` … `.build()` | [The domain API](#the-domain-api) |
+| send it as XML | `CiiWriter.writeWithReport(document, WriterOptions.defaults())` | [Writing XML](#writing-xml) |
+| check it as `esj validate` does | `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` | [Checking an invoice](#checking-an-invoice) |
+| know the same invoice when it comes twice | `Canonicalizer.semanticDigest(document)` | [Canonical form and digests](#canonical-form-and-digests) |
+
+Every snippet `README.md` and [`getting-started.md`](getting-started.md) show is here, and every
+one they leave out. `SPEC.md` is the normative specification of the format.
 
 ## The reference implementation
 

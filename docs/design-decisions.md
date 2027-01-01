@@ -1,21 +1,35 @@
 # Design decisions and trade-offs
 
-Every heading is a decision that could have gone the other way. The paragraph under it says
-what ESJ gave up for it. `SPEC.md` is the normative text; nothing here changes it.
+**Why ESJ is built the way it is.** Every heading below is a decision that could have gone the
+other way, and the paragraph under it says what ESJ gave up for it. Read it when something in
+ESJ surprises you: the answer is here.
+
+The five questions people ask first:
+
+| You wonder | The decision |
+|---|---|
+| Why is `"84.03"` a string and not a number? | [A value is a string, never a JSON number](#a-value-is-a-string-never-a-json-number) |
+| Why `/BG-25/0/BT-131` and not `lines[0].netAmount`? | [Occurrence indices are positions, not identities](#occurrence-indices-are-positions-not-identities) |
+| Why does ESJ not read the invoice off the PDF? | [The page is asked whether it shows the invoice, and is never read](#the-page-is-asked-whether-it-shows-the-invoice-and-is-never-read) |
+| Why is there no gross price in the core? | [An invoice is net, and what a consumer was shown is an extension](#an-invoice-is-net-and-what-a-consumer-was-shown-is-an-extension) |
+| Why does a check run the official rules and its own? | [Business rules are a layer of their own, and are checked](#business-rules-are-a-layer-of-their-own-and-are-checked) |
+
+`SPEC.md` is the normative text; nothing here changes it.
 
 ## What the format is good for
 
 The decisions below serve these properties, and every one of them cost something:
 
-- **Compact**: no XML namespace and wrapper overhead.
-- **Semantic**: addresses BT/BG concepts directly, not syntax elements.
-- **Binding-independent**: business logic need not depend on UBL or CII.
-- **Database-friendly**: stores as JSON/JSONB or as path/value rows unchanged
+- **Compact**: `"/BT-1": "RE-2026-0042"` is the invoice number, without namespaces and wrappers.
+- **Semantic**: `/BG-25/0/BT-131` is the net amount of the first line, a concept of the model,
+  not an element of a syntax.
+- **Binding-independent**: your business logic reads the same path whether UBL or CII came in.
+- **Database-friendly**: it stores as JSON/JSONB or as path/value rows unchanged
   ([`storage.md`](storage.md)).
 - **Deterministic**: every value has one stable semantic address, and every content one
   canonical byte sequence.
-- **Diff-friendly**: a semantic change shows up as a changed path or value.
-- **Test-friendly**: you can compare two syntax bindings at the semantic level.
+- **Diff-friendly**: a changed price shows up as one changed path or value.
+- **Test-friendly**: you compare a UBL and a CII invoice at the semantic level.
 - **Streaming-friendly**: a consumer can process path plus value without building a full
   invoice object graph.
 - **Implementation-friendly**: a small mapper binds semantic paths to a domain model.

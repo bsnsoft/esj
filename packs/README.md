@@ -1,5 +1,32 @@
 # Validation packs
 
+*Part of [EN16931 Semantic JSON](../README.md). [`../docs/validation.md`](../docs/validation.md)
+says what `esj validate` does with a pack.*
+
+This directory holds the official rules ESJ checks an invoice against, exactly as CEN, KoSIT and
+FeRD published them. You do not choose one: ESJ reads in the invoice which rules it follows (BT-24)
+and takes the pack for them. Ask a build what it carries:
+
+```text
+$ esj --list-packs
+factur-x/1.10/2026-12-08
+  Factur-X 1.10 / ZUGFeRD 2.6 validation pack, release 2026-12-08: the profiles BASIC and EXTENDED
+  origin bundled
+...
+xrechnung/3.0.2/2026-10-12
+  XRechnung 3.0.2 validation pack, release 2026-10-12: CEN 1.3.17 with the KoSIT configuration of 2026-08-31
+  origin bundled
+...
+```
+
+| You want to | Do |
+|---|---|
+| check by Peppol BIS, whose rules may not be passed on | `esj packs fetch peppol-bis-billing --into ~/esj-packs` ([Recipes](#recipes)) |
+| judge by an older release | `esj validate --pack xrechnung/3.0.2/2026-08-31 invoice.xml` ([How a document selects a pack](#how-a-document-selects-a-pack)) |
+| bring a newer release than your build | `esj validate --pack <directory> invoice.xml`, or add it here ([Adding a release](#adding-a-release)) |
+
+## In depth
+
 A **validation pack** is a directory of the official validation artefacts for one invoice
 profile, in a form a machine can execute. It holds XML Schema modules and compiled Schematron
 stylesheets, exactly as their publishers released them, and a manifest that says which file
@@ -15,7 +42,7 @@ Nothing under `packs/` is this project's work except the recipes under `recipes/
 ([Recipes](#recipes)). Every other file keeps the licence it came with. [`SOURCES.md`](SOURCES.md)
 records for each where it came from, its licence, its digest and the day it was fetched.
 
-## Layout
+### Layout
 
 ```text
 packs/
@@ -38,7 +65,7 @@ version of that profile (`3.0.2`) and the release date of the artefact bundle (`
 Two releases of the same profile version differ, because a bugfix release adds, removes or
 re-levels rules. The release date is therefore part of the identity, and every report shows it.
 
-## The manifest
+### The manifest
 
 `pack.json` has 6 parts. `knownDefects` and `profileNames` are optional.
 
@@ -101,7 +128,7 @@ It makes the pack reviewable. A test in `esj-syntax` recomputes every digest ove
 they are packaged. It fails if one differs, if a listed file is missing, or if a file is present
 that the inventory does not list. A pack cannot drift quietly, and nobody can slip a file in.
 
-## How a document selects a pack
+### How a document selects a pack
 
 2 facts decide, and ESJ reads both from the document itself:
 
@@ -141,7 +168,7 @@ refuses a document whose profile a pack there and another pack both recognize; `
 Nothing is ever fetched at run time. A pack directory holds files the tool will execute, so where
 it came from is your business.
 
-## Adding a release
+### Adding a release
 
 A release is **never** overwritten. A new bundle is a new directory beside the old one, and the
 old digests stay valid for every report that ever named them. To add one:
@@ -162,7 +189,7 @@ configuration of 2026-08-31, which no configuration release has replaced yet. `S
 both archives. Where several releases of one pack are bundled, ESJ judges a document by the
 newest, and `--pack <id/version/release>` names another.
 
-## Recipes
+### Recipes
 
 Some artefacts may be used and not redistributed: the Peppol BIS Billing 3.0 validation
 artefacts, as OpenPeppol publishes them, carry no open-source licence. They are not in this
@@ -221,10 +248,10 @@ is in `files` too, so you can review the pack on the machine that holds it. `ret
 of the fetch. Everything else is a function of the recipe, the skeleton and the Schematron
 processor, so a second fetch writes the same files and leaves the pack alone.
 
-## Size
+### Size
 
-A pack is a few megabytes. Each of the 2 here is 2.7 MiB over 28 files, most of it the 2
-compiled CEN stylesheets. Only supported releases stay in the tree. A release that stops being
+A pack is a few megabytes. Each of the 2 releases of `xrechnung` here is 2.7 MiB over 28 files,
+most of it the 2 compiled CEN stylesheets; `factur-x` is 2.9 MiB over 15. Only supported releases stay in the tree. A release that stops being
 supported is removed in a release of this project, not kept forever. The history still has it,
 and a report that names it still names something you can reconstruct from the digests in
 `SOURCES.md`.

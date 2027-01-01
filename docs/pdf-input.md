@@ -2,14 +2,30 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-A ZUGFeRD or Factur-X invoice is a PDF with the invoice data attached as XML. Give ESJ the PDF:
-`esj validate invoice.pdf` or `esj view invoice.pdf`. It reads the attached XML exactly as it
-reads that XML alone, and checks the PDF file around it. A PDF without attached invoice data is
+A ZUGFeRD or Factur-X invoice is a PDF with the invoice data attached as XML. Give ESJ the PDF as
+you would give it the XML: every command takes it, reads the attached XML exactly as it reads
+that XML alone, and checks the PDF file around it. A PDF without attached invoice data is
 *No e-invoice*: ESJ never reads values off the printed text.
 
-`esj-pdf` reads the electronic invoice out of a hybrid PDF; [`pdf-output.md`](pdf-output.md)
-writes one. The PDF is the container and the invoice is the XML attached to it. Once ESJ holds
-the attachment, it reads it exactly as it reads the same XML on its own.
+```text
+$ esj extract --list conformance/pdf/factur-x.pdf
+Input:        conformance/pdf/factur-x.pdf
+Attachments:  1
+  1  "factur-x.xml" (CII, 9622 bytes declared), media type "text/xml", AFRelationship "Alternative", in /AF
+```
+
+What people do with a hybrid PDF, each with one line:
+
+| You want to | Run |
+|---|---|
+| check the invoice and the PDF around it | `esj validate invoice.pdf` ([What is checked about the container](#what-is-checked-about-the-container)) |
+| see it | `esj view invoice.pdf` ([`view.md`](view.md)) |
+| make an ESJ document of it | `esj convert invoice.pdf` |
+| take the XML out | `esj extract invoice.pdf --out invoice.xml` |
+| choose when the PDF carries two invoices | `esj validate invoice.pdf --attachment-index 2` ([Several invoices are never chosen between](#several-invoices-are-never-chosen-between)) |
+
+`esj-pdf` is the Java module behind these commands; [`pdf-output.md`](pdf-output.md) writes a
+hybrid PDF.
 
 ## The boundary
 

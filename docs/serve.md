@@ -2,6 +2,33 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Your software is written in PHP, Python or anything else that speaks HTTP? Start `esj serve`, send
+it the file, and the invoice comes back as JSON:
+
+```text
+$ esj serve &
+$ curl -s --data-binary @conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml \
+      http://127.0.0.1:8080/api/summary
+{
+  "invoiceNumber": "123456XX",
+  "issueDate": "2016-04-04",
+  "currency": "EUR",
+  "seller": "[Seller name]",
+  "buyer": "[Buyer name]",
+  "lines": 2,
+  "totals": {
+    "totalWithoutVat": "314.86",
+    "totalVat": "22.04",
+    "totalWithVat": "336.9",
+    "amountDue": "336.9"
+  },
+...
+}
+```
+
+Some members are left out here. `POST /api/validate` says whether the invoice is fine, and `esj
+mcp` gives an AI agent the same tools ([MCP](#mcp)).
+
 Run `esj serve` and other programs check invoices over HTTP (REST and OpenAPI); run `esj mcp` and
 an AI agent on the same machine calls the same tools.
 

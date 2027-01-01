@@ -265,7 +265,7 @@ neither do the words on a button.
 | `PAGE-DUE-DATE-DISCOUNT` | info | the due date ends the cash discount, and the pages grant longer without it |
 | `PAGE-NOT-COMPARED` | info | a value was not compared, and why; one finding for all of them where none was |
 
-A date or a rate that differs is a small difference for the [answer](answer.md#how-much-a-difference-between-page-and-data-weighs):
+A date or a rate that differs is a small difference for the [answer](answer.md#how-much-a-difference-between-pdf-and-data-weighs):
 it is shown, and it makes no point. An account on the page in another country than the account of
 the data makes the answer *Betrug möglich* / *Possible fraud*.
 

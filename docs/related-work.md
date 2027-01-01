@@ -2,11 +2,26 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-If you already use one of the projects below, this list shows where ESJ sits next to it.
-Several of them give UBL and EN 16931 invoices a JSON form or a programming model. ESJ uses the
-EN 16931 semantic identifiers themselves as the canonical address space, independent of either
-XML binding. This project uses or measures itself against three of them. Every entry was read
-before it was written down; a licence or a figure belongs to the project that states it.
+**Already using one of these? Here is where ESJ sits beside it.** The short answer: the others
+name a syntax or a product, ESJ names the standard. Its addresses are the business terms of
+EN 16931 (`/BT-1` is the invoice number), so the same invoice in UBL and in CII lands on the same
+JSON.
+
+| Project | What it is | Beside ESJ |
+|---|---|---|
+| AusDigital UBL JSON, OASIS UBL JSON | UBL in JSON | UBL's names; a CII invoice does not land on them |
+| @attestwire/en16931 | a TypeScript library | a domain model in one language, no wire format |
+| B2Brouter, InvoiceXML | hosted services | their own names and servers |
+| KoSIT SeMoX | the XRechnung model in XML | models the standard, carries no invoice |
+| schema.org/Invoice | a web vocabulary | about 15 properties, no VAT breakdown |
+| Mustangproject | ZUGFeRD and Factur-X in Java | both write the PDF; ESJ's document is the invoice inside it |
+| ph-ubl, en16931-cii2ubl | Java bindings and a converter | syntax to syntax; ESJ is one level up |
+| KoSIT validator, visualization, test suite | the XRechnung reference material | ESJ uses two and measures itself against the validator |
+
+This project uses or measures itself against three of them. Every entry was read before it was
+written down; a licence or a figure belongs to the project that states it.
+
+## Each project in detail
 
 - [AusDigital UBL JSON Syntax 1.0](https://ausdigital.org/specs/ausdigital-syn-json/1.0/):
   a 2016 draft of the Australian Digital Business Council. It defines "a JSON based syntax and
