@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>scan.pdf · Dieses PDF enthält keine E-Rechnung · esj</title>
 <style>
 :root {
@@ -173,7 +173,8 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <main class="tabs">
 <input type="radio" name="tab" id="tab-pdf" checked><label for="tab-pdf">PDF</label>
 <section class="pane" id="pane-pdf" aria-label="PDF">
-<iframe src="received/scan.pdf" title="PDF"></iframe>
+<p><a href="received/scan.pdf" download target="_blank" rel="noopener noreferrer">Erhaltene Datei, unverändert</a></p>
+<iframe src="scan.copy.pdf" title="PDF"></iframe>
 </section>
 </main>
 <footer>

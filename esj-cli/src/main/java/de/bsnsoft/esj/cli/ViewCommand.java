@@ -387,10 +387,10 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         try {
             document = read(extensions, chosen, deadline);
         } catch (CheckException e) {
-            return deadEnd(content, directory, e);
+            return deadEnd(content, directory, stem, language, deadline, e);
         }
         if (input.isPdf()) {
-            received(content, directory);
+            received(content, directory, stem, language, deadline);
             marked(content, directory, stem, document, language, deadline);
         }
         header(content, document, extensions);
@@ -507,7 +507,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
      *
      * @return the exit code of the refusal, which is the one every other command leaves with
      */
-    private int deadEnd(ViewPage.Content content, Path directory, CheckException e) {
+    private int deadEnd(ViewPage.Content content, Path directory, String stem,
+                        RenderLanguage language, Deadline deadline, CheckException e) {
         ViewPage.DeadEnd end = deadEndOf(e);
         state = switch (end.kind()) {
             case NO_INVOICE -> "no-invoice";
@@ -524,7 +525,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         // An encrypted file is not copied: nothing of it was read, and a page that framed it
         // would hand the reader a file this tool refused to open.
         if (input != null && input.isPdf() && end.kind() != ViewPage.DeadEnd.Kind.ENCRYPTED) {
-            received(content, directory);
+            received(content, directory, stem, language, deadline);
         }
         return ExitCode.of(e);
     }
@@ -624,20 +625,37 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
 
     // ------------------------------------------------------------------- the header
 
-    /** Copies the received PDF, unchanged, under its own name into {@code received/}. */
-    private void received(ViewPage.Content content, Path directory) {
-        String name = Path.of(file).getFileName().toString();
+    /**
+     * Copies the received PDF, unchanged, under its own name into {@code received/}, and
+     * writes the copy of its pages the page shows in its place: without any action, script
+     * or link, which the file itself could run in the viewer of a browser.
+     */
+    private void received(ViewPage.Content content, Path directory, String stem,
+                          RenderLanguage language, Deadline deadline) {
+        String name = visible(Path.of(file).getFileName().toString());
         Path copy = directory.resolve(RECEIVED).resolve(name);
         if (write(copy, input.bytes())) {
             content.received(name);
             written.put("received", copy);
         }
+        try {
+            PageCheckStep.Clean clean = PageCheckStep.clean(input.bytes(), input.name(),
+                    ViewPage.copyTitle(language), console.options().bounds().pdfLimits(),
+                    deadline);
+            Path pages = directory.resolve(stem + ".copy.pdf");
+            if (write(pages, clean.bytes())) {
+                written.put("copy", pages);
+                content.copy(pages.getFileName().toString(), clean.valuesNotDrawn());
+            }
+        } catch (CheckException e) {
+            console.warning(e.getMessage());
+        }
     }
 
     /**
      * Gives the page where the values of the invoice stand on the pages of the received PDF,
-     * and writes the copy that marks them. The page shows the received file itself where
-     * nothing was found to mark, and where no copy could be made.
+     * and writes the copy that marks them. The page shows the copy without marks where
+     * nothing was found to mark, and where no marked copy could be made.
      */
     private void marked(ViewPage.Content content, Path directory, String stem,
                         SemanticDocument document, RenderLanguage language,
@@ -909,7 +927,8 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
 
     /**
      * Returns the name a file of the page is given: the name of the input without its last
-     * extension, a separator, a control character and any of {@code <>:"|?*#%} as {@code _},
+     * extension, a separator, a control character, a character that directs the reading order
+     * and any of {@code <>:"|?*#%} as {@code _},
      * and at most {@value #STEM_LENGTH} characters.
      *
      * @param name the name of the input file
@@ -923,7 +942,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
         for (int i = 0; i < base.length() && count < STEM_LENGTH; ) {
             int c = base.codePointAt(i);
             boolean unsafe = c < 0x20 || c == 0x7f || (c >= 0x80 && c < 0xa0)
-                    || UNSAFE.indexOf(c) >= 0;
+                    || UNSAFE.indexOf(c) >= 0 || directional(c);
             if (unsafe) {
                 stem.append('_');
             } else {
@@ -933,6 +952,35 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             i += Character.charCount(c);
         }
         return stem.length() == 0 ? "_" : stem.toString();
+    }
+
+    /**
+     * Returns a file name with every character that directs the reading order as {@code _}:
+     * such a character can make a name read as another, {@code invoice\u202Efdp.exe} as one
+     * that ends in {@code .pdf}.
+     *
+     * @param name the name
+     * @return the name, the same length
+     */
+    static String visible(String name) {
+        StringBuilder visible = new StringBuilder(name.length());
+        name.codePoints().forEach(c -> {
+            if (directional(c)) {
+                visible.append('_');
+            } else {
+                visible.appendCodePoint(c);
+            }
+        });
+        return visible.toString();
+    }
+
+    /**
+     * Tells whether a character directs the reading order: U+061C, U+200E, U+200F, U+202A to
+     * U+202E and U+2066 to U+2069.
+     */
+    static boolean directional(int c) {
+        return c == 0x061c || c == 0x200e || c == 0x200f || c >= 0x202a && c <= 0x202e
+                || c >= 0x2066 && c <= 0x2069;
     }
 
     // ------------------------------------------------------------------- output
@@ -946,7 +994,7 @@ final class ViewCommand implements Callable<Integer>, ReadsADocument {
             generator.writeBooleanField("opened", opened);
             generator.writeStringField("state", state);
             generator.writeObjectFieldStart("files");
-            for (String member : List.of("received", "marked", "letter", "html",
+            for (String member : List.of("received", "copy", "marked", "letter", "html",
                                          "reportHtml", "reportPdf")) {
                 Path path = written.get(member);
                 if (path == null) {

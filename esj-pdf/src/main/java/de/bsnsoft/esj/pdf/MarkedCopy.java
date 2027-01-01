@@ -142,6 +142,57 @@ public final class MarkedCopy {
                              PdfLimits limits, OutputStream out) throws IOException {
         Objects.requireNonNull(pdf, "pdf");
         Objects.requireNonNull(report, "report");
+        write(pdf, boxes(report), false, title, limits, out, digest(pdf, report));
+    }
+
+    /**
+     * Writes a clean copy of the pages: the same copy as a marked one, without a box.
+     *
+     * <p>It is what a person may be shown in the place of the file itself. What the file
+     * would do in a viewer is not in it: no action, no script, no link, no attachment, no
+     * form. A form field and a note stay as the picture the file draws of them. Where the
+     * file leaves it to the viewer to draw the value of one, the copy cannot show that value,
+     * leaves it out and says so in what it returns; a marked copy refuses such a file.
+     *
+     * @param pdf    the bytes of the file
+     * @param title  the title of the copy, which a viewer shows in the place of its name; it
+     *               has to say that the copy is one
+     * @param limits what to spend on opening the file
+     * @param out    where the copy goes; it is not closed
+     * @return what the copy leaves out of what the pages show
+     * @throws IOException          if the copy could not be written
+     * @throws EsjLimitException    if a bound was reached
+     * @throws PdfException         if the file cannot be read
+     * @throws NullPointerException if an argument is {@code null}
+     */
+    public static Clean clean(byte[] pdf, String title, PdfLimits limits, OutputStream out)
+            throws IOException {
+        Objects.requireNonNull(pdf, "pdf");
+        byte[] identifier = digest(pdf, null);
+        int left = write(pdf, Map.of(), true, title, limits, out, identifier);
+        return new Clean(left);
+    }
+
+    /**
+     * What a clean copy leaves out of what the pages of the file show.
+     *
+     * @param valuesNotDrawn how many form fields and notes have a value that the file leaves to
+     *                       the viewer to draw, and that the copy does not show
+     */
+    public record Clean(int valuesNotDrawn) {
+    }
+
+    /**
+     * Writes a copy.
+     *
+     * @param lenient whether a value the file leaves to the viewer is left out, where a marked
+     *                copy is refused
+     * @return how many values were left out
+     */
+    private static int write(byte[] pdf, Map<Integer, Set<PageBox>> boxes, boolean lenient,
+                             String title, PdfLimits limits, OutputStream out,
+                             byte[] identifier) throws IOException {
+        Objects.requireNonNull(pdf, "pdf");
         Objects.requireNonNull(title, "title");
         Objects.requireNonNull(limits, "limits");
         Objects.requireNonNull(out, "out");
@@ -158,12 +209,13 @@ public final class MarkedCopy {
         try (PDDocument document = open(pdf, budget)) {
             // The document was opened for this copy and is turned into it, so the streams go
             // from the file to the copy without lying in memory in between.
-            Copy copy = new Copy(document, clock, heap);
-            copy.build(boxes(report), title, digest(pdf, report));
+            Copy copy = new Copy(document, clock, heap, lenient);
+            copy.build(boxes, title, identifier);
             heap.require(copy.size() * WRITTEN + WriterWalk.steps(document)
                     * WriterWalk.STEP_BYTES);
             ContainerWriter.save(document, budget, pdf.length,
                     new Bounded(out, clock, 2L * pdf.length + SLACK));
+            return copy.left;
         } catch (PageBudget.Reached e) {
             throw new EsjLimitException("the pages of the file could not be copied: "
                     + e.getMessage());
@@ -207,6 +259,11 @@ public final class MarkedCopy {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             digest.update(pdf);
+            if (report == null) {
+                // A clean copy differs from the marked copy of a file where nothing was found.
+                digest.update("clean".getBytes(StandardCharsets.US_ASCII));
+                return digest.digest();
+            }
             for (PageCheck value : report.values()) {
                 digest.update(value.occurrences().toString().getBytes(StandardCharsets.UTF_8));
             }
@@ -224,13 +281,16 @@ public final class MarkedCopy {
         private final HeapRoom heap;
         private final PageLayers layers;
         private final ShownObjects shown;
+        private final boolean lenient;
         private boolean redrawn;
         private int made;
+        private int left;
 
-        Copy(PDDocument document, PageBudget budget, HeapRoom heap) {
+        Copy(PDDocument document, PageBudget budget, HeapRoom heap, boolean lenient) {
             this.document = document;
             this.budget = budget;
             this.heap = heap;
+            this.lenient = lenient;
             this.layers = PageLayers.of(document.getDocumentCatalog().getCOSObject());
             this.shown = new ShownObjects(layers, budget, MAX_OBJECTS, () -> {
                 throw limit();
@@ -341,6 +401,10 @@ public final class MarkedCopy {
                     COSStream appearance = PageReader.appearance(annotation);
                     double[] place = PageTree.box(annotation.getCOSArray(COSName.RECT));
                     if (PageReader.leftToViewer(annotation, appearance != null, redrawn)) {
+                        if (lenient) {
+                            left++;
+                            continue;
+                        }
                         throw new PdfFormatException("page " + page.number() + " has form"
                                 + " fields or notes that a viewer draws and not the file, so a"
                                 + " copy would not show them");

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
 <title>factur-x.pdf · GÜLTIG · esj</title>
 <style>
 :root {
@@ -193,7 +193,8 @@ footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monosp
 <p>Nicht verglichen: eine Seite enthält keinen Text.</p>
 </div>
 <div class="sheet">
-<iframe src="received/factur-x.pdf" title="PDF"></iframe>
+<p><a href="received/factur-x.pdf" download target="_blank" rel="noopener noreferrer">Erhaltene Datei, unverändert</a></p>
+<iframe src="factur-x.copy.pdf" title="PDF"></iframe>
 </div>
 </div>
 </section>

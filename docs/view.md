@@ -22,7 +22,7 @@ per view. A tab appears only where it has content, and the first one is selected
 
 | Tab (de / en) | Shows |
 |---|---|
-| PDF | a PDF input with a green box around every value of the invoice found on its pages, and the list of the values beside it |
+| PDF | a copy of the pages of a PDF input, with a green box around every value of the invoice found on them, and the list of the values beside it |
 | Rechnung / Invoice | the letter `esj render` draws from the data, in the same viewer |
 | KoSIT | the HTML rendering of `esj render --html` ([`rendering.md`](rendering.md)); none for a document of the 2026 edition |
 | Prüfbericht / Report | with `--report`: verdict, identity, checks and findings, and one link that saves the report as a PDF |
@@ -37,14 +37,27 @@ result; where the PDF names another account, it says that first. Where the IBAN 
 not compared, the header says why, in grey: that is no warning. An account beside the right one stands
 in the list, under the IBAN. The marked PDF is a copy without the invoice, titled *Markierte Kopie,
 nicht die Rechnung* / *Marked copy, not the invoice*. The link *Ohne Markierungen* / *Without marks*
-opens the file as it came. ESJ shows that file itself where it found nothing to mark, with
-`--no-page-check`, and where it cannot copy the pages; then a line under the list says so.
+opens the same copy without boxes.
+
+**The tab never shows the received PDF itself.** A PDF can carry a script, which the PDF viewer of
+a browser runs when the file opens, and a link over the whole page, which replaces the page of ESJ
+with another address on the first click. So the tab always shows a copy of the pages: with boxes
+where ESJ found values, without them where it found none, with `--no-page-check`, and where a form
+field on the page leaves its value to the viewer. The copy keeps what the pages show and nothing
+the file does: no action, script, link, form, attachment or signature. A form field stays as the
+picture the file draws of it. Where the file leaves its value to the viewer, the copy shows it
+empty and a line over the PDF says so. Where no copy can be made within the bounds, the tab shows
+no PDF, only a sentence and the link. The link *Erhaltene Datei, unverändert* / *Received file,
+unchanged* leads to the file as it came, with its signature. It asks the browser to download the
+file; a browser that does not do so for a page opened from the disk (Chromium) opens it in a tab
+of its own, where the file may act as it would in any viewer, and the page of ESJ stays.
 
 The page runs no script and fetches nothing. The tabs are radio buttons styled by CSS, and every
-reference names a file of its directory. A content security policy (`script-src 'none';
-base-uri 'none'; form-action 'none'`) holds the browser to it. The KoSIT rendering runs its own
-script for its own tabs, in a frame sandboxed without the origin of the page. ESJ escapes every
-text of the document and takes out the characters that steer the reading order.
+reference names a file of its directory. A content security policy (`default-src 'none';
+style-src 'unsafe-inline'; frame-src 'self' file:; base-uri 'none'; form-action 'none'`) holds
+the browser to it. The KoSIT rendering runs its own script for its own tabs, in a frame sandboxed
+without the origin of the page. ESJ escapes every text of the document and takes out the
+characters that steer the reading order.
 
 ### Who signed it
 
@@ -104,13 +117,16 @@ exit codes 3 and 6.
 |---|---|
 | `index.html` | the page |
 | `received/<file name>` | the input, for every PDF except an encrypted one and one over `--max-pdf-bytes` |
+| `<stem>.copy.pdf` | a copy of the pages without boxes and without anything the file does, titled *Kopie der Seiten, nicht die Rechnung* / *Copy of the pages, not the invoice*; for every PDF that is copied into `received/`, where the copy can be made |
 | `<stem>.marked.pdf` | `esj validate <file> --marked …`, with a title in the language of the page; where a value was found on the pages |
 | `<stem>.letter.pdf` | `esj render <file> [--template …] [--no-payment-code] [--details …] --lang <l>` |
 | `<stem>.kosit.html` | `esj render <file> --html --lang <l>` |
 | `<stem>.report.html`, `<stem>.report.pdf` | `esj validate <file> --report-lang <l> --report …`, with `--report` |
 
-`<stem>` is the input name without its last extension. A separator, a control character and any
-of `<>:"|?*#%` become `_`, and the stem has at most 80 characters. The same input and options
+`<stem>` is the input name without its last extension. A separator, a control character, a
+character that steers the reading order (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to
+U+2069) and any of `<>:"|?*#%` become `_`; in the name under `received/` the characters that steer
+the reading order become `_` as well, and the stem has at most 80 characters. The same input and options
 give the same bytes. `--out <dir>` names the directory, creates it where it is missing, replaces
 the files above in it, and opens nothing. Without it, esj makes a new `esj-view-<stem>-<number>`.
 On Linux it lies below `esj-view` in the downloads directory `xdg-user-dir DOWNLOAD` names (a
@@ -122,7 +138,7 @@ The standard output is the absolute path of the page. esj opens it with `open` o
 shell on Windows. If no browser starts, you get a warning and the exit code stays.
 `--output json` prints an object instead: `page`, `directory`, `opened`, `state` (what the file
 turned out to be: `read`, `no-invoice`, `not-established`, `several`, `unsupported`, `encrypted`,
-`not-read`, `limit`), `files` (`received`, `marked`, `letter`, `html`, `reportHtml`, `reportPdf`,
+`not-read`, `limit`), `files` (`received`, `copy`, `marked`, `letter`, `html`, `reportHtml`, `reportPdf`,
 each `null` where not written), `signature` (the member of `esj validate --output json`, only with
 `--check-signature`), `message` (the error text or `null`), `checks`
 ([the esj checks](page-checks.md#the-json-member), `null` without a PDF) and `validation` (the

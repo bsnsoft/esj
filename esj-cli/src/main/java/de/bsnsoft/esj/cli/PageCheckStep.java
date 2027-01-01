@@ -149,6 +149,46 @@ final class PageCheckStep {
     }
 
     /**
+     * A copy of the pages without marks, and what it leaves out.
+     *
+     * @param bytes          the copy
+     * @param valuesNotDrawn whether it leaves out values the file leaves to the viewer to draw
+     */
+    record Clean(byte[] bytes, boolean valuesNotDrawn) {
+    }
+
+    /**
+     * Returns the copy of the pages without marks, within a clock of its own as the marked
+     * copy is: what a person is shown in the place of the file, which may act in a viewer.
+     *
+     * @param pdf      the bytes of the file
+     * @param name     the name of the file in messages of this run
+     * @param title    the title of the copy
+     * @param limits   the bounds the container of the file was read within
+     * @param deadline what is left of the time the command was given
+     * @return the copy
+     * @throws CliException with {@link ExitCode#OUTPUT} where none could be made
+     */
+    static Clean clean(byte[] pdf, String name, String title, PdfLimits limits,
+                       Deadline deadline) {
+        String refusal = "no copy of the pages of " + name + " was written: ";
+        try {
+            return Deadline.of(PageStep.step(deadline, name)).within(name, () -> {
+                Kept copy = new Kept(pdf.length);
+                MarkedCopy.Clean left = MarkedCopy.clean(pdf, title, limits, copy);
+                return new Clean(copy.toByteArray(), left.valuesNotDrawn() > 0);
+            });
+        } catch (CheckException outOfTime) {
+            throw CliException.output(refusal + "the time a copy may take had gone by",
+                    outOfTime);
+        } catch (EsjLimitException | PdfException e) {
+            throw CliException.output(refusal + e.getMessage(), e);
+        } catch (RuntimeException | StackOverflowError | OutOfMemoryError e) {
+            throw CliException.output(refusal + "the pages could not be copied", e);
+        }
+    }
+
+    /**
      * The copy in memory, which looks for room there before it takes any: for the buffer, for
      * a larger one beside it, and for the bytes that are handed over at the end.
      */
