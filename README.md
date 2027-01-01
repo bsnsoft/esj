@@ -15,14 +15,30 @@ Where does it say what you have to pay?
 |---|---|
 | UBL | `Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount` |
 | CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount` |
-| **ESJ, whatever came in** | **`/BG-22/BT-115`** |
+| **ESJ, whatever came in** | **`invoice.documentTotals().amountDueForPayment()`** |
+
+## In your code
+
+```java
+Invoice invoice = En16931.view(document);
+String number = invoice.invoiceNumber().value();
+String seller = invoice.seller().name();
+BigDecimal amountDue = invoice.documentTotals().amountDueForPayment();
+for (InvoiceLine line : invoice.invoiceLines()) {
+    System.out.println(line.item().name() + ": " + line.netAmount());
+}
+```
+
+That is all, whether `document` came from UBL, CII or a PDF. No XPath, no namespaces, and your editor
+completes the names, in [Java](docs/java-api.md), [TypeScript](docs/bindings-ts.md) and
+[C#](docs/bindings-csharp.md).
 
 ## What ESJ does for you
 
 | | For example |
 |---|---|
 | **[Translation](docs/bindings.md)** | Your supplier sends UBL, your customer wants CII: `esj convert invoice.xml --to cii`. |
-| **[One&nbsp;model](SPEC.md)** | You ask for `/BT-1` and get the invoice number, whatever file came in. |
+| **[One&nbsp;model](docs/java-api.md)** | `invoice.seller().name()` is the seller, whatever file came in. |
 | **[Database](docs/storage.md)** | "All invoices of this supplier over 1,000 euros" is one query, in SQL or NoSQL. |
 | **[Fingerprint](SPEC.md#8-digests)** | The same invoice comes by mail as a PDF and from a portal as XML: same digest, so you book it once. |
 | **[Check](docs/answer.md)** | "In the invoice 200.00 EUR, correct 190.00 EUR." ESJ says what is wrong, not only which rule. |
@@ -31,7 +47,7 @@ Where does it say what you have to pay?
 | **[Sending](docs/letter-layout.md)** | Your data goes in, a PDF on your letterhead comes out, with the e-invoice inside. |
 | **[Signature](docs/signature.md)** | Your customer sees that the invoice comes from your domain and that nobody changed it. |
 | **[Command&nbsp;line](docs/cli.md)** | `esj get invoice.pdf /BG-22/BT-115` prints what you have to pay. |
-| **API** | `invoice.value(SemanticPath.of("/BT-1"))` in [Java](docs/java-api.md), the same in [TypeScript](docs/bindings-ts.md) and [C#](docs/bindings-csharp.md), or [REST](docs/serve.md) from anywhere. |
+| **[API](docs/serve.md)** | Your software is written in PHP or Python? Send the file to `esj serve` and get JSON back. |
 | **[AI](docs/serve.md)** | "Which invoices in this folder are wrong?" Your agent finds out with `esj mcp`. |
 | **Private** | It runs on your machine, and no invoice leaves it. |
 | **Editor** | You write an e-invoice without any other software. Soon. |
@@ -48,7 +64,10 @@ esj convert invoice.pdf
 
 Linux, Windows, Docker and the jar: [`docs/install.md`](docs/install.md).
 
-## The invoice
+## In your database
+
+Stored, the same invoice looks like this. Every field stands under the number the European standard
+EN 16931 gives it, so nobody has to invent names for columns:
 
 ```json
 {
@@ -64,11 +83,7 @@ Linux, Windows, Docker and the jar: [`docs/install.md`](docs/install.md).
 }
 ```
 
-`/BT-1` is the invoice number, `/BG-25/0/BT-131` the net amount of the first line. These are the
-numbers the European standard EN 16931 gives every field. So you learn them once, and they fit
-XRechnung, ZUGFeRD, Factur-X and Peppol.
-
-## In your database
+`/BT-1` is the invoice number, `/BG-25/0/BT-131` the net amount of the first line.
 
 One column holds the invoice. The query stays the same, whatever file it came from:
 
