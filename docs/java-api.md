@@ -967,8 +967,9 @@ and [`validation.md`](validation.md) has the two cases.
 `coreFindingsOpen` is true where BT-24 names an extension the pack carries no rules for. The
 findings of the EN 16931 Schematron are then warnings whose `flag()` keeps the level the artefact
 set, and the verdict is `INDETERMINATE` at most. An extension may relax rules of the standard, so
-the core rules cannot decide it alone. `PackSelection.unknownExtension()` is the same test before a
-run. A pack named with `SyntaxOptions.withPack` decides as before and leaves the flag false
+the core rules cannot decide it alone. It is true as well where BT-24 names another edition of
+EN 16931; the findings of the schema are then warnings too. `PackSelection.unknownExtension()` and
+`unknownEdition()` are the same tests before a run. A pack named with `SyntaxOptions.withPack` decides as before and leaves the flag false
 ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
 
 A pack may name known defects of the rules it publishes (`Pack.knownDefects()`, preview). A fatal

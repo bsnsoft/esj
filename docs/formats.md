@@ -50,8 +50,9 @@ EDIFACT, FatturaPA, KSeF FA, Facturae and other formats of their own; a PDF with
 invoice; an image; paper. ESJ never guesses an invoice from a page.
 
 EN 16931-1:2026, and XRechnung 4.0 with it, waits for bindings and rules that are published for
-anyone to use. ESJ holds its terms and a native rule pack for ESJ documents
-([`editions.md`](editions.md)).
+anyone to use. An XML invoice that names this edition in BT-24 is read by the terms of 2017, and its
+verdict stays open (`INDETERMINATE`), whatever the rules of 2017 find in it. For ESJ documents, ESJ
+holds the terms of 2026 and a native rule pack ([`editions.md`](editions.md)).
 
 ## What it means in Germany
 

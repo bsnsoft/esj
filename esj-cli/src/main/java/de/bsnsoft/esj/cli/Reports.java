@@ -163,6 +163,17 @@ final class Reports {
             + " model are listed as warnings and do not decide";
 
     /**
+     * The line under the rule sets where the invoice names an edition of EN 16931 this build
+     * has no rules for.
+     *
+     * <p>The schema and the rules that ran are those of the edition of 2017, and another
+     * edition has other terms, other rules and other releases of the syntaxes.
+     */
+    static final String UNKNOWN_EDITION = "this build has no rules for the edition of EN 16931"
+            + " the invoice names in BT-24, so the verdict is open: the findings against the"
+            + " edition of 2017 are listed as warnings and do not decide";
+
+    /**
      * What a report says where a limit stopped the run, in place of a verdict.
      *
      * <p>It is not one of the three states and is not meant to read like one. A bound of
@@ -515,8 +526,8 @@ final class Reports {
     }
 
     /**
-     * Returns the sentence the last line carries where the document names an extension
-     * this run has no rules for and findings against the core model were set aside.
+     * Returns the sentence the last line carries where the document names an extension or an
+     * edition this run has no rules for and findings against the core model were set aside.
      *
      * <p>Without it, a reader who sees errors above and a verdict that is not
      * {@code INVALID} would have to work out why from the rows.
@@ -526,10 +537,19 @@ final class Reports {
         if (open == 0) {
             return "";
         }
-        return ". This build has no rules for the extension the invoice names in BT-24, so "
-                + (open == 1 ? "1 finding against the core model is listed and does not"
-                        + " decide" : open + " findings against the core model are listed and"
-                        + " do not decide");
+        boolean edition = report.editionOpen();
+        String against = edition ? "the edition of 2017" : "the core model";
+        return ". This build has no rules for " + (edition ? "the edition of EN 16931"
+                : "the extension") + " the invoice names in BT-24, so "
+                + (open == 1 ? "1 finding against " + against + " is listed and does not decide"
+                        : open + " findings against " + against + " are listed and do not"
+                                + " decide");
+    }
+
+    /** Returns why the findings of a run over this document are listed and do not decide. */
+    private static String openLine(SyntaxReport report) {
+        return VerdictFacts.namesAnotherEdition(report.customizationId(), Optional.empty())
+                ? UNKNOWN_EDITION : UNKNOWN_EXTENSION;
     }
 
     /**
@@ -579,7 +599,7 @@ final class Reports {
                 components(console, check, report, pack, console.options().verbose(), ""));
         report.profileNote().ifPresent(note -> console.line("  " + note));
         if (report.coreFindingsOpen()) {
-            console.line("  " + UNKNOWN_EXTENSION);
+            console.line("  " + openLine(report));
         }
         fetchable(report).ifPresent(line -> console.line("  " + line));
     }
@@ -647,7 +667,7 @@ final class Reports {
                 console.options().verbose(), "  "));
         syntax.profileNote().ifPresent(note -> console.line("    " + note));
         if (syntax.coreFindingsOpen()) {
-            console.line("    " + UNKNOWN_EXTENSION);
+            console.line("    " + openLine(syntax));
         }
     }
 

@@ -514,6 +514,7 @@ What the core rules decide depends on what BT-24 names:
 |---|---|---|
 | a core invoice usage specification (`#compliant#` only) | `INVALID`, exit 1: a specification may only restrict the standard | `INDETERMINATE`, exit 9 |
 | an extension (`#conformant#` anywhere in the identifier) | `INDETERMINATE`, exit 9 | `INDETERMINATE`, exit 9 |
+| another edition of the standard (`urn:cen.eu:en16931:2026`, alone or with a specification after it), in XML or a PDF | `INDETERMINATE`, exit 9 | `INDETERMINATE`, exit 9 |
 
 An extension may relax rules of the standard, and only its own rules say which. So for an extension
 no pack of this run carries rules for, the findings against the core model are reported and do not
@@ -525,6 +526,12 @@ relax still decides: XML that does not parse, the schema of the syntax, the chec
 container, a refusal of `--verapdf`, and, for an ESJ document, the layers L1 to L3 of the ESJ format.
 The text report says so under the syntax block, and its last line says how many findings are listed
 and do not decide. `--output json` adds `"coreFindingsOpen": true`.
+
+Another edition is the wider case. It has other terms and rules, and it binds other releases of the
+syntaxes, so the schema of the syntax does not decide either: what it finds is listed as a warning.
+Only XML that does not parse, the checks of a PDF container and a refusal of `--verapdf` still do.
+The core rules of such an invoice are `not decided`, whatever the rules of 2017 found. An ESJ document
+states its edition in `semanticModel` and is measured by that one ([`editions.md`](editions.md)).
 
 Naming an extension never yields `VALID`. Before version 1.6.0 every such invoice with a finding
 against the core model ended `INVALID` with exit 1. It now ends with exit 9. There are two ways on:

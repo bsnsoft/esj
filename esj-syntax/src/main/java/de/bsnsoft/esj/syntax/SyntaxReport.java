@@ -48,7 +48,8 @@ import java.util.Optional;
  * @param coreFindingsOpen whether the findings of the rule sets of the core model were
  *                        reported without deciding the verdict, because the document
  *                        names an extension of EN 16931 this run has no rules for
- *                        ({@link PackSelection#unknownExtension()}) and no pack was
+ *                        ({@link PackSelection#unknownExtension()}) or another edition of it
+ *                        ({@link PackSelection#unknownEdition()}), and no pack was
  *                        named for the run. An extension may allow what the core model
  *                        forbids, so such a finding is levelled from fatal to a warning
  *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
@@ -107,7 +108,8 @@ public record SyntaxReport(ValidationStatus verdict,
      * @param coreFindingsOpen whether the findings of the rule sets of the core model were
      *                        reported without deciding the verdict, because the document
      *                        names an extension of EN 16931 this run has no rules for
-     *                        ({@link PackSelection#unknownExtension()}) and no pack was
+     *                        ({@link PackSelection#unknownExtension()}) or another edition of it
+     *                        ({@link PackSelection#unknownEdition()}), and no pack was
      *                        named for the run. An extension may allow what the core model
      *                        forbids, so such a finding is levelled from fatal to a warning
      *                        and its {@link SyntaxFinding#flag()} keeps what the artefact

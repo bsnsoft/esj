@@ -475,6 +475,10 @@ strictly for the core model, name the pack: `esj validate --pack xrechnung/3.0.2
 invoice.xml` decides as before. To have the extension judged, bring a pack with its rules through
 `--packs` ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
 
+An XML invoice that names another edition of the standard (`urn:cen.eu:en16931:2026`) gets the same
+verdict and a line of its own. Its schema is that of another release, so a schema error is a warning
+there too.
+
 ### The JSON report
 
 `--output json` writes the same report as an object for a program:
@@ -653,8 +657,8 @@ Where the syntax engine ran, `syntax` carries:
   `directory` for a pack directory) and `location`, the directory it was read from, `null` for a
   bundled pack;
 - `profileNote` and `profileRulesSkipped`: the sentence for a person, the same fact for a program;
-- `coreFindingsOpen`, at the top level and only where it is `true`: BT-24 names an extension this
-  run has no rules for, so the findings against the core model are listed as warnings and do not
+- `coreFindingsOpen`, at the top level and only where it is `true`: BT-24 names an extension or an
+  edition of EN 16931 this run has no rules for, so the findings against the core model are listed as warnings and do not
   decide ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)). A missing member
   means `false`;
 - `ran` and `skipped`: every component of the pack with the reason each one did not run, and whether

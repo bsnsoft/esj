@@ -90,6 +90,43 @@ class VerdictFactsTest {
         assertEquals(State.VIOLATED, facts.profile());
     }
 
+    /** An extension whose own rules did not run, with a rule of the core model broken. */
+    @Test
+    void anUnknownExtensionThatBreaksACoreRuleIsNotCalledWrong() {
+        Facts facts = derive(true, true, false, true, false, false, false);
+
+        assertEquals(State.VIOLATED, facts.core());
+        assertEquals(State.NOT_DECIDED, facts.profile());
+        assertEquals("not all met; the extension may allow what differs",
+                VerdictFacts.coreWords(facts));
+    }
+
+    /** The rules of 2017 decide nothing about an invoice of another edition. */
+    @Test
+    void anotherEditionLeavesTheCoreUndecidedWhateverTheRulesFound() {
+        for (boolean broken : new boolean[] {false, true}) {
+            Facts facts = VerdictFacts.derive(new Inputs(true, broken, broken, false, false,
+                    broken, false, true), NAMED);
+
+            assertEquals(State.NOT_DECIDED, facts.core());
+            assertEquals(State.NOT_DECIDED, facts.profile());
+        }
+    }
+
+    @Test
+    void theEditionAnIdentifierNamesIsComparedWithTheOneMeasured() {
+        Optional<String> model2017 = Optional.of("EN16931-1:2017+A1:2019/AC:2020");
+        Optional<String> model2026 = Optional.of("EN16931-1:2026");
+
+        assertTrue(VerdictFacts.namesAnotherEdition("urn:cen.eu:en16931:2026", model2017));
+        assertTrue(VerdictFacts.namesAnotherEdition("urn:cen.eu:en16931:2026#compliant#urn:x",
+                Optional.empty()));
+        assertTrue(VerdictFacts.namesAnotherEdition("urn:cen.eu:en16931:2017", model2026));
+        assertFalse(VerdictFacts.namesAnotherEdition("urn:cen.eu:en16931:2026", model2026));
+        assertFalse(VerdictFacts.namesAnotherEdition("urn:cen.eu:en16931:2017", model2017));
+        assertFalse(VerdictFacts.namesAnotherEdition("urn:example.org:2026", model2017));
+    }
+
     @Test
     void theIdentifierOfAnExtensionIsTold() {
         assertTrue(VerdictFacts.namesExtension(
@@ -102,7 +139,7 @@ class VerdictFactsTest {
     @Test
     void aProfileWithoutANameIsWrittenByItsIdentifier() {
         Facts facts = VerdictFacts.derive(new Inputs(true, false, false, false, false, false,
-                true), new Named(Optional.of("urn:x"), Optional.empty()));
+                true, false), new Named(Optional.of("urn:x"), Optional.empty()));
 
         assertEquals("met — urn:x", VerdictFacts.profileWords(facts));
     }
@@ -111,6 +148,6 @@ class VerdictFactsTest {
                                 boolean bindingBroken, boolean extension, boolean coreOnly,
                                 boolean profileBroken, boolean profileRulesRan) {
         return VerdictFacts.derive(new Inputs(coreRulesRan, coreRuleBroken, bindingBroken,
-                extension, coreOnly, profileBroken, profileRulesRan), NAMED);
+                extension, coreOnly, profileBroken, profileRulesRan, false), NAMED);
     }
 }

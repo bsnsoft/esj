@@ -364,8 +364,8 @@ final class Validation {
 
     /**
      * Tells whether the findings against the core model leave the verdict open for this
-     * input: its BT-24 names an extension of EN 16931 this run has no rules for, and no pack
-     * was named for the run ({@link PackChoice#coreFindingsOpen}).
+     * input: its BT-24 names an extension or another edition of EN 16931 this run has no
+     * rules for, and no pack was named for the run ({@link PackChoice#coreFindingsOpen}).
      *
      * <p>Where the syntax engine ran over the input, its report answers, because it is the
      * answer the artefacts were levelled by and a run must not read the profile twice and
@@ -825,7 +825,8 @@ final class Validation {
      *                    came out of; empty where it came out of none, where the check was
      *                    left out and where the invoice could not be read. No question this
      *                    record answers about a verdict looks at it
-     * @param coreFindingsOpen whether the document names an extension of EN 16931 this run
+     * @param coreFindingsOpen whether the document names an extension of EN 16931, or an XML
+     *                    input another edition of it, this run
      *                    has no rules for, so that the findings against the core model are
      *                    reported and do not decide: those of the rule sets of the core
      *                    model, the errors of the structural layers over an XML input and
@@ -996,6 +997,17 @@ final class Validation {
          */
         boolean layersOpen() {
             return coreFindingsOpen && syntax.isXml();
+        }
+
+        /**
+         * Tells whether the findings do not decide because this XML input names an edition of
+         * EN 16931 this run has no rules for, rather than an extension of it.
+         *
+         * @return whether the edition is what leaves the verdict open
+         */
+        boolean editionOpen() {
+            return layersOpen() && VerdictFacts.namesAnotherEdition(named.id().orElse(""),
+                    semanticModel);
         }
 
         /**

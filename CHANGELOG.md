@@ -75,6 +75,10 @@ named here under *Format*.
 
 ### Fixed
 
+- **An XML invoice that names another edition of EN 16931 in BT-24 (`urn:cen.eu:en16931:2026`) no longer
+  ends `INVALID` by the schema and the rules of 2017.** That edition has other terms and rules and binds
+  other releases of the syntaxes. The findings are listed as warnings, the verdict is `INDETERMINATE`
+  with exit 9, and a pack named with `--pack` decides as before. `PackSelection.unknownEdition()` is new.
 - **An invoice that names an extension of EN 16931 this build has no rules for no longer ends
   `INVALID` on the core rules.** BT-24 names an extension with `#conformant#`, as the French
   profile `urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` does. An

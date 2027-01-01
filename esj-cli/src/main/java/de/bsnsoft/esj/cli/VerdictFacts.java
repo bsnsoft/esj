@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -34,6 +35,10 @@ import java.util.stream.Stream;
  * fatal finding of the syntax binding ({@code CII-SR}, {@code CII-DT}, {@code UBL-SR},
  * {@code UBL-DT}), violates the core model.
  *
+ * <p>A document that names another edition of EN 16931 than the one it was measured by has no
+ * decided core model: the rules that ran are not the ones it asks for. Its profile belongs to
+ * that edition too, and is decided only where the rules of the profile ran.
+ *
  * <p>All of it is derived by {@link #derive} from a handful of answers, so that the table of
  * cases is tested without a run.
  */
@@ -53,6 +58,12 @@ final class VerdictFacts {
     private static final String CORE_PREFIX = "urn:cen.eu:en16931:";
 
     private static final String CONFORMANT = "#conformant#";
+
+    /** The year of the edition a {@code semanticModel} names. */
+    private static final Pattern MODEL_EDITION = Pattern.compile("EN16931-1:([0-9]{4})");
+
+    /** The edition an XML input is read as. */
+    private static final String EDITION = "2017";
 
     private VerdictFacts() {
     }
@@ -157,6 +168,8 @@ final class VerdictFacts {
      * @param coreOnly         whether the document names EN 16931 and nothing else
      * @param profileBroken    whether a rule the profile counts as fatal is broken
      * @param profileRulesRan  whether every rule the profile asks for ran
+     * @param anotherEdition   whether the document names another edition of EN 16931 than the
+     *                         one whose rules ran
      */
     record Inputs(boolean coreRulesRan,
                   boolean coreRuleBroken,
@@ -164,7 +177,8 @@ final class VerdictFacts {
                   boolean extension,
                   boolean coreOnly,
                   boolean profileBroken,
-                  boolean profileRulesRan) {
+                  boolean profileRulesRan,
+                  boolean anotherEdition) {
     }
 
     /**
@@ -176,7 +190,9 @@ final class VerdictFacts {
      */
     static Facts derive(Inputs in, Named named) {
         State core;
-        if (in.coreRuleBroken() || in.bindingBroken() && !in.extension()) {
+        if (in.anotherEdition()) {
+            core = State.NOT_DECIDED;
+        } else if (in.coreRuleBroken() || in.bindingBroken() && !in.extension()) {
             core = State.VIOLATED;
         } else {
             core = in.coreRulesRan() ? State.MET : State.NOT_DECIDED;
@@ -184,6 +200,8 @@ final class VerdictFacts {
         State profile;
         if (in.coreOnly()) {
             profile = State.NONE;
+        } else if (in.anotherEdition() && !in.profileRulesRan()) {
+            profile = State.NOT_DECIDED;
         } else if (in.profileBroken()) {
             profile = State.VIOLATED;
         } else {
@@ -242,7 +260,7 @@ final class VerdictFacts {
 
         return derive(new Inputs(coreRulesRan, coreRuleBroken, bindingBroken,
                 namesExtension(id), CORE_ONLY.matcher(id).matches(), profileBroken,
-                profileRulesRan), named);
+                profileRulesRan, namesAnotherEdition(id, report.semanticModel())), named);
     }
 
     /**
@@ -250,7 +268,8 @@ final class VerdictFacts {
      *
      * <p>Where the profile allows what the core model forbids, a broken rule of the core
      * model is what the profile was made for and not a fault of the invoice, and the words
-     * say so.
+     * say so. A broken rule that leaves the profile undecided is one of an extension whose
+     * own rules did not run: for every other document it decides the profile as well.
      *
      * @param facts the facts
      * @return the words after the label
@@ -258,8 +277,11 @@ final class VerdictFacts {
     static String coreWords(Facts facts) {
         return switch (facts.core()) {
             case MET -> "met";
-            case VIOLATED -> facts.profile() == State.MET
-                    ? "not all met; the profile allows what differs" : "violated";
+            case VIOLATED -> switch (facts.profile()) {
+                case MET -> "not all met; the profile allows what differs";
+                case NOT_DECIDED -> "not all met; the extension may allow what differs";
+                default -> "violated";
+            };
             case NOT_DECIDED -> "not decided";
             case NONE -> throw new IllegalStateException("the core model is never absent");
         };
@@ -298,5 +320,20 @@ final class VerdictFacts {
      */
     static boolean namesExtension(String id) {
         return id.startsWith(CORE_PREFIX) && id.contains(CONFORMANT);
+    }
+
+    /**
+     * Tells whether a customization identifier names EN 16931 in another edition than the one
+     * the document was measured by.
+     *
+     * @param id            the customization identifier
+     * @param semanticModel the {@code semanticModel} of the document, empty where none was
+     *                      built; an XML input is then measured by the edition of 2017
+     * @return whether it names another edition
+     */
+    static boolean namesAnotherEdition(String id, Optional<String> semanticModel) {
+        String measured = semanticModel.map(MODEL_EDITION::matcher).filter(Matcher::lookingAt)
+                .map(matcher -> matcher.group(1)).orElse(EDITION);
+        return id.startsWith(CORE_PREFIX) && !id.startsWith(CORE_PREFIX + measured);
     }
 }

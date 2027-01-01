@@ -104,6 +104,21 @@ public record PackSelection(Pack pack,
     }
 
     /**
+     * Tells whether the document names an edition of EN 16931 that no rule set of this pack
+     * is written for.
+     *
+     * <p>That is the case where BT-24 names EN 16931 with another year than 2017, and
+     * {@link #profileRulesMissing()} holds. The schema this pack has for the syntax, and the
+     * rules of the edition of 2017, then measure an invoice that does not ask for them, so
+     * what they find is reported and does not decide.
+     *
+     * @return whether the document names an edition this pack carries no rules for
+     */
+    public boolean unknownEdition() {
+        return profileRulesMissing && Profiles.namesAnotherEdition(customizationId);
+    }
+
+    /**
      * Tells whether a component that applies runs only because one of its profile
      * patterns matches, rather than because it names the profile of the document in full.
      *

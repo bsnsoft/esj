@@ -197,7 +197,8 @@ record PackChoice(Pack named, PackCatalog catalog, boolean asPublished, boolean 
     /**
      * Tells whether the findings against the core model leave the verdict open for a
      * document of this profile: it names an extension of EN 16931 that the chosen pack
-     * carries no rules for ({@link PackSelection#unknownExtension()}), and {@code --pack}
+     * carries no rules for ({@link PackSelection#unknownExtension()}), or, for an XML input,
+     * another edition of it ({@link PackSelection#unknownEdition()}), and {@code --pack}
      * named no pack.
      *
      * <p>A pack the caller named is a request to be judged by its rules, so its findings
@@ -207,7 +208,8 @@ record PackChoice(Pack named, PackCatalog catalog, boolean asPublished, boolean 
      *
      * <p>Where the document was never XML, there is no syntax to select by, and the answer is
      * yes only where it is yes for every syntax: a pack that carries rules for the extension
-     * in one syntax has rules for it.
+     * in one syntax has rules for it. Such a document states its edition in
+     * {@code semanticModel} and is measured by that one, so an edition in BT-24 opens nothing.
      *
      * @param syntax  what the input was written in
      * @param profile the customization identifier the document names in BT-24
@@ -219,7 +221,8 @@ record PackChoice(Pack named, PackCatalog catalog, boolean asPublished, boolean 
         }
         try {
             return syntax.invoiceSyntax()
-                    .map(xr -> catalog.select(xr, profile).unknownExtension())
+                    .map(xr -> catalog.select(xr, profile))
+                    .map(chosen -> chosen.unknownExtension() || chosen.unknownEdition())
                     .orElseGet(() -> Arrays.stream(InvoiceSyntax.values())
                             .allMatch(xr -> catalog.select(xr, profile).unknownExtension()));
         } catch (PackException e) {
