@@ -1,4 +1,4 @@
-# ESJ: Wir machen E-Rechnung nutzbar
+# ESJ macht E-Rechnung nutzbar
 
 [English](README.md) · **Deutsch**
 
