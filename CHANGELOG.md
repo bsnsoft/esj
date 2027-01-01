@@ -4,7 +4,7 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A change to the format itself is
 named here under *Format*.
 
-## [1.6.0] — 2027-01-01
+## [1.7.0] — unreleased
 
 ### Added
 
@@ -15,6 +15,11 @@ named here under *Format*.
   pages and, on request, the domain signature. A bound or the time limit gives a result without a
   verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
   runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
+
+## [1.6.0] — 2027-01-01
+
+### Added
+
 - **A pack names known defects of the rules it publishes, and they no longer decide.** The
   member `knownDefects` of `pack.json` names a rule set, a rule, an XPath condition, an issue and
   one sentence. A fatal finding where the condition holds at its own node is a warning that keeps
