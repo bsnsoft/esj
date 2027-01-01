@@ -65,6 +65,22 @@ import net.sf.saxon.s9api.XdmNode;
  * with {@link SyntaxOptions#withPack(Pack)} is a request to be judged by its rules, and its
  * findings decide as found.
  *
+ * <h2>Known defects of published rules</h2>
+ *
+ * <p>A pack may record that one of its published rules refuses what EN 16931 allows
+ * ({@link Pack#knownDefects()}). A fatal finding of such a rule is levelled to a warning
+ * where the condition of the defect holds at the node the finding is about, and only there;
+ * another violation of the same rule in the same document stays fatal. The flag stays the
+ * artefact's, and {@link SyntaxReport#knownDefects()} names each such finding with its
+ * defect. {@link SyntaxOptions#withAsPublished(boolean)} keeps the level of the artefact.
+ *
+ * <h2>The schema alone</h2>
+ *
+ * <p>{@link SyntaxOptions#withSchemaOnly(boolean)} runs the check of the XML and the schema
+ * of the syntax and leaves the rule sets out. The document is then read as a stream and
+ * never built as a tree, so the memory stays near that of a streaming read. The verdict is
+ * {@code INVALID} on a schema error and {@code INDETERMINATE} otherwise.
+ *
  * <h2>Limits</h2>
  *
  * <p>A run reaches a verdict or it raises an exception; it never reports a limit as an
@@ -129,19 +145,41 @@ public final class SyntaxValidator {
         long start = System.nanoTime();
         Budget budget = Budget.of(options.maxRuntime());
 
-        XmlCheck.Result parsed = budget.call("reading the document", () -> XmlCheck.check(xml));
-        if (parsed.document().isEmpty()) {
-            return report(parsed.findings(), List.of(), List.of(), Optional.empty(), "",
-                    Optional.empty(), Optional.empty(), false, false, false, start);
+        // A run without the rule sets needs no tree of the document: the schema reads the
+        // bytes as a stream, and so does the check of the XML here.
+        XdmNode document;
+        InvoiceSyntax syntax;
+        String customizationId;
+        List<SyntaxFinding> findings;
+        if (options.schemaOnly()) {
+            XmlCheck.Scan scanned = budget.call("reading the document",
+                    () -> XmlCheck.scan(xml));
+            if (scanned.root().isEmpty()) {
+                return report(scanned.findings(), List.of(), List.of(), Optional.empty(), "",
+                        Optional.empty(), Optional.empty(), false, false, false, List.of(),
+                        start);
+            }
+            String[] root = scanned.root().orElseThrow();
+            syntax = InvoiceSyntax.of(root[0], root[1]).orElseThrow(() ->
+                    notSupported(root[1]));
+            document = null;
+            customizationId = scanned.customizationId();
+            findings = new ArrayList<>(scanned.findings());
+        } else {
+            XmlCheck.Result parsed = budget.call("reading the document",
+                    () -> XmlCheck.check(xml));
+            if (parsed.document().isEmpty()) {
+                return report(parsed.findings(), List.of(), List.of(), Optional.empty(), "",
+                        Optional.empty(), Optional.empty(), false, false, false, List.of(),
+                        start);
+            }
+            document = parsed.document().get();
+            XdmNode root = XmlFrontDoor.rootElement(document);
+            syntax = XmlFrontDoor.detect(root).orElseThrow(() ->
+                    notSupported(root.getNodeName().getLocalName()));
+            customizationId = Profiles.customizationId(root, syntax);
+            findings = new ArrayList<>(parsed.findings());
         }
-
-        XdmNode document = parsed.document().get();
-        XdmNode root = XmlFrontDoor.rootElement(document);
-        InvoiceSyntax syntax = XmlFrontDoor.detect(root).orElseThrow(() ->
-                new SyntaxNotSupportedException("the root element of this document is "
-                        + root.getNodeName().getLocalName() + ", and the standard binds"
-                        + " only UBL Invoice, UBL CreditNote and CrossIndustryInvoice"));
-        String customizationId = Profiles.customizationId(root, syntax);
         PackSelection selection = options.pack()
                 .map(pack -> pack.select(syntax, customizationId))
                 .orElseGet(() -> options.packs().select(syntax, customizationId));
@@ -155,9 +193,9 @@ public final class SyntaxValidator {
         // ask strictly for the core model; only a pack the document chose leaves an unknown
         // extension open.
         boolean coreOpen = options.pack().isEmpty() && selection.unknownExtension();
-        List<SyntaxFinding> findings = new ArrayList<>(parsed.findings());
         List<ComponentRun> ran = new ArrayList<>();
         List<SkippedComponent> skipped = new ArrayList<>(selection.skipped());
+        List<KnownDefectFinding> defects = new ArrayList<>();
         Pack pack = selection.pack();
 
         boolean schemaValid = true;
@@ -172,6 +210,12 @@ public final class SyntaxValidator {
         }
 
         for (PackComponent component : selection.applied(ComponentRole.SCHEMATRON_XSLT)) {
+            if (document == null) {
+                skipped.add(new SkippedComponent(component.name(),
+                        SkippedComponent.Reason.SKIPPED_BY_CALLER,
+                        "the caller asked for the schema alone (--schema-only)"));
+                continue;
+            }
             if (!schemaValid) {
                 skipped.add(new SkippedComponent(component.name(),
                         SkippedComponent.Reason.SCHEMA_INVALID,
@@ -182,8 +226,13 @@ public final class SyntaxValidator {
             String entry = component.entry(Syntaxes.token(syntax)).orElseThrow();
             SchematronCheck.Result result = SchematronCheck.run(document, pack, component,
                     entry, selection.levels(), budget);
+            List<KnownDefect> known = pack.knownDefects().stream()
+                    .filter(defect -> defect.component().equals(component.name())).toList();
+            List<SyntaxFinding> found = budget.call("the known defects of " + entry,
+                    () -> KnownDefects.apply(document, result.findings(), known,
+                            options.asPublished(), defects));
             findings.addAll(coreOpen && selection.appliesByPattern(component)
-                    ? open(result.findings()) : result.findings());
+                    ? open(found) : found);
             ran.add(new ComponentRun(component.name(), Engine.SCHEMATRON, result.duration(),
                     result.compilation(), result.stopped()));
         }
@@ -191,7 +240,13 @@ public final class SyntaxValidator {
         return report(findings, ran, skipped, Optional.of(syntax), customizationId,
                 Optional.of(pack), selection.profileNote(),
                 selection.profileRulesSkipped(), selection.profileRulesMissing(), coreOpen,
-                start);
+                defects, start);
+    }
+
+    private static SyntaxNotSupportedException notSupported(String localName) {
+        return new SyntaxNotSupportedException("the root element of this document is "
+                + localName + ", and the standard binds"
+                + " only UBL Invoice, UBL CreditNote and CrossIndustryInvoice");
     }
 
     /**
@@ -224,13 +279,36 @@ public final class SyntaxValidator {
                                        boolean profileRulesSkipped,
                                        boolean profileRulesMissing,
                                        boolean coreFindingsOpen,
+                                       List<KnownDefectFinding> knownDefects,
                                        long start) {
         List<SyntaxFinding> ordered = new ArrayList<>(findings);
         ordered.sort(SyntaxFinding.ORDER);
-        return new SyntaxReport(verdict(ordered, profileRulesMissing), syntax,
+        // A finding of a defect that the open levelling made a warning as well is listed as
+        // the report lists it, so that the pair names the finding a reader sees.
+        List<KnownDefectFinding> defects = new ArrayList<>();
+        for (KnownDefectFinding defect : knownDefects) {
+            SyntaxFinding listed = defect.finding();
+            for (SyntaxFinding finding : ordered) {
+                if (sameButLevel(finding, listed)) {
+                    listed = finding;
+                    break;
+                }
+            }
+            defects.add(new KnownDefectFinding(listed, defect.defect()));
+        }
+        defects.sort((one, two) -> SyntaxFinding.ORDER.compare(one.finding(), two.finding()));
+        boolean byCaller = skipped.stream().anyMatch(component ->
+                component.reason() == SkippedComponent.Reason.SKIPPED_BY_CALLER);
+        return new SyntaxReport(verdict(ordered, profileRulesMissing || byCaller), syntax,
                 customizationId, pack, ordered, ran,
                 skipped, profileNote, profileRulesSkipped, profileRulesMissing,
-                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen);
+                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen, defects);
+    }
+
+    private static boolean sameButLevel(SyntaxFinding one, SyntaxFinding two) {
+        return one.engine() == two.engine() && one.code().equals(two.code())
+                && one.location().equals(two.location()) && one.message().equals(two.message())
+                && one.component().equals(two.component()) && one.flag() == two.flag();
     }
 
     /**
@@ -243,10 +321,10 @@ public final class SyntaxValidator {
      * would be told that rules nobody ran were satisfied.
      */
     private static ValidationStatus verdict(List<SyntaxFinding> findings,
-            boolean profileRulesMissing) {
+            boolean rulesNotRun) {
         if (findings.stream().anyMatch(SyntaxFinding::fatal)) {
             return ValidationStatus.INVALID;
         }
-        return profileRulesMissing ? ValidationStatus.INDETERMINATE : ValidationStatus.VALID;
+        return rulesNotRun ? ValidationStatus.INDETERMINATE : ValidationStatus.VALID;
     }
 }

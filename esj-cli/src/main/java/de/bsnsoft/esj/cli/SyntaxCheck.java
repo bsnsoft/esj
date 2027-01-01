@@ -259,6 +259,26 @@ record SyntaxCheck(Optional<SyntaxReport> report, Optional<String> reason) {
         return report.map(SyntaxReport::profileRulesMissing).orElse(false);
     }
 
+    /**
+     * Tells whether the rule sets were left out because the caller asked for the schema
+     * alone ({@code --schema-only}).
+     *
+     * @return whether the rule sets did not run at the caller's request
+     */
+    boolean rulesSkippedByCaller() {
+        return report.map(SyntaxReport::rulesSkippedByCaller).orElse(false);
+    }
+
+    /**
+     * Tells whether the rules of the profile did not run, for either reason: no pack
+     * carries them, or the caller left them out.
+     *
+     * @return whether a verdict of this check is open for want of the rules of the profile
+     */
+    boolean profileRulesNotRun() {
+        return profileRulesMissing() || rulesSkippedByCaller();
+    }
+
     /** Returns the findings one component produced, in the order of the report. */
     List<SyntaxFinding> findings(String component) {
         return report.map(found -> found.findings().stream()

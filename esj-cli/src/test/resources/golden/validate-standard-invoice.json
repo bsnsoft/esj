@@ -41,7 +41,7 @@
         "source": "bundled",
         "location": null
       },
-      "profileNote": "no core invoice usage specification of this pack applies to this profile: the EN 16931 artefacts ran, no CIUS rules did",
+      "profileNote": "the profile names EN 16931 alone: the EN 16931 artefacts ran, and they hold all of its rules",
       "profileRulesSkipped": true,
       "ran": [
         {
@@ -109,5 +109,13 @@
   "reasons": [],
   "warnings": [],
   "information": [],
+  "conformance": {
+    "core": "met",
+    "profile": {
+      "id": "urn:cen.eu:en16931:2017",
+      "name": null,
+      "status": "none"
+    }
+  },
   "verdict": "VALID"
 }

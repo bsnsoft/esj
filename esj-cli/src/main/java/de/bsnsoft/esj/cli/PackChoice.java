@@ -29,10 +29,14 @@ import java.util.Optional;
  * with the pack directories and another without would judge one invoice by two sets of
  * rules.
  *
- * @param named   the pack {@code --pack} named, or {@code null} where the document chooses
- * @param catalog the packs the document chooses among
+ * @param named       the pack {@code --pack} named, or {@code null} where the document
+ *                    chooses
+ * @param catalog     the packs the document chooses among
+ * @param asPublished whether {@code --as-published} keeps every finding at the level its
+ *                    artefact gives it, known defects included
+ * @param schemaOnly  whether {@code --schema-only} runs the schema of the syntax alone
  */
-record PackChoice(Pack named, PackCatalog catalog) {
+record PackChoice(Pack named, PackCatalog catalog, boolean asPublished, boolean schemaOnly) {
 
     /** The environment variable that names pack directories. */
     static final String ENVIRONMENT = "ESJ_PACKS";
@@ -40,11 +44,25 @@ record PackChoice(Pack named, PackCatalog catalog) {
     /**
      * Refuses a missing catalog.
      *
-     * @param named   the pack {@code --pack} named, or {@code null} where the document chooses
-     * @param catalog the packs the document chooses among
+     * @param named       the pack {@code --pack} named, or {@code null} where the document
+     *                    chooses
+     * @param catalog     the packs the document chooses among
+     * @param asPublished whether every finding keeps the level its artefact gives it
+     * @param schemaOnly  whether the schema of the syntax runs alone
      */
     PackChoice {
         Objects.requireNonNull(catalog, "catalog");
+    }
+
+    /**
+     * Returns this choice with the two switches of the syntax engine set.
+     *
+     * @param published whether every finding keeps the level its artefact gives it
+     * @param schema    whether the schema of the syntax runs alone
+     * @return the choice
+     */
+    PackChoice with(boolean published, boolean schema) {
+        return new PackChoice(named, catalog, published, schema);
     }
 
     /**
@@ -65,13 +83,13 @@ record PackChoice(Pack named, PackCatalog catalog) {
     static PackChoice of(String pack, List<String> packs, Console console) {
         PackCatalog catalog = catalog(packs, console);
         if (pack == null) {
-            return new PackChoice(null, catalog);
+            return new PackChoice(null, catalog, false, false);
         }
         try {
             Path directory = Path.of(pack);
             return new PackChoice(Files.isDirectory(directory)
                     ? Packs.fromDirectory(directory)
-                    : catalog.find(pack), catalog);
+                    : catalog.find(pack), catalog, false, false);
         } catch (InvalidPathException | PackException e) {
             throw CliException.input("--pack " + pack + ": " + e.getMessage(), e);
         }
@@ -121,7 +139,8 @@ record PackChoice(Pack named, PackCatalog catalog) {
      * @return the options
      */
     SyntaxOptions apply(SyntaxOptions options) {
-        SyntaxOptions withPacks = options.withPacks(catalog);
+        SyntaxOptions withPacks = options.withPacks(catalog).withAsPublished(asPublished)
+                .withSchemaOnly(schemaOnly);
         return named == null ? withPacks : withPacks.withPack(named);
     }
 

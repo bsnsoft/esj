@@ -55,6 +55,9 @@ import java.util.Optional;
  * @param pages      whether the values of the invoice stand on the pages of the PDF it came
  *                   in, empty where it came in none or was not compared with them. It takes
  *                   no part in the verdict
+ * @param conformance whether the invoice meets the rules of the core model of EN 16931 and
+ *                   the rules of the profile it names, empty where the run reached no
+ *                   verdict. It takes no part in the verdict
  */
 public record ValidationOutcome(Identity identity,
                                 List<Block> blocks,
@@ -62,7 +65,8 @@ public record ValidationOutcome(Identity identity,
                                 Optional<Text> detail,
                                 List<Subject> subjects,
                                 List<Text> provenance,
-                                Optional<PageComparison> pages) {
+                                Optional<PageComparison> pages,
+                                Optional<Conformance> conformance) {
 
     /**
      * What a report writes in place of a verdict where {@link #verdict()} is empty.
@@ -109,8 +113,11 @@ public record ValidationOutcome(Identity identity,
      *                   where the bytes were read as they arrived.
      * @param pages      whether the values of the invoice stand on the pages of the PDF it
      *                   came in, empty where they were not compared
+     * @param conformance the rules of the core model and of the profile, empty where the
+     *                   run reached no verdict
      */
     public ValidationOutcome {
+        Objects.requireNonNull(conformance, "conformance");
         Objects.requireNonNull(identity, "identity");
         Objects.requireNonNull(verdict, "verdict");
         Objects.requireNonNull(detail, "detail");
@@ -137,12 +144,57 @@ public record ValidationOutcome(Identity identity,
     }
 
     /**
+     * Creates the outcome of a run that says nothing about the core model and the profile.
+     *
+     * @param identity   what was judged, and by which artefacts
+     * @param blocks     the check table, one block per engine that had something to say
+     * @param verdict    the verdict over every engine, empty where a bound stopped the run
+     * @param detail     what the verdict line says beyond the word
+     * @param subjects   the verdicts of the subjects a run judged apart
+     * @param provenance what was done to the bytes before they were read
+     * @param pages      whether the values of the invoice stand on the pages of the PDF
+     */
+    public ValidationOutcome(Identity identity, List<Block> blocks,
+                             Optional<ValidationStatus> verdict, Optional<Text> detail,
+                             List<Subject> subjects, List<Text> provenance,
+                             Optional<PageComparison> pages) {
+        this(identity, blocks, verdict, detail, subjects, provenance, pages, Optional.empty());
+    }
+
+    /**
      * Returns this outcome without what the comparison with the pages came to.
      *
      * @return the outcome, everything else of it unchanged
      */
     public ValidationOutcome withoutPages() {
-        return new ValidationOutcome(identity, blocks, verdict, detail, subjects, provenance);
+        return new ValidationOutcome(identity, blocks, verdict, detail, subjects, provenance,
+                Optional.empty(), conformance);
+    }
+
+    /**
+     * Whether the invoice meets the rules of the core model of EN 16931, and the rules of
+     * the profile it names. Neither changes the verdict.
+     *
+     * @param core    {@code met}, {@code violated} or {@code not-decided}
+     * @param profile {@code met}, {@code violated}, {@code not-decided} or {@code none}, where
+     *                the document names EN 16931 and nothing else
+     * @param named   the name of the profile where a pack knows one, otherwise its
+     *                identifier, empty where neither is known
+     */
+    public record Conformance(String core, String profile, Optional<String> named) {
+
+        /**
+         * Refuses a missing member.
+         *
+         * @param core    the state of the core model
+         * @param profile the state of the profile
+         * @param named   the name or identifier of the profile
+         */
+        public Conformance {
+            Objects.requireNonNull(core, "core");
+            Objects.requireNonNull(profile, "profile");
+            Objects.requireNonNull(named, "named");
+        }
     }
 
     /**
@@ -564,6 +616,9 @@ public record ValidationOutcome(Identity identity,
      * @param pack       the pack it belongs to, with its version, where it belongs to one
      * @param locations  where it is, in the terms of its engine, possibly empty
      * @param message    the sentence the engine wrote, in its own words
+     * @param note       what this project says about the finding, where it says anything:
+     *                   that the published rule is wrong here, for a finding a pack names as
+     *                   a known defect of its artefact
      */
     public record Finding(String category,
                           String code,
@@ -573,7 +628,8 @@ public record ValidationOutcome(Identity identity,
                           String engine,
                           Optional<String> pack,
                           List<String> locations,
-                          String message) {
+                          String message,
+                          Optional<String> note) {
 
         /**
          * Copies the locations and refuses a missing member.
@@ -590,8 +646,10 @@ public record ValidationOutcome(Identity identity,
          * @param pack       the pack it belongs to, with its version, where it belongs to one
          * @param locations  where it is, in the terms of its engine, possibly empty
          * @param message    the sentence the engine wrote, in its own words
+         * @param note       what this project says about the finding, where anything
          */
         public Finding {
+            Objects.requireNonNull(note, "note");
             Objects.requireNonNull(category, "category");
             Objects.requireNonNull(code, "code");
             Objects.requireNonNull(severity, "severity");
@@ -605,6 +663,37 @@ public record ValidationOutcome(Identity identity,
                 throw new IllegalArgumentException(
                         "a finding a specification re-levelled carries the level it had");
             }
+        }
+
+        /**
+         * Creates a finding this project says nothing about.
+         *
+         * @param category   the family of rules the code belongs to
+         * @param code       the identifier the rule set gives this rule
+         * @param severity   how much it weighs for the verdict
+         * @param flag       the level the finding carried before it was re-levelled
+         * @param levelledBy the specification that re-levelled it, where one did
+         * @param engine     what produced it
+         * @param pack       the pack it belongs to, where it belongs to one
+         * @param locations  where it is, in the terms of its engine
+         * @param message    the sentence the engine wrote
+         */
+        public Finding(String category, String code, Severity severity,
+                       Optional<String> flag, Optional<String> levelledBy, String engine,
+                       Optional<String> pack, List<String> locations, String message) {
+            this(category, code, severity, flag, levelledBy, engine, pack, locations,
+                    message, Optional.empty());
+        }
+
+        /**
+         * Returns this finding with a note of this project beside it.
+         *
+         * @param text the note
+         * @return the finding
+         */
+        public Finding withNote(String text) {
+            return new Finding(category, code, severity, flag, levelledBy, engine, pack,
+                    locations, message, Optional.of(text));
         }
 
         /**

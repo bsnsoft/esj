@@ -334,4 +334,14 @@ record WrittenCheck(String target,
     boolean profileRulesMissing() {
         return check.map(SyntaxCheck::profileRulesMissing).orElse(false);
     }
+
+    /**
+     * Tells whether the caller left the rule sets out of the artefacts that ran over the
+     * written document ({@code --schema-only}).
+     *
+     * @return whether the rule sets did not run at the caller's request
+     */
+    boolean rulesSkippedByCaller() {
+        return check.map(SyntaxCheck::rulesSkippedByCaller).orElse(false);
+    }
 }

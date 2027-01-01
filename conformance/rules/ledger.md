@@ -184,7 +184,8 @@ The CII rules over the category `L` also ask for a rate greater than zero, where
 asks for a rate of zero or more and the UBL artefact follows it. `ig05-zero-rate-cii` states
 the category `L` at the rate zero: this pack is silent and the CII artefact reports `BR-IP-05`
 and `BR-IP-07`. `near-igic-zero-rate-ubl` is the same invoice in UBL, where both engines are
-silent.
+silent. `esj validate` names the CII findings over a rate of zero as a known defect of the
+artefact and does not count them as fatal; `--as-published` counts them.
 
 The pack follows the standard: `BR-IG-*` is the category `L`, `BR-IP-*` the category `M`, and
 zero is a rate both admit. The nine CII mutations of the two families — `br-ig-01-cii` to
@@ -205,6 +206,10 @@ identifier `EL123456789` is therefore reported by both artefacts and passes here
 `br-co-09-el-ubl` and `br-co-09-el-cii` measure it with the cause `artefact-drops-a-prefix`;
 the pack follows the standard. It is the one of the three causes of this release that changes a
 verdict: a valid invoice with a Greek VAT identifier is invalid against the artefacts of 1.3.17.
+`esj validate` does not pass the defect on. The pack names the finding as a known defect, and
+the invoice is `VALID` with a warning that links the issue
+([`packs/README.md`](../../packs/README.md#the-manifest)); `--as-published` gives the verdict of
+the artefact. This ledger measures the artefacts as published.
 Reported upstream as
 [ConnectingEurope/eInvoicing-EN16931#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532).
 

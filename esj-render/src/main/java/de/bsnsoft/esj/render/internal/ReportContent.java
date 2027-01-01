@@ -174,7 +174,9 @@ final class ReportContent {
      * @param outcome  what the run came to
      * @param language the language of the report
      * @param words    what a verdict word is written as
-     * @return the lines, in report order, empty for a run with one subject
+     * @return the lines, in report order: the subjects of a run that judged more than one,
+     *         the comparison with the pages, the rules of the core model and of the profile,
+     *         and the signature
      */
     static List<Line> subjects(ValidationOutcome outcome, RenderLanguage language,
                                UnaryOperator<String> words) {
@@ -195,6 +197,11 @@ final class ReportContent {
         outcome.pages().flatMap(pages -> open(pages, language))
                 .ifPresent(what -> lines.add(new Line(
                         ReportWord.PAGES_OPEN.in(language), what)));
+        outcome.conformance().ifPresent(facts -> {
+            lines.add(new Line(ReportWord.CORE_RULES.in(language),
+                    core(facts).in(language)));
+            lines.add(new Line(ReportWord.PROFILE_RULES.in(language), profile(facts, language)));
+        });
         outcome.blocks().stream()
                 .filter(block -> block.kind() == ValidationOutcome.Block.Kind.SIGNATURE)
                 .flatMap(block -> block.rows().stream().limit(1))
@@ -202,6 +209,35 @@ final class ReportContent {
                         ValidationOutcome.Block.Kind.SIGNATURE, language),
                         status(result, language))));
         return List.copyOf(lines);
+    }
+
+    /**
+     * Returns the words for the rules of the core model. A rule of the core model the profile
+     * allows to be broken is what the profile was made for and not a fault of the invoice,
+     * and the words say so.
+     */
+    private static ReportWord core(ValidationOutcome.Conformance facts) {
+        return switch (facts.core()) {
+            case "met" -> ReportWord.RULES_MET;
+            case "violated" -> "met".equals(facts.profile())
+                    ? ReportWord.RULES_RELAXED : ReportWord.RULES_VIOLATED;
+            default -> ReportWord.RULES_NOT_DECIDED;
+        };
+    }
+
+    /** Returns the words for the rules of the profile, with the name of the profile. */
+    private static String profile(ValidationOutcome.Conformance facts, RenderLanguage language) {
+        ReportWord state = switch (facts.profile()) {
+            case "met" -> ReportWord.RULES_MET;
+            case "violated" -> ReportWord.RULES_VIOLATED;
+            case "none" -> ReportWord.RULES_NO_PROFILE;
+            default -> ReportWord.RULES_NOT_DECIDED;
+        };
+        if (state == ReportWord.RULES_NO_PROFILE) {
+            return state.in(language);
+        }
+        return state.in(language) + facts.named()
+                .map(name -> " — " + cut(plain(name), language)).orElse("");
     }
 
     /**
@@ -653,7 +689,8 @@ final class ReportContent {
      * @return the message
      */
     static String message(ValidationOutcome.Finding finding, RenderLanguage language) {
-        return cut(plain(finding.message()), language);
+        return cut(plain(finding.message()), language)
+                + finding.note().map(note -> " — " + plain(note)).orElse("");
     }
 
     /**

@@ -380,6 +380,33 @@ enum ReportWord {
                     + " Regelsatz darüber würde ein Dokument beschreiben, das niemand"
                     + " gesendet hat"),
 
+    /** The row of the rules of the core model of EN 16931 beside the verdict. */
+    CORE_RULES("EN 16931 core rules", "EN-16931-Kernregeln"),
+
+    /** The row of the rules of the profile beside the verdict. */
+    PROFILE_RULES("Profile rules", "Profilregeln"),
+
+    /** A set of rules that ran and found nothing it counts as fatal. */
+    RULES_MET("met", "erfüllt"),
+
+    /** A set of rules one of which counts as fatal and is broken. */
+    RULES_VIOLATED("violated", "verletzt"),
+
+    /** The rules of the core model, broken where the profile allows it. */
+    RULES_RELAXED("not all met; the profile allows what differs",
+            "nicht alle erfüllt; das Profil erlaubt die Abweichung"),
+
+    /** A set of rules that did not run, or did not finish. */
+    RULES_NOT_DECIDED("not decided", "nicht entschieden"),
+
+    /** A document that names EN 16931 and no profile beyond it. */
+    RULES_NO_PROFILE("none; the invoice names EN 16931 alone",
+            "keines; die Rechnung nennt nur EN 16931"),
+
+    /** A rule set left out because the caller asked for the schema alone. */
+    SKIPPED_BY_CALLER("the run was asked for the schema alone (--schema-only)",
+            "der Lauf sollte nur das Schema prüfen (--schema-only)"),
+
     /** The row of the format layer of the specification. */
     ROW_FORMAT_L1("ESJ format (L1)", "ESJ-Format (L1)"),
 
@@ -789,6 +816,7 @@ enum ReportWord {
             case SKIPPED_OTHER_SYNTAX -> SKIPPED_OTHER_SYNTAX;
             case SKIPPED_OTHER_PROFILE -> SKIPPED_OTHER_PROFILE;
             case SKIPPED_SCHEMA_INVALID -> SKIPPED_SCHEMA_INVALID;
+            case SKIPPED_BY_CALLER -> SKIPPED_BY_CALLER;
             case ROW_FORMAT_L1 -> ROW_FORMAT_L1;
             case ROW_MODEL_L2 -> ROW_MODEL_L2;
             case ROW_CARDINALITY_L3 -> ROW_CARDINALITY_L3;

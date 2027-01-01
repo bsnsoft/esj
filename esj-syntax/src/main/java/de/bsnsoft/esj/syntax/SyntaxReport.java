@@ -2,6 +2,7 @@ package de.bsnsoft.esj.syntax;
 
 import de.bsnsoft.esj.validate.ValidationStatus;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
+import de.bsnsoft.esj.Preview;
 import java.time.Duration;
 import java.util.List;
 import java.util.Objects;
@@ -52,6 +53,10 @@ import java.util.Optional;
  *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
  *                        said; the verdict is then {@code INDETERMINATE} unless the XML
  *                        or its schema failed
+ * @param knownDefects    the findings that are ones of a known defect of their published
+ *                        rule ({@link Pack#knownDefects()}), in {@link SyntaxFinding#ORDER}.
+ *                        Each is in {@code findings} as well, as a warning unless the run
+ *                        asked for the rules as published
  */
 public record SyntaxReport(ValidationStatus verdict,
                            Optional<InvoiceSyntax> syntax,
@@ -64,7 +69,8 @@ public record SyntaxReport(ValidationStatus verdict,
                            boolean profileRulesSkipped,
                            boolean profileRulesMissing,
                            Duration duration,
-                           boolean coreFindingsOpen) {
+                           boolean coreFindingsOpen,
+                           @Preview List<KnownDefectFinding> knownDefects) {
 
     /**
      * Creates a report, copying the lists it is given.
@@ -103,8 +109,11 @@ public record SyntaxReport(ValidationStatus verdict,
      *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
      *                        said; the verdict is then {@code INDETERMINATE} unless the XML
      *                        or its schema failed
+     * @param knownDefects    the findings that are ones of a known defect of their published
+     *                        rule, each in {@code findings} as well
      * @throws NullPointerException if an argument is {@code null}
      */
+    @Preview
     public SyntaxReport {
         Objects.requireNonNull(verdict, "verdict");
         Objects.requireNonNull(syntax, "syntax");
@@ -115,6 +124,7 @@ public record SyntaxReport(ValidationStatus verdict,
         skipped = List.copyOf(Objects.requireNonNull(skipped, "skipped"));
         Objects.requireNonNull(profileNote, "profileNote");
         Objects.requireNonNull(duration, "duration");
+        knownDefects = List.copyOf(Objects.requireNonNull(knownDefects, "knownDefects"));
     }
 
     /**
@@ -161,7 +171,7 @@ public record SyntaxReport(ValidationStatus verdict,
                         boolean profileRulesMissing,
                         Duration duration) {
         this(verdict, syntax, customizationId, pack, findings, ran, skipped, profileNote,
-                profileRulesSkipped, profileRulesMissing, duration, false);
+                profileRulesSkipped, profileRulesMissing, duration, false, List.of());
     }
 
     /**
@@ -191,5 +201,31 @@ public record SyntaxReport(ValidationStatus verdict,
      */
     public List<SyntaxFinding> findings(Engine engine) {
         return findings.stream().filter(finding -> finding.engine() == engine).toList();
+    }
+
+    /**
+     * Returns the known defect a finding of this report is one of, where it is one.
+     *
+     * @param finding a finding of this report
+     * @return the defect, or an empty optional
+     */
+    @Preview
+    public Optional<KnownDefect> knownDefect(SyntaxFinding finding) {
+        return knownDefects.stream().filter(found -> found.finding().equals(finding))
+                .map(KnownDefectFinding::defect).findFirst();
+    }
+
+    /**
+     * Tells whether the caller left the rule sets out of this run
+     * ({@link SyntaxOptions#withSchemaOnly(boolean)}). The verdict of such a run is
+     * {@code INVALID} on a schema error and {@code INDETERMINATE} otherwise.
+     *
+     * @return whether a rule set was skipped with
+     *         {@link SkippedComponent.Reason#SKIPPED_BY_CALLER}
+     */
+    @Preview
+    public boolean rulesSkippedByCaller() {
+        return skipped.stream().anyMatch(component ->
+                component.reason() == SkippedComponent.Reason.SKIPPED_BY_CALLER);
     }
 }

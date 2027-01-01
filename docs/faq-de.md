@@ -137,6 +137,26 @@ nach dem Kernmodell zu fragen ([`validation.md`](validation.md#when-a-profile-br
 esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # die Kernregeln entscheiden: eine verletzte ist INVALID
 ```
 
+**Warum besteht eine griechische USt-IdNr. `EL…`, obwohl das offizielle Schematron sie ablehnt?**
+Release 1.3.17 des EN-16931-Schematrons lehnt das Präfix `EL` ab, das EN 16931-1 zulässt. Das Paket
+nennt das als bekannten Fehler. Der Befund ist eine Warnung mit Link auf das Issue, und die Rechnung
+bleibt `VALID`. Ein Empfänger, dessen Validator die Regel unverändert ausführt, lehnt sie ab;
+`--as-published` gibt diese Antwort ([`validation.md`](validation.md#known-defects-of-published-rules)).
+```sh
+esj validate --as-published invoice.xml      # jeder Befund auf der Stufe des veröffentlichten Artefakts
+```
+
+**Wie prüfe ich bei einer sehr großen Datei nur das Schema?**
+```sh
+esj validate --schema-only invoice.xml       # Schema und native Regeln; INDETERMINATE, exit 9, außer das Schema lehnt ab
+```
+
+**Was sagen die zwei Zeilen über dem Urteil?** Ob die Rechnung die Regeln des Kernmodells der
+EN 16931 erfüllt und die Regeln des Profils, das sie nennt. Eine EXTENDED-Rechnung darf eine
+Kernregel verletzen, die ihr Profil erlaubt, und trotzdem `VALID` sein; eine XRechnung kann jede
+Kernregel erfüllen und eine eigene verletzen. Die Zeilen ändern das Urteil nie
+([`validation.md`](validation.md#core-rules-and-profile-rules)).
+
 **Welche offiziellen Artefakte laufen, in welcher Version?**
 ```sh
 esj --list-packs                            # XML-Schema, EN-16931-Schematron, XRechnung-Schematron, Lizenzen

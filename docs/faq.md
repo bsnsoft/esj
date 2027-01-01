@@ -137,6 +137,25 @@ with `--packs`, or name a pack to ask strictly for the core model
 esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # the core rules decide: a broken one is INVALID
 ```
 
+**Why does a Greek VAT identifier `EL…` pass, when the official Schematron refuses it?** Release
+1.3.17 of the EN 16931 Schematron refuses the prefix `EL`, which EN 16931-1 admits. The pack names
+this as a known defect. The finding is a warning with a link to the issue, and the invoice stays
+`VALID`. A recipient whose validator runs the rule unchanged refuses it; `--as-published` gives that
+answer ([`validation.md`](validation.md#known-defects-of-published-rules)).
+```sh
+esj validate --as-published invoice.xml      # every finding at the level of the published artefact
+```
+
+**How do I check only the schema of a very large file?**
+```sh
+esj validate --schema-only invoice.xml       # schema and native rules; INDETERMINATE, exit 9, unless the schema refuses it
+```
+
+**What do the two lines above the verdict say?** Whether the invoice meets the rules of the core
+model of EN 16931, and the rules of the profile it names. An EXTENDED invoice may break a core rule
+its profile allows and still be `VALID`; an XRechnung may meet every core rule and break one of its
+own. The lines never change the verdict ([`validation.md`](validation.md#core-rules-and-profile-rules)).
+
 **Which official artefacts run, in which version?**
 ```sh
 esj --list-packs                            # XML Schema, EN 16931 Schematron, XRechnung Schematron, licences

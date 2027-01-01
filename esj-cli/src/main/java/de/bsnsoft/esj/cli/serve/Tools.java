@@ -181,7 +181,11 @@ final class Tools {
                         + " file: give the unchanged original, never a retyped invoice.",
                 List.of(Param.choice("report", "Also write the validation report as a file.",
                                 "none", "none", "pdf", "html"),
-                        LANG, EXTENSION),
+                        LANG, EXTENSION,
+                        Param.flag("as_published", "Keep every finding of the official"
+                                + " artefacts at the level the artefact gives it. Without it, a"
+                                + " finding a pack names as a known defect of the published"
+                                + " rule is a warning.")),
                 true, false, List.of("report")));
         tools.add(new Tool("summary", "Summarise an e-invoice",
                 "The key facts of an e-invoice as the document states them: number, issue"
@@ -298,6 +302,9 @@ final class Tools {
                     command.addAll(List.of("--report", file, "--report-format", report,
                             "--report-lang", arguments.string("lang")));
                     outputs.add(new Output("report", file, mediaType(report)));
+                }
+                if (arguments.flag("as_published")) {
+                    command.add("--as-published");
                 }
                 packs(command, packs);
             }

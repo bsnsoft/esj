@@ -93,6 +93,9 @@ public enum Phrase {
     /** A rule set left out because the document failed the schema of its syntax. No argument. */
     SKIPPED_SCHEMA_INVALID,
 
+    /** A rule set left out because the caller asked for the schema alone. No argument. */
+    SKIPPED_BY_CALLER,
+
     /** The row of the format layer of the specification. No argument. */
     ROW_FORMAT_L1,
 

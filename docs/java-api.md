@@ -971,6 +971,27 @@ the core rules cannot decide it alone. `PackSelection.unknownExtension()` is the
 run. A pack named with `SyntaxOptions.withPack` decides as before and leaves the flag false
 ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
 
+A pack may name known defects of the rules it publishes (`Pack.knownDefects()`, preview). A fatal
+finding such an entry matches is a warning whose `flag()` stays fatal, and the report pairs it
+with the entry:
+
+```java
+for (KnownDefectFinding known : report.knownDefects()) {
+    String rule = known.finding().code();
+    String issue = known.defect().issue();
+    String sentences = known.defect().sentences();
+}
+SyntaxOptions published = SyntaxOptions.defaults().withAsPublished(true);
+SyntaxOptions schema = SyntaxOptions.defaults().withSchemaOnly(true);
+```
+
+`withAsPublished(true)` keeps every finding at the artefact's level and still pairs the defects.
+`withSchemaOnly(true)` runs the schema of the syntax alone, streaming, without a tree; the rule sets
+are in `skipped()` with `SkippedComponent.Reason.SKIPPED_BY_CALLER`, and the verdict is
+`INDETERMINATE` unless the schema refuses the document
+([`validation.md`](validation.md#known-defects-of-published-rules)). `Pack.profileName(id)` gives
+the name a pack knows for a profile.
+
 The message of a schema finding is the platform validator's, in the default locale of the virtual
 machine. The rule identifier in `code` is read off the front of it and is the same everywhere. If
 your reports travel, fix the locale.

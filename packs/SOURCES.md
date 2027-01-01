@@ -19,7 +19,7 @@ inventory of `pack.json` does not list.
 
 ## Pack `factur-x/1.10/2026-12-08`
 
-Retrieved **2026-12-21**. 15 files, 3,006,471 bytes (2.87 MiB).
+Retrieved **2026-12-21**. 15 files, 3,006,863 bytes (2.87 MiB).
 
 Factur-X 1.10 and ZUGFeRD 2.6 are one release under two names. The pack holds the schema and
 the rules of its profiles BASIC and EXTENDED. For a document of one of them they are the whole
@@ -81,6 +81,11 @@ computes the lists again from the two sources and fails on a difference.
 | `factur-x-basic` | CII | BASIC | 24: `BR-51`, `BR-52`, `BR-CL-01`, `BR-CL-04`, `BR-CL-05`, `BR-CL-06`, `BR-CL-07`, `BR-CL-08`, `BR-CL-10`, `BR-CL-11`, `BR-CL-13`, `BR-CL-14`, `BR-CL-15`, `BR-CL-16`, `BR-CL-17`, `BR-CL-18`, `BR-CL-19`, `BR-CL-20`, `BR-CL-21`, `BR-CL-22`, `BR-CL-23`, `BR-CL-24`, `BR-CL-25`, `BR-CL-26` |
 | `factur-x-extended` | CII | EXTENDED | 71: `BR-22`, `BR-23`, `BR-24`, `BR-26`, `BR-27`, `BR-28`, `BR-38`, `BR-44`, `BR-54`, `BR-AE-01`, `BR-AE-08`, `BR-CL-01`, `BR-CL-04`, `BR-CL-05`, `BR-CL-06`, `BR-CL-07`, `BR-CL-08`, `BR-CL-10`, `BR-CL-11`, `BR-CL-13`, `BR-CL-14`, `BR-CL-15`, `BR-CL-16`, `BR-CL-17`, `BR-CL-18`, `BR-CL-19`, `BR-CL-20`, `BR-CL-21`, `BR-CL-22`, `BR-CL-23`, `BR-CL-24`, `BR-CL-25`, `BR-CL-26`, `BR-CO-04`, `BR-CO-10`, `BR-CO-11`, `BR-CO-12`, `BR-CO-13`, `BR-CO-15`, `BR-CO-16`, `BR-CO-17`, `BR-CO-22`, `BR-CO-24`, `BR-E-01`, `BR-E-08`, `BR-G-01`, `BR-G-08`, `BR-IC-01`, `BR-IC-08`, `BR-IG-01`, `BR-IG-08`, `BR-IG-10`, `BR-IP-01`, `BR-IP-08`, `BR-IP-10`, `BR-O-01`, `BR-O-02`, `BR-O-03`, `BR-O-04`, `BR-O-08`, `BR-O-11`, `BR-O-12`, `BR-O-13`, `BR-O-14`, `BR-S-01`, `BR-S-08`, `BR-S-09`, `BR-S-10`, `BR-Z-01`, `BR-Z-08`, `BR-Z-10` |
 
+### Names of the profiles (`profileNames` of `pack.json`)
+
+Written by this project: the four identifiers of BASIC and EXTENDED, with the name each publisher
+gives them. The pack names no known defect.
+
 ### What was left out
 
 The specification, the spreadsheets and the example invoices, which are published under other
@@ -90,7 +95,7 @@ terms; the Schematron sources; and the schemas and rules of the other three prof
 
 ## Pack `xrechnung/3.0.2/2026-10-12`
 
-Retrieved **2026-10-18**. 28 files, 2,821,651 bytes (2.69 MiB).
+Retrieved **2026-10-18**. 28 files, 2,823,816 bytes (2.69 MiB).
 
 This pack combines 2 bundles of different dates. Its EN 16931 Schematron is release 1.3.17
 of the CEN validation artefacts, published 2026-10-12 and effective from 2026-11-15, end of
@@ -174,6 +179,15 @@ the UBL 2.1 OS specification as copied on 2026-09-19.
 | `xsd/cii-d16b/CrossIndustryInvoice_UnqualifiedDataType_100pD16B.xsd` | `04fce6f6f28521886731294be18a4e6bb5cb3003456457d99ad5c4d3e652f497` |
 | `xsd/cii-d16b/NOTICE` | `78e16375c69f86b807b3db5bfbac8a1be61c22951d61224d9faa3a9b2c62f2c2` |
 
+### Known defects and names (`knownDefects`, `profileNames` of `pack.json`)
+
+This project writes both members; neither comes from an upstream archive. `knownDefects` names
+`BR-CO-09` in both rule sets, which refuses the prefix `EL`
+([#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532)), and `BR-IP-05` to
+`BR-IP-07` in the CII rule set, which refuse IGIC at 0 %
+([#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533)). `profileNames`
+names the three XRechnung identifiers. [`README.md`](README.md#the-manifest) says what the members do.
+
 ### What was left out
 
 The same as for the pack below. From the CEN release archives of 1.3.17, the pack leaves out
@@ -184,7 +198,7 @@ files, and the example instances under `examples/`.
 
 ## Pack `xrechnung/3.0.2/2026-08-31`
 
-Retrieved **2026-09-19**. 28 files, 2,814,010 bytes (2.68 MiB).
+Retrieved **2026-09-19**. 28 files, 2,815,537 bytes (2.69 MiB).
 
 ### Upstream archives
 
@@ -390,6 +404,12 @@ no table. The flags of the artefacts stand for that combination.
 
 `conformance/syntax/ledger.md` records what these tables come to over the conformance corpus
 and the mutation set, and what the verdicts would be without them.
+
+### Known defects and names (`knownDefects`, `profileNames` of `pack.json`)
+
+Written by this project. `knownDefects` names `BR-AF-05` to `BR-AF-07` in the CII rule set, which
+refuse IGIC at 0 % ([#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533)).
+`BR-CO-09` of 1.3.16 admits `EL`. `profileNames` is the same as in the newer release.
 
 ### What was left out
 

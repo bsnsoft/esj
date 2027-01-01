@@ -100,8 +100,9 @@ record Coverage(List<Row> rows) {
         if (report.syntax() == InputSyntax.ESJ) {
             rows.add(Row.of(WRITTEN_SYNTAX, writtenSyntaxCause(report)));
             if (report.written().checked()) {
-                rows.add(Row.of(PROFILE_RULES, report.written().profileRulesMissing()
-                        ? Cause.NO_RULES_FOR_PROFILE : null));
+                rows.add(Row.of(PROFILE_RULES, profileRulesCause(
+                        report.written().rulesSkippedByCaller(),
+                        report.written().profileRulesMissing())));
             }
             rows.add(Row.of(FORMAT_L1, formatLayerCause(report)));
             rows.add(layer(MODEL_L2, report));
@@ -111,13 +112,24 @@ record Coverage(List<Row> rows) {
             SyntaxCheck check = report.syntaxCheck();
             rows.add(Row.of(SYNTAX_BINDING, check.checked() ? null : cause(check)));
             if (check.checked()) {
-                rows.add(Row.of(PROFILE_RULES,
-                        check.profileRulesMissing() ? Cause.NO_RULES_FOR_PROFILE : null));
+                rows.add(Row.of(PROFILE_RULES, profileRulesCause(
+                        check.rulesSkippedByCaller(), check.profileRulesMissing())));
             }
             rows.add(layer(MODEL_L2, report));
             rows.add(layer(CARDINALITY_L3, report));
         }
         return new Coverage(rows);
+    }
+
+    /**
+     * Returns why the rules of the profile did not run, where they did not: the caller left
+     * them out, or no pack of this run carries them.
+     */
+    private static Cause profileRulesCause(boolean byCaller, boolean missing) {
+        if (byCaller) {
+            return Cause.SKIPPED_BY_CALLER;
+        }
+        return missing ? Cause.NO_RULES_FOR_PROFILE : null;
     }
 
     /**

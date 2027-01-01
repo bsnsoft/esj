@@ -83,8 +83,9 @@ class PacksTest {
 
         assertEquals(List.of("ubl-2.1-xsd", "en16931-ubl-schematron"),
                 selection.applied().stream().map(PackComponent::name).toList());
-        assertEquals(Optional.of("no core invoice usage specification of this pack applies"
-                        + " to this profile: the EN 16931 artefacts ran, no CIUS rules did"),
+        assertEquals(Optional.of("this pack has no rules for the specification the profile"
+                        + " names beyond EN 16931: the EN 16931 artefacts ran, the rules of"
+                        + " that specification did not"),
                 selection.profileNote());
         assertTrue(selection.profileRulesSkipped(),
                 "a rule set was left out for the profile, and a program is entitled to"

@@ -13,6 +13,7 @@ import de.bsnsoft.esj.pdf.LocatedAttachment;
 import de.bsnsoft.esj.pdf.PdfaIdentification;
 import de.bsnsoft.esj.syntax.ComponentRun;
 import de.bsnsoft.esj.syntax.Engine;
+import de.bsnsoft.esj.syntax.KnownDefect;
 import de.bsnsoft.esj.syntax.Pack;
 import de.bsnsoft.esj.syntax.PackComponent;
 import de.bsnsoft.esj.syntax.PackRecipes;
@@ -459,6 +460,12 @@ final class Reports {
         console.line(SEMANTIC_HEADING);
         semantic(console, report);
         console.line();
+        if (report.limit().isEmpty()) {
+            VerdictFacts.Facts facts = VerdictFacts.of(report);
+            console.line(pad("EN 16931 core rules:") + VerdictFacts.coreWords(facts));
+            console.line(pad("Profile rules:") + VerdictFacts.profileWords(facts));
+            console.line();
+        }
         console.line(verdict(report));
     }
 
@@ -569,7 +576,7 @@ final class Reports {
         row(console, XML_ROW, status(parser));
         findings(console, parser);
         report.pack().ifPresent(pack ->
-                components(console, check, report, pack, console.options().verbose()));
+                components(console, check, report, pack, console.options().verbose(), ""));
         report.profileNote().ifPresent(note -> console.line("  " + note));
         if (report.coreFindingsOpen()) {
             console.line("  " + UNKNOWN_EXTENSION);
@@ -637,19 +644,26 @@ final class Reports {
         }
         SyntaxReport syntax = found.orElseThrow();
         syntax.pack().ifPresent(pack -> components(console, ran.orElseThrow(), syntax, pack,
-                console.options().verbose()));
+                console.options().verbose(), "  "));
         syntax.profileNote().ifPresent(note -> console.line("    " + note));
         if (syntax.coreFindingsOpen()) {
             console.line("    " + UNKNOWN_EXTENSION);
         }
     }
 
-    /** Writes one row per component of the pack, in the order the manifest lists them. */
+    /**
+     * Writes one row per component of the pack, in the order the manifest lists them.
+     *
+     * <p>{@code nested} is what the rows are indented by beyond the rows of a block: the
+     * artefacts over the written XML of an ESJ document stand under a heading of their
+     * own, and their values still begin in the column of every other row.
+     */
     private static void components(Console console,
                                    SyntaxCheck check,
                                    SyntaxReport report,
                                    Pack pack,
-                                   boolean all) {
+                                   boolean all,
+                                   String nested) {
         Set<String> ran = new LinkedHashSet<>();
         for (ComponentRun run : report.ran()) {
             ran.add(run.component());
@@ -669,10 +683,10 @@ final class Reports {
             String label = SyntaxPacks.label(component.name());
             if (ran.contains(component.name())) {
                 List<SyntaxFinding> reported = check.findings(component.name());
-                row(console, label, status(reported));
-                findings(console, reported);
+                row(console, nested, label, status(reported));
+                findings(console, reported, report::knownDefect, nested);
             } else if (skipped.containsKey(component.name())) {
-                row(console, label, "skipped: " + skipped.get(component.name()));
+                row(console, nested, label, "skipped: " + skipped.get(component.name()));
             }
         }
     }
@@ -927,8 +941,10 @@ final class Reports {
         // null rather than a word a program could branch on; the exit code is 7 and
         // the reasons name the limit under every component it cut short.
         if (report.limit().isPresent()) {
+            generator.writeNullField("conformance");
             generator.writeNullField("verdict");
         } else {
+            conformanceJson(generator, VerdictFacts.of(report));
             generator.writeStringField("verdict", report.status().name());
         }
         if (signature.isPresent()) {
@@ -1235,7 +1251,7 @@ final class Reports {
         generator.writeEndArray();
         generator.writeArrayFieldStart("findings");
         for (SyntaxFinding finding : report.findings()) {
-            findingJson(generator, finding);
+            findingJson(generator, finding, report.knownDefect(finding));
         }
         generator.writeEndArray();
         generator.writeEndObject();
@@ -1306,8 +1322,8 @@ final class Reports {
      * what the verdict is made on. They differ only where the specification the document
      * names levels a rule itself.
      */
-    private static void findingJson(JsonGenerator generator, SyntaxFinding finding)
-            throws IOException {
+    private static void findingJson(JsonGenerator generator, SyntaxFinding finding,
+                                    Optional<KnownDefect> defect) throws IOException {
         generator.writeStartObject();
         generator.writeStringField("engine", finding.engine().token());
         generator.writeStringField("category", finding.category().label());
@@ -1322,6 +1338,40 @@ final class Reports {
         generator.writeStringField("packVersion", finding.packVersion());
         generator.writeStringField("packRelease", finding.packRelease());
         generator.writeStringField("component", finding.component());
+        if (defect.isPresent()) {
+            KnownDefect known = defect.orElseThrow();
+            generator.writeObjectFieldStart("knownDefect");
+            generator.writeStringField("issue", known.issue());
+            generator.writeStringField("note", known.note());
+            generator.writeStringField("text", known.sentences());
+            generator.writeEndObject();
+        }
+        generator.writeEndObject();
+    }
+
+    /**
+     * Writes the two facts beside the verdict: whether the invoice meets the rules of the
+     * core model of EN 16931, and the rules of the profile it names.
+     */
+    private static void conformanceJson(JsonGenerator generator, VerdictFacts.Facts facts)
+            throws IOException {
+        generator.writeObjectFieldStart("conformance");
+        generator.writeStringField("core", facts.core().token());
+        generator.writeObjectFieldStart("profile");
+        Optional<String> id = facts.named().id();
+        if (id.isPresent()) {
+            generator.writeStringField("id", id.orElseThrow());
+        } else {
+            generator.writeNullField("id");
+        }
+        Optional<String> name = facts.named().name();
+        if (name.isPresent()) {
+            generator.writeStringField("name", name.orElseThrow());
+        } else {
+            generator.writeNullField("name");
+        }
+        generator.writeStringField("status", facts.profile().token());
+        generator.writeEndObject();
         generator.writeEndObject();
     }
 
@@ -1770,7 +1820,24 @@ final class Reports {
      * line a reader sees.
      */
     private static void findings(Console console, List<SyntaxFinding> findings) {
-        listed(console, findings, finding -> {
+        findings(console, findings, finding -> Optional.empty(), "");
+    }
+
+    /**
+     * Writes the findings of one check below its row, each finding a pack names as a known
+     * defect of the published rule followed by the two sentences that say so.
+     */
+    private static void findings(Console console, List<SyntaxFinding> findings,
+                                 Function<SyntaxFinding, Optional<KnownDefect>> defects,
+                                 String nested) {
+        listed(console, findings, finding -> nested + line(finding)
+                + defects.apply(finding).map(defect -> "\n  " + nested
+                        + ValueText.oneLine(defect.sentences())).orElse(""));
+    }
+
+    /** Returns the line of one finding of an artefact. */
+    private static String line(SyntaxFinding finding) {
+        {
             String location = finding.location().isEmpty()
                     ? "" : " " + ValueText.oneLine(finding.location());
             String level = SeverityWords.artefact(finding.severity())
@@ -1778,7 +1845,7 @@ final class Reports {
                             + " by the artefact" : "");
             return finding.code() + " [" + level + "]"
                     + location + ": " + ValueText.oneLine(finding.message());
-        });
+        }
     }
 
     /**
@@ -1802,7 +1869,9 @@ final class Reports {
         int printed = console.options().verbose()
                 ? findings.size() : Math.min(findings.size(), FINDING_LINES);
         for (int at = 0; at < printed; at++) {
-            console.line("    " + line.apply(findings.get(at)));
+            for (String part : line.apply(findings.get(at)).split("\n", -1)) {
+                console.line("    " + part);
+            }
         }
         if (printed < findings.size()) {
             console.line("    ... and " + (findings.size() - printed)
@@ -1813,6 +1882,22 @@ final class Reports {
     /** Writes one row of a block: two spaces, the padded label, then what it came to. */
     private static void row(Console console, String label, String status) {
         console.line("  " + pad(label + ":") + status);
+    }
+
+    /**
+     * Writes one row under a heading inside a block, indented by {@code nested}; its value
+     * column is moved by as much, so that every row of the heading lines up.
+     */
+    private static void row(Console console, String nested, String label, String status) {
+        if (nested.isEmpty()) {
+            row(console, label, status);
+            return;
+        }
+        StringBuilder padded = new StringBuilder("  ").append(nested).append(label).append(':');
+        do {
+            padded.append(' ');
+        } while (padded.length() < 2 + LABEL_WIDTH + nested.length());
+        console.line(padded + status);
     }
 
     private static String pad(String label) {

@@ -1672,7 +1672,7 @@
       "expect": {
         "verdict": "INDETERMINATE",
         "findings": [],
-        "profileNote": "no core invoice usage specification of this pack applies to this profile: the EN 16931 artefacts ran, no CIUS rules did"
+        "profileNote": "this pack has no rules for the specification the profile names beyond EN 16931: the EN 16931 artefacts ran, the rules of that specification did not"
       }
     },
     {
@@ -1708,7 +1708,7 @@
       "expect": {
         "verdict": "INDETERMINATE",
         "findings": [],
-        "profileNote": "no core invoice usage specification of this pack applies to this profile: the EN 16931 artefacts ran, no CIUS rules did"
+        "profileNote": "this pack has no rules for the specification the profile names beyond EN 16931: the EN 16931 artefacts ran, the rules of that specification did not"
       }
     },
     {
@@ -1726,7 +1726,7 @@
       "expect": {
         "verdict": "VALID",
         "findings": [],
-        "profileNote": "no core invoice usage specification of this pack applies to this profile: the EN 16931 artefacts ran, no CIUS rules did"
+        "profileNote": "the profile names EN 16931 alone: the EN 16931 artefacts ran, and they hold all of its rules"
       }
     },
     {

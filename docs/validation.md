@@ -538,6 +538,57 @@ against the core model ended `INVALID` with exit 1. It now ends with exit 9. The
 esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml
 ```
 
+### Known defects of published rules
+
+A published rule can be wrong. Release 1.3.17 of the EN 16931 Schematron refuses the Greek VAT
+prefix `EL`, which EN 16931-1 admits
+([#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532)). Its CII rules refuse
+IGIC at 0 %, which the standard admits and the UBL rules accept; release 1.3.16 does the same
+([#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533)). A pack names such a
+rule in `knownDefects`, with a condition that says which findings of it are wrong
+([`../packs/README.md`](../packs/README.md#the-manifest)). Such a finding is a warning and keeps
+the artefact's flag. Every other finding of the rule decides as before: a `QQ…` identifier beside
+an `EL…` one is `INVALID`. The report says at the finding:
+
+```text
+    BR-CO-09 [warning, flagged fatal by the artefact] /*:Invoice…: [BR-CO-09]-The Seller VAT identifier …
+      The published rule is wrong here: EN 16931-1 lets Greece use the prefix EL, and this release of the rule refuses it (https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532). A validator that runs it unchanged refuses this invoice.
+```
+
+So the invoice is `VALID`, and a recipient whose validator runs the rule unchanged refuses it.
+`--as-published` gives that recipient's answer: every finding keeps the artefact's level, and the
+report still names the defect. The JSON finding carries `knownDefect` with `issue`, `note` and
+`text`. The native rule pack is not concerned: it follows the standard. A pack fetched from a
+recipe, such as Peppol BIS, names no known defects: its rules decide as published.
+
+### Core rules and profile rules
+
+The verdict answers for the profile the document names. Two lines before it say which rules an
+invoice meets. They never change the verdict or the exit code.
+
+```text
+EN 16931 core rules:       met
+Profile rules:             violated — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
+```
+
+| Fact | Values | Counts |
+|---|---|---|
+| EN 16931 core rules | `met`, `violated`, `not-decided` | the business rules, code list rules and decimal rules of EN 16931 (`EN-BR`, `EN-CL`, `EN-DEC`), native and published, at the level of the standard; a known defect does not count. For a document that names no extension, a schema error or a fatal finding of the syntax binding (`UBL-SR`, `UBL-DT`, `CII-SR`, `CII-DT`) counts too |
+| Profile rules | `met`, `violated`, `not-decided`, `none` | a fatal finding of the official artefacts or the native rules at the level of the profile; `not-decided` where the rules of the profile did not run; `none` for an invoice that names EN 16931 alone |
+
+| Invoice | Core rules | Profile rules | Verdict |
+|---|---|---|---|
+| ZUGFeRD EXTENDED using only fields the profile adds | `met` | `met` | `VALID` |
+| ZUGFeRD EXTENDED using a tolerance of the profile | `violated` | `met` | `VALID` |
+| XRechnung without BT-10 | `met` | `violated` | `INVALID` |
+| an extension this build has no rules for, core rules sound | `met` | `not-decided` | `INDETERMINATE` |
+| Peppol BIS without its pack | `met` | `not-decided` | `INDETERMINATE` |
+
+Where the core rules are broken and the profile allows it, the text reads "not all met; the profile
+allows what differs". `--output json` writes the object `conformance`
+([`cli.md`](cli.md#the-json-report)); the HTML and PDF report and `esj view` show two rows under the
+verdict.
+
 ## The report
 
 `esj validate --report proof.html` (or `.pdf`) writes the same run as one file you can keep: the
@@ -559,7 +610,7 @@ carries both levels. ESJ reports a document that no renderer of this build takes
 the sentence that says what refused it where the invoice would be. The same holds for a document
 whose rendering would be larger than the HTML form carries ([`cli.md`](cli.md#the-report)).
 
-## `--no-syntax` and `--rules`
+## `--no-syntax`, `--schema-only` and `--rules`
 
 `--no-syntax` leaves the official artefacts out and runs the semantic engine alone. Use it for a
 document too large to pay the Schematron for, or in a pipeline that validated the XML elsewhere
@@ -570,6 +621,14 @@ that uses it reaches no verdict in any form. The last line reads `INDETERMINATE 
 found; missing from the check: syntax-binding (skipped-by-caller)`. The `verdict` member reads
 `INDETERMINATE` and the exit code is 9. `notChecked` carries `syntax-binding`, or `written-syntax`
 for an ESJ input, whose artefacts read the written document.
+
+`--schema-only` runs the schema of the syntax and leaves the rule sets of the official artefacts
+out. The native rules and the layers run as always. It does not build the document as a tree, so
+it costs little more memory than reading the document
+([`validation-measurements.md`](validation-measurements.md)). A schema error is `INVALID`;
+otherwise the last line reads `INDETERMINATE — nothing fatal found; missing from the check:
+profile-rules (skipped-by-caller)` and the exit code is 9. Over an ESJ document it applies to the
+written XML. It and `--no-syntax` exclude each other (exit 2).
 
 `--rules none` leaves the native business rules out. `--rules en16931`, the default, runs the pack
 this build carries. The two switches are independent; what `--rules none` costs per input is under
@@ -762,8 +821,10 @@ differences come down to 13 causes. Every one is a property of the two engines, 
   which 25 mutations show.
 
 The pack follows the standard in all 3, and the ledger has each with its mutation. Only the second
-changes a verdict: a valid invoice with a Greek VAT identifier is invalid against release 1.3.17.
-The third adds a finding to a document that `UBL-SR-53` already reports in both releases.
+changes the verdict of the artefacts: a valid invoice with a Greek VAT identifier is invalid against
+release 1.3.17. The third adds a finding to a document that `UBL-SR-53` already reports in both
+releases. `esj validate` does not pass the first two on: the pack names those findings as known
+defects ([Known defects of published rules](#known-defects-of-published-rules)).
 
 **What the ledger licenses this project to say** is exactly the figures above, each of the 81
 differences named with its reason. Do not quote the first figure alone: a rule counted as agreeing

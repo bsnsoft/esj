@@ -30,4 +30,7 @@ Semantic
   Cardinality (L3):          OK
   EN 16931 business rules (native, pack en16931/1.3.17): not run (esj validate runs the business rules)
 
+EN 16931 core rules:       not decided
+Profile rules:             none; the invoice names EN 16931 alone
+
 INDETERMINATE — nothing fatal found; missing from the check: written-syntax (not-run-by-this-command), business-rules (not-run-by-this-command)

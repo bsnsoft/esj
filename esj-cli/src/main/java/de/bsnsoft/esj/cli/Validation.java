@@ -9,6 +9,7 @@ import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.syntax.ProfileLevels;
+import de.bsnsoft.esj.syntax.Pack;
 import de.bsnsoft.esj.syntax.SyntaxReport;
 import de.bsnsoft.esj.validate.Severity;
 import de.bsnsoft.esj.validate.Finding;
@@ -21,7 +22,9 @@ import de.bsnsoft.esj.imports.ImportNote;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * Runs the three structural layers of the specification, section 9 over one input and
@@ -320,7 +323,8 @@ final class Validation {
         if (!ruleCheck.checked()) {
             notChecked.add(NOT_CHECKED_BUSINESS_RULES);
         }
-        if (syntax.profileRulesSkipped() || writtenCheck.profileRulesMissing()) {
+        if (syntax.profileRulesSkipped() || syntax.rulesSkippedByCaller()
+                || writtenCheck.profileRulesMissing() || writtenCheck.rulesSkippedByCaller()) {
             notChecked.add(NOT_CHECKED_PROFILE_RULES);
         }
         if (loaded.syntax().isXml() && !syntax.checked()) {
@@ -336,7 +340,26 @@ final class Validation {
                 loaded.report().notes(ImportNote.Level.WARNING),
                 loaded.report().notes(ImportNote.Level.INFORMATION),
                 loaded.syntaxFindings(), loaded.container(), profile, pdfa,
-                Optional.empty(), open);
+                Optional.empty(), open, named(document, syntax, writtenCheck, packs));
+    }
+
+    /**
+     * Returns the profile a document names, with its name where one of the packs of this
+     * run knows one: the packs that ran first, then the one the run named, then the rest.
+     */
+    private static VerdictFacts.Named named(Optional<SemanticDocument> document,
+                                            SyntaxCheck syntax,
+                                            WrittenCheck written,
+                                            PackChoice packs) {
+        Optional<SyntaxReport> over = syntax.report();
+        Optional<String> id = over.map(SyntaxReport::customizationId)
+                .filter(text -> !text.isEmpty())
+                .or(() -> document.map(Validation::customizationId));
+        Stream<Pack> asked = Stream.of(over, written.check().flatMap(SyntaxCheck::report))
+                .flatMap(Optional::stream)
+                .map(SyntaxReport::pack).flatMap(Optional::stream);
+        return VerdictFacts.Named.of(id, Stream.concat(Stream.concat(asked,
+                packs.pack().stream()), packs.catalog().packs().stream()));
     }
 
     /**
@@ -367,7 +390,7 @@ final class Validation {
      */
     private static boolean accepted(InputSyntax input, SyntaxCheck syntax) {
         return input.isXml() && syntax.checked() && !syntax.failed()
-                && !syntax.profileRulesMissing();
+                && !syntax.profileRulesNotRun();
     }
 
     /** Counts the findings a syntax check levelled from fatal for an unknown extension. */
@@ -375,7 +398,8 @@ final class Validation {
         return check.report().filter(SyntaxReport::coreFindingsOpen)
                 .map(report -> (int) report.findings().stream()
                         .filter(finding -> finding.severity() == Severity.WARNING
-                                && finding.flag() == Severity.ERROR)
+                                && finding.flag() == Severity.ERROR
+                                && report.knownDefect(finding).isEmpty())
                         .count())
                 .orElse(0);
     }
@@ -824,7 +848,8 @@ final class Validation {
                   Optional<FacturXProfile> profile,
                   Optional<Verapdf.Result> pdfaValidation,
                   Optional<PageCheckReport> pageChecks,
-                  boolean coreFindingsOpen) {
+                  boolean coreFindingsOpen,
+                  VerdictFacts.Named named) {
 
         /**
          * Copies the tokens and the notes.
@@ -850,8 +875,11 @@ final class Validation {
          *                    is why the layers below were not reached
          * @param container   the PDF the document came out of, absent for a file that was one
          * @param profile     the profile of the container's family the document is written in
+         * @param named       the profile the document names in BT-24, with its name where a
+         *                    pack of this run knows one
          */
         Report {
+            Objects.requireNonNull(named, "named");
             notChecked = List.copyOf(notChecked);
             conversion = List.copyOf(conversion);
             information = List.copyOf(information);
@@ -867,7 +895,7 @@ final class Validation {
         Report withPageChecks(Optional<PageCheckReport> found) {
             return new Report(input, syntax, semanticModel, syntaxCheck, written, ruleCheck,
                     l1, l2, l3, notChecked, conversion, information, syntaxFindings,
-                    container, profile, pdfaValidation, found, coreFindingsOpen);
+                    container, profile, pdfaValidation, found, coreFindingsOpen, named);
         }
 
         /**

@@ -6,6 +6,52 @@ named here under *Format*.
 
 ## [1.5.1] — unreleased
 
+### Added
+
+- **A pack names known defects of the rules it publishes, and they no longer decide.** The
+  member `knownDefects` of `pack.json` names a rule set, a rule, an XPath condition, an issue and
+  one sentence. A fatal finding where the condition holds at its own node is a warning that keeps
+  the artefact's flag; another finding of the same rule stays fatal. Three are named: BR-CO-09 of
+  CEN 1.3.17 refuses the Greek prefix `EL` in UBL and CII
+  ([#532](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/532)), and the CII rules
+  BR-IP-05 to BR-IP-07 of 1.3.17 and BR-AF-05 to BR-AF-07 of 1.3.16 refuse IGIC at 0 %
+  ([#533](https://github.com/ConnectingEurope/eInvoicing-EN16931/issues/533)). Every report says
+  at the finding that the published rule is wrong here, with the link, and that a validator that
+  runs the rule unchanged refuses the invoice. `--output json` adds `knownDefect` to the finding.
+  Library: `Pack.knownDefects()`, `SyntaxReport.knownDefects()` and `knownDefect(finding)`
+  (preview). ([`packs/README.md`](packs/README.md#the-manifest))
+- `esj validate --as-published` keeps every finding at the artefact's level, known defects
+  included; `SyntaxOptions.withAsPublished(true)` in the library, `as_published` in `esj serve`
+  and `esj mcp`.
+- `esj validate --schema-only` runs the schema of the syntax and no rule set of the official
+  artefacts. The native rules and the layers run as always. A schema error is `INVALID`;
+  otherwise the verdict is `INDETERMINATE` with the cause `skipped-by-caller` on `profile-rules`.
+  It does not build the document as a tree. `--schema-only` with `--no-syntax` is a usage error
+  (exit 2). `SyntaxOptions.withSchemaOnly(true)` and `SkippedComponent.Reason.SKIPPED_BY_CALLER`
+  in the library (preview).
+- Two facts beside the verdict: whether the invoice meets the rules of the core model of
+  EN 16931 (`met`, `violated`, `not-decided`), and the rules of the profile it names (`met`,
+  `violated`, `not-decided`, or `none` for an invoice that names EN 16931 alone). The text report
+  prints two lines before the verdict, `--output json` the object `conformance`, the HTML and PDF
+  report and `esj view` two rows. Neither changes the verdict or the exit code. An EXTENDED
+  invoice that uses a tolerance of its profile reads "not all met; the profile allows what
+  differs" for the core rules. `pack.json` names profiles in the optional member `profileNames`;
+  `Pack.profileName(id)` (preview).
+
+### Changed
+
+- **An invoice with a Greek VAT identifier (`EL…`) was `INVALID` with exit 1 under the default
+  pack, and is now `VALID` with a warning.** The same holds for a CII invoice with IGIC at 0 %
+  under both bundled XRechnung packs. A pipeline that must give the answer of an unchanged
+  published validator passes `--as-published`.
+- The note for a profile the pack has no rules for no longer speaks of a CIUS. It reads "this pack
+  has no rules for the specification the profile names beyond EN 16931", which is right for a
+  restriction (`#compliant#`) and an extension (`#conformant#`). An invoice that names EN 16931
+  alone gets "the profile names EN 16931 alone: the EN 16931 artefacts ran, and they hold all of
+  its rules".
+- In the text report of an ESJ document, the rows of the artefacts over the written XML are
+  indented under their heading, as the lines around them are.
+
 ### Fixed
 
 - **An invoice that names an extension of EN 16931 this build has no rules for no longer ends

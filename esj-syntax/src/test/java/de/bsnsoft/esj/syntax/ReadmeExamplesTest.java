@@ -77,6 +77,30 @@ class ReadmeExamplesTest {
     }
 
     @Test
+    void nameTheKnownDefectsAndTheTwoSwitches() throws IOException {
+        SyntaxReport report = SyntaxValidator.validate(KnownDefectsTest.greekUbl());
+
+        // docs/java-api.md: Validating against the official artefacts
+        for (KnownDefectFinding known : report.knownDefects()) {
+            String rule = known.finding().code();
+            String issue = known.defect().issue();
+            String sentences = known.defect().sentences();
+        }
+        SyntaxOptions published = SyntaxOptions.defaults().withAsPublished(true);
+        SyntaxOptions schema = SyntaxOptions.defaults().withSchemaOnly(true);
+
+        assertEquals(1, report.knownDefects().size());
+        KnownDefectFinding known = report.knownDefects().get(0);
+        assertEquals("BR-CO-09", known.finding().code());
+        assertTrue(known.defect().sentences().contains(known.defect().issue()));
+        assertEquals(ValidationStatus.INVALID,
+                SyntaxValidator.validate(KnownDefectsTest.greekUbl(), published).verdict());
+        SyntaxReport alone = SyntaxValidator.validate(Files.readAllBytes(invoice()), schema);
+        assertEquals(ValidationStatus.INDETERMINATE, alone.verdict());
+        assertTrue(alone.rulesSkippedByCaller());
+    }
+
+    @Test
     void sayWhichPacksAreAvailable() {
         // docs/java-api.md: Validating against the official artefacts
         for (Pack pack : Packs.bundled()) {

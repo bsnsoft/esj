@@ -94,7 +94,7 @@ class CorpusVerdictTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("corpus")
     void everyInstanceReachesTheVerdictTheOfficialValidatorGivesIt(Instance instance) {
-        Cli.Run run = Cli.run("validate",
+        Cli.Run run = Cli.run("validate", "--as-published",
                 Fixtures.file(directory, "conformance/kosit/" + instance.path()));
 
         assertEquals(instance.exitCode(), run.exitCode(),

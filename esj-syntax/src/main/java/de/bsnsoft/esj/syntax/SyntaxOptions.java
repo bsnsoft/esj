@@ -1,6 +1,7 @@
 package de.bsnsoft.esj.syntax;
 
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.Preview;
 import de.bsnsoft.esj.xr.XrImporter;
 import java.time.Duration;
 import java.util.Objects;
@@ -41,20 +42,24 @@ public final class SyntaxOptions {
     private static final Duration DEFAULT_MAX_RUNTIME = Duration.ofMinutes(5);
 
     private static final SyntaxOptions DEFAULTS = new SyntaxOptions(null, null,
-            DEFAULT_MAX_INPUT_BYTES, DEFAULT_MAX_RUNTIME);
+            DEFAULT_MAX_INPUT_BYTES, DEFAULT_MAX_RUNTIME, false, false);
 
     private final Pack pack;
     /** The catalog to choose among, {@code null} for the bundled one, read when asked. */
     private final PackCatalog packs;
     private final long maxInputBytes;
     private final Duration maxRuntime;
+    private final boolean asPublished;
+    private final boolean schemaOnly;
 
     private SyntaxOptions(Pack pack, PackCatalog packs, long maxInputBytes,
-                          Duration maxRuntime) {
+                          Duration maxRuntime, boolean asPublished, boolean schemaOnly) {
         this.pack = pack;
         this.packs = packs;
         this.maxInputBytes = maxInputBytes;
         this.maxRuntime = maxRuntime;
+        this.asPublished = asPublished;
+        this.schemaOnly = schemaOnly;
     }
 
     /**
@@ -128,7 +133,7 @@ public final class SyntaxOptions {
      */
     public SyntaxOptions withPack(Pack pack) {
         return new SyntaxOptions(Objects.requireNonNull(pack, "pack"), packs,
-                maxInputBytes, maxRuntime);
+                maxInputBytes, maxRuntime, asPublished, schemaOnly);
     }
 
     /**
@@ -142,7 +147,7 @@ public final class SyntaxOptions {
      */
     public SyntaxOptions withPacks(PackCatalog packs) {
         return new SyntaxOptions(pack, Objects.requireNonNull(packs, "packs"),
-                maxInputBytes, maxRuntime);
+                maxInputBytes, maxRuntime, asPublished, schemaOnly);
     }
 
     /**
@@ -156,7 +161,8 @@ public final class SyntaxOptions {
         if (maxInputBytes <= 0) {
             throw new IllegalArgumentException("an input bound is a positive number of bytes");
         }
-        return new SyntaxOptions(pack, packs, maxInputBytes, maxRuntime);
+        return new SyntaxOptions(pack, packs, maxInputBytes, maxRuntime, asPublished,
+                schemaOnly);
     }
 
     /**
@@ -172,6 +178,66 @@ public final class SyntaxOptions {
         if (maxRuntime.isZero() || maxRuntime.isNegative()) {
             throw new IllegalArgumentException("a time bound is a positive duration");
         }
-        return new SyntaxOptions(pack, packs, maxInputBytes, maxRuntime);
+        return new SyntaxOptions(pack, packs, maxInputBytes, maxRuntime, asPublished,
+                schemaOnly);
+    }
+
+    /**
+     * Tells whether the findings of a rule keep the level its artefact gave them where the
+     * pack records a known defect of that rule ({@link Pack#knownDefects()}); by default
+     * they do not.
+     *
+     * <p>A comparison with another tool that runs the same artefacts asks for this, so that
+     * both read the same findings at the same levels. The findings of a defect are named in
+     * {@link SyntaxReport#knownDefects()} either way.
+     *
+     * @return whether the rules run as they were published
+     */
+    @Preview
+    public boolean asPublished() {
+        return asPublished;
+    }
+
+    /**
+     * Returns options under which the findings of a rule with a known defect keep, or lose,
+     * the level their artefact gave them where the condition of the defect holds.
+     *
+     * @param asPublished whether the rules run as they were published
+     * @return the new options
+     */
+    @Preview
+    public SyntaxOptions withAsPublished(boolean asPublished) {
+        return new SyntaxOptions(pack, packs, maxInputBytes, maxRuntime, asPublished,
+                schemaOnly);
+    }
+
+    /**
+     * Tells whether a run checks the XML and the schema of its syntax and leaves the rule
+     * sets out; by default it does not.
+     *
+     * <p>The schema alone says whether a document is in the format at all, and it is read
+     * as a stream. The rule sets need the whole document as a tree, which is what costs
+     * the memory and the time on a very large file. A run that leaves them out reaches
+     * {@code INVALID} on a schema error and {@code INDETERMINATE} otherwise, and every rule
+     * set it left out is listed with
+     * {@link SkippedComponent.Reason#SKIPPED_BY_CALLER}.
+     *
+     * @return whether the rule sets are left out
+     */
+    @Preview
+    public boolean schemaOnly() {
+        return schemaOnly;
+    }
+
+    /**
+     * Returns options that run, or do not run, the rule sets of the pack beside the schema.
+     *
+     * @param schemaOnly whether the rule sets are left out
+     * @return the new options
+     */
+    @Preview
+    public SyntaxOptions withSchemaOnly(boolean schemaOnly) {
+        return new SyntaxOptions(pack, packs, maxInputBytes, maxRuntime, asPublished,
+                schemaOnly);
     }
 }

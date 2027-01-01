@@ -109,7 +109,16 @@ final class Outcome {
         return new ValidationOutcome(identity(input, loaded, report), blocks,
                 verdict(report), detail(report), subjects(report), provenance(loaded),
                 report.pageChecks().flatMap(checks -> loaded.document()
-                        .map(document -> pages(checks, document))));
+                        .map(document -> pages(checks, document))),
+                report.limit().isPresent() ? Optional.empty()
+                        : Optional.of(conformance(VerdictFacts.of(report))));
+    }
+
+    /** Returns the two facts beside the verdict, in the shape a report carries. */
+    private static ValidationOutcome.Conformance conformance(VerdictFacts.Facts facts) {
+        VerdictFacts.Named named = facts.named();
+        return new ValidationOutcome.Conformance(facts.core().token(),
+                facts.profile().token(), named.name().or(named::id));
     }
 
     /**
@@ -189,7 +198,8 @@ final class Outcome {
         List<Block> blocks = new ArrayList<>(outcome.blocks());
         blocks.add(block);
         return new ValidationOutcome(outcome.identity(), blocks, outcome.verdict(),
-                outcome.detail(), outcome.subjects(), outcome.provenance(), outcome.pages());
+                outcome.detail(), outcome.subjects(), outcome.provenance(), outcome.pages(),
+                outcome.conformance());
     }
 
     /** Returns what was judged and what judged it. */
@@ -390,7 +400,7 @@ final class Outcome {
             rows.add(componentRow(Text.of(Phrase.ROW_XML), ran.findings(Engine.PARSER)));
             ran.pack().ifPresent(pack -> rows.addAll(components(check, ran, pack)));
             for (SyntaxFinding finding : ran.findings()) {
-                findings.add(finding(finding));
+                findings.add(finding(finding, ran));
             }
         }
         written(report, rows, findings);
@@ -446,7 +456,7 @@ final class Outcome {
         }
         ran.pack().ifPresent(pack -> rows.addAll(components(check, ran, pack)));
         for (SyntaxFinding finding : ran.findings()) {
-            findings.add(finding(finding));
+            findings.add(finding(finding, ran));
         }
     }
 
@@ -462,13 +472,19 @@ final class Outcome {
                 ? Row.Status.SKIPPED : Row.Status.NOT_APPLICABLE;
     }
 
-    /** Returns one finding of an official artefact, in the shape a report carries. */
-    private static ValidationOutcome.Finding finding(SyntaxFinding finding) {
-        return new ValidationOutcome.Finding(finding.category().label(),
-                finding.code(), finding.severity(), flag(finding),
+    /**
+     * Returns one finding of an official artefact, in the shape a report carries, with the
+     * sentences that say the published rule is wrong here where the pack names it as a
+     * known defect.
+     */
+    private static ValidationOutcome.Finding finding(SyntaxFinding finding, SyntaxReport ran) {
+        ValidationOutcome.Finding shaped = new ValidationOutcome.Finding(
+                finding.category().label(), finding.code(), finding.severity(), flag(finding),
                 finding.engine().token(),
                 Optional.of(finding.packId() + "/" + finding.packVersion()),
                 location(finding), finding.message());
+        return ran.knownDefect(finding).map(defect -> shaped.withNote(defect.sentences()))
+                .orElse(shaped);
     }
 
     /**
@@ -529,6 +545,7 @@ final class Outcome {
             case OTHER_SYNTAX -> Phrase.SKIPPED_OTHER_SYNTAX;
             case OTHER_PROFILE -> Phrase.SKIPPED_OTHER_PROFILE;
             case SCHEMA_INVALID -> Phrase.SKIPPED_SCHEMA_INVALID;
+            case SKIPPED_BY_CALLER -> Phrase.SKIPPED_BY_CALLER;
         });
     }
 
