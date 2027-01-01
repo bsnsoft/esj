@@ -161,10 +161,6 @@ final class XrCoverage {
             "the tax registration states no identification scheme that the binding of this"
                     + " syntax selects a value added tax registration by";
 
-    private static final String NO_GLOBAL_SCHEME =
-            "the global identifier states no identification scheme, and the binding of this"
-                    + " syntax selects that element by the presence of one";
-
     private static final Set<String> VAT_SCHEME = Set.of("VA");
 
     private static final Set<String> VAT_OR_FISCAL = Set.of("VA", "FC");
@@ -180,7 +176,7 @@ final class XrCoverage {
             new Selection(List.of("SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement",
                     "SpecifiedTradeSettlementPaymentMeans"),
                     List.of(new Content(List.of("TypeCode"), Set.of())),
-                    "BG-16", "BT-81, BT-82, BT-83 and the groups BG-17, BG-18 and BG-19 below it",
+                    "BG-16", "BT-81, BT-82, BT-91 and the groups BG-17 and BG-18 below it",
                     NO_TYPE_CODE),
             new Selection(List.of("SupplyChainTradeTransaction", "ApplicableHeaderTradeSettlement",
                     "SpecifiedTradeAllowanceCharge"),
@@ -200,13 +196,7 @@ final class XrCoverage {
                     "BG-22", TOTALS, NO_CURRENCY),
             registration(AGREEMENT, "SellerTradeParty", VAT_OR_FISCAL, "BG-4",
                     "BT-31, and BT-32 where the registration is the fiscal one,"),
-            registration(AGREEMENT, "BuyerTradeParty", VAT_SCHEME, "BG-7", "BT-48"),
-            globalIdentifier(AGREEMENT, "SellerTradeParty", "BG-4", "BT-29"),
-            globalIdentifier(AGREEMENT, "BuyerTradeParty", "BG-7", "BT-46"),
-            globalIdentifier("ApplicableHeaderTradeSettlement", "PayeeTradeParty",
-                    "BG-10", "BT-60"),
-            globalIdentifier("ApplicableHeaderTradeDelivery", "ShipToTradeParty",
-                    "BG-13", "BT-71"));
+            registration(AGREEMENT, "BuyerTradeParty", VAT_SCHEME, "BG-7", "BT-48"));
 
     /** Returns the CII selection of a party tax registration by the scheme it states. */
     private static Selection registration(String section,
@@ -217,16 +207,6 @@ final class XrCoverage {
         return new Selection(List.of("SupplyChainTradeTransaction", section, party,
                 "SpecifiedTaxRegistration", "ID"),
                 List.of(new AttributeIn("schemeID", admitted)), group, terms, NO_TAX_SCHEME);
-    }
-
-    /** Returns the CII selection of a party global identifier by the scheme it states. */
-    private static Selection globalIdentifier(String section,
-                                              String party,
-                                              String group,
-                                              String term) {
-        return new Selection(List.of("SupplyChainTradeTransaction", section, party,
-                "GlobalID"), List.of(new AttributeIn("schemeID", Set.of())), group, term,
-                NO_GLOBAL_SCHEME);
     }
 
     private static final List<Selection> UBL = List.of(

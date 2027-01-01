@@ -1398,6 +1398,17 @@ final class PageMatcher {
     private static final Set<String> LINKS = Set.of("ist", "der", "den", "am", "is", "on",
             "the");
 
+    /**
+     * The endings of a word that, with one of {@link #NUMBER_WORDS} behind it, names the
+     * invoice number as well: {@code Sammelrechnung Nr.}, {@code Einkaufsgutschrift Nr:},
+     * {@code Abschlagsrechnung Nummer}. The word ends in them; {@code Rechnungsstellung Nr}
+     * names no invoice.
+     */
+    private static final List<String> NUMBER_ENDINGS = List.of("rechnung", "gutschrift");
+
+    /** The words for a number behind one of the {@link #NUMBER_ENDINGS}. */
+    private static final Set<String> NUMBER_WORDS = Set.of("nr", "nummer");
+
     /** The words that name the invoice number alone, where the number of the page is it. */
     private static final Set<List<String>> BARE_NUMBER = Set.of(List.of("rechnung"),
             List.of("invoice"));
@@ -1465,6 +1476,9 @@ final class PageMatcher {
                 if (label != null) {
                     return label;
                 }
+                if (length == 2 && namesTheNumber(end)) {
+                    return Label.NUMBER;
+                }
                 if (bare && BARE_NUMBER.contains(end)) {
                     return Label.NUMBER;
                 }
@@ -1475,6 +1489,22 @@ final class PageMatcher {
             words = words.subList(0, words.size() - 1);
         }
         return null;
+    }
+
+    /**
+     * Whether two words are a word that ends in one of the {@link #NUMBER_ENDINGS} and a
+     * word for a number.
+     */
+    private static boolean namesTheNumber(List<String> words) {
+        if (!NUMBER_WORDS.contains(words.get(1))) {
+            return false;
+        }
+        for (String ending : NUMBER_ENDINGS) {
+            if (words.get(0).endsWith(ending)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** A column head: what it names, and where its words stand. */

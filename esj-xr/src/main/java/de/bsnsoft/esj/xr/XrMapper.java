@@ -8,8 +8,10 @@ import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.handler.SemanticHandler;
 import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.imports.ImportReport;
+import de.bsnsoft.esj.internal.AmountScale;
 import de.bsnsoft.esj.internal.Base64Text;
-import de.bsnsoft.esj.internal.PaymentTerms;
+import de.bsnsoft.esj.internal.PartyIdentifiers;
+import de.bsnsoft.esj.internal.RegistrationSchemes;
 import de.bsnsoft.esj.internal.TaxPointDateCode;
 import de.bsnsoft.esj.json.Limits;
 import de.bsnsoft.esj.model.Component;
@@ -26,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.regex.Matcher;
@@ -86,13 +89,13 @@ import net.sf.saxon.s9api.XdmNodeKind;
 final class XrMapper {
 
     private static final QName ID = new QName("xr", XrTransformer.XR_NAMESPACE, "id");
+    private static final QName SOURCE = new QName("xr", XrTransformer.XR_NAMESPACE, "src");
     private static final QName SCHEME_IDENTIFIER = new QName("scheme_identifier");
     private static final QName SCHEME_VERSION_IDENTIFIER = new QName("scheme_version_identifier");
     private static final QName MIME_CODE = new QName("mime_code");
     private static final QName FILENAME = new QName("filename");
 
     /** The fraction digits an amount of EN 16931 carries (clause 6.5, Table 26). */
-    private static final int AMOUNT_SCALE = 2;
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
 
@@ -149,6 +152,15 @@ final class XrMapper {
     /** Set once a bound on the whole document is reached; the walk then ends. */
     private boolean full;
 
+    /** Terms whose elements in the XR representation are passed over; see {@link #map}. */
+    private Set<String> fromSource = Set.of();
+
+    /** Schemes the source writes beside an identifier, by source path; see {@link #map}. */
+    private Map<String, String> siblingSchemes = Map.of();
+
+    /** The element of the source document being placed, or {@code null} in the walk. */
+    private Outside current;
+
     private XrMapper(Registry registry, Limits limits, long envelopeBytes,
                      boolean splitNoteSubjectCode, boolean translateTaxPointDateCode) {
         this.registry = registry;
@@ -182,6 +194,12 @@ final class XrMapper {
      *                             carry into the XR representation, each with the term it
      *                             stands for; they are placed after the walk, as if the
      *                             representation had held them at its root
+     * @param fromSource           terms whose elements in the XR representation are passed
+     *                             over because {@code outside} supplies them from the
+     *                             source document instead
+     * @param siblingSchemes       the scheme of each identifier the source writes beside it
+     *                             rather than on it, by the source path the stylesheet
+     *                             writes into {@code xr:src}; see {@link XrSiblingSchemes}
      * @param handler              the handler that receives the group and value events,
      *                             in the canonical path order of the specification,
      *                             section 7.4
@@ -194,15 +212,21 @@ final class XrMapper {
                             boolean splitNoteSubjectCode,
                             boolean translateTaxPointDateCode,
                             List<Outside> outside,
+                            Set<String> fromSource,
+                            Map<String, String> siblingSchemes,
                             SemanticHandler handler) {
         XrMapper mapper = new XrMapper(registry, readerLimits, envelopeBytes,
                 splitNoteSubjectCode, translateTaxPointDateCode);
+        mapper.fromSource = fromSource;
+        mapper.siblingSchemes = siblingSchemes;
         mapper.walk(xrRoot, SemanticPath.root(), List.of(), 0);
         for (Outside element : outside) {
             if (mapper.full) {
                 break;
             }
+            mapper.current = element;
             mapper.place(element.element(), element.id(), SemanticPath.root(), List.of(), 0);
+            mapper.current = null;
         }
         mapper.emit(handler);
         return new ImportReport(mapper.notes);
@@ -214,10 +238,22 @@ final class XrMapper {
      * an element of the representation, with the same typing, the same bounds and the same
      * notes.
      *
-     * @param id      the term the element stands for
-     * @param element the element of the source document
+     * @param id             the term the element stands for
+     * @param element        the element of the source document
+     * @param statesScheme   whether {@code scheme} is the scheme of the value, rather than
+     *                       nothing the caller decided
+     * @param scheme         the scheme of the value where {@code statesScheme} holds, or
+     *                       {@code null} for none
+     * @param droppedScheme  a scheme the source carried that the value does not keep, or
+     *                       {@code null}; see {@link PartyIdentifiers}
      */
-    record Outside(String id, XdmNode element) {
+    record Outside(String id, XdmNode element, boolean statesScheme, String scheme,
+                   String droppedScheme) {
+
+        /** An element whose value carries no scheme the caller decided. */
+        Outside(String id, XdmNode element) {
+            this(id, element, false, null, null);
+        }
     }
 
     /**
@@ -314,6 +350,9 @@ final class XrMapper {
         String id = element.getAttributeValue(ID);
         if (id == null) {
             walk(element, instancePath, instanceChain, depth + 1);
+            return;
+        }
+        if (fromSource.contains(id)) {
             return;
         }
         place(element, id, instancePath, instanceChain, depth);
@@ -426,6 +465,9 @@ final class XrMapper {
             return false;
         }
         String content = element.getStringValue();
+        if (content.isBlank() && written(element)) {
+            return false;
+        }
         if (translateTaxPointDateCode && TAX_POINT_DATE_CODE.equals(term.id())) {
             content = TaxPointDateCode.toStandard(content);
         }
@@ -441,9 +483,15 @@ final class XrMapper {
         if (value == null) {
             return false;
         }
-        if (term.id().equals(PaymentTerms.MANDATE) && value.equals(values.get(path))) {
-            // The mandate reference repeated in each payment term is one value.
+        if (value.equals(values.get(path))) {
+            // The same value said twice is one value and no loss, as the streaming reader
+            // takes it: a repeated mandate reference, a repeated payment means, an element
+            // the source writes twice.
             return false;
+        }
+        if (!term.isRepeatable() && PartyIdentifiers.isPartyIdentifier(term.id())
+                && values.containsKey(path)) {
+            return secondPartyIdentifier(path, value, term.id());
         }
         if (values.containsKey(path)) {
             notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, path.toString(),
@@ -455,6 +503,20 @@ final class XrMapper {
             return note(path, value, term);
         }
         return record(path, value, term.id());
+    }
+
+    /**
+     * Tells whether the stylesheet wrote an element of the representation without an element
+     * of the source behind it. The UBL stylesheets write the specification identifier, BT-24,
+     * whether or not the document has one, and give it the source path of the group around
+     * it. An empty element of that kind is no empty element of the document, and the
+     * streaming reader, which sees no element at all, says nothing of it either.
+     */
+    private static boolean written(XdmNode element) {
+        String source = element.getAttributeValue(SOURCE);
+        XdmNode parent = element.getParent();
+        return source != null && parent != null
+                && source.equals(parent.getAttributeValue(SOURCE));
     }
 
     /** Tells whether a term is the invoice note of the invoice itself, BG-1 / BT-22. */
@@ -496,6 +558,33 @@ final class XrMapper {
         values.put(codePath, code);
         values.put(path, rest);
         return true;
+    }
+
+    /**
+     * Takes a second value of a party identifier that is not repeated; see
+     * {@link PartyIdentifiers}. A value with a scheme takes the place of one without, the
+     * first is kept otherwise, and two values whose content differs are reported.
+     */
+    private boolean secondPartyIdentifier(SemanticPath path, SemanticValue next, String id) {
+        SemanticValue taken = values.get(path);
+        boolean replace = PartyIdentifiers.replaces(taken, next);
+        if (!taken.canonicalContent().equals(next.canonicalContent())) {
+            notes.add(PartyIdentifiers.differingNote(id, replace ? next : taken,
+                    replace ? taken : next, path.toString()));
+        }
+        if (!replace || !admits(path, next, id)) {
+            return false;
+        }
+        long grown = memberBytes(path, next) - memberBytes(path, taken);
+        if (documentBytes + grown > limits.maxDocumentBytes()) {
+            full = true;
+            return tooLarge(path, "the canonical form of the document reached the "
+                    + limits.maxDocumentBytes() + " bytes this importer writes within, so this"
+                    + " value and the rest of the source document were left out");
+        }
+        documentBytes += grown;
+        values.put(path, next);
+        return false;
     }
 
     /**
@@ -736,7 +825,27 @@ final class XrMapper {
      * A term that never arrives cannot be reported by either.
      */
     private SemanticValue identifier(String value, XdmNode element, Term term, SemanticPath path) {
-        String scheme = component(element, SCHEME_IDENTIFIER, Component.Role.SCHEME, term, path);
+        String scheme;
+        if (current != null && current.statesScheme()) {
+            scheme = current.scheme() == null ? null : current.scheme().strip();
+            if (scheme != null && scheme.isEmpty()) {
+                notes.add(new ImportNote(ImportNote.Kind.COMPONENT_DROPPED,
+                        ImportNote.Level.INFORMATION, path.toString(),
+                        "the scheme of " + term.id() + " is empty, so it was dropped"));
+                scheme = null;
+            }
+            if (current.droppedScheme() != null) {
+                notes.add(PartyIdentifiers.droppedNote(term.id(), current.droppedScheme(),
+                        path.toString()));
+            }
+        } else {
+            scheme = component(element, SCHEME_IDENTIFIER, Component.Role.SCHEME, term, path);
+            if (scheme == null && !siblingSchemes.isEmpty()
+                    && term.component(Component.Role.SCHEME).isPresent()) {
+                String source = element.getAttributeValue(SOURCE);
+                scheme = source == null ? null : siblingSchemes.get(source);
+            }
+        }
         String schemeVersion = component(element, SCHEME_VERSION_IDENTIFIER,
                 Component.Role.SCHEME_VERSION, term, path);
         if (scheme == null && schemeVersion != null) {
@@ -789,6 +898,10 @@ final class XrMapper {
             return null;
         }
         if (term.component(role).isEmpty()) {
+            if (role == Component.Role.SCHEME
+                    && RegistrationSchemes.expected(term.id(), value)) {
+                return null;
+            }
             notes.add(new ImportNote(ImportNote.Kind.COMPONENT_DROPPED,
                     ImportNote.Level.INFORMATION, path.toString(),
                     "the registry lists no " + role.jsonMember() + " component for "
@@ -880,13 +993,9 @@ final class XrMapper {
     private SemanticValue amount(String value, Term term, SemanticPath path) {
         BigDecimal number = decimal(value);
         SemanticValue built = SemanticValue.ofDecimal(number);
-        if (number.scale() > AMOUNT_SCALE && built.asDecimal().scale() <= AMOUNT_SCALE) {
-            notes.add(new ImportNote(ImportNote.Kind.SCALE_REDUCED,
-                    ImportNote.Level.WARNING, path.toString(),
-                    "the element of " + term.id() + " is written with " + number.scale()
-                            + " fraction digits, which is more than an amount of this standard"
-                            + " carries, and the digits beyond the second are zeros; the value"
-                            + " is the same number written with " + built.asDecimal().scale()));
+        ImportNote scale = AmountScale.note(term.id(), number, built, path.toString());
+        if (scale != null) {
+            notes.add(scale);
         }
         return built;
     }

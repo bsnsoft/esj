@@ -156,11 +156,11 @@ class ReaderCorpusTest {
     }
 
     /**
-     * What the streaming reader has to say about the corpus beyond the values. The XSLT
-     * path reports 89 dropped supplementary components and nothing else; this reader reads
-     * no component the standard does not give its term, so it reports none of those, and
-     * it does report every place where a syntax element repeats at a term the semantic
-     * model allows once — content of the source that no semantic document can hold.
+     * What the streaming reader has to say about the corpus beyond the values. Since 1.7.0
+     * that is nothing, as for the XSLT path: the schemes that tell a tax registration are
+     * dropped without a note by both, and a payment means the corpus repeats with the same
+     * values is one value on both paths. The table of {@code readers.json} is empty, and a
+     * note that appears fails this test until the page explains it.
      */
     @Test
     void reportsWhatDidNotReachTheDocument() {

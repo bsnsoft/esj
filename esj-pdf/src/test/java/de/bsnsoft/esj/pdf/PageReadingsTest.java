@@ -239,6 +239,66 @@ class PageReadingsTest {
         assertTrue(check.onPage().isEmpty(), printed);
     }
 
+    /**
+     * A word that ends in {@code rechnung} or {@code gutschrift}, with {@code Nr} or
+     * {@code Nummer} behind it, names the invoice number as well.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"SAMMELRECHNUNG Nr. 2027-0042", "EINKAUFSGUTSCHRIFT Nr: G-17",
+        "Abschlagsrechnung Nummer 815", "Gutschrift Nr 12", "Sammelrechnung Nr.: 2027-0042",
+        "Einkaufsgutschrift Nummer: G-17"})
+    void aWordThatEndsInInvoiceOrCreditNoteWithANumberWordNamesTheNumber(String printed) {
+        PageCheck check = value(run(List.of(printed), NUMBER, "9999-0001"),
+                PageCheck.Kind.INVOICE_NUMBER);
+        assertEquals(PageCheck.Status.MISSING, check.status(), printed);
+        assertEquals(1, check.onPage().size(), printed);
+        assertTrue(printed.endsWith(check.onPage().get(0).value()), printed);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"SAMMELRECHNUNG Nr. 4711008", "EINKAUFSGUTSCHRIFT Nr: 4711008",
+        "Abschlagsrechnung Nummer 4711008", "Gutschrift Nr 4711008"})
+    void behindSuchAWordTheNumberWithoutItsWordIsFound(String printed) {
+        PageCheck check = PageFiles.check(printed, NUMBER, "4711008/T");
+        assertEquals(PageCheck.Status.FOUND, check.status(), printed);
+        assertEquals("4711008", check.occurrences().get(0).text(), printed);
+    }
+
+    /**
+     * The word must end in {@code rechnung} or {@code gutschrift}, and a word for a number
+     * must follow; {@code Rechnung} alone names what it named before.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"Rechnungsbetrag 12,00", "Rechnungsstellung Nr 5",
+        "Gutschriftsbetrag Nr 5", "Sammelrechnung 5", "Rechnung 5"})
+    void aWordThatOnlyContainsInvoiceNamesNoNumber(String printed) {
+        PageCheck check = value(run(List.of(printed), NUMBER, "9999-0001"),
+                PageCheck.Kind.INVOICE_NUMBER);
+        assertEquals(PageCheck.Status.MISSING, check.status(), printed);
+        assertTrue(check.onPage().isEmpty(), printed);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Rechnungsstellung Nr 4711008", "Sammelrechnung 4711008"})
+    void withoutSuchAWordTheNumberWithoutItsWordIsNotTheNumber(String printed) {
+        PageCheck check = PageFiles.check(printed, NUMBER, "4711008/T");
+        assertEquals(PageCheck.Status.MISSING, check.status(), printed);
+    }
+
+    /** A line of 100 000 characters full of such words is read in time. */
+    @Test
+    void aLongLineOfSuchWordsIsReadInTime() {
+        String line = "Sammelrechnungsammelrechnung Nr. 1 ".repeat(2_900);
+        assertTrue(line.length() >= 100_000);
+        long start = System.nanoTime();
+        PageCheck check = value(run(List.of(line), NUMBER, "9999-0001"),
+                PageCheck.Kind.INVOICE_NUMBER);
+        assertEquals(PageCheck.Status.MISSING, check.status());
+        assertFalse(check.onPage().isEmpty());
+        assertTrue(System.nanoTime() - start < 20_000_000_000L,
+                () -> (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
     /** The digits of an account number are no invoice number, with a word joined or not. */
     @Test
     void thePartsOfAnAccountAreNoNumber() {

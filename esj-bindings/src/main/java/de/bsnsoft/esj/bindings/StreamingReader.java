@@ -6,6 +6,8 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.handler.DocumentCollector;
 import de.bsnsoft.esj.imports.InvoiceReader;
 import de.bsnsoft.esj.internal.PaymentTerms;
+import de.bsnsoft.esj.internal.PartyIdentifiers;
+import de.bsnsoft.esj.internal.RegistrationSchemes;
 import de.bsnsoft.esj.internal.TaxPointDateCode;
 import de.bsnsoft.esj.internal.XmlBytes;
 import de.bsnsoft.esj.json.Canonicalizer;
@@ -27,6 +29,7 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.HexFormat;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -527,6 +530,8 @@ public final class StreamingReader implements InvoiceReader {
             }
             if (active.isEmpty() && !candidates.isEmpty()) {
                 unselected(candidates);
+            } else {
+                partlyUnselected(candidates, active);
             }
             List<MatchTrie.Node> inherited = frames[depth].descendants;
             if (active.isEmpty() && inherited.isEmpty()) {
@@ -566,7 +571,7 @@ public final class StreamingReader implements InvoiceReader {
                         bound = Math.max(bound, options.limits().maxBinaryValueBytes());
                     }
                 }
-                if (matched.needsAttributes()) {
+                if (matched.needsAttributes() || readsPartyScheme(matched)) {
                     attributes(frame, node, reader);
                 }
                 for (String group : matched.groups()) {
@@ -635,6 +640,27 @@ public final class StreamingReader implements InvoiceReader {
                 }
                 for (MatchTrie.ValueTarget target : matched.valueTargets()) {
                     if (conventional(matched, target, content, frame)) {
+                        continue;
+                    }
+                    if (isPartyIdAtId(target)) {
+                        String scheme = frame.attributes.get("schemeID");
+                        Map<Component.Role, String> kept = noComponents();
+                        if (PartyIdentifiers.kept(scheme) != null) {
+                            kept.put(Component.Role.SCHEME, PartyIdentifiers.kept(scheme));
+                        }
+                        String dropped = PartyIdentifiers.dropped(scheme);
+                        emitter.value(target.termId(), content, kept, false, null,
+                                target.alternatives(), dropped == null ? null
+                                        : at -> PartyIdentifiers.droppedNote(
+                                                target.termId(), dropped, at));
+                        continue;
+                    }
+                    if (isRegistration(target)) {
+                        String scheme = frame.attributes.get("schemeID");
+                        emitter.value(target.termId(), content, noComponents(), false, null,
+                                target.alternatives(), scheme == null ? null
+                                        : at -> RegistrationSchemes.note(
+                                                target.termId(), scheme, at));
                         continue;
                     }
                     emitter.value(target.termId(),
@@ -833,6 +859,38 @@ public final class StreamingReader implements InvoiceReader {
                             + " did not reach the semantic document"));
         }
 
+        /**
+         * Reports the part of an element the binding selects by a condition the element does
+         * not meet, where another part of the same element is read without one.
+         *
+         * <p>A tax category is the example: its rate is read whatever the element says, its
+         * code only where the tax type code is {@code VAT}. An element without that type
+         * code reaches the document with the rate and without the code, and without this
+         * note nothing would tell. A candidate is passed over where an active candidate is
+         * selected by the same condition, because then the two are alternatives of each
+         * other — an allowance and a charge, one reference type and another — and one of
+         * them failing is what selects the other.
+         */
+        private void partlyUnselected(List<MatchTrie.Node> candidates,
+                                      List<MatchTrie.Node> active) {
+            if (active.size() == candidates.size()) {
+                return;
+            }
+            Set<String> chosen = new HashSet<>();
+            for (MatchTrie.Node node : active) {
+                if (!node.predicates().isEmpty()) {
+                    chosen.add(node.selector());
+                }
+            }
+            for (MatchTrie.Node candidate : candidates) {
+                if (!candidate.predicates().isEmpty() && !active.contains(candidate)
+                        && !chosen.contains(candidate.selector())
+                        && !candidate.absent().isEmpty()) {
+                    unselected(List.of(candidate));
+                }
+            }
+        }
+
         /** Tells whether an element meets the condition of one node. */
         private boolean holds(List<Predicate> predicates,
                               Buffered node,
@@ -869,6 +927,35 @@ public final class StreamingReader implements InvoiceReader {
         private String attribute(String name, Buffered node, XMLStreamReader reader) {
             return node != null ? node.attributes().get(name)
                     : reader.getAttributeValue(null, name);
+        }
+
+        /**
+         * Tells whether a value target is the {@code ram:ID} of a party in a cross industry
+         * invoice: a party identifier the table gives no scheme component at this element,
+         * whose {@code schemeID} is read all the same; see {@link PartyIdentifiers}.
+         */
+        private static boolean isPartyIdAtId(MatchTrie.ValueTarget target) {
+            return target.components().isEmpty()
+                    && PartyIdentifiers.isPartyIdentifier(target.termId());
+        }
+
+        /**
+         * Tells whether a value target is a term whose scheme the syntax tells it apart by,
+         * and which the table gives no scheme component; its {@code schemeID} is read so
+         * that a scheme other than the expected one is reported, as the XSLT path does.
+         */
+        private static boolean isRegistration(MatchTrie.ValueTarget target) {
+            return target.components().isEmpty()
+                    && RegistrationSchemes.covers(target.termId());
+        }
+
+        private static boolean readsPartyScheme(MatchTrie.Node matched) {
+            for (MatchTrie.ValueTarget target : matched.valueTargets()) {
+                if (isPartyIdAtId(target) || isRegistration(target)) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /** Collects the attributes of the element being entered into its frame. */
