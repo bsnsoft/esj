@@ -37,6 +37,21 @@ named here under *Format*.
   invoice that uses a tolerance of its profile reads "not all met; the profile allows what
   differs" for the core rules. `pack.json` names profiles in the optional member `profileNames`;
   `Pack.profileName(id)` (preview).
+- The esj checks compare the delivery date (BT-72), both days of the invoicing period (BT-73,
+  BT-74) and the due date (BT-9) with the pages. The dates are looked for like the invoice date; a
+  period of whole months is also found as the month, `Dezember 2026` or `12/2026`. A due date is found
+  as a date, or as a payment period in days from the invoice date (`Zahlbar innerhalb von 30 Tagen`).
+  Where the due date of the XML is the last day of a cash discount and the same statement of the page
+  grants a longer period without it, the new warning `PAGE-DUE-DATE-DISCOUNT` says so: the XML is due
+  after 10 days, the page grants 30. A due date the page words otherwise is not compared and weighs
+  nothing. A delivery date is also found as its month with the year (`Leistung im Dezember 2026`, as
+  German law lets an invoice name the month) or in a range of dates the page prints, and so is a day of
+  a period within one month as that month. Where the pages were read in full and name no complete date
+  apart from the dates of the invoice (`Lieferdatum siehe Lieferschein`), the delivery date and the
+  period are not compared and weigh nothing; another date, such as an order date, keeps them missing.
+  `PageCheck.Kind` has four more constants, `PageCheck.Reason` seven more
+  ([`docs/page-checks.md`](docs/page-checks.md#the-due-date),
+  [the time of supply](docs/page-checks.md#the-time-of-supply)).
 
 ### Changed
 

@@ -12,6 +12,9 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -78,7 +81,8 @@ final class PageLines {
             return;
         }
         for (PageCheck check : report.values()) {
-            console.line(label(check.kind().label()) + check.shownValue() + ": " + result(check));
+            console.line(label(check.kind().label()) + check.shownValue() + ": "
+                    + result(check, report));
             if (check.status() == PageCheck.Status.FOUND && !check.otherIbans().isEmpty()) {
                 console.line("    also on the page: "
                         + String.join(", ", check.shownOtherIbans()));
@@ -108,10 +112,20 @@ final class PageLines {
                 + finding.message();
     }
 
-    /** Returns what became of one value: the pages it is on, or that it is on none. */
-    private static String result(PageCheck check) {
+    /**
+     * Returns what became of one value: the pages it is on, or that it is on none. A due date
+     * the pages name as a payment period says so, with the days counted from the invoice
+     * date of the XML: nothing of the text of the page is printed. So does a time of supply
+     * the pages name by its month or by a range of dates.
+     */
+    private static String result(PageCheck check, PageCheckReport report) {
         return switch (check.status()) {
-            case FOUND -> pages(check);
+            case FOUND -> pages(check) + check.reason().map(how -> switch (how) {
+                case PAYMENT_PERIOD -> days(check, report);
+                case MONTH -> ", as its month";
+                case IN_A_RANGE -> ", in a range of dates";
+                default -> "";
+            }).orElse("");
             case MISSING -> "not on the page";
             case NOT_COMPARED -> "not compared";
         };
@@ -126,6 +140,22 @@ final class PageLines {
         String list = pages.stream().map(String::valueOf).collect(Collectors.joining(", "));
         return (pages.size() == 1 ? "page " : "pages ") + list
                 + (check.count() > check.occurrences().size() ? ", …" : "");
+    }
+
+    /** Returns how many days from the invoice date the page names for a due date. */
+    private static String days(PageCheck due, PageCheckReport report) {
+        try {
+            LocalDate until = LocalDate.parse(due.value());
+            return report.values().stream()
+                    .filter(value -> value.kind() == PageCheck.Kind.INVOICE_DATE)
+                    .findFirst()
+                    .map(issued -> ", as " + ChronoUnit.DAYS.between(
+                            LocalDate.parse(issued.value()), until)
+                            + " days from the invoice date")
+                    .orElse("");
+        } catch (DateTimeException e) {
+            return "";
+        }
     }
 
     /**

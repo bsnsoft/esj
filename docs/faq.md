@@ -84,8 +84,11 @@ esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
 **How do I check that the page shows what the XML says?** The checks look for the IBAN, the number,
-the date, the totals and the VAT of the XML in the text of the pages, and warn
-([`page-checks.md`](page-checks.md)). The verdict stays.
+the dates, the totals and the VAT of the XML in the text of the pages, and warn
+([`page-checks.md`](page-checks.md)). A due date may stand there as days: `Zahlbar innerhalb von
+30 Tagen`. If the XML names the last day of the cash discount and the page grants longer, that is a
+warning too. The delivery date may stand there as its month, `Leistung im Dezember 2026`, and where
+the page names no other date, it is not compared. The verdict stays.
 ```sh
 esj validate invoice.pdf                    # esj checks: each value with its page, or "not on the page"
 esj validate invoice.pdf --marked marked.pdf   # the pages with a green box around each value found
