@@ -4,9 +4,9 @@
 #
 # It is not a list of everywhere the edition is mentioned. Prose that states facts of it —
 # NOTICE, README.md, SPEC.md with the time grammar, CHANGELOG.md, model/README.md,
-# examples/README.md, examples/invalid/README.md, docs/editions.md, rules/README.md,
-# docs/sources.md, docs/design-decisions.md and docs/java-api.md — is not separable and is
-# not listed: the
+# examples/README.md, examples/invalid/README.md, docs/editions.md, docs/formats.md,
+# rules/README.md, docs/sources.md, docs/design-decisions.md and docs/java-api.md — is not
+# separable and is not listed: the
 # open question is whether a registry built from that edition may be published, not whether
 # an identifier, a count or a grammar may be written down. NOTICE is among them because it
 # states this project's legal position rather than shipping a fact of the model, and the
