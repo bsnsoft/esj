@@ -54,7 +54,8 @@ class ViewCommandTest {
 
     /** The policy every page states in its head. */
     private static final String POLICY = "<meta http-equiv=\"Content-Security-Policy\""
-            + " content=\"script-src 'none'; base-uri 'none'; form-action 'none'\">";
+            + " content=\"default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' file:;"
+            + " base-uri 'none'; form-action 'none'\">";
 
     /** What the tool of this build calls itself. */
     private static final String TOOL = "esj " + version();
@@ -303,6 +304,8 @@ class ViewCommandTest {
             assertFalse(page.contains("<script"), "no script on the page: " + page);
             assertFalse(page.contains("srcdoc"), "no frame of the page's own: " + page);
             assertFalse(page.contains("<object") || page.contains("<embed"), page);
+            assertFalse(page.contains("<iframe src=\"received/"),
+                    "no frame shows the received file itself: " + page);
             assertFalse(page.contains("http://") || page.contains("https://"),
                     "nothing outside the directory is named: " + page);
             assertFalse(page.contains(".kosit.html\"") && !page.contains(
@@ -517,12 +520,14 @@ class ViewCommandTest {
         Cli.Run run = view("view", "--out", directory.toString(), "--report", input);
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         String page = Files.readString(directory.resolve("index.html"));
-        assertTrue(page.contains("<iframe src=\"received/Rechnung%20%234711%20100%25%20%C3%BC.pdf\""),
+        assertTrue(page.contains("<a href=\"received/Rechnung%20%234711%20100%25%20%C3%BC.pdf\""
+                + " download target=\"_blank\" rel=\"noopener noreferrer\">"), page);
+        assertTrue(page.contains("<iframe src=\"Rechnung%20_4711%20100_%20%C3%BC.copy.pdf\""),
                 page);
         assertTrue(Files.isRegularFile(directory.resolve("received/Rechnung #4711 100% ü.pdf")));
         assertTrue(page.contains("src=\"Rechnung%20_4711%20100_%20%C3%BC.letter.pdf\""), page);
         assertTrue(page.contains("href=\"Rechnung%20_4711%20100_%20%C3%BC.report.pdf\""
-                + " download>"), "the one link of the page: " + page);
+                + " download>"), "the link of the report: " + page);
     }
 
     // ------------------------------------------------------------------- refusals without a page
@@ -687,6 +692,15 @@ class ViewCommandTest {
         assertEquals(".hidden", ViewCommand.stem(".hidden"));
         assertEquals("x".repeat(80), ViewCommand.stem("x".repeat(200) + ".pdf"));
         assertEquals("100_ ü", ViewCommand.stem("100% ü.pdf"));
+        assertEquals("invoice_fdp", ViewCommand.stem("invoice\u202Efdp.exe"));
+        assertEquals("a_b_c_d_e_f", ViewCommand.stem(
+                "a\u061Cb\u200Ec\u200Fd\u202Ae\u2069f.pdf"));
+        assertEquals("invoice_fdp.exe", ViewCommand.visible("invoice\u202Efdp.exe"));
+        for (int c : List.of(0x061C, 0x200E, 0x200F, 0x202A, 0x202B, 0x202C, 0x202D, 0x202E,
+                0x2066, 0x2067, 0x2068, 0x2069)) {
+            assertEquals("a_b", ViewCommand.visible("a" + Character.toString(c) + "b"));
+        }
+        assertEquals("a\u200Db", ViewCommand.visible("a\u200Db"), "a joiner directs nothing");
     }
 
     @Test

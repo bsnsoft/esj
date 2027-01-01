@@ -40,8 +40,8 @@ class ViewPageTest {
         assertFalse(page.contains("<i>"), page);
         assertFalse(page.contains("‮"), "the reading order is not the stranger's");
         assertTrue(page.contains("&lt;script&gt;alert(1)&lt;/script&gt;"), page);
-        assertTrue(page.contains("src=\"received/%3Cscript%3Ealert%281%29%3C/script%3E%E2%80%AE.pdf\""),
-                page);
+        assertTrue(page.contains("href=\"received/%3Cscript%3Ealert%281%29%3C/script%3E%E2%80%AE.pdf\""
+                + " download target=\"_blank\" rel=\"noopener noreferrer\">"), page);
     }
 
     @Test
@@ -53,7 +53,7 @@ class ViewPageTest {
 
     @Test
     void everyReferenceIsAFileOfTheDirectory() {
-        String page = ViewPage.html(content().received("a b.pdf")
+        String page = ViewPage.html(content().received("a b.pdf").copy("a b.copy.pdf", false)
                 .document(Corpus.example("standard-invoice"), Registry.en16931())
                 .letter(ViewPage.Letter.written("a b.letter.pdf"))
                 .kosit("a b.kosit.html", List.of("one", "two", "three", "four")));
@@ -66,7 +66,7 @@ class ViewPageTest {
             assertTrue(!reference.contains(":") && !reference.startsWith("/")
                     && !reference.contains(".."), reference);
         }
-        assertEquals(3, found, "three frames, and no link: " + page);
+        assertEquals(4, found, "three frames, and the link to the received file: " + page);
         assertTrue(page.contains("<p class=\"caption\">This view does not show every detail"
                 + " of the invoice.</p>"), "what did not reach it is said once: " + page);
     }
@@ -110,7 +110,7 @@ class ViewPageTest {
                         1),
                 value(PageComparison.Kind.GROSS_TOTAL, "1190.00",
                         PageComparison.State.MISMATCH)), List.of());
-        String page = ViewPage.html(content().received("x.pdf")
+        String page = ViewPage.html(content().received("x.pdf").copy("x.copy.pdf", false)
                 .document(Corpus.example("standard-invoice"), Registry.en16931())
                 .letter(ViewPage.Letter.written("x.letter.pdf"))
                 .pages(pages, "x.marked.pdf"));
@@ -122,36 +122,73 @@ class ViewPageTest {
                 + "</dd><dd class=\"on\">not on the page</dd></div>"), page);
         assertTrue(page.contains("<dd class=\"on\">Page 1</dd>"), page);
         assertTrue(page.contains("<iframe src=\"x.marked.pdf\""), page);
-        assertTrue(page.contains("<a href=\"received/x.pdf\""), page);
+        assertTrue(page.contains("<a href=\"x.copy.pdf\" target=\"_blank\" rel=\"noopener\">"
+                + "Without marks</a>"), page);
+        assertTrue(page.contains("<a href=\"received/x.pdf\" download target=\"_blank\" rel=\"noopener noreferrer\">Received file,"
+                + " unchanged</a>"), page);
 
-        String unmarked = ViewPage.html(content().received("x.pdf")
+        String unmarked = ViewPage.html(content().received("x.pdf").copy("x.copy.pdf", false)
                 .document(Corpus.example("standard-invoice"), Registry.en16931())
                 .letter(ViewPage.Letter.written("x.letter.pdf"))
                 .pages(new PageComparison(PageComparison.State.NOT_COMPARED,
                         Optional.of(PageComparison.Reason.NO_TEXT), "EUR", List.of(),
                         List.of()), null));
-        assertTrue(unmarked.contains("<iframe src=\"received/x.pdf\""), unmarked);
-        assertFalse(unmarked.contains("<a href"), "no copy, no link to the other: " + unmarked);
+        assertTrue(unmarked.contains("<iframe src=\"x.copy.pdf\""), unmarked);
+        assertFalse(unmarked.contains("Without marks"), "no marks, no link to the copy without"
+                + " them: " + unmarked);
         assertFalse(unmarked.contains("class=\"mismatch\""), unmarked);
         assertFalse(unmarked.contains("could not be marked"), unmarked);
     }
 
-    /** Where the copy could not be made the page shows the file and says why it is plain. */
+    /** Where the copy could not be made the page shows the clean copy and says why. */
     @Test
-    void aPdfThatCouldNotBeMarkedIsShownAsItCame() {
+    void aPdfThatCouldNotBeMarkedIsShownAsACleanCopy() {
         PageComparison pages = new PageComparison(PageComparison.State.MATCH, Optional.empty(),
                 "EUR", List.of(new PageComparison.Value(PageComparison.Kind.IBAN,
                         "DE79000000001234567890", PageComparison.State.MATCH, Optional.empty(),
                         List.of(1), List.of("DE89370400440532013000"))), List.of());
-        String page = ViewPage.html(content().received("x.pdf")
+        String page = ViewPage.html(content().received("x.pdf").copy("x.copy.pdf", false)
                 .document(Corpus.example("standard-invoice"), Registry.en16931())
                 .letter(ViewPage.Letter.written("x.letter.pdf"))
                 .pages(pages, null).notMarked());
-        assertTrue(page.contains("<iframe src=\"received/x.pdf\""), page);
-        assertTrue(page.contains("<p class=\"note\">The places could not be marked in this PDF;"
-                + " it is shown as it came.</p>"), page);
+        assertTrue(page.contains("<iframe src=\"x.copy.pdf\""), page);
+        assertTrue(page.contains("<p class=\"note\">The places could not be marked in this"
+                + " PDF.</p>"), page);
         assertTrue(page.contains("<dd class=\"on\">Page 1</dd><dd class=\"also\">also on the page:"
                 + " DE89 3704 0044 0532 0130 00</dd></div>"), page);
+    }
+
+    /**
+     * The frame of the PDF never shows the received file, which may run a script or carry a
+     * link over its page: it shows a copy, and without one it shows no PDF at all.
+     */
+    @Test
+    void theReceivedFileIsADownloadAndNeverAFrame() {
+        String none = ViewPage.html(content().received("x.pdf"));
+        assertFalse(none.contains("<iframe"), none);
+        assertTrue(none.contains("<p>The pages of this PDF cannot be shown here.</p>\n"
+                + "<p><a href=\"received/x.pdf\" download target=\"_blank\" rel=\"noopener noreferrer\">Received file, unchanged"
+                + "</a></p>"),
+                none);
+
+        String left = ViewPage.html(new ViewPage.Content(RenderLanguage.GERMAN, "x.pdf",
+                "/tmp/view", "esj 0.0.0").received("x.pdf").copy("x.copy.pdf", true));
+        assertTrue(left.contains("<p class=\"note\">Formularfelder, deren Wert erst ein"
+                + " PDF-Programm zeichnen würde, sind hier leer.</p>\n<p><a href=\"received/x.pdf\""
+                + " download target=\"_blank\" rel=\"noopener noreferrer\">Erhaltene Datei, unverändert</a></p>\n"
+                + "<iframe src=\"x.copy.pdf\""),
+                left);
+
+        String marked = ViewPage.html(content().received("x.pdf").copy("x.copy.pdf", true)
+                .pages(new PageComparison(PageComparison.State.MATCH, Optional.empty(), "EUR",
+                        List.of(), List.of()), "x.marked.pdf"));
+        assertTrue(marked.contains("<iframe src=\"x.marked.pdf\""), marked);
+        assertFalse(marked.contains("Form fields"), "the marked copy leaves nothing out: "
+                + marked);
+        for (String page : List.of(none, left, marked)) {
+            assertFalse(page.contains("<iframe src=\"received/"), page);
+            assertTrue(page.contains("content=\"" + ViewPage.POLICY + "\""), page);
+        }
     }
 
     /** What the page names in place of a value stands beside it, as a letter writes it. */

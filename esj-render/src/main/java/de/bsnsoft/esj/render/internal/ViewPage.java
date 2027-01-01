@@ -28,9 +28,9 @@ import java.util.function.UnaryOperator;
  * <p>At the top the header says what the invoice is — seller and buyer, number, date, the
  * amount due — and, at the right, the short verdict: one word and the findings counted by
  * severity, and where the run checked the domain signature, who signed. Under it, one row
- * of tabs, each a view of its own: the PDF as it came, or the copy of it that marks the
- * values of the invoice with the list of them beside it, the invoice rendered from its data,
- * the KoSIT visualization, and the validation report. A tab is there only where its content
+ * of tabs, each a view of its own: a clean copy of the pages of the PDF, or the copy that
+ * marks the values of the invoice with the list of them beside it, the invoice rendered
+ * from its data, the KoSIT visualization, and the validation report. A tab is there only where its content
  * is. A file that leads nowhere — a PDF without an invoice, one with several candidates, a
  * file that is not one — replaces the verdict with what it is and one sentence that says
  * what to ask the sender for.
@@ -38,9 +38,13 @@ import java.util.function.UnaryOperator;
  * <h2>Inert</h2>
  *
  * <p>The page fetches nothing and runs nothing. The tabs are radio buttons and labels, shown
- * and hidden by the style sheet; the head carries a content security policy that allows no
- * script, no base and no form. Every reference is relative and names a file of the page's
- * own directory, percent-encoded. The KoSIT visualization runs its own script for its own
+ * and hidden by the style sheet; the head carries a content security policy that allows
+ * nothing but the style sheet and the frames of its own files: no script, no base and no
+ * form. A frame never shows the received PDF itself, which could run a script in the viewer
+ * of the browser, or replace the page with another on the first click: it shows a copy of
+ * the pages that carries no action, link or script, and the received file is a download.
+ * Every reference is relative and names a file of the page's own directory,
+ * percent-encoded. The KoSIT visualization runs its own script for its own
  * tabs, in a frame of its own, sandboxed without the origin of the page: the policy of the
  * page does not reach into a document a frame loads, and the frame cannot reach the page.
  * Every text of the run and of the document goes through {@link ReportContent#plain(String)},
@@ -54,6 +58,14 @@ import java.util.function.UnaryOperator;
  * the header, the tabs, the frames and the printout. The page adds no colour of its own.
  */
 public final class ViewPage {
+
+    /**
+     * The content security policy of the page: nothing but its own style sheet and the frames
+     * of the files beside it. A page opened from the disk has a {@code file:} address, which
+     * {@code 'self'} does not reach in every browser.
+     */
+    static final String POLICY = "default-src 'none'; style-src 'unsafe-inline';"
+            + " frame-src 'self' file:; base-uri 'none'; form-action 'none'";
 
     /** The heading level of the sections of the report in its tab. */
     private static final int REPORT_LEVEL = 2;
@@ -246,6 +258,17 @@ public final class ViewPage {
     }
 
     /**
+     * Returns the title of the copy of a PDF without marks, which says that it is not the
+     * invoice.
+     *
+     * @param language the language of the page
+     * @return the title
+     */
+    public static String copyTitle(RenderLanguage language) {
+        return ViewWord.COPY_TITLE.in(language);
+    }
+
+    /**
      * Returns the sentence that says an invoice cannot be shown, for a terminal that has no
      * page to say it on.
      *
@@ -346,7 +369,7 @@ public final class ViewPage {
                 .append("<meta name=\"viewport\" content=\"width=device-width,")
                 .append(" initial-scale=1\">\n")
                 .append("<meta http-equiv=\"Content-Security-Policy\" content=\"")
-                .append("script-src 'none'; base-uri 'none'; form-action 'none'\">\n")
+                .append(POLICY).append("\">\n")
                 .append("<title>").append(escape(title())).append("</title>\n<style>\n")
                 .append(ReportHtml.STYLE).append(STYLE)
                 .append(content.signature == null ? "" : SIGNATURE_STYLE)
@@ -776,13 +799,16 @@ public final class ViewPage {
     }
 
     /**
-     * Writes the received PDF: with the values of the invoice looked up on its pages, the
-     * copy that marks them and the list of the values beside it, else the file as it came.
+     * Writes the pages of the received PDF: the copy that marks the values of the invoice, with
+     * the list of them beside it, or the copy without marks. The frame never shows the file
+     * itself, which may run a script or carry a link over its page; the file is offered for
+     * download.
      */
     private void pdf() {
         String received = "received/" + content.received;
+        String sheet = content.marked != null ? content.marked : content.copy;
         if (content.pages == null) {
-            frame(received, label(Tab.PDF), false);
+            sheet(sheet, received);
             return;
         }
         out.append("<div class=\"pages\">\n<div class=\"values\">\n<h2>")
@@ -795,8 +821,8 @@ public final class ViewPage {
             ReportContent.pages(content.pages, language).forEach(this::value);
             out.append("</dl>\n");
         }
-        if (content.marked != null) {
-            out.append("<p><a href=\"").append(href(received))
+        if (content.marked != null && content.copy != null) {
+            out.append("<p><a href=\"").append(href(content.copy))
                     .append("\" target=\"_blank\" rel=\"noopener\">")
                     .append(escape(ViewWord.WITHOUT_MARKS.in(language))).append("</a></p>\n");
         } else if (content.notMarked) {
@@ -804,8 +830,29 @@ public final class ViewPage {
                     .append("</p>\n");
         }
         out.append("</div>\n<div class=\"sheet\">\n");
-        frame(content.marked == null ? received : content.marked, label(Tab.PDF), false);
+        sheet(sheet, received);
         out.append("</div>\n</div>\n");
+    }
+
+    /**
+     * Writes the frame of a copy of the pages and the link that downloads the received file;
+     * where there is no copy, one sentence in the place of the frame.
+     */
+    private void sheet(String copy, String received) {
+        if (copy == null) {
+            out.append("<p>").append(escape(ViewWord.NO_COPY.in(language))).append("</p>\n");
+        } else if (content.valuesNotDrawn && copy.equals(content.copy)) {
+            out.append("<p class=\"note\">").append(escape(ViewWord.VALUES_NOT_DRAWN
+                    .in(language))).append("</p>\n");
+        }
+        // A browser that does not download a file of a page opened from the disk opens it:
+        // then in a tab of its own, so that this page stays where it is.
+        out.append("<p><a href=\"").append(href(received))
+                .append("\" download target=\"_blank\" rel=\"noopener noreferrer\">")
+                .append(escape(ViewWord.RECEIVED_FILE.in(language))).append("</a></p>\n");
+        if (copy != null) {
+            frame(copy, label(Tab.PDF), false);
+        }
     }
 
     /** Writes one value of the list: what it is, what it says, and where it is on the pages. */
@@ -1358,6 +1405,8 @@ public final class ViewPage {
         private PageComparison pages;
         private String marked;
         private boolean notMarked;
+        private String copy;
+        private boolean valuesNotDrawn;
         private String notEn16931;
         private SemanticDocument document;
         private Registry registry;
@@ -1399,12 +1448,27 @@ public final class ViewPage {
         }
 
         /**
+         * Names the copy of the pages of the received PDF without marks, beside the page: what
+         * the PDF tab shows where there is no marked copy. Without one, the tab shows no PDF.
+         *
+         * @param name           its file name
+         * @param valuesNotDrawn whether the copy leaves out values of form fields that the file
+         *                       leaves to the viewer to draw
+         * @return this content
+         */
+        public Content copy(String name, boolean valuesNotDrawn) {
+            this.copy = Objects.requireNonNull(name, "name");
+            this.valuesNotDrawn = valuesNotDrawn;
+            return this;
+        }
+
+        /**
          * Gives where the values of the invoice stand on the pages of the received PDF, and
          * the copy of the pages that marks them.
          *
          * @param value the comparison
          * @param copy  the file name of the marked copy, or {@code null} where the page shows
-         *              the received file itself
+         *              the copy without marks
          * @return this content
          */
         public Content pages(PageComparison value, String copy) {
@@ -1414,8 +1478,8 @@ public final class ViewPage {
         }
 
         /**
-         * Takes back what was said about the pages, so that the page shows the received file
-         * as it would without the comparison.
+         * Takes back what was said about the pages, so that the page shows the copy without
+         * marks as it would without the comparison.
          *
          * @return this content
          */

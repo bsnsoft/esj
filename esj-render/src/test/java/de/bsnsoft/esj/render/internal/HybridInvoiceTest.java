@@ -14,9 +14,11 @@ import de.bsnsoft.esj.pdf.FacturX;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.HybridFlavour;
 import de.bsnsoft.esj.pdf.InvoiceAttachments;
+import de.bsnsoft.esj.pdf.MarkedCopy;
 import de.bsnsoft.esj.pdf.PdfContainer;
 import de.bsnsoft.esj.pdf.PdfImportResult;
 import de.bsnsoft.esj.pdf.PdfInvoiceImporter;
+import de.bsnsoft.esj.pdf.PdfLimits;
 import de.bsnsoft.esj.render.InvoiceMark;
 import de.bsnsoft.esj.render.Layout;
 import de.bsnsoft.esj.render.PdfRenderer;
@@ -24,6 +26,7 @@ import de.bsnsoft.esj.render.RenderOptions;
 import de.bsnsoft.esj.render.RenderTemplate;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.security.MessageDigest;
@@ -31,6 +34,9 @@ import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -113,6 +119,32 @@ class HybridInvoiceTest {
         assertReadsBack(instance, document, hybrid);
         assertTheInvoiceAlone(instance, hybrid);
         assertEveryFileOnceUnderOneName(instance, hybrid);
+        assertTheCleanCopyHasTheSameText(instance, hybrid);
+    }
+
+    /**
+     * The copy of the pages {@code esj view} shows in the place of the file has the text of
+     * the file, and no finding about active content is made over what this project wrote.
+     */
+    private static void assertTheCleanCopyHasTheSameText(String what, byte[] hybrid) {
+        try {
+            ByteArrayOutputStream copy = new ByteArrayOutputStream();
+            MarkedCopy.clean(hybrid, "copy", PdfLimits.defaults(), copy);
+            assertEquals(text(hybrid), text(copy.toByteArray()), what + ": the text of the copy");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        try (PdfContainer container = PdfContainer.open(hybrid)) {
+            assertTrue(ContainerChecks.run(container, InvoiceAttachments.locate(container))
+                    .stream().noneMatch(finding -> finding.code().equals("PDF-ACTIVE-CONTENT")),
+                    what + ": active content");
+        }
+    }
+
+    private static String text(byte[] pdf) throws IOException {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            return new PDFTextStripper().getText(document);
+        }
     }
 
     /** The file carries one embedded file, and that file is the invoice XML. */

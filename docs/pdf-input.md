@@ -159,10 +159,26 @@ not its last word. The cause tokens are the ones
 
 | Category | Codes | What it is about |
 |---|---|---|
-| `PDF-STRUCTURE` | `PDF-STRUCTURE-XREF`, `PDF-STRUCTURE-EOF`, `PDF-STRUCTURE-PDFA` | the object structure of the file, and what the file declares itself to be |
+| `PDF-STRUCTURE` | `PDF-STRUCTURE-XREF`, `PDF-STRUCTURE-EOF`, `PDF-STRUCTURE-PDFA`, `PDF-ACTIVE-CONTENT` | the object structure of the file, what the file declares itself to be, and what it would do in a viewer |
 | `PDF-AF` | `PDF-AF-ABSENT`, `PDF-AF-RELATIONSHIP` | whether the catalog's `/AF` array says that the invoice attachment is what the document is about, and in what relationship |
 | `PDF-XMP` | `PDF-XMP-ABSENT`, `PDF-XMP-SCHEMA`, `PDF-XMP-DOCUMENT-TYPE`, `PDF-XMP-VERSION`, `PDF-XMP-FILENAME`, `PDF-XMP-CONFORMANCE`, `PDF-XMP-CONFORMANCE-MISMATCH` | the Factur-X extension schema of the XMP packet, and whether what it says about the attachment and the profile agrees with the attachment and the invoice |
 | `PDF-EMBEDDED` | `PDF-EMBEDDED-MIME`, `PDF-EMBEDDED-SIZE`, `PDF-EMBEDDED-NAME`, `PDF-EMBEDDED-TRUNCATED`, `PDF-EMBEDDED-UNDETERMINED`, `PDF-EMBEDDED-UNREADABLE`, `PDF-EMBEDDED-SEVERAL`, `PDF-EMBEDDED-DUPLICATE-NAME`, `PDF-EMBEDDED-NOT-IN-TREE` | the embedded file dictionary: the declared media type, the declared size, the name against the content, an attachment whose root element lay beyond the window, one whose stream this reader does not decode, a container that carries more than one attachment that could be the invoice, a name that leads to two files (an error), and an attachment that could be the invoice and lies outside the name tree |
+
+**A PDF that would act in a viewer is reported** (`PDF-ACTIVE-CONTENT`). Scripts, launch
+actions, submit actions and actions on opening the file or its first page give a warning: PDF/A,
+which every hybrid invoice is, forbids them. An action on opening that only moves within the file
+(`GoTo`, `GoTo3DView`, `GoToDp`, `Thread`, or `Named` other than `/N /Print`) is not counted.
+Links alone are information with the same code: links with a scheme other than `http`, `https`,
+`mailto`, `tel` or `sms`, and links to another file. A link without a scheme, such as
+`www.example.org/a`, counts only where it names a file: it begins with `/`, `\`, `./`, `../` or
+a drive letter. Links and an action together give one finding, a warning. The message counts
+each kind, such as `2 scripts, 1 launch action`, and never quotes a script. The finding changes
+neither the verdict nor the exit code: an invoice needs none of this, and ESJ runs none of it.
+ESJ walks every object the trailer leads to once, without decoding a stream and without going
+into what only draws a page (resources, contents, appearances, the structure tree, metadata, the
+streams of an attachment), up to the bound on objects below. The look never refuses a file: at
+the bound the walk stops, and the finding names what it found so far and says that the file has
+more objects than were looked through; with nothing found that is information. [`esj view`](view.md) never shows such a file in a frame.
 
 **ESJ validates PDF/A conformance only where [`--verapdf`](cli.md#validating-the-pdfa-claim)
 names a validator.** Without one, ESJ reports a file that declares PDF/A-3B as declaring it,
@@ -221,9 +237,10 @@ is never a verdict on the invoice; its `bound()` names the `PdfLimits` setting.
 | everything one container decodes | 64 MiB | bytes after the stream filters have run, counting the streams the library decodes to find the objects of the file and the streams this reader decodes out of it |
 | objects the object streams declare | 250 000 | the `/N` entry of each object stream, added up over the container |
 | objects walked on the pages | 250 000 | page-tree nodes, pages, annotations and the entries of their `/AF` arrays, while the attachments are enumerated |
+| objects walked for active content | 250 000 | dictionaries and arrays the trailer leads to, each once, apart from what only draws a page; at the bound the walk stops and `PDF-ACTIVE-CONTENT` says so, the file is not refused |
 | one predicted row | 1 MiB | the row length a `/Predictor` stage declares, which is fixed and raised by no switch; a stage declaring values this format does not define is malformed rather than large (exit code 2) |
 
-The last three have no switch of their own. The two bounds on objects follow `--max-pdf-bytes`:
+The last four have no switch of their own. The three bounds on objects follow `--max-pdf-bytes`:
 a file can only declare the objects it has the bytes to declare, and the walk of the pages
 visits objects of the file. The bound on a predicted row is fixed, and a refusal by it says so.
 

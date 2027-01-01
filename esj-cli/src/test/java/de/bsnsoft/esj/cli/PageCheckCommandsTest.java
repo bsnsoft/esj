@@ -742,9 +742,13 @@ class PageCheckCommandsTest {
         return file;
     }
 
-    /** The page, the letter and the verdict are there; only the marks are not. */
+    /**
+     * The page, the letter and the verdict are there; the marks are not, and neither is a
+     * copy of the pages, because the file has more objects than a copy holds. The received
+     * file is never framed in its place.
+     */
     @Test
-    void aPageThatCannotBeMarkedIsShownAsItCame() throws IOException {
+    void aPageThatCannotBeCopiedShowsNoPdf() throws IOException {
         String file = tooMany();
         Path out = directory.resolve("unmarked");
         Cli.Run run = Cli.run("view", file, "--out", out.toString(), "--lang", "de");
@@ -753,9 +757,14 @@ class PageCheckCommandsTest {
         assertTrue(Files.size(out.resolve("too-many.letter.pdf")) > 0);
         assertFalse(Files.exists(out.resolve("too-many.marked.pdf")));
         String page = Files.readString(out.resolve("index.html"));
-        assertTrue(page.contains("<iframe src=\"received/too-many.pdf\" title=\"PDF\">"), page);
+        assertTrue(run.err().contains("no copy of the pages of"), run.err());
+        assertFalse(Files.exists(out.resolve("too-many.copy.pdf")));
+        assertFalse(page.contains("<iframe src=\"received/"), page);
         assertTrue(page.contains("<p class=\"note\">Die Fundstellen ließen sich in diesem PDF"
-                + " nicht markieren; es ist unverändert zu sehen.</p>"), page);
+                + " nicht markieren.</p>"), page);
+        assertTrue(page.contains("<p>Die Seiten dieses PDFs lassen sich hier nicht anzeigen.</p>\n"
+                + "<p><a href=\"received/too-many.pdf\" download target=\"_blank\""
+                + " rel=\"noopener noreferrer\">Erhaltene Datei, unverändert</a></p>"), page);
         assertTrue(page.contains("<dd class=\"on\">Seite 1</dd>"), page);
 
         Cli.Run validate = Cli.run("validate", file, "--marked", path("too-many-marked.pdf"));
@@ -855,8 +864,13 @@ class PageCheckCommandsTest {
         }
         String page = Files.readString(out.resolve("index.html"));
         assertTrue(page.contains("<iframe src=\"differs.marked.pdf\" title=\"PDF\">"), page);
-        assertTrue(page.contains("<p><a href=\"received/differs.pdf\" target=\"_blank\""
+        assertTrue(page.contains("<p><a href=\"differs.copy.pdf\" target=\"_blank\""
                 + " rel=\"noopener\">Ohne Markierungen</a></p>"), page);
+        try (PDDocument document = Loader.loadPDF(Files.readAllBytes(
+                out.resolve("differs.copy.pdf")))) {
+            assertEquals("Kopie der Seiten, nicht die Rechnung",
+                    document.getDocumentInformation().getTitle());
+        }
         assertFalse(page.contains("class=\"mismatch\""), "the points say it: " + page);
         assertTrue(page.contains("<div class=\"points\">\n<ol>\n<li><b>Anderes Konto auf der"
                 + " Seite</b>"), "another account is the first point: " + page);
@@ -875,11 +889,11 @@ class PageCheckCommandsTest {
     }
 
     @Test
-    void withoutTheCheckThePageShowsTheFileAsItCame() throws IOException {
+    void withoutTheCheckThePageShowsTheCopyWithoutMarks() throws IOException {
         Path out = directory.resolve("plain");
         done(Cli.run("view", same, "--out", out.toString(), "--no-page-check"));
         String page = Files.readString(out.resolve("index.html"));
-        assertTrue(page.contains("<iframe src=\"received/same.pdf\""), page);
+        assertTrue(page.contains("<iframe src=\"same.copy.pdf\""), page);
         assertFalse(page.contains("esj checks"), page);
         assertFalse(Files.exists(out.resolve("same.marked.pdf")));
     }

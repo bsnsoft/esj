@@ -125,7 +125,74 @@ public final class ContainerChecks {
         for (LocatedAttachment attachment : located.all()) {
             embedded(attachment, findings);
         }
+        activeContent(container, findings);
         return List.copyOf(findings);
+    }
+
+    /**
+     * Says what a viewer may do with the file beyond showing it: scripts, launch and submit
+     * actions, actions on opening, and links that leave the web or lead to a file.
+     *
+     * <p>Scripts, launch and submit actions and actions on opening give a warning: PDF/A,
+     * which a hybrid invoice is, forbids them, and a person who opens the file in a viewer
+     * that runs them may be shown something other than the pages. Links alone are
+     * information. Either way the invoice in the file is what it is. The finding counts each
+     * kind and never quotes what a script says. What an invoice carries is not counted: a web,
+     * mail or telephone link, or a move to a page on opening.
+     *
+     * <p>The look never refuses a file. Where a file has more objects than the walk takes, the
+     * walk stops there, and the finding says what it found until then and that it did not
+     * look through everything; with nothing found, that is information.
+     */
+    private static void activeContent(PdfContainer container, List<ContainerFinding> findings) {
+        ActiveContent.Result result;
+        try {
+            result = ActiveContent.count(container.document(),
+                    container.limits().maxObjectStreamObjects());
+        } catch (RuntimeException | StackOverflowError e) {
+            // Saying nothing would read as if nothing had been found.
+            findings.add(finding(ContainerFinding.Category.PDF_STRUCTURE, "PDF-ACTIVE-CONTENT",
+                    Severity.INFO, "the file could not be looked through for scripts, actions"
+                            + " and links"));
+            return;
+        }
+        ContainerFinding finding = activeContent(result,
+                container.limits().maxObjectStreamObjects());
+        if (finding != null) {
+            findings.add(finding);
+        }
+    }
+
+    /**
+     * Words what the look for active content found.
+     *
+     * @param result     what the walk found
+     * @param maxObjects the most objects the walk took
+     * @return the finding, or null where there is nothing to say
+     */
+    static ContainerFinding activeContent(ActiveContent.Result result, long maxObjects) {
+        String more = "the file has more than " + maxObjects
+                + " objects, more than were looked through for this";
+        String rest = result.complete() ? "" : "; " + more;
+        if (result.forbidden()) {
+            return finding(ContainerFinding.Category.PDF_STRUCTURE, "PDF-ACTIVE-CONTENT",
+                    Severity.WARNING, "the file carries " + ActiveContent.describe(result.found())
+                            + ", which a PDF viewer may run or follow when the file is opened;"
+                            + " PDF/A forbids it, an invoice needs none of it, and this tool"
+                            + " runs none of it" + rest);
+        }
+        if (!result.found().isEmpty()) {
+            return finding(ContainerFinding.Category.PDF_STRUCTURE, "PDF-ACTIVE-CONTENT",
+                    Severity.INFO, "the file carries " + ActiveContent.describe(result.found())
+                            + ", which a PDF viewer may follow when someone clicks it; this"
+                            + " tool follows none of it" + rest);
+        }
+        if (!result.complete()) {
+            return finding(ContainerFinding.Category.PDF_STRUCTURE, "PDF-ACTIVE-CONTENT",
+                    Severity.INFO, "no script, action or link out of the web was found, but "
+                            + more);
+        }
+        return null;
     }
 
     /**

@@ -28,16 +28,32 @@ enum ViewWord {
     /** The tab of the KoSIT visualization. */
     TAB_KOSIT("KoSIT", "KoSIT"),
 
-    /** The one link of the PDF tab: the file as it came, where the tab shows the marked copy. */
+    /** A link of the PDF tab: the clean copy, where the tab shows the marked copy. */
     WITHOUT_MARKS("Without marks", "Ohne Markierungen"),
 
     /** In the place of that link: why the PDF beside the list carries no marks. */
-    NOT_MARKED("The places could not be marked in this PDF; it is shown as it came.",
-            "Die Fundstellen ließen sich in diesem PDF nicht markieren; es ist unverändert zu"
-                    + " sehen."),
+    NOT_MARKED("The places could not be marked in this PDF.",
+            "Die Fundstellen ließen sich in diesem PDF nicht markieren."),
 
     /** The title of the marked copy, which a browser shows over it. */
     MARKED_TITLE("Marked copy, not the invoice", "Markierte Kopie, nicht die Rechnung"),
+
+    /** The title of the copy without marks, which a browser shows over it. */
+    COPY_TITLE("Copy of the pages, not the invoice", "Kopie der Seiten, nicht die Rechnung"),
+
+    /**
+     * The link to the PDF as it was received. A browser downloads it, or where it does not
+     * honour the request for a page opened from the disk, opens it in a tab of its own.
+     */
+    RECEIVED_FILE("Received file, unchanged", "Erhaltene Datei, unverändert"),
+
+    /** Under the PDF where the copy leaves out values the viewer would draw. */
+    VALUES_NOT_DRAWN("Form fields whose value only a PDF viewer would draw are empty here.",
+            "Formularfelder, deren Wert erst ein PDF-Programm zeichnen würde, sind hier leer."),
+
+    /** In the place of the PDF where no copy of its pages could be made. */
+    NO_COPY("The pages of this PDF cannot be shown here.",
+            "Die Seiten dieses PDFs lassen sich hier nicht anzeigen."),
 
     /** An account on the pages that is not the one of the invoice data. */
     OTHER_ACCOUNT("The PDF names another account.", "Im PDF steht ein anderes Konto."),
