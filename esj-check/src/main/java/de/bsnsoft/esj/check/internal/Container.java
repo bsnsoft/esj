@@ -107,7 +107,24 @@ public final class Container {
      *                      several without one being named, or reaches a bound
      */
     public static Container read(Input input, Context context) {
-        return open(input, context, true);
+        return open(input, context, Use.READ);
+    }
+
+    /**
+     * Opens a PDF and decodes the one attachment a caller wants as it is.
+     *
+     * <p>The difference to {@link #read} is ZUGFeRD 1.0. This project does not read that
+     * format, so {@link #read} refuses it; handing its bytes to a tool that does read it
+     * asks nothing of this project.
+     *
+     * @param input   the bytes of the file and the name to report them under
+     * @param context the context, for the bounds of this run and {@code --attachment}
+     * @return the container, with the chosen attachment decoded
+     * @throws CheckException if the file cannot be opened, carries no invoice, carries
+     *                      several without one being named, or reaches a bound
+     */
+    public static Container handOver(Input input, Context context) {
+        return open(input, context, Use.HAND_OVER);
     }
 
     /**
@@ -119,18 +136,31 @@ public final class Container {
      * @throws CheckException if the file cannot be opened or reaches a bound
      */
     public static Container list(Input input, Context context) {
-        return open(input, context, false);
+        return open(input, context, Use.LIST);
     }
 
-    private static Container open(Input input, Context context, boolean decode) {
+    /** What a command wants of the attachment. */
+    private enum Use {
+
+        /** Nothing: the attachments are classified, and none is chosen. */
+        LIST,
+
+        /** Its bytes, whatever reads them next. */
+        HAND_OVER,
+
+        /** The invoice in it, which has to be in a syntax this project reads. */
+        READ
+    }
+
+    private static Container open(Input input, Context context, Use use) {
         Bounds bounds = context.bounds();
         PdfLimits limits = bounds.pdfLimits();
         return LimitRefusal.during(limit -> bounds.refusal(input.name(), limit.getMessage()),
                 () -> {
                     try (PdfContainer container = PdfContainer.open(input.bytes(), limits)) {
                         InvoiceAttachments located = InvoiceAttachments.locate(container);
-                        Invoice invoice = decode ? decode(located, input, context, limits)
-                                : null;
+                        Invoice invoice = use == Use.LIST ? null
+                                : decode(located, input, context, limits, use);
                         return new Container(located.all(), located.duplicateNames(),
                                 ContainerChecks.run(container, located), container.facturX(),
                                 container.pdfaIdentification(), invoice);
@@ -150,7 +180,8 @@ public final class Container {
     private static Invoice decode(InvoiceAttachments located,
                                   Input input,
                                   Context context,
-                                  PdfLimits limits) {
+                                  PdfLimits limits,
+                                  Use use) {
         boolean picked = context.attachment() != null
                 || context.attachmentIndex() != null;
         LocatedAttachment chosen = choose(located, input, context);
@@ -158,7 +189,7 @@ public final class Container {
         context.verbose(input.name() + ": reading the attachment at position " + position
                 + ", " + describe(chosen)
                 + (picked ? "" : " (the one electronic invoice it carries)"));
-        if (chosen.kind() == AttachmentKind.ZUGFERD_1) {
+        if (use == Use.READ && chosen.kind() == AttachmentKind.ZUGFERD_1) {
             throw CheckException.unsupported(input.name() + " carries " + describe(chosen)
                     + ": ZUGFeRD 1.0 predates EN 16931 and is no binding of it, so this"
                     + " project does not read it");

@@ -918,7 +918,8 @@ final class Outcome {
     private static Text missing(Validation.Report report) {
         int open = report.openFindings();
         return open == 0 ? Text.of(Phrase.DETAIL_MISSING, report.coverage().describe())
-                : Text.of(Phrase.DETAIL_EXTENSION_OPEN, report.coverage().describe(),
+                : Text.of(report.editionOpen() ? Phrase.DETAIL_EDITION_OPEN
+                                : Phrase.DETAIL_EXTENSION_OPEN, report.coverage().describe(),
                         Integer.toString(open));
     }
 

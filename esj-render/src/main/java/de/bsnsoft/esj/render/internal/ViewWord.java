@@ -59,6 +59,18 @@ enum ViewWord {
             + " deshalb bleibt das Urteil offen. Befunde gegen das Kernmodell, die nicht"
             + " entscheiden: %1$s."),
 
+    /**
+     * Why a verdict is open with findings above it: the invoice names an edition of EN 16931
+     * this build has no rules for. One argument: how many findings against the edition of 2017
+     * do not decide.
+     */
+    EDITION_OPEN("This program has no rules for the edition of EN 16931 this invoice names, so"
+            + " the verdict is open. Findings against the edition of 2017 that do not decide:"
+            + " %1$s.",
+            "Für die Ausgabe der EN 16931, die diese Rechnung nennt, hat dieses Programm keine"
+            + " Regeln, deshalb bleibt das Urteil offen. Befunde gegen die Ausgabe 2017, die"
+            + " nicht entscheiden: %1$s."),
+
     /** What stands after the first names of a list that is longer. One argument: how many. */
     AND_MORE(" and %1$s more", " und %1$s weitere"),
 

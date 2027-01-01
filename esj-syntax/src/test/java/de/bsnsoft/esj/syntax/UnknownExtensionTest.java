@@ -139,6 +139,36 @@ class UnknownExtensionTest {
         assertFalse(report.coreFindingsOpen());
     }
 
+    /** Another edition binds another release of the syntax, so its schema does not decide. */
+    @Test
+    void anotherEditionLeavesTheSchemaOpenToo() {
+        byte[] unknownElement = replace(ublWithWrongTotal("urn:cen.eu:en16931:2026"),
+                "<cbc:CustomizationID>",
+                "<cbc:NoSuchElement>1</cbc:NoSuchElement><cbc:CustomizationID>");
+
+        SyntaxReport report = SyntaxValidator.validate(unknownElement);
+        SyntaxReport strict = SyntaxValidator.validate(unknownElement,
+                SyntaxOptions.defaults().withPack(Packs.bundled(PACK)));
+
+        assertEquals(ValidationStatus.INDETERMINATE, report.verdict());
+        assertTrue(report.coreFindingsOpen());
+        SyntaxFinding schema = report.findings(Engine.XSD).get(0);
+        assertEquals(Severity.WARNING, schema.severity());
+        assertEquals(Severity.ERROR, schema.flag());
+        assertEquals(ValidationStatus.INVALID, strict.verdict());
+    }
+
+    @Test
+    void theDefinitionOfAnotherEditionAsksForTheYear() {
+        assertTrue(Packs.select(InvoiceSyntax.CII, "urn:cen.eu:en16931:2026").unknownEdition());
+        assertTrue(Packs.select(InvoiceSyntax.UBL_INVOICE,
+                "urn:cen.eu:en16931:2026#conformant#urn:example.org:x").unknownEdition());
+        assertFalse(Packs.select(InvoiceSyntax.CII, FRENCH).unknownEdition());
+        assertFalse(Packs.select(InvoiceSyntax.CII, "urn:cen.eu:en16931:2017")
+                .unknownEdition());
+        assertFalse(Packs.select(InvoiceSyntax.CII, "").unknownEdition());
+    }
+
     @Test
     void theDefinitionAsksForAConformantSegmentAndForRulesNobodyHolds() {
         assertTrue(Packs.select(InvoiceSyntax.CII, FRENCH).unknownExtension());

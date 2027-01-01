@@ -4,7 +4,7 @@ The format is [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this
 [semantic versioning](https://semver.org/spec/v2.0.0.html). A change to the format itself is
 named here under *Format*.
 
-## [1.6.0] — unreleased
+## [1.6.0] — 2027-01-01
 
 ### Added
 
@@ -59,6 +59,9 @@ named here under *Format*.
   `PageCheck.Kind` has four more constants, `PageCheck.Reason` seven more
   ([`docs/page-checks.md`](docs/page-checks.md#the-due-date),
   [the time of supply](docs/page-checks.md#the-time-of-supply)).
+- [`docs/formats.md`](docs/formats.md): which invoices ESJ reads and checks, by the name in BT-24, with
+  a mark for the core rules and one for those of the profile. A test runs every row. The page for Germany
+  names the formats the BMF takes for an e-invoice ([`docs/legal-de.md`](docs/legal-de.md#which-formats-are-an-e-invoice)).
 
 ### Changed
 
@@ -73,9 +76,16 @@ named here under *Format*.
   its rules".
 - In the text report of an ESJ document, the rows of the artefacts over the written XML are
   indented under their heading, as the lines around them are.
+- `esj extract` hands out the XML of a ZUGFeRD 1.0 invoice, for software that reads that format. It
+  ended with exit 4. Every other command still refuses the format, because it is no binding of
+  EN 16931.
 
 ### Fixed
 
+- **An XML invoice that names another edition of EN 16931 in BT-24 (`urn:cen.eu:en16931:2026`) no longer
+  ends `INVALID` by the schema and the rules of 2017.** That edition has other terms and rules and binds
+  other releases of the syntaxes. The findings are listed as warnings, the verdict is `INDETERMINATE`
+  with exit 9, and a pack named with `--pack` decides as before. `PackSelection.unknownEdition()` is new.
 - **An invoice that names an extension of EN 16931 this build has no rules for no longer ends
   `INVALID` on the core rules.** BT-24 names an extension with `#conformant#`, as the French
   profile `urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` does. An

@@ -435,16 +435,18 @@ public final class ViewPage {
 
     /**
      * Writes why the verdict is open although findings are counted above it, where the
-     * invoice names an extension this build has no rules for: without the sentence, a
+     * invoice names an extension or an edition this build has no rules for: without it, a
      * reader sees errors of the core model and a verdict that is not a rejection.
      */
     private void extensionOpen(ValidationOutcome outcome) {
         outcome.detail()
                 .filter(Text.Phrased.class::isInstance)
                 .map(Text.Phrased.class::cast)
-                .filter(detail -> detail.phrase() == Phrase.DETAIL_EXTENSION_OPEN)
+                .filter(detail -> detail.phrase() == Phrase.DETAIL_EXTENSION_OPEN
+                        || detail.phrase() == Phrase.DETAIL_EDITION_OPEN)
                 .ifPresent(detail -> out.append("<p class=\"open\">").append(escape(
-                        ViewWord.EXTENSION_OPEN.in(language,
+                        (detail.phrase() == Phrase.DETAIL_EDITION_OPEN
+                                ? ViewWord.EDITION_OPEN : ViewWord.EXTENSION_OPEN).in(language,
                                 List.of(detail.arguments().get(1)))))
                         .append("</p>\n"));
     }

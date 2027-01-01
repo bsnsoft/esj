@@ -194,6 +194,13 @@ public enum Phrase {
      */
     DETAIL_EXTENSION_OPEN,
 
+    /**
+     * What the complete check was missing, for an invoice that names an edition of EN 16931
+     * this build has no rules for. Two arguments: the components, as the run names them, and
+     * how many findings against the edition of 2017 were listed without deciding.
+     */
+    DETAIL_EDITION_OPEN,
+
     /** A container whose profile is not an EN 16931 invoice. One argument: the profile. */
     DETAIL_NOT_EN16931,
 

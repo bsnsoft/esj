@@ -17,6 +17,22 @@ extraction byte-comparable. The parties assess whether a concrete use of ESJ mee
 requirements, and they must agree on the format first. B2G invoicing and the Peppol network are outside
 the scope of this project.
 
+## Which formats are an e-invoice
+
+The BMF names formats in its [letter of 15 October 2024](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2024-10-15-obligatorische-elektronische-rechnung.pdf?__blob=publicationFile&v=4)
+(III C 2 - S 7287-a/23/10001 :007), and the Umsatzsteuer-Anwendungserlass has taken them over in
+section 14.1. Which of them ESJ checks is in [`formats.md`](formats.md).
+
+| Format | E-invoice | Where it says so |
+|---|---|---|
+| any format conforming to EN 16931 in UBL or CII | yes, always | Rn. 24, UStAE 14.1 para. 11 |
+| XRechnung, and XRechnung with its extension | yes | Rn. 25, UStAE 14.1 para. 13 |
+| ZUGFeRD from version 2.0.1, except MINIMUM and BASIC WL | yes | Rn. 25 and 30, UStAE 14.1 para. 14 |
+| Factur-X, Peppol BIS Billing | yes, as European formats after the standard | Rn. 26 |
+| ZUGFeRD before 2.0.1, MINIMUM, BASIC WL | no | Rn. 30 |
+| EDI and other formats outside the standard | where both parties agree and nothing is lost | Rn. 33 f., UStAE 14.1 para. 15 |
+| a PDF, an image, paper | no: another invoice | see below |
+
 ## Until when an issuer may use another invoice
 
 The duty to issue an e-invoice between domestic businesses has a transition. The BMF states it in

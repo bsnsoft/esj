@@ -18,7 +18,8 @@ import picocli.CommandLine.Parameters;
  * <p>It is the one command that hands back the bytes of the source rather than a document
  * of this project's own: the attachment leaves exactly as it arrived, so that whatever the
  * next tool is — a validator of the syntax binding, a viewer, an archive — reads what the
- * sender wrote and not what this tool made of it.
+ * sender wrote and not what this tool made of it. That holds for ZUGFeRD 1.0 as well, which
+ * every other command refuses because this project does not read it.
  *
  * <p><strong>The name of an attachment is never used as a file name.</strong> It is a
  * string whoever wrote the PDF chose, so it may carry path separators, {@code ..}, a
@@ -68,7 +69,7 @@ final class ExtractCommand implements Callable<Integer>, ReadsADocument {
         if (list) {
             return list(input);
         }
-        Container.Invoice invoice = Container.read(input, console).requireInvoice();
+        Container.Invoice invoice = Container.handOver(input, console).requireInvoice();
         if (out == null || Input.STDIN_ARGUMENT.equals(out)) {
             console.bytes(invoice.bytes());
         } else {

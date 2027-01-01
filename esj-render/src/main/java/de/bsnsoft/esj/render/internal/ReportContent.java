@@ -217,13 +217,18 @@ final class ReportContent {
     /**
      * Returns the words for the rules of the core model. A rule of the core model the profile
      * allows to be broken is what the profile was made for and not a fault of the invoice,
-     * and the words say so.
+     * and the words say so. A broken rule that leaves the profile undecided is one of an
+     * extension nobody here has rules for: for every other document it decides the profile
+     * as well.
      */
     private static ReportWord core(ValidationOutcome.Conformance facts) {
         return switch (facts.core()) {
             case "met" -> ReportWord.RULES_MET;
-            case "violated" -> "met".equals(facts.profile())
-                    ? ReportWord.RULES_RELAXED : ReportWord.RULES_VIOLATED;
+            case "violated" -> switch (facts.profile()) {
+                case "met" -> ReportWord.RULES_RELAXED;
+                case "not-decided" -> ReportWord.RULES_PERHAPS_RELAXED;
+                default -> ReportWord.RULES_VIOLATED;
+            };
             default -> ReportWord.RULES_NOT_DECIDED;
         };
     }

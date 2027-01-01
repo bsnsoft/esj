@@ -16,8 +16,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import net.sf.saxon.s9api.XdmNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Known defects of published rules: a fatal finding a pack names as a defect of the
@@ -175,6 +178,72 @@ class KnownDefectsTest {
 
         assertEquals(ValidationStatus.VALID, report.verdict());
         assertTrue(report.knownDefects().isEmpty());
+    }
+
+    /**
+     * Where the document names an extension without rules here, the finding is a warning for
+     * that reason already. The defect is named for the finding as the report lists it, also
+     * in a run that keeps the level of the artefact.
+     */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void aDefectIsNamedForTheFindingTheReportLists(boolean asPublished) {
+        String greek = new String(greekUbl(), StandardCharsets.UTF_8);
+        String named = greek.replace("urn:cen.eu:en16931:2017#compliant"
+                + "#urn:xeinkauf.de:kosit:xrechnung_3.0<", "urn:cen.eu:en16931:2017#conformant"
+                + "#urn:example:an-extension<");
+        assertFalse(named.equals(greek), "BT-24 was not replaced");
+
+        SyntaxReport report = SyntaxValidator.validate(named.getBytes(StandardCharsets.UTF_8),
+                SyntaxOptions.defaults().withAsPublished(asPublished));
+
+        List<SyntaxFinding> wrong = report.findings().stream()
+                .filter(finding -> finding.code().equals("BR-CO-09")).toList();
+        assertEquals(1, wrong.size());
+        assertEquals(Severity.WARNING, wrong.get(0).severity());
+        assertEquals(Severity.ERROR, wrong.get(0).flag());
+        assertTrue(report.knownDefect(wrong.get(0)).isPresent());
+        assertEquals(wrong, report.knownDefects().stream()
+                .map(KnownDefectFinding::finding).toList());
+    }
+
+    /**
+     * A location leads to the element it names and to no other: the position counts the
+     * siblings of one name and one namespace, and a condition is asked of that element alone.
+     */
+    @Test
+    void aLocationNamesOneElement() {
+        XdmNode document = XmlCheck.check(("<r xmlns='urn:a' xmlns:b='urn:b'><l><n>1</n></l>"
+                + "<b:l><n>9</n></b:l><l><n>2</n><n>3</n></l><p xmlns=''>4</p></r>")
+                .getBytes(StandardCharsets.UTF_8)).document().orElseThrow();
+        String root = "/*:r[namespace-uri()='urn:a'][1]";
+        String second = root + "/*:l[namespace-uri()='urn:a'][2]";
+
+        assertTrue(KnownDefects.holds(document, root, "*:p = '4'"));
+        assertTrue(KnownDefects.holds(document, second, "*:n = '2'"));
+        assertFalse(KnownDefects.holds(document, second, "*:n = '1'"));
+        assertFalse(KnownDefects.holds(document, second, "*:n = '9'"));
+        assertTrue(KnownDefects.holds(document,
+                second + "/*:n[namespace-uri()='urn:a'][2]", ". = '3'"));
+        assertTrue(KnownDefects.holds(document,
+                root + "/*:l[namespace-uri()='urn:b'][1]", "*:n = '9'"));
+        assertTrue(KnownDefects.holds(document, root + "/p[1]", ". = '4'"));
+    }
+
+    /** A location of another form, or one that leads nowhere, levels nothing. */
+    @ParameterizedTest
+    @ValueSource(strings = {"", "/", "/*", "//*", ".", "/*:r", "/*:r[1]",
+        "/*:r[namespace-uri()='urn:a'][0]", "/*:r[namespace-uri()='urn:a'][2]",
+        "/*:r[namespace-uri()='urn:a'][1]/", "/*:r[namespace-uri()='urn:a'][1]/@x",
+        "/*:r[namespace-uri()='urn:b'][1]", "/*:r[namespace-uri()='urn:a'][1]/p[9999999999]",
+        " /*:r[namespace-uri()='urn:a'][1]", "/*:r[namespace-uri()='urn:a'][1] or true()",
+        "/*:r[namespace-uri()='urn:a'][1]/p[1][doc('file:/x')]",
+        "/*:r[namespace-uri()='urn:a' or true()][1]"})
+    void aLocationOfAnotherFormNamesNothing(String location) {
+        XdmNode document = XmlCheck.check("<r xmlns='urn:a'><p xmlns=''>4</p></r>"
+                .getBytes(StandardCharsets.UTF_8)).document().orElseThrow();
+
+        assertFalse(KnownDefects.holds(document, location, "true()"), location);
     }
 
     /**

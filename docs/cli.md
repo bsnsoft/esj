@@ -475,6 +475,10 @@ strictly for the core model, name the pack: `esj validate --pack xrechnung/3.0.2
 invoice.xml` decides as before. To have the extension judged, bring a pack with its rules through
 `--packs` ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
 
+An XML invoice that names another edition of the standard (`urn:cen.eu:en16931:2026`) gets the same
+verdict and a line of its own. Its schema is that of another release, so a schema error is a warning
+there too.
+
 ### The JSON report
 
 `--output json` writes the same report as an object for a program:
@@ -653,8 +657,8 @@ Where the syntax engine ran, `syntax` carries:
   `directory` for a pack directory) and `location`, the directory it was read from, `null` for a
   bundled pack;
 - `profileNote` and `profileRulesSkipped`: the sentence for a person, the same fact for a program;
-- `coreFindingsOpen`, at the top level and only where it is `true`: BT-24 names an extension this
-  run has no rules for, so the findings against the core model are listed as warnings and do not
+- `coreFindingsOpen`, at the top level and only where it is `true`: BT-24 names an extension or an
+  edition of EN 16931 this run has no rules for, so the findings against the core model are listed as warnings and do not
   decide ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)). A missing member
   means `false`;
 - `ran` and `skipped`: every component of the pack with the reason each one did not run, and whether
@@ -883,7 +887,7 @@ structured invoice; the run says so, with exit code 2.
 | an attachment this reader cannot decode, declared `/Alternative`, `/Data`, `/Source` or nothing | counted among the candidates, with `PDF-EMBEDDED-UNREADABLE` | 2 |
 | an object stream or a cross-reference stream that decodes past `--max-pdf-bytes`, that this reader cannot measure, or that declares with the others more objects than the container may | refused before the library decodes it, with no verdict | 7 |
 | none | `the PDF contains no structured invoice representation` | 2 |
-| a ZUGFeRD 1.0 invoice, root `CrossIndustryDocument` | refused as unsupported | 4 |
+| a ZUGFeRD 1.0 invoice, root `CrossIndustryDocument` | refused as unsupported; `esj extract` hands out its XML (exit 0) | 4 |
 | encrypted | refused wherever the parse sees the declaration; this tool never decrypts and takes no password, so a file that hides it is read as an ordinary container whose streams stay ciphertext and are reported as unreadable | 2 |
 | broken, truncated, or a `/Predictor` stage declaring values this format does not define | refused as malformed, before the row length is computed | 2 |
 | larger than a bound of this run | refused, naming the bound and the switch | 7 |
@@ -911,6 +915,7 @@ such a file, reports the container and says
 ordinary path; the rules of each are in [`validation.md`](validation.md#zugferd-and-factur-x).
 ZUGFeRD 1.0 is refused, not read: its root element is `CrossIndustryDocument` and it is no binding
 of EN 16931. Exit code 4 keeps that apart from the codes that say something about the document.
+Only `esj extract` takes it: it hands out the XML as it is.
 
 ### Does the page show the invoice
 

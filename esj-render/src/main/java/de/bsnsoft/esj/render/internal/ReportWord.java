@@ -446,6 +446,13 @@ enum ReportWord {
     RULES_RELAXED("not all met; the profile allows what differs",
             "nicht alle erfüllt; das Profil erlaubt die Abweichung"),
 
+    /**
+     * The rules of the core model, broken by an invoice of an extension whose own rules did
+     * not run.
+     */
+    RULES_PERHAPS_RELAXED("not all met; the extension may allow what differs",
+            "nicht alle erfüllt; die Erweiterung erlaubt die Abweichung vielleicht"),
+
     /** A set of rules that did not run, or did not finish. */
     RULES_NOT_DECIDED("not decided", "nicht entschieden"),
 
@@ -555,6 +562,18 @@ enum ReportWord {
             "fehlt in der Prüfung: %1$s. Für die Erweiterung, die die Rechnung in BT-24"
             + " nennt, hat dieses Programm keine Regeln, deshalb bleibt das Urteil offen."
             + " Befunde gegen das Kernmodell, die aufgeführt sind und nicht entscheiden: %2$s"),
+
+    /**
+     * What the complete check was missing, for an invoice that names an edition of EN 16931
+     * this build has no rules for.
+     */
+    DETAIL_EDITION_OPEN("missing from the check: %1$s. This build has no rules for the edition"
+            + " of EN 16931 the invoice names in BT-24, so the verdict is open. Findings"
+            + " against the edition of 2017 that are listed and do not decide: %2$s",
+            "fehlt in der Prüfung: %1$s. Für die Ausgabe der EN 16931, die die Rechnung in"
+            + " BT-24 nennt, hat dieses Programm keine Regeln, deshalb bleibt das Urteil"
+            + " offen. Befunde gegen die Ausgabe 2017, die aufgeführt sind und nicht"
+            + " entscheiden: %2$s"),
 
     /** A container whose profile is not an EN 16931 invoice. */
     DETAIL_NOT_EN16931("profile %1$s: not an EN 16931 invoice",
@@ -892,6 +911,7 @@ enum ReportWord {
             case DETAIL_LIMIT -> DETAIL_LIMIT;
             case DETAIL_MISSING -> DETAIL_MISSING;
             case DETAIL_EXTENSION_OPEN -> DETAIL_EXTENSION_OPEN;
+            case DETAIL_EDITION_OPEN -> DETAIL_EDITION_OPEN;
             case DETAIL_NOT_EN16931 -> DETAIL_NOT_EN16931;
             case DETAIL_CONTAINER_WRONG -> DETAIL_CONTAINER_WRONG;
             case SUBJECT_PROFILE -> SUBJECT_PROFILE;

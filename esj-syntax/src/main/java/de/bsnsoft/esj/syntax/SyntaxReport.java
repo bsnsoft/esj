@@ -4,6 +4,7 @@ import de.bsnsoft.esj.validate.ValidationStatus;
 import de.bsnsoft.esj.xml.InvoiceSyntax;
 import de.bsnsoft.esj.Preview;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -47,7 +48,8 @@ import java.util.Optional;
  * @param coreFindingsOpen whether the findings of the rule sets of the core model were
  *                        reported without deciding the verdict, because the document
  *                        names an extension of EN 16931 this run has no rules for
- *                        ({@link PackSelection#unknownExtension()}) and no pack was
+ *                        ({@link PackSelection#unknownExtension()}) or another edition of it
+ *                        ({@link PackSelection#unknownEdition()}), and no pack was
  *                        named for the run. An extension may allow what the core model
  *                        forbids, so such a finding is levelled from fatal to a warning
  *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
@@ -71,6 +73,9 @@ public record SyntaxReport(ValidationStatus verdict,
                            Duration duration,
                            boolean coreFindingsOpen,
                            @Preview List<KnownDefectFinding> knownDefects) {
+
+    private static final Comparator<KnownDefectFinding> BY_FINDING =
+            Comparator.comparing(KnownDefectFinding::finding, SyntaxFinding.ORDER);
 
     /**
      * Creates a report, copying the lists it is given.
@@ -103,7 +108,8 @@ public record SyntaxReport(ValidationStatus verdict,
      * @param coreFindingsOpen whether the findings of the rule sets of the core model were
      *                        reported without deciding the verdict, because the document
      *                        names an extension of EN 16931 this run has no rules for
-     *                        ({@link PackSelection#unknownExtension()}) and no pack was
+     *                        ({@link PackSelection#unknownExtension()}) or another edition of it
+     *                        ({@link PackSelection#unknownEdition()}), and no pack was
      *                        named for the run. An extension may allow what the core model
      *                        forbids, so such a finding is levelled from fatal to a warning
      *                        and its {@link SyntaxFinding#flag()} keeps what the artefact
@@ -124,7 +130,8 @@ public record SyntaxReport(ValidationStatus verdict,
         skipped = List.copyOf(Objects.requireNonNull(skipped, "skipped"));
         Objects.requireNonNull(profileNote, "profileNote");
         Objects.requireNonNull(duration, "duration");
-        knownDefects = List.copyOf(Objects.requireNonNull(knownDefects, "knownDefects"));
+        knownDefects = Objects.requireNonNull(knownDefects, "knownDefects").stream()
+                .sorted(BY_FINDING).toList();
     }
 
     /**
@@ -211,8 +218,25 @@ public record SyntaxReport(ValidationStatus verdict,
      */
     @Preview
     public Optional<KnownDefect> knownDefect(SyntaxFinding finding) {
-        return knownDefects.stream().filter(found -> found.finding().equals(finding))
-                .map(KnownDefectFinding::defect).findFirst();
+        // Both lists may be as long as the invoice has lines, and a caller asks for each
+        // finding, so the place is looked up in the order of the list.
+        int from = 0;
+        int to = knownDefects.size();
+        while (from < to) {
+            int middle = (from + to) >>> 1;
+            if (SyntaxFinding.ORDER.compare(knownDefects.get(middle).finding(), finding) < 0) {
+                from = middle + 1;
+            } else {
+                to = middle;
+            }
+        }
+        for (int i = from; i < knownDefects.size() && SyntaxFinding.ORDER.compare(
+                knownDefects.get(i).finding(), finding) == 0; i++) {
+            if (knownDefects.get(i).finding().equals(finding)) {
+                return Optional.of(knownDefects.get(i).defect());
+            }
+        }
+        return Optional.empty();
     }
 
     /**

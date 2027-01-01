@@ -221,7 +221,7 @@ class PageDatesTest {
             Leistung im Dezember 2025           | not-compared
             Leistungszeitraum 12/2025           | not-compared
             Leistung im November 2026           | not-compared
-            Leistung im Dezember 2025;Bestellung vom 20.11.2026 | missing
+            Leistung im Dezember 2025;Bestellung vom 18.11.2026 | missing
             """)
     void theMonthOfAnotherYearIsNone(String printed, String status) {
         PageCheck check = value(run(Arrays.asList(printed.split(";")), ISSUED, "2027-01-05",
@@ -263,7 +263,7 @@ class PageDatesTest {
     /** A period over two months is named by both, and no month stands for one of its days. */
     @Test
     void aPeriodOverTwoMonthsIsNoMonth() {
-        PageCheckReport report = run(List.of("Leistung im Dezember 2026", "Bestellung 20.11.2026"),
+        PageCheckReport report = run(List.of("Leistung im Dezember 2026", "Bestellung 18.11.2026"),
                 ISSUED, "2027-01-05", START, "2026-11-15", END, "2026-12-10");
         assertEquals(PageCheck.Status.MISSING, value(report, PageCheck.Kind.PERIOD_START)
                 .status());
@@ -366,9 +366,9 @@ class PageDatesTest {
     @Test
     void theDatesOfTheInvoiceAreNoOtherDates() {
         PageCheck check = value(run(List.of("Pos. 1 Wartung 01.11.2026 - 30.11.2026",
-                "zur Rechnung R-9 vom 20.11.2026"), ISSUED, "2027-01-05", DELIVERY,
+                "zur Rechnung R-9 vom 18.11.2026"), ISSUED, "2027-01-05", DELIVERY,
                 "2026-12-15", "/BG-25/0/BG-26/BT-134", "2026-11-01", "/BG-25/0/BG-26/BT-135",
-                "2026-11-30", "/BG-3/0/BT-25", "R-9", "/BG-3/0/BT-26", "2026-11-20"),
+                "2026-11-30", "/BG-3/0/BT-25", "R-9", "/BG-3/0/BT-26", "2026-11-18"),
                 PageCheck.Kind.DELIVERY_DATE);
         assertEquals(PageCheck.Reason.NO_OTHER_DATE, check.reason().orElseThrow());
     }

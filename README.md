@@ -134,7 +134,7 @@ dist/out/esj-<version>-native-<os>-<arch>/esj validate invoice.xml
 
 `bin/esj` runs the jar without packaging it; the transcripts here and under `docs/` write `esj`
 for that script with `bin/` on the `PATH`. The libraries are on Maven Central from 0.9.0: import
-`de.bsnsoft.esj:esj-bom:1.5.0` once, then add a module by name
+`de.bsnsoft.esj:esj-bom:1.6.0` once, then add a module by name
 ([`docs/java-api.md`](docs/java-api.md)). From 1.4.0 on they are also in
 [a repository of this project](docs/java-api.md#a-repository-of-this-project),
 `https://apt.bsnsoft.de/maven`. `mvn -B install` builds `de.bsnsoft.esj:esj-core` and its siblings
@@ -261,6 +261,8 @@ Changes are listed in [`CHANGELOG.md`](CHANGELOG.md); report a vulnerability as
 - [`docs/java-api.md`](docs/java-api.md) — the reference implementation, every snippet a test
 - [`docs/compatibility.md`](docs/compatibility.md) — what a release may change, and what it keeps
 - [`docs/cli.md`](docs/cli.md) — the command line reference and the exit codes
+- [`docs/formats.md`](docs/formats.md) — which invoices ESJ reads and checks: XRechnung, ZUGFeRD,
+  Peppol, old versions, other countries
 - [`docs/validation.md`](docs/validation.md) — what each engine checks, what a verdict commits to
 - [`docs/signature.md`](docs/signature.md) — sign an invoice with a domain of yours, and check one
 - [`docs/b2c.md`](docs/b2c.md) — the gross figures a consumer was shown, and the policies over them

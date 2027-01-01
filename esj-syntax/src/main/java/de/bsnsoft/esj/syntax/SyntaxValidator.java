@@ -65,6 +65,11 @@ import net.sf.saxon.s9api.XdmNode;
  * with {@link SyntaxOptions#withPack(Pack)} is a request to be judged by its rules, and its
  * findings decide as found.
  *
+ * <p>A document whose BT-24 names another edition of EN 16931 than that of 2017
+ * ({@link PackSelection#unknownEdition()}) is the wider case. That edition binds other
+ * releases of the syntaxes, so the findings of the schema do not decide either. Only a
+ * document that is no XML does.
+ *
  * <h2>Known defects of published rules</h2>
  *
  * <p>A pack may record that one of its published rules refuses what EN 16931 allows
@@ -191,8 +196,10 @@ public final class SyntaxValidator {
 
         // A pack the caller named is a request to be judged by its rules, so it is the way to
         // ask strictly for the core model; only a pack the document chose leaves an unknown
-        // extension open.
-        boolean coreOpen = options.pack().isEmpty() && selection.unknownExtension();
+        // extension or edition open.
+        boolean editionOpen = options.pack().isEmpty() && selection.unknownEdition();
+        boolean coreOpen = editionOpen
+                || options.pack().isEmpty() && selection.unknownExtension();
         List<ComponentRun> ran = new ArrayList<>();
         List<SkippedComponent> skipped = new ArrayList<>(selection.skipped());
         List<KnownDefectFinding> defects = new ArrayList<>();
@@ -203,7 +210,7 @@ public final class SyntaxValidator {
             String entry = component.entry(Syntaxes.token(syntax)).orElseThrow();
             XsdCheck.Result result =
                     XsdCheck.run(xml, pack, component, entry, syntax, budget);
-            findings.addAll(result.findings());
+            findings.addAll(editionOpen ? open(result.findings()) : result.findings());
             ran.add(new ComponentRun(component.name(), Engine.XSD, result.duration(),
                     result.compilation(), false));
             schemaValid &= result.findings().stream().noneMatch(SyntaxFinding::fatal);
@@ -228,11 +235,13 @@ public final class SyntaxValidator {
                     entry, selection.levels(), budget);
             List<KnownDefect> known = pack.knownDefects().stream()
                     .filter(defect -> defect.component().equals(component.name())).toList();
-            List<SyntaxFinding> found = budget.call("the known defects of " + entry,
-                    () -> KnownDefects.apply(document, result.findings(), known,
-                            options.asPublished(), defects));
-            findings.addAll(coreOpen && selection.appliesByPattern(component)
-                    ? open(found) : found);
+            // The open levelling comes first, so that a finding of a defect is named as the
+            // report lists it.
+            List<SyntaxFinding> levelled = coreOpen && selection.appliesByPattern(component)
+                    ? open(result.findings()) : result.findings();
+            findings.addAll(budget.call("the known defects of " + entry,
+                    () -> KnownDefects.apply(document, levelled, known,
+                            options.asPublished(), defects)));
             ran.add(new ComponentRun(component.name(), Engine.SCHEMATRON, result.duration(),
                     result.compilation(), result.stopped()));
         }
@@ -250,11 +259,12 @@ public final class SyntaxValidator {
     }
 
     /**
-     * Returns findings of a rule set of the core model with every fatal one levelled to a
-     * warning, for a document that names an extension this run has no rules for.
+     * Returns findings with every fatal one levelled to a warning: those of a rule set of the
+     * core model for a document that names an extension this run has no rules for, and those
+     * of the schema as well for one that names another edition.
      *
-     * <p>A warning rather than information, because nobody here knows whether the extension
-     * allows what the rule forbids: the reader is to look at it. The flag stays the
+     * <p>A warning rather than information, because nobody here knows whether the invoice may
+     * do what the rule forbids: the reader is to look at it. The flag stays the
      * artefact's, so the finding still says what the rule set itself made of it.
      */
     private static List<SyntaxFinding> open(List<SyntaxFinding> findings) {
@@ -283,32 +293,13 @@ public final class SyntaxValidator {
                                        long start) {
         List<SyntaxFinding> ordered = new ArrayList<>(findings);
         ordered.sort(SyntaxFinding.ORDER);
-        // A finding of a defect that the open levelling made a warning as well is listed as
-        // the report lists it, so that the pair names the finding a reader sees.
-        List<KnownDefectFinding> defects = new ArrayList<>();
-        for (KnownDefectFinding defect : knownDefects) {
-            SyntaxFinding listed = defect.finding();
-            for (SyntaxFinding finding : ordered) {
-                if (sameButLevel(finding, listed)) {
-                    listed = finding;
-                    break;
-                }
-            }
-            defects.add(new KnownDefectFinding(listed, defect.defect()));
-        }
-        defects.sort((one, two) -> SyntaxFinding.ORDER.compare(one.finding(), two.finding()));
         boolean byCaller = skipped.stream().anyMatch(component ->
                 component.reason() == SkippedComponent.Reason.SKIPPED_BY_CALLER);
         return new SyntaxReport(verdict(ordered, profileRulesMissing || byCaller), syntax,
                 customizationId, pack, ordered, ran,
                 skipped, profileNote, profileRulesSkipped, profileRulesMissing,
-                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen, defects);
-    }
-
-    private static boolean sameButLevel(SyntaxFinding one, SyntaxFinding two) {
-        return one.engine() == two.engine() && one.code().equals(two.code())
-                && one.location().equals(two.location()) && one.message().equals(two.message())
-                && one.component().equals(two.component()) && one.flag() == two.flag();
+                Duration.ofNanos(System.nanoTime() - start), coreFindingsOpen,
+                knownDefects);
     }
 
     /**
