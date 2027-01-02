@@ -160,6 +160,15 @@ public final class ReportRenderer {
         }
     }
 
+    /** Returns seller, number, date and amount due in one line, or empty without a document. */
+    private String facts(SemanticDocument document, ReportOptions options) {
+        if (document == null) {
+            return "";
+        }
+        Registry terms = Registry.forSemanticModel(document.semanticModel()).orElse(registry);
+        return new InvoiceFacts(document, terms, options.language()).line();
+    }
+
     /**
      * Returns the invoice of the HTML form: the rendering for the frame, and what did not
      * reach it.
@@ -184,15 +193,6 @@ public final class ReportRenderer {
      * and an estimate that came out too low must not be the last word on a page a reader
      * has to open.
      */
-    /** Returns seller, number, date and amount due in one line, or empty without a document. */
-    private String facts(SemanticDocument document, ReportOptions options) {
-        if (document == null) {
-            return "";
-        }
-        Registry terms = Registry.forSemanticModel(document.semanticModel()).orElse(registry);
-        return new InvoiceFacts(document, terms, options.language()).line();
-    }
-
     private static ReportInvoice framed(RenderResult result) {
         String rendering = result.html();
         if (rendering.length() > ReportContent.MAX_INVOICE_CHARACTERS) {
