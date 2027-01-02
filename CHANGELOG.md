@@ -138,6 +138,9 @@ named here under *Format*.
 - **A report names the file, not its folders.** The foot of every page of the PDF report and the
   title of the HTML report say `Prüfbericht — rechnung.pdf`; the full input stays in *Identität*
   in the technical part.
+- **The README says first what ESJ is for**, with one example for each thing it does, and there is
+  one in German ([`README.de.md`](README.de.md)). Every page under `docs/` opens with what the
+  reader gets; the technical part comes after it.
 - **Shorter words, in the PDF.** Every title, text, list and line says *im PDF* / *in the PDF*
   where it said *auf der Seite* / *on the page*; only a page number says *Seite 2*. The text
   output of `esj validate` and `esj embed` too: `not in the PDF`, `in the PDF:`. The icon of
