@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>de.bsnsoft.esj</groupId>
+    <artifactId>en16931-semantic-json</artifactId>
+    <version>1.7.0</version>
+  </parent>
+
+  <artifactId>esj-check</artifactId>
+  <packaging>jar</packaging>
+
+  <name>EN16931 Semantic JSON :: Check</name>
+  <description>
+    The complete check of an invoice in one call: the container of a PDF, the official XML
+    Schema and Schematron of its profile, the structural layers of the specification, the
+    native business rules, the document an ESJ input is written to, the esj checks of the
+    pages and, on request, the domain signature, with the one verdict over all of them. It
+    is what esj validate runs. A preview.
+  </description>
+
+  <properties>
+    <esj.automatic-module-name>de.bsnsoft.esj.check</esj.automatic-module-name>
+    <!--
+      The whole module is a preview, which the API check leaves out, and it is not in the
+      release that check compares with: resolving it there would end the build. Remove this
+      once esj.api-baseline names a release that carries the module.
+    -->
+    <esj.api-check.skip>true</esj.api-check.skip>
+  </properties>
+
+  <dependencies>
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The streaming reader and the writers an ESJ input is written to. -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-bindings</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The official XML Schema and Schematron artefacts, run as data. -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-syntax</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The native business rules of EN 16931. -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-rules</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The container of a hybrid invoice, and the esj checks of its pages. -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-pdf</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <!-- The domain signature, checked on request. -->
+    <dependency>
+      <groupId>de.bsnsoft.esj</groupId>
+      <artifactId>esj-sign</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.platform</groupId>
+      <artifactId>junit-platform-launcher</artifactId>
+      <scope>test</scope>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <resources>
+      <resource>
+        <!-- The version the badge names is the version the build carries. -->
+        <directory>${project.basedir}/src/main/resources</directory>
+        <filtering>true</filtering>
+        <includes>
+          <include>**/version.properties</include>
+        </includes>
+      </resource>
+      <resource>
+        <directory>${project.basedir}/src/main/resources</directory>
+        <excludes>
+          <exclude>**/version.properties</exclude>
+        </excludes>
+      </resource>
+    </resources>
+
+    <testResources>
+      <!-- The hybrid invoice the snippet of docs/java-api.md checks. -->
+      <testResource>
+        <directory>${project.basedir}/../conformance/pdf</directory>
+        <targetPath>conformance/pdf</targetPath>
+        <includes>
+          <include>factur-x.pdf</include>
+        </includes>
+      </testResource>
+      <!-- The invoice whose reading the snippet about the notes shows. -->
+      <testResource>
+        <directory>${project.basedir}/../conformance/factur-x</directory>
+        <targetPath>conformance/factur-x</targetPath>
+        <includes>
+          <include>extended-sub-lines.xml</include>
+        </includes>
+      </testResource>
+    </testResources>
+  </build>
+</project>
