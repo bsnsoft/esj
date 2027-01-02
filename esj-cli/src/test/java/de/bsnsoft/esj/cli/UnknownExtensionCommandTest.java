@@ -251,7 +251,7 @@ class UnknownExtensionCommandTest {
 
         assertEquals(ExitCode.INDETERMINATE, run.exitCode(), run.err());
         String page = Files.readString(view.resolve("index.html"));
-        assertTrue(page.contains("<h1 id=\"answer\">Check 1 point</h1>\n<p class=\"s p\">Unknown"
+        assertTrue(page.contains("<h1 id=\"answer\">Check 1 point</h1>\n<p class=\"s pt\">Unknown"
                 + " extension</p>"), page);
         assertTrue(page.contains("This build has no rules for the extension the invoice names"
                 + " in BT-24, so the verdict is open."), "the technical report says why: " + page);

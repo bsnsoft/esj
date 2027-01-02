@@ -127,7 +127,7 @@ final class AnswerCard {
                     letter-spacing: -.01em; color: var(--k); overflow-wrap: anywhere; }
             .a:not(.one) h1 { margin-top: 5px; }
             .a .s { margin: 6px 0 0; color: %TEXT%; overflow-wrap: anywhere; }
-            .a .s.p { font-weight: 600; }
+            .a .s.pt { font-weight: 600; }
             .a .t { margin: 2px 0 0; color: %SOFT%; overflow-wrap: anywhere; }
             .a .l { margin: 8px 0 0; padding: 0; list-style: none; }
             .a .l li { margin: 2px 0; color: %TEXT%; overflow-wrap: anywhere; }
@@ -271,7 +271,7 @@ final class AnswerCard {
             listed = points.subList(1, points.size());
         } else if (points.size() == 1) {
             ValidationOutcome.AnswerPoint point = points.get(0);
-            out.append("<p class=\"s p\">").append(escape(point.title().in(german)))
+            out.append("<p class=\"s pt\">").append(escape(point.title().in(german)))
                     .append("</p>\n");
             if (!titleOnly(point, german)) {
                 out.append("<p class=\"t\">").append(escape(point.text().in(german)))

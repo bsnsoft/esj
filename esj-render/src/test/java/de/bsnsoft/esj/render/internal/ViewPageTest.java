@@ -390,13 +390,13 @@ class ViewPageTest {
                         "19 % auf 1.000,00 EUR sind 190,00 EUR, in der Rechnung"
                                 + " stehen 200,00 EUR.")))));
         assertTrue(card.contains("<section class=\"a cbad\""), card);
-        assertTrue(card.contains("<p class=\"s p\">Umsatzsteuer falsch berechnet</p>\n"
+        assertTrue(card.contains("<p class=\"s pt\">Umsatzsteuer falsch berechnet</p>\n"
                 + "<p class=\"t\">19 % auf 1.000,00 EUR sind 190,00 EUR, in der"
                 + " Rechnung stehen 200,00 EUR.</p>"), card);
 
         String plain = page(answered("correction", "Berichtigung nötig", "Correction needed",
                 List.of(point("Rechnungsdatum fehlt", "Rechnungsdatum fehlt."))));
-        assertTrue(card(plain).contains("<p class=\"s p\">Rechnungsdatum fehlt</p>\n</div>"),
+        assertTrue(card(plain).contains("<p class=\"s pt\">Rechnungsdatum fehlt</p>\n</div>"),
                 plain);
         assertEquals(1, count(plain, "Rechnungsdatum fehlt"), "said once: " + plain);
     }
