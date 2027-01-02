@@ -697,7 +697,8 @@ public final class ViewPage {
             lines.addAll(sentences(content.signature, language));
         }
         if (content.pages != null) {
-            ReportContent.open(content.pages, language)
+            (answer.isPresent() ? ReportContent.openBesideAnswer(content.pages, language)
+                    : ReportContent.open(content.pages, language))
                     .ifPresent(what -> lines.add(ViewWord.OPEN.in(language, List.of(what))));
         }
         if (content.notMarked) {

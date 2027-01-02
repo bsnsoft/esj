@@ -486,9 +486,14 @@ final class ReportContent {
      *         compared, empty where the file is a match or only something is missing
      */
     static Optional<String> open(PageComparison pages, RenderLanguage language) {
+        return open(pages, pages.openPayment(), language);
+    }
+
+    private static Optional<String> open(PageComparison pages, List<PageComparison.Value> values,
+                                         RenderLanguage language) {
         Map<PageComparison.Reason, Set<String>> names = new LinkedHashMap<>();
         if (compared(pages)) {
-            for (PageComparison.Value value : pages.openPayment()) {
+            for (PageComparison.Value value : values) {
                 value.reason().ifPresent(why -> names
                         .computeIfAbsent(why, none -> new LinkedHashSet<>())
                         .add(name(value.kind()).in(language)));
@@ -558,6 +563,35 @@ final class ReportContent {
     private static boolean compared(PageComparison pages) {
         return pages.values().stream()
                 .anyMatch(value -> value.state() != PageComparison.State.NOT_COMPARED);
+    }
+
+    /**
+     * Returns what {@link #open} names beside an answer. The answer says itself that the PDF
+     * has no readable text, and that the account is in a picture or cannot be read; the rest
+     * is said here.
+     *
+     * @param pages    the comparison
+     * @param language the language of the report
+     * @return the names with the reason behind them, empty where the answer says it all
+     */
+    static Optional<String> openBesideAnswer(PageComparison pages, RenderLanguage language) {
+        if (!compared(pages)) {
+            return pages.reason().filter(ReportContent::unreadable).isPresent()
+                    ? Optional.empty() : open(pages, language);
+        }
+        List<PageComparison.Value> left = pages.openPayment().stream().filter(value ->
+                value.kind() != PageComparison.Kind.IBAN
+                        || value.reason().filter(ReportContent::unreadable).isEmpty()).toList();
+        return left.isEmpty() && !pages.openPayment().isEmpty() ? Optional.empty()
+                : open(pages, left, language);
+    }
+
+    /** Tells whether a value was not compared because nobody can read it from the file. */
+    private static boolean unreadable(PageComparison.Reason reason) {
+        return switch (reason) {
+            case NO_TEXT, UNREADABLE_TEXT, IN_A_PICTURE, FORM_FIELDS -> true;
+            default -> false;
+        };
     }
 
     /** Returns the name of a kind of value. */
