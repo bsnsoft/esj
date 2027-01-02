@@ -590,31 +590,43 @@ class ReportRendererTest {
     }
 
     /**
-     * The footer of every page of the PDF form names the input, and a path too long for the
-     * footer is shortened in its middle instead of being written over the page count at
-     * the right.
-     *
-     * <p>A caller names the input by a path, and a path is as long as a directory tree is
-     * deep: one of a hundred and thirty characters was written over <i>Seite 1 von 3</i>.
-     * The beginning of the path stays and so does the file name, an ellipsis stands for the
-     * middle, and every page carries the same footer. The identity block of the report and
-     * the HTML form name the path whole; a short one is written as it is.
+     * A report is passed on, and nobody needs the folders of the computer it was made on: the
+     * foot of every page names the file alone, a file name too wide for the room beside the
+     * page count shortened in its middle. The identity block names the input whole, in both
+     * forms; the title of the HTML page names the file alone.
      */
     @Test
-    void aLongInputPathIsShortenedInTheFooterAndNeverReachesThePageCount() {
-        String file = "/rechnung-RE-2026-0042_ubl.xml";
-        StringBuilder directory = new StringBuilder("/srv/eingang");
-        for (int level = 1; directory.length() < 200 - file.length(); level++) {
-            directory.append("/ablage-ebene-").append(level);
-        }
-        String path = directory.substring(0, 200 - file.length()) + file;
-        assertEquals(200, path.length(), "the path of the case is 200 characters long");
+    void theFooterNamesTheFileAndNotItsFolders() {
+        String file = "rechnung-RE-2026-0042_ubl.xml";
+        String path = "/srv/eingang/ablage-ebene-1/ablage-ebene-2/" + file;
         ValidationOutcome outcome = withInput(Outcomes.valid(), path);
 
         byte[] pdf = renderer.pdf(outcome, Outcomes.instance(), ReportOptions.defaults());
 
+        List<String> footers = footers(pdf);
+        assertEquals(List.of("Prüfbericht — " + file), footers.stream().distinct().toList(),
+                "every page names the file alone: " + footers);
+        assertTrue(Pdf.shows(pdf, path), "the identity block names the path whole");
+        String html = renderer.html(outcome, Outcomes.instance(), ReportOptions.defaults());
+        assertTrue(html.contains(path), "and so does the HTML form");
+        assertTrue(html.contains("<title>Prüfbericht — " + file + "</title>"), html);
+
+        String wide = "rechnung-" + "sehr-lange-bezeichnung-".repeat(12) + "RE-2026-0042.xml";
+        byte[] shortened = renderer.pdf(withInput(Outcomes.valid(), "/srv/" + wide),
+                Outcomes.instance(), ReportOptions.defaults());
+        String footer = footers(shortened).get(0);
+        assertTrue(footer.startsWith("Prüfbericht — rechnung-sehr-lange"), footer);
+        assertTrue(footer.endsWith("RE-2026-0042.xml"), footer);
+        assertTrue(footer.contains("\u2026"), "an ellipsis stands for the middle: " + footer);
+        assertFalse(footer.contains("/"), footer);
+    }
+
+    /**
+     * Returns the footer of every page of a report, and asks of each that it ends before the
+     * page count beside it begins, on the same line.
+     */
+    private static List<String> footers(byte[] pdf) {
         int pages = Pdf.pages(pdf);
-        assertTrue(pages > 1, "the report and the invoice take more than one page");
         List<String> footers = new ArrayList<>();
         for (int page = 1; page <= pages; page++) {
             Pdf.Run footer = null;
@@ -635,21 +647,116 @@ class ReportRendererTest {
                     "and the two stand on one line of page " + page);
             footers.add(footer.text());
         }
-        String footer = footers.get(0);
-        assertTrue(footer.startsWith("Prüfbericht — /srv/eingang/ablage-ebene-1"),
-                "the path keeps its beginning: " + footer);
-        assertTrue(footer.endsWith(file), "and its file name: " + footer);
-        assertTrue(footer.contains("\u2026"), "an ellipsis stands for the middle: " + footer);
-        assertEquals(List.of(footer), footers.stream().distinct().toList(),
-                "and every page carries the same footer");
-        assertTrue(Pdf.shows(pdf, path), "the identity block names the path whole");
-        assertTrue(renderer.html(outcome, Outcomes.instance(), ReportOptions.defaults())
-                .contains(path), "and so does the HTML form");
+        return footers;
+    }
 
-        byte[] shortPath = renderer.pdf(Outcomes.valid(), null, ReportOptions.defaults());
-        assertTrue(Pdf.flat(shortPath).contains("Prüfbericht — "
-                        + Outcomes.valid().identity().input() + " Seite 1 von 1"),
-                "a path that fits is written as it is: " + Pdf.flat(shortPath));
+    /**
+     * Page 1 of a report with an answer is its card: the headline and every point, title and
+     * text, as text a reader can select and search, and the foot without a folder.
+     */
+    @Test
+    void theFirstPageOfThePdfIsTheCardInText() {
+        ValidationOutcome outcome = withInput(Outcomes.valid(), "/srv/eingang/rechnung.pdf")
+                .withAnswer(answer("review", "2 Punkte prüfen", List.of(
+                        point("Rechnungsnummer nicht im PDF", "Daten: RE-2026-0042."),
+                        point("Umsatzsteuer falsch berechnet",
+                                "19\u00a0% auf 100,00\u00a0EUR sind 19,00\u00a0EUR."))));
+
+        byte[] pdf = renderer.pdf(outcome, Outcomes.instance(), ReportOptions.defaults());
+
+        String first = Pdf.textOfPage(pdf, 1);
+        for (String text : List.of("2 Punkte prüfen", "Rechnungsnummer nicht im PDF",
+                "Daten: RE-2026-0042.", "Umsatzsteuer falsch berechnet",
+                "19\u00a0% auf 100,00\u00a0EUR sind 19,00\u00a0EUR.")) {
+            assertTrue(Pdf.shows(first, text), "page 1 carries '" + text + "': " + first);
+        }
+        assertTrue(first.indexOf("2 Punkte prüfen") < first.indexOf("Rechnungsnummer"),
+                "the headline stands above the points: " + first);
+        assertEquals(List.of("Prüfbericht — rechnung.pdf"),
+                footers(pdf).stream().distinct().toList());
+        String html = renderer.html(outcome, Outcomes.instance(), ReportOptions.defaults());
+        assertTrue(html.contains("<title>2 Punkte prüfen – rechnung.pdf</title>"), html);
+    }
+
+    /**
+     * A card with more points than a page holds goes on, without its panel, on the next
+     * page: no point and no text is lost.
+     */
+    @Test
+    void aCardWithVeryManyPointsLosesNone() {
+        List<ValidationOutcome.AnswerPoint> points = new ArrayList<>();
+        for (int n = 1; n <= 80; n++) {
+            points.add(point("Punkt " + n + " fehlt", "Text zu Punkt " + n + "."));
+        }
+        ValidationOutcome outcome = Outcomes.valid()
+                .withAnswer(answer("correction", "Berichtigung nötig", points));
+
+        byte[] pdf = renderer.pdf(outcome, Outcomes.instance(), ReportOptions.defaults());
+
+        String all = Pdf.flat(pdf);
+        for (int n = 1; n <= 80; n++) {
+            assertTrue(all.contains("Punkt " + n + " fehlt Text zu Punkt " + n + "."),
+                    "point " + n + " stands with its text: " + all);
+        }
+        String first = Pdf.flat(Pdf.textOfPage(pdf, 1));
+        assertTrue(first.startsWith("Berichtigung nötig Punkt 1 fehlt"), first);
+        assertFalse(first.contains("Punkt 80 fehlt"), "the card goes on on the next page");
+        for (int page = 1; page <= Pdf.pages(pdf); page++) {
+            String text = Pdf.flat(Pdf.textOfPage(pdf, page));
+            for (int n = 1; n <= 80; n++) {
+                assertEquals(text.contains("Punkt " + n + " fehlt"),
+                        text.contains("Text zu Punkt " + n + "."),
+                        "a point and its text stand on one page, page " + page + ": " + text);
+            }
+        }
+    }
+
+    /**
+     * The headline and the texts of a card can be read on its panel: a contrast of at least
+     * 4.5:1 for every answer, on the flat fill of the PDF and on both ends of the fade of the
+     * HTML card.
+     */
+    @Test
+    void theTextOfEveryCardCanBeReadOnItsPanel() {
+        for (AnswerCard.Tone tone : AnswerCard.Tone.values()) {
+            for (String ground : List.of(tone.light(), tone.lighter())) {
+                for (String ink : List.of(tone.dark(), AnswerCard.TEXT, AnswerCard.SOFT)) {
+                    double contrast = contrast(ink, ground);
+                    assertTrue(contrast >= 4.5, tone + ": " + ink + " on " + ground + " is "
+                            + contrast);
+                }
+            }
+        }
+    }
+
+    private static double contrast(String one, String two) {
+        double a = luminance(one);
+        double b = luminance(two);
+        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    }
+
+    private static double luminance(String colour) {
+        double sum = 0;
+        double[] weights = {0.2126, 0.7152, 0.0722};
+        for (int i = 0; i < 3; i++) {
+            double c = Integer.parseInt(colour.substring(1 + 2 * i, 3 + 2 * i), 16) / 255.0;
+            c = c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+            sum += weights[i] * c;
+        }
+        return sum;
+    }
+
+    private static ValidationOutcome.Answer answer(String kind, String headline,
+                                                   List<ValidationOutcome.AnswerPoint> points) {
+        return new ValidationOutcome.Answer(kind,
+                new ValidationOutcome.Said(headline, headline), points, List.of(), List.of(),
+                new ValidationOutcome.Said("Geprüft: Aufbau.", "Checked: structure."),
+                new ValidationOutcome.Said("Nicht geprüft: Lieferung.", "Not checked: delivery."));
+    }
+
+    private static ValidationOutcome.AnswerPoint point(String title, String text) {
+        return new ValidationOutcome.AnswerPoint(new ValidationOutcome.Said(title, title),
+                new ValidationOutcome.Said(text, text));
     }
 
     /**

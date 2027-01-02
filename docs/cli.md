@@ -789,7 +789,10 @@ received the invoice and all its points, one line of what the invoice is, and wh
 The invoice follows. The technical report comes last: what was judged with its digests, the packs
 that judged it, the check table and the findings. In the HTML form it is folded under *Technischer
 Prüfbericht*; in the PDF form it starts on a page of its own, *Technischer Anhang*
-([`answer.md`](answer.md)).
+([`answer.md`](answer.md)). Both forms open with the same card: the symbol and the headline of
+the answer on a panel in its colour, the points under it. The foot of every page of the PDF, and
+the title of the HTML page, name the file without its folders; the technical part names the input
+whole.
 
 ```console
 $ esj validate conformance/pdf/factur-x.pdf --report report.html

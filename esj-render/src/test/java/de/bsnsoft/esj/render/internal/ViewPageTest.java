@@ -390,13 +390,13 @@ class ViewPageTest {
                         "19 % auf 1.000,00 EUR sind 190,00 EUR, in der Rechnung"
                                 + " stehen 200,00 EUR.")))));
         assertTrue(card.contains("<section class=\"a cbad\""), card);
-        assertTrue(card.contains("<p class=\"s\">Umsatzsteuer falsch berechnet</p>\n"
+        assertTrue(card.contains("<p class=\"s p\">Umsatzsteuer falsch berechnet</p>\n"
                 + "<p class=\"t\">19 % auf 1.000,00 EUR sind 190,00 EUR, in der"
                 + " Rechnung stehen 200,00 EUR.</p>"), card);
 
         String plain = page(answered("correction", "Berichtigung nötig", "Correction needed",
                 List.of(point("Rechnungsdatum fehlt", "Rechnungsdatum fehlt."))));
-        assertTrue(card(plain).contains("<p class=\"s\">Rechnungsdatum fehlt</p>\n</div>"),
+        assertTrue(card(plain).contains("<p class=\"s p\">Rechnungsdatum fehlt</p>\n</div>"),
                 plain);
         assertEquals(1, count(plain, "Rechnungsdatum fehlt"), "said once: " + plain);
     }
@@ -428,7 +428,7 @@ class ViewPageTest {
         String card = card(page);
         assertTrue(card.contains("<ul class=\"l\">\n<li>Leitweg-ID fehlt</li>\n<li><details>"
                 + "<summary>Punkt 2</summary><p>Text 2.</p></details></li>"), card);
-        assertTrue(card.contains("<li><details><summary>4 weitere</summary>\n<ul class=\"l\">\n"
+        assertTrue(card.contains("<li><details><summary class=\"m\">4 weitere</summary>\n<ul class=\"l\">\n"
                 + "<li><details><summary>Punkt 4</summary>"), card);
         assertFalse(page.substring(page.indexOf("</section>")).contains("Text 2."),
                 "a point is not said again in the details: " + page);

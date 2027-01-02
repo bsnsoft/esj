@@ -19,8 +19,97 @@ import java.util.Optional;
  */
 final class AnswerCard {
 
+    /** The colour of the text on a card: the sentence, and the title of a point. */
+    static final String TEXT = "#2b3644";
+
+    /** The softer colour of the text of a point, under its title. */
+    static final String SOFT = "#414c5a";
+
+    /**
+     * The colours of an answer, in one place for the HTML card and the PDF report: the
+     * colour of its symbol, the dark colour of its headline, the two light colours of the
+     * panel from top to bottom, and the glow under the symbol.
+     */
+    enum Tone {
+        /** A valid e-invoice. */
+        OK("cok", "#1f8a56", "#14603a", "#e6f6ec", "#dcf2e5", "rgba(31, 138, 86, .28)"),
+        /** Points to check. */
+        WARN("cwarn", "#a86f00", "#7a4c00", "#fff6df", "#ffefc9", "rgba(208, 138, 0, .28)"),
+        /** A correction, or a possible fraud. */
+        BAD("cbad", "#c8322b", "#96201a", "#fdeceb", "#fbdfdd", "rgba(200, 50, 43, .28)"),
+        /** No e-invoice, or checked in part. */
+        NONE("cnone", "#64748b", "#374151", "#f8fafc", "#eef1f5", "rgba(100, 116, 139, .25)");
+
+        private final String css;
+        private final String mark;
+        private final String dark;
+        private final String light;
+        private final String lighter;
+        private final String glow;
+
+        Tone(String css, String mark, String dark, String light, String lighter, String glow) {
+            this.css = css;
+            this.mark = mark;
+            this.dark = dark;
+            this.light = light;
+            this.lighter = lighter;
+            this.glow = glow;
+        }
+
+        /** Returns the class of the card in the HTML page. */
+        String css() {
+            return css;
+        }
+
+        /** Returns the colour of the symbol, as {@code #rrggbb}. */
+        String mark() {
+            return mark;
+        }
+
+        /** Returns the colour of the headline, as {@code #rrggbb}. */
+        String dark() {
+            return dark;
+        }
+
+        /** Returns the upper light colour of the panel, where the HTML card starts its fade. */
+        String light() {
+            return light;
+        }
+
+        /**
+         * Returns the lower light colour of the panel, where the HTML card ends its fade, and
+         * the flat fill of the card in the PDF report.
+         */
+        String lighter() {
+            return lighter;
+        }
+
+        /** Returns the rule of the HTML card for this tone. */
+        private String rule() {
+            String head = "." + css + " { ";
+            return head + "--c: " + mark + "; --k: " + dark + "; --t1: " + light + "; --t2: "
+                    + lighter + ";\n" + " ".repeat(head.length()) + "--g: " + glow
+                    + "; }\n";
+        }
+
+        /**
+         * Returns the tone of the card of an answer.
+         *
+         * @param kind the token of the kind
+         * @return the tone
+         */
+        static Tone of(String kind) {
+            return switch (kind) {
+                case "clear" -> OK;
+                case "review" -> WARN;
+                case "correction", "do-not-pay" -> BAD;
+                default -> NONE;
+            };
+        }
+    }
+
     /** The rules of the card and of the page around it, the same on both pages. */
-    static final String STYLE = """
+    static final String STYLE = style("""
             :root { color-scheme: light; }
             body { margin: 0; padding: 0; color: #1b2430; background: #eef1f5; min-height: 100vh;
                    font: 16px/1.5 -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial,
@@ -37,11 +126,14 @@ final class AnswerCard {
             .a h1 { margin: 0; font-size: 27px; line-height: 1.25; font-weight: 680;
                     letter-spacing: -.01em; color: var(--k); overflow-wrap: anywhere; }
             .a:not(.one) h1 { margin-top: 5px; }
-            .a .s { margin: 6px 0 0; color: #2b3644; overflow-wrap: anywhere; }
-            .a .t { margin: 2px 0 0; color: #414c5a; overflow-wrap: anywhere; }
+            .a .s { margin: 6px 0 0; color: %TEXT%; overflow-wrap: anywhere; }
+            .a .s.p { font-weight: 600; }
+            .a .t { margin: 2px 0 0; color: %SOFT%; overflow-wrap: anywhere; }
             .a .l { margin: 8px 0 0; padding: 0; list-style: none; }
-            .a .l li { margin: 2px 0; color: #2b3644; overflow-wrap: anywhere; }
-            .a .l summary { cursor: pointer; list-style: none; color: #2b3644; }
+            .a .l li { margin: 2px 0; color: %TEXT%; overflow-wrap: anywhere; }
+            .a .l > li, .a .l summary { font-weight: 600; }
+            .a .l summary { cursor: pointer; list-style: none; color: %TEXT%; }
+            .a .l summary.m { font-weight: 400; }
             .a .l summary::-webkit-details-marker { display: none; }
             .a .l summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
                                    margin: 0 0 2px 9px; border: solid var(--k);
@@ -50,17 +142,10 @@ final class AnswerCard {
             .a .l details[open] > summary::after { transform: rotate(45deg); }
             .a .l summary:focus-visible { outline: 2px solid var(--k); outline-offset: 2px;
                                           border-radius: 3px; }
-            .a .l p { margin: 2px 0 6px; color: #414c5a; }
-            .a .l.open li { margin: 0 0 8px; }
-            .a .l.open b { display: block; font-weight: 600; color: #2b3644; }
-            .cok { --c: #1f8a56; --k: #14603a; --t1: #e6f6ec; --t2: #dcf2e5;
-                   --g: rgba(31, 138, 86, .28); }
-            .cwarn { --c: #a86f00; --k: #7a4c00; --t1: #fff6df; --t2: #ffefc9;
-                     --g: rgba(208, 138, 0, .28); }
-            .cbad { --c: #c8322b; --k: #96201a; --t1: #fdeceb; --t2: #fbdfdd;
-                    --g: rgba(200, 50, 43, .28); }
-            .cnone { --c: #64748b; --k: #374151; --t1: #f8fafc; --t2: #eef1f5;
-                     --g: rgba(100, 116, 139, .25); }
+            .a .l p { margin: 2px 0 6px; color: %SOFT%; font-weight: 400; }
+            .a .l.open li { margin: 0 0 8px; font-weight: 400; }
+            .a .l.open b { display: block; font-weight: 600; color: %TEXT%; }
+            %TONES%
             @media (max-width: 600px) {
               .v { padding: 16px 14px 28px; }
               .a { gap: 14px; padding: 18px; }
@@ -71,7 +156,7 @@ final class AnswerCard {
               body { background: #fff; }
               .a { box-shadow: none; break-inside: avoid; }
             }
-            """;
+            """);
 
     /** More points than this, and the rest stands folded under one line that counts them. */
     static final int OPEN = 3;
@@ -94,12 +179,17 @@ final class AnswerCard {
      * @return the class of the card
      */
     static String tone(String kind) {
-        return switch (kind) {
-            case "clear" -> "cok";
-            case "review" -> "cwarn";
-            case "correction", "do-not-pay" -> "cbad";
-            default -> "cnone";
-        };
+        return Tone.of(kind).css();
+    }
+
+    /** Fills the colours of one place into the rules of the card. */
+    private static String style(String rules) {
+        StringBuilder tones = new StringBuilder();
+        for (Tone tone : Tone.values()) {
+            tones.append(tone.rule());
+        }
+        return rules.replace("%TEXT%", TEXT).replace("%SOFT%", SOFT)
+                .replace("%TONES%\n", tones);
     }
 
     /**
@@ -181,7 +271,7 @@ final class AnswerCard {
             listed = points.subList(1, points.size());
         } else if (points.size() == 1) {
             ValidationOutcome.AnswerPoint point = points.get(0);
-            out.append("<p class=\"s\">").append(escape(point.title().in(german)))
+            out.append("<p class=\"s p\">").append(escape(point.title().in(german)))
                     .append("</p>\n");
             if (!titleOnly(point, german)) {
                 out.append("<p class=\"t\">").append(escape(point.text().in(german)))
@@ -206,9 +296,10 @@ final class AnswerCard {
             out.append("<ul class=\"l\">\n");
             folded(out, listed.subList(0, open), german);
             if (open < listed.size()) {
-                out.append("<li><details><summary>").append(escape(ViewWord.MORE.in(language,
-                        List.of(Integer.toString(listed.size() - open))))).append("</summary>\n")
-                        .append("<ul class=\"l\">\n");
+                String more = ViewWord.MORE.in(language,
+                        List.of(Integer.toString(listed.size() - open)));
+                out.append("<li><details><summary class=\"m\">").append(escape(more))
+                        .append("</summary>\n<ul class=\"l\">\n");
                 folded(out, listed.subList(open, listed.size()), german);
                 out.append("</ul>\n</details></li>\n");
             }
