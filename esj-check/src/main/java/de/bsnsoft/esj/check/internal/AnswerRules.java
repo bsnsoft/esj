@@ -5,6 +5,7 @@ import de.bsnsoft.esj.check.AnswerPoint;
 import de.bsnsoft.esj.check.NoInvoiceReason;
 import de.bsnsoft.esj.check.RuleState;
 import de.bsnsoft.esj.pdf.PageCheck;
+import de.bsnsoft.esj.pdf.PageReading;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -99,6 +100,14 @@ public final class AnswerRules {
                 + " and another one may be another invoice"),
 
         /**
+         * The page writes the invoice number in another notation: with a part more or less at
+         * one end, or with the year in front spelled otherwise
+         * ({@link AnswerRules#sameNumber}).
+         */
+        INVOICE_NUMBER_NOTATION(Weight.REMARK, "it is the same number in another notation, and"
+                + " a payment that names either of them finds the invoice"),
+
+        /**
          * A date or a VAT rate is not on the page: the invoice date, the delivery date, a day
          * of the invoicing period, the due date, also where it ends a cash discount.
          */
@@ -168,11 +177,77 @@ public final class AnswerRules {
         }
         return Optional.of(switch (value.kind()) {
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT -> PageRow.AMOUNT;
-            case INVOICE_NUMBER -> PageRow.INVOICE_NUMBER;
+            case INVOICE_NUMBER -> value.onPage().stream().map(PageReading::value)
+                    .anyMatch(shown -> sameNumber(value.value(), shown))
+                    ? PageRow.INVOICE_NUMBER_NOTATION : PageRow.INVOICE_NUMBER;
             case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE, VAT_RATE ->
                     PageRow.DATE_OR_RATE;
             case IBAN -> throw new IllegalStateException("an account is weighed above");
         });
+    }
+
+    /**
+     * Tells whether two invoice numbers are one number in two notations. Either the longer one
+     * is the shorter one with a part more at one end, set off by a separator or by a change
+     * between letters and digits: {@code 4711} and {@code 4711/26}, {@code RE-4711} and
+     * {@code 4711}. Or they carry the same letters, end in the same five digits or more, and
+     * the digits of the shorter one stand in the longer one in their order: {@code 2026-40815}
+     * and {@code 2640815}. Two numbers of the same length are never one number.
+     *
+     * @param one   a number
+     * @param other another one
+     * @return whether a person would take them for the same number
+     */
+    public static boolean sameNumber(String one, String other) {
+        String a = one.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        String b = other.replaceAll("\\s", "").toUpperCase(Locale.ROOT);
+        String longer = a.length() >= b.length() ? a : b;
+        String shorter = a.length() >= b.length() ? b : a;
+        String many = longer.replaceAll("\\D", "");
+        String few = shorter.replaceAll("\\D", "");
+        // A year alone is the start of every number of that year.
+        boolean number = few.length() >= 4 && !few.matches("(19|20)\\d\\d");
+        if (number && longer.length() > shorter.length()) {
+            int cut = longer.length() - shorter.length();
+            if (longer.startsWith(shorter) && apart(longer, shorter.length())
+                    || longer.endsWith(shorter) && apart(longer, cut)) {
+                return true;
+            }
+        }
+        if (few.length() > many.length()) {
+            String swap = few;
+            few = many;
+            many = swap;
+        }
+        if (few.length() == many.length() || !letters(a).equals(letters(b))) {
+            return false;
+        }
+        int tail = 0;
+        while (tail < few.length() && few.charAt(few.length() - 1 - tail)
+                == many.charAt(many.length() - 1 - tail)) {
+            tail++;
+        }
+        int at = 0;
+        for (int i = 0; i < many.length() && at < few.length(); i++) {
+            if (many.charAt(i) == few.charAt(at)) {
+                at++;
+            }
+        }
+        return tail >= 5 && at == few.length();
+    }
+
+    /** Tells whether a part of a number ends before a character, and another one begins. */
+    private static boolean apart(String number, int at) {
+        char before = number.charAt(at - 1);
+        char after = number.charAt(at);
+        return !Character.isLetterOrDigit(before) || !Character.isLetterOrDigit(after)
+                || Character.isDigit(before) != Character.isDigit(after);
+    }
+
+    /** The letters of a number, in their order. */
+    private static String letters(String number) {
+        return number.codePoints().filter(Character::isLetter).collect(StringBuilder::new,
+                StringBuilder::appendCodePoint, StringBuilder::append).toString();
     }
 
     /**

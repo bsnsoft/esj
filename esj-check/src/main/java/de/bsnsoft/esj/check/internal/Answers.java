@@ -356,10 +356,9 @@ public final class Answers {
                 || facts.profile() == VerdictFacts.State.VIOLATED) {
             keys.add("checked.profile");
         }
-        if (report.pageChecks().filter(pages -> pages.status()
-                != PageCheckReport.Status.NOT_COMPARED).isPresent()) {
-            keys.add(small ? "checked.pages.small" : "checked.pages");
-        }
+        report.pageChecks().filter(Answers::compared).ifPresent(pages ->
+                keys.add(!openAccounts(pages).isEmpty() ? "checked.pages.no-account"
+                        : small ? "checked.pages.small" : "checked.pages"));
         if (signature.isPresent()) {
             keys.add("checked.signature");
         }
@@ -383,6 +382,51 @@ public final class Answers {
                 join(items, AnswerLanguage.EN));
         return Sentences.fill("checked", (name, language) -> "list".equals(name)
                 ? Optional.of(list.in(language)) : Optional.empty()).orElseThrow();
+    }
+
+    /**
+     * Tells whether the values of the data were compared with the PDF: at least one was, and
+     * the invoice number, the total with VAT and the amount due did not stay open. What is
+     * open about an account is said of its own.
+     */
+    private static boolean compared(PageCheckReport pages) {
+        return anyCompared(pages) && pages.values(PageCheck.Status.NOT_COMPARED).stream()
+                .map(PageCheck::kind).noneMatch(kind -> kind == PageCheck.Kind.INVOICE_NUMBER
+                        || kind == PageCheck.Kind.GROSS_TOTAL
+                        || kind == PageCheck.Kind.AMOUNT_DUE);
+    }
+
+    /** Tells whether any value was compared with the PDF. */
+    private static boolean anyCompared(PageCheckReport pages) {
+        return pages.values().stream().anyMatch(value ->
+                value.status() != PageCheck.Status.NOT_COMPARED);
+    }
+
+    /** The accounts of the data that were not compared with the PDF. */
+    private static List<PageCheck> openAccounts(PageCheckReport pages) {
+        return pages.values(PageCheck.Status.NOT_COMPARED).stream()
+                .filter(value -> value.kind() == PageCheck.Kind.IBAN).toList();
+    }
+
+    /**
+     * The detail about what the PDF did not let compare: nothing at all, as in a scan or a page
+     * of drawn outlines, or only the account, which is in a picture or in unreadable text. A
+     * clear answer must not read as if the PDF had been found to match.
+     */
+    private static Optional<String> notCompared(PageCheckReport pages) {
+        if (!anyCompared(pages)) {
+            return pages.reason().filter(reason -> switch (reason) {
+                case NO_TEXT, UNREADABLE_TEXT, IN_A_PICTURE, FORM_FIELDS -> true;
+                default -> false;
+            }).map(reason -> "detail.no-page-text");
+        }
+        return openAccounts(pages).stream().map(PageCheck::reason).flatMap(Optional::stream)
+                .map(reason -> switch (reason) {
+                    case IN_A_PICTURE -> "detail.account-picture";
+                    case NO_TEXT, UNREADABLE_TEXT, FORM_FIELDS ->
+                            "detail.account-unreadable";
+                    default -> "";
+                }).filter(key -> !key.isEmpty()).findFirst();
     }
 
     /** The items of a list of what was checked, separated by commas. */
@@ -443,13 +487,7 @@ public final class Answers {
             report.pageChecks().ifPresent(pages -> pages(pages, alerts, accounts, pageValues,
                     remarks));
             List<String> notes = new ArrayList<>();
-            // A scan, or a page of drawn outlines: nothing to compare, and a clear answer
-            // must not read as if the pages had been found to match.
-            report.pageChecks().filter(pages -> pages.status()
-                    == PageCheckReport.Status.NOT_COMPARED).flatMap(PageCheckReport::reason)
-                    .filter(reason -> reason == PageCheck.Reason.NO_TEXT
-                            || reason == PageCheck.Reason.UNREADABLE_TEXT)
-                    .ifPresent(reason -> notes.add("detail.no-page-text"));
+            report.pageChecks().flatMap(Answers::notCompared).ifPresent(notes::add);
             Optional<AnswerPoint> signed = signature.flatMap(found -> signature(found, notes));
             List<AnswerPoint> container = new ArrayList<>();
             container(container, notes);
@@ -854,8 +892,10 @@ public final class Answers {
             if (value.reason().orElse(null) == PageCheck.Reason.CASH_DISCOUNT) {
                 return discount(value, code, data, page);
             }
-            return differs(value.kind().id(), List.of(value.path().toString()), code, label,
-                    data, page);
+            boolean notation = AnswerRules.row(value, List.of(value)).filter(row -> row
+                    == AnswerRules.PageRow.INVOICE_NUMBER_NOTATION).isPresent();
+            return differs(value.kind().id() + (notation ? ".notation" : ""),
+                    List.of(value.path().toString()), code, label, data, page);
         }
 
         /** The remark of both days of a period that the page gives otherwise. */

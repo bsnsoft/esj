@@ -8,6 +8,7 @@ import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.check.internal.AnswerRules.PageRow;
 import de.bsnsoft.esj.check.internal.AnswerRules.Weight;
 import de.bsnsoft.esj.pdf.PageCheck;
+import de.bsnsoft.esj.pdf.PageReading;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -15,6 +16,8 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * The table of weights of {@link AnswerRules}: every row on values made up for it, and the
@@ -121,6 +124,39 @@ class PageWeightTest {
                 PageCheck.Status.MISSING);
         assertEquals(Optional.of(PageRow.INVOICE_NUMBER), row(value, value));
         assertEquals(Weight.POINT, PageRow.INVOICE_NUMBER.weight());
+    }
+
+    @Test
+    void theSameNumberInAnotherNotationIsARemark() {
+        PageCheck value = number("2640815", "2026-40815");
+        assertEquals(Optional.of(PageRow.INVOICE_NUMBER_NOTATION), row(value, value));
+        assertEquals(Weight.REMARK, PageRow.INVOICE_NUMBER_NOTATION.weight());
+        PageCheck other = number("2640815", "2026-40816");
+        assertEquals(Optional.of(PageRow.INVOICE_NUMBER), row(other, other));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2640815,2026-40815", "RE-4711,4711", "4711/26,4711", "RG 10234,10234",
+            "2026-00123,00123", "re-2026-00123,RE-2026-00123-K", "RE2640815,RE-2026-40815"})
+    void twoNotationsOfOneNumber(String one, String other) {
+        assertTrue(AnswerRules.sameNumber(one, other));
+        assertTrue(AnswerRules.sameNumber(other, one));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2025-00123,2026-00123", "2026-00123,2026-00124", "2026-00012,2026",
+            "RE-2026-00012,RE-2026", "4711,47112", "14711,4711", "RE2640815,GU-2026-40815",
+            "10-1,10-1-2", "1000123,2000123", "2026-40815,9940815", "4711,0815"})
+    void twoNumbers(String one, String other) {
+        assertFalse(AnswerRules.sameNumber(one, other));
+        assertFalse(AnswerRules.sameNumber(other, one));
+    }
+
+    private static PageCheck number(String data, String page) {
+        return new PageCheck(PageCheck.Kind.INVOICE_NUMBER, SemanticPath.of("/BT-1"), data,
+                PageCheck.Status.MISSING, Optional.empty(), 0, List.of(), List.of(),
+                List.of(new PageReading(page, page, 1, List.of())), OptionalInt.empty(),
+                OptionalInt.empty());
     }
 
     @Test

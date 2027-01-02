@@ -8,6 +8,7 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.EsjWriter;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,6 +23,7 @@ import org.apache.pdfbox.pdmodel.encryption.AccessPermission;
 import org.apache.pdfbox.pdmodel.encryption.StandardProtectionPolicy;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
+import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -305,6 +307,37 @@ public class PageWeightCommandsTest {
         assertTrue(points(answer).contains("IBAN nicht im PDF"), answer);
     }
 
+    /** A letterhead that is a picture may carry the account: no point, and no claim either. */
+    @Test
+    void anAccountThatMayStandInAPictureIsSaidNotToBeCompared() throws IOException {
+        hybrid("plain", Map.of(), page(""));
+        String sheet = path("letterhead.pdf");
+        try (PDDocument document = Loader.loadPDF(Files.readAllBytes(
+                Path.of(path("plain-page.pdf"))))) {
+            try (PDPageContentStream content = new PDPageContentStream(document,
+                    document.getPage(0), PDPageContentStream.AppendMode.APPEND, true)) {
+                content.drawImage(LosslessFactory.createFromImage(document, new BufferedImage(
+                        100, 30, BufferedImage.TYPE_INT_RGB)), 50, 780);
+            }
+            document.save(sheet);
+        }
+        String file = path("picture.pdf");
+        done(Cli.run("embed", sheet, path("plain.esj.json"), "--out", file,
+                "--no-page-check"));
+        String answer = answer(file);
+        assertEquals("clear", kind(answer));
+        assertEquals("\"points\":[],", points(answer));
+        assertTrue(answer.contains("Werte im PDF ohne Konto"), answer);
+        assertTrue(answer.contains("values in the PDF except the account"), answer);
+        assertTrue(answer.contains("Konto nicht verglichen, im PDF steht es höchstens als"
+                + " Bild."), answer);
+        done(Cli.run("view", file, "--out", path("picture-view"), "--lang", "de"));
+        String view = Files.readString(Path.of(path("picture-view"), "index.html"));
+        assertTrue(view.contains("<li>Konto nicht verglichen, im PDF steht es höchstens als"
+                + " Bild.</li>"), view);
+        assertFalse(view.contains("Nicht mit dem PDF verglichen"), "said twice: " + view);
+    }
+
     @Test
     void theAccountOfTheDataWithAForeignOneBesideWeighsNothing() throws IOException {
         String answer = answer(hybrid("beside", Map.of(), page(grouped(DE),
@@ -332,6 +365,20 @@ public class PageWeightCommandsTest {
         assertEquals("review", kind(answer));
         assertTrue(points(answer).contains("\"paths\":[\"/BT-1\"]"), answer);
         assertTrue(points(answer).contains("RE-2026-0042"), answer);
+    }
+
+    @Test
+    void theInvoiceNumberInAnotherNotationIsASmallDifference() throws IOException {
+        String[] lines = page(grouped(DE));
+        lines[0] = "Rechnung RE-2026-0042/3 vom 03.02.2026";
+        String file = hybrid("notation", Map.of(), lines);
+        String answer = answer(file);
+        assertEquals("clear", kind(answer));
+        assertEquals("\"points\":[],", points(answer));
+        assertTrue(remarks(answer).contains("Rechnungsnummer anders geschrieben"), answer);
+        assertTrue(remarks(answer).contains("RE-2026-0042/3"), answer);
+        assertTrue(Cli.run("validate", file).text().contains(
+                "small difference: Invoice number written differently"), answer);
     }
 
     @Test

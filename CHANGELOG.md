@@ -44,7 +44,11 @@ named here under *Format*.
   `small difference:` under the answer in the text output, *Kleine Unterschiede und Hinweise* in
   the details of `esj view`, and *Kleine Unterschiede* in both reports. An answer with remarks only
   is *Valid e-invoice*. Where the PDF names another value, the remark gives both: "Anderes
-  Lieferdatum: PDF: 31.01.2026. Daten: 30.01.2026."
+  Lieferdatum: PDF: 31.01.2026. Daten: 30.01.2026." An invoice number that the PDF writes in
+  another notation (`2026-40815` for `2640815`, `4711/26` for `4711`) is a small difference too.
+- **What was not compared is said.** Where the account of the data may stand in a picture or in
+  unreadable text of the PDF, the answer lists *Werte im PDF ohne Konto* / *values in the PDF
+  except the account* as checked, and a detail gives the reason.
 - **A PDF with a password** has its own answer: *PDF mit Passwort* / *PDF with password*, and
   the request for a file without one, in `--output json`, the badge, `esj view`, the reports,
   `esj serve` and `esj mcp`. The exit code stays 2.

@@ -35,6 +35,10 @@ the PDF, but for small differences. Every answer lists what was checked:
 
 > Geprüft: Aufbau, EN 16931, XRechnung, Werte im PDF, Aufbau des PDF.
 
+Some PDFs show the account only in a picture, such as a letterhead. ESJ does not read pictures. The
+list then says *Werte im PDF ohne Konto*, and the details give the reason: compare the account
+yourself.
+
 It does not say that the goods were ordered and delivered, or that the account belongs to the
 supplier. No check of a file can say that, and every answer says so:
 
@@ -84,6 +88,7 @@ the native pack and from the published artefact is one point.
 | An account of the data is not in the PDF, and the PDF names another in the same country, or none | point | The money may go to an account the supplier does not use. |
 | An amount is not in the PDF: without VAT, with VAT, due, the VAT total, a VAT amount | point; two or more amounts are one point | What is paid or booked is not what a person approved in the PDF. |
 | The invoice number is not in the PDF | point | A payment and a reminder refer to it. |
+| The PDF writes the invoice number in another notation: `4711/26` for `4711`, `2026-40815` for `2640815` | small difference | It is the same number, and a payment that names either finds the invoice. |
 | The invoice date, the delivery date, a day of the invoicing period, the due date (also the end of a cash discount), a VAT rate | small difference | It changes neither whom nor how much is paid. |
 | The account of the data is in the PDF, with others beside it | nothing | A supplier may have accounts in several countries. |
 
