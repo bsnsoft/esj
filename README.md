@@ -16,7 +16,7 @@ Where does it say what you have to pay?
 | | The amount due |
 |---|---|
 | UBL | `Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount` |
-| CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount` |
+| CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/`<br>`rsm:SupplyChainTradeTransaction/`<br>`ram:ApplicableHeaderTradeSettlement/`<br>`ram:SpecifiedTradeSettlementHeaderMonetarySummation/`<br>`ram:DuePayableAmount` |
 | **ESJ, whatever came in** | **`invoice.documentTotals().amountDueForPayment()`** |
 
 ## In your code

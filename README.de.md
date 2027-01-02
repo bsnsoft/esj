@@ -17,7 +17,7 @@ Wo steht, was Sie zahlen müssen?
 | | Der Zahlbetrag |
 |---|---|
 | UBL | `Invoice/cac:LegalMonetaryTotal/cbc:PayableAmount` |
-| CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/rsm:SupplyChainTradeTransaction/ram:ApplicableHeaderTradeSettlement/ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:DuePayableAmount` |
+| CII, ZUGFeRD, Factur-X | `rsm:CrossIndustryInvoice/`<br>`rsm:SupplyChainTradeTransaction/`<br>`ram:ApplicableHeaderTradeSettlement/`<br>`ram:SpecifiedTradeSettlementHeaderMonetarySummation/`<br>`ram:DuePayableAmount` |
 | **ESJ, egal was ankam** | **`invoice.documentTotals().amountDueForPayment()`** |
 
 ## In Ihrem Code
