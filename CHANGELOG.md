@@ -131,8 +131,13 @@ named here under *Format*.
   shows one column.
 - **The report opens with the answer.** `esj validate --report` in HTML shows the answer with all
   its points, one line of what the invoice is, and the invoice on a sheet; the technical report is
-  folded under *Technischer Prüfbericht*. The PDF report has the answer, the facts and what was
-  checked on its first page, then the invoice, then the *Technischer Anhang* on pages of its own.
+  folded under *Technischer Prüfbericht*. The PDF report has the same card on its first page, in
+  the colours of the HTML card, then the facts and what was checked, then the invoice, then the
+  *Technischer Anhang* on pages of its own. A card with more points than a page holds goes on
+  without its panel on the next page. In both cards the title of a point is set bold.
+- **A report names the file, not its folders.** The foot of every page of the PDF report and the
+  title of the HTML report say `Prüfbericht — rechnung.pdf`; the full input stays in *Identität*
+  in the technical part.
 - **Shorter words, in the PDF.** Every title, text, list and line says *im PDF* / *in the PDF*
   where it said *auf der Seite* / *on the page*; only a page number says *Seite 2*. The text
   output of `esj validate` and `esj embed` too: `not in the PDF`, `in the PDF:`. The icon of

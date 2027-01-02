@@ -781,6 +781,20 @@ final class ReportContent {
     }
 
     /**
+     * Returns the name of the input without the folders it lay in: what the foot of a page
+     * and the title of a page name. A report is passed on, and the folders of the computer it
+     * was made on are nobody's business; the identity block names the input whole.
+     *
+     * @param input the input as the caller named it, a path or a word such as {@code -}
+     * @return the part after the last slash or backslash, or the input where that is empty
+     */
+    static String fileName(String input) {
+        int at = Math.max(input.lastIndexOf('/'), input.lastIndexOf('\\'));
+        String name = input.substring(at + 1);
+        return name.isEmpty() ? input : name;
+    }
+
+    /**
      * Returns one text of a report in the language it is written in.
      *
      * @param text     the text

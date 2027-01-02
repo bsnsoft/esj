@@ -236,7 +236,8 @@ final class ReportHtml {
             return;
         }
         String title = ReportWord.TITLE.in(language) + " — "
-                + ReportContent.cut(ReportContent.plain(outcome.identity().input()), language);
+                + ReportContent.cut(ReportContent.plain(
+                        ReportContent.fileName(outcome.identity().input())), language);
         out.append("<!DOCTYPE html>\n<html lang=\"").append(language.code())
                 .append("\">\n<head>\n<meta charset=\"UTF-8\">\n")
                 .append("<meta name=\"viewport\" content=\"width=device-width,")
@@ -264,7 +265,8 @@ final class ReportHtml {
         boolean german = language == RenderLanguage.GERMAN;
         String headline = answer.headline().in(german);
         String title = headline + " – "
-                + ReportContent.cut(ReportContent.plain(outcome.identity().input()), language);
+                + ReportContent.cut(ReportContent.plain(
+                        ReportContent.fileName(outcome.identity().input())), language);
         out.append("<!DOCTYPE html>\n<html lang=\"").append(language.code())
                 .append("\">\n<head>\n<meta charset=\"UTF-8\">\n")
                 .append("<meta name=\"viewport\" content=\"width=device-width,")

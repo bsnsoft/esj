@@ -73,10 +73,13 @@ body { margin: 0; padding: 0; color: #1b2430; background: #eef1f5; min-height: 1
         letter-spacing: -.01em; color: var(--k); overflow-wrap: anywhere; }
 .a:not(.one) h1 { margin-top: 5px; }
 .a .s { margin: 6px 0 0; color: #2b3644; overflow-wrap: anywhere; }
+.a .s.p { font-weight: 600; }
 .a .t { margin: 2px 0 0; color: #414c5a; overflow-wrap: anywhere; }
 .a .l { margin: 8px 0 0; padding: 0; list-style: none; }
 .a .l li { margin: 2px 0; color: #2b3644; overflow-wrap: anywhere; }
+.a .l > li, .a .l summary { font-weight: 600; }
 .a .l summary { cursor: pointer; list-style: none; color: #2b3644; }
+.a .l summary.m { font-weight: 400; }
 .a .l summary::-webkit-details-marker { display: none; }
 .a .l summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
                        margin: 0 0 2px 9px; border: solid var(--k);
@@ -85,8 +88,8 @@ body { margin: 0; padding: 0; color: #1b2430; background: #eef1f5; min-height: 1
 .a .l details[open] > summary::after { transform: rotate(45deg); }
 .a .l summary:focus-visible { outline: 2px solid var(--k); outline-offset: 2px;
                               border-radius: 3px; }
-.a .l p { margin: 2px 0 6px; color: #414c5a; }
-.a .l.open li { margin: 0 0 8px; }
+.a .l p { margin: 2px 0 6px; color: #414c5a; font-weight: 400; }
+.a .l.open li { margin: 0 0 8px; font-weight: 400; }
 .a .l.open b { display: block; font-weight: 600; color: #2b3644; }
 .cok { --c: #1f8a56; --k: #14603a; --t1: #e6f6ec; --t2: #dcf2e5;
        --g: rgba(31, 138, 86, .28); }
