@@ -78,6 +78,11 @@
         <artifactId>esj-render</artifactId>
         <version>${project.version}</version>
       </dependency>
+      <dependency>
+        <groupId>de.bsnsoft.esj</groupId>
+        <artifactId>esj-check</artifactId>
+        <version>${project.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
 

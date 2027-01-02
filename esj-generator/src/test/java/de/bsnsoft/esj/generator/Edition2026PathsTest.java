@@ -114,7 +114,8 @@ class Edition2026PathsTest {
      *       of the model.</li>
      *   <li>The letter layout, which says by identifier where on the page a term stands. The
      *       terms the edition adds are in the same lists as the others; without the registry
-     *       no document carries one, and the layout finds nothing to place.</li>
+     *       no document carries one, and the layout finds nothing to place. The values of
+     *       the answer read the currency of a VAT breakdown by identifier in the same way.</li>
      *   <li>The rule set of the Factur-X profile EXTENDED, an unchanged file of its
      *       publisher. The profile took up some of the terms before the edition did, and
      *       the texts of its rules name them.</li>
@@ -130,8 +131,9 @@ class Edition2026PathsTest {
             "pom.xml",
             "bin/without-edition-2026.sh",
             "esj-core/src/main/java/de/bsnsoft/esj/Esj.java",
-            "esj-cli/src/main/java/de/bsnsoft/esj/cli/Editions.java",
+            "esj-check/src/main/java/de/bsnsoft/esj/check/internal/Editions.java",
             "esj-render/src/main/java/de/bsnsoft/esj/render/internal/LetterLayout.java",
+            "esj-check/src/main/java/de/bsnsoft/esj/check/internal/AnswerValues.java",
             "esj-typed/src/main/java/de/bsnsoft/esj/typed/package-info.java",
             "packs/factur-x/1.10/2026-12-08/extended/schematron/FACTUR-X_EXTENDED.xslt",
             "NOTICE",

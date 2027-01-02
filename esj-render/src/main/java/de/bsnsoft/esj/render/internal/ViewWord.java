@@ -28,22 +28,38 @@ enum ViewWord {
     /** The tab of the KoSIT visualization. */
     TAB_KOSIT("KoSIT", "KoSIT"),
 
-    /** The one link of the PDF tab: the file as it came, where the tab shows the marked copy. */
+    /** A link of the PDF tab: the clean copy, where the tab shows the marked copy. */
     WITHOUT_MARKS("Without marks", "Ohne Markierungen"),
 
     /** In the place of that link: why the PDF beside the list carries no marks. */
-    NOT_MARKED("The places could not be marked in this PDF; it is shown as it came.",
-            "Die Fundstellen ließen sich in diesem PDF nicht markieren; es ist unverändert zu"
-                    + " sehen."),
+    NOT_MARKED("The places could not be marked in this PDF.",
+            "Die Fundstellen ließen sich in diesem PDF nicht markieren."),
 
     /** The title of the marked copy, which a browser shows over it. */
     MARKED_TITLE("Marked copy, not the invoice", "Markierte Kopie, nicht die Rechnung"),
+
+    /** The title of the copy without marks, which a browser shows over it. */
+    COPY_TITLE("Copy of the pages, not the invoice", "Kopie der Seiten, nicht die Rechnung"),
+
+    /**
+     * The link to the PDF as it was received. A browser downloads it, or where it does not
+     * honour the request for a page opened from the disk, opens it in a tab of its own.
+     */
+    RECEIVED_FILE("Received file, unchanged", "Erhaltene Datei, unverändert"),
+
+    /** Under the PDF where the copy leaves out values the viewer would draw. */
+    VALUES_NOT_DRAWN("Form fields whose value only a PDF viewer would draw are empty here.",
+            "Formularfelder, deren Wert erst ein PDF-Programm zeichnen würde, sind hier leer."),
+
+    /** In the place of the PDF where no copy of its pages could be made. */
+    NO_COPY("The pages of this PDF cannot be shown here.",
+            "Die Seiten dieses PDFs lassen sich hier nicht anzeigen."),
 
     /** An account on the pages that is not the one of the invoice data. */
     OTHER_ACCOUNT("The PDF names another account.", "Im PDF steht ein anderes Konto."),
 
     /** Values that are not on the pages. One argument: their names. */
-    NOT_ON_PAGE("Not on the PDF page: %1$s.", "Nicht auf der PDF-Seite: %1$s."),
+    NOT_ON_PAGE("Not in the PDF: %1$s.", "Nicht im PDF: %1$s."),
 
     /** What nobody could look for on the pages. One argument: its names, and why. */
     OPEN("Not compared with the PDF: %1$s.", "Nicht mit dem PDF verglichen: %1$s."),
@@ -110,6 +126,9 @@ enum ViewWord {
 
     /** The verdict of a subject a limit stopped before it was judged. */
     NO_VERDICT("NO VERDICT", "KEIN ERGEBNIS"),
+
+    /** The headline of a page whose run met a bound before it could answer. */
+    NO_RESULT("No result", "Kein Ergebnis"),
 
     /** No finding at all. */
     NO_FINDINGS("No findings", "Keine Befunde"),
@@ -220,6 +239,54 @@ enum ViewWord {
 
     /** What to do about it. */
     SEVERAL_ASK("Ask the sender which one applies.", "Fragen Sie den Absender, welche gilt."),
+
+    /** The last entry of the control above the sheet: what else there is to know. */
+    DETAILS("Details", "Details"),
+
+    /** The heading over the small differences and the notes, in the details. */
+    SECTION_NOTES("Small differences and notes", "Kleine Unterschiede und Hinweise"),
+
+    /** The heading over what was checked, in the details. */
+    SECTION_CHECKED("Checked", "Geprüft"),
+
+    /** The heading over what no check of a file answers, in the details. */
+    SECTION_NOT_CHECKED("Not checked", "Nicht geprüft"),
+
+    /** The heading over the attachments that could each be the invoice. */
+    SECTION_CANDIDATES("Attachments", "Anhänge"),
+
+    /** The heading over the files beside the page. */
+    SECTION_FILES("Files", "Dateien"),
+
+    /** The folded technical report at the end of the details. */
+    TECHNICAL("Technical validation report", "Technischer Prüfbericht"),
+
+    /** The seller, in the details. */
+    SELLER("Seller", "Verkäufer"),
+
+    /** The buyer, in the details. */
+    BUYER("Buyer", "Käufer"),
+
+    /** The document type, where it is not a plain invoice. */
+    TYPE("Type", "Art"),
+
+    /** The points of a card that stand folded under the first three. One argument: how many. */
+    MORE("%1$s more", "%1$s weitere"),
+
+    /** The link to the copy of the pages without marks. */
+    COPY_LINK("Copy of the PDF without marks", "Kopie des PDF ohne Markierungen"),
+
+    /** The link to the report as a PDF. */
+    REPORT_PDF("Validation report as PDF", "Prüfbericht als PDF"),
+
+    /** The first column of the values found in the PDF. */
+    COLUMN_WHAT("What", "Angabe"),
+
+    /** The second column of the values found in the PDF. */
+    COLUMN_VALUE("Value", "Wert"),
+
+    /** The third column of the values found in the PDF. */
+    COLUMN_PAGE("Page", "Seite"),
 
     /** A column of the table of candidates. */
     COLUMN_POSITION("No.", "Nr."),

@@ -166,6 +166,9 @@ class ServeRestTest {
             Jv.Obj body = ServeFixture.json(unreadable);
             assertEquals("input", body.string("error").orElseThrow());
             assertEquals("2", ((Jv.Num) body.get("exitCode").orElseThrow()).text());
+            Jv.Obj answer = (Jv.Obj) body.get("answer").orElseThrow();
+            assertEquals("no-invoice", answer.string("kind").orElseThrow(),
+                    "a refusal carries the answer esj validate --output json prints with it");
         }
     }
 
@@ -212,6 +215,28 @@ class ServeRestTest {
             assertEquals("VALID", report.string("verdict").orElseThrow());
             assertEquals(Jv.of(true), ((Jv.Obj) report.get("container").orElseThrow()).get("ok")
                     .orElseThrow(), "the container is the PDF the render wrote");
+        }
+    }
+
+    /** The answer comes with every report, and the badge as a file the command line writes. */
+    @Test
+    void theAnswerAndItsBadgeComeWithTheReport() throws Exception {
+        byte[] wrong = ServeFixture.bytes("examples/invalid/arithmetic-mismatch.esj.json");
+        try (Http http = Http.start(ServeFixture.config(temp, ServeFixture.log()))) {
+            HttpResponse<byte[]> validated = ServeFixture.post(http.url()
+                    + "/api/validate?badge=dark&lang=en", wrong);
+            assertEquals(200, validated.statusCode(), new String(validated.body(),
+                    StandardCharsets.UTF_8));
+            Jv.Obj answer = (Jv.Obj) ServeFixture.json(validated).get("answer").orElseThrow();
+            assertEquals("correction", answer.string("kind").orElseThrow());
+            String link = validated.headers().allValues("Link").stream()
+                    .filter(value -> value.contains("image/svg+xml")).findFirst()
+                    .orElseThrow();
+            HttpResponse<byte[]> badge = ServeFixture.get(link.substring(1, link.indexOf('>')));
+            assertEquals(200, badge.statusCode());
+            assertArrayEquals(commandLineWritten(wrong, "badge.svg", "validate", "-", "--badge",
+                    "badge.svg", "--badge-lang", "en", "--badge-dark"), badge.body(),
+                    "the badge is what esj validate writes");
         }
     }
 
@@ -334,6 +359,12 @@ class ServeRestTest {
     /** Runs the command line in a directory of its own and returns the file it wrote. */
     private byte[] commandLineFile(byte[] stdin, String... args) throws IOException,
             InterruptedException {
+        return commandLineWritten(stdin, "out.html", args);
+    }
+
+    /** Runs the command line in a directory of its own and returns the file it named. */
+    private byte[] commandLineWritten(byte[] stdin, String written, String... args)
+            throws IOException, InterruptedException {
         Path directory = Files.createTempDirectory(temp, "cli-");
         Path input = Files.write(directory.resolve("stdin"), stdin);
         List<String> command = new ArrayList<>(ServeFixture.child("512m"));
@@ -345,7 +376,7 @@ class ServeRestTest {
                 .redirectError(ProcessBuilder.Redirect.DISCARD)
                 .start();
         assertTrue(process.waitFor(2, TimeUnit.MINUTES));
-        return Files.readAllBytes(directory.resolve("out.html"));
+        return Files.readAllBytes(directory.resolve(written));
     }
 
     private static String sha256(byte[] bytes) {

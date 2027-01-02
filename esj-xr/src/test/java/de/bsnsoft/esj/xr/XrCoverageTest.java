@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
+import de.bsnsoft.esj.SemanticValue;
 import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.imports.ImportReport;
 import de.bsnsoft.esj.imports.ImportResult;
@@ -109,7 +110,7 @@ class XrCoverageTest {
     }
 
     @Test
-    void reportsAGlobalIdentifierWithoutItsScheme() {
+    void readsAGlobalIdentifierWithoutItsScheme() {
         byte[] source = Conformance.instance(CII_SCHEMES);
         String identifier = "<ram:GlobalID schemeID=\"0088\">";
         assertTrue(new String(source, StandardCharsets.UTF_8).contains(identifier),
@@ -118,10 +119,13 @@ class XrCoverageTest {
         ImportResult result = importer.read(
                 instead(source, identifier, "<ram:GlobalID>"));
 
-        assertEquals(List.of("BG-4"), lost(result.report()));
-        assertFalse(result.document().value(SemanticPath.of("/BG-4/BT-29/0")).isPresent(),
-                "the stylesheet reads this element by the scheme it states, so the"
-                        + " identifier did not reach the document");
+        assertEquals(List.of(), lost(result.report()));
+        SemanticValue identifierValue = result.document()
+                .value(SemanticPath.of("/BG-4/BT-29/0")).orElseThrow(
+                        () -> new AssertionError("the binding gives BT-29 to a global"
+                                + " identifier with or without a scheme, and the XSLT path"
+                                + " reads it from the source as the streaming reader does"));
+        assertEquals(null, identifierValue.scheme());
     }
 
     @Test

@@ -117,5 +117,23 @@
       "status": "none"
     }
   },
-  "verdict": "VALID"
+  "verdict": "VALID",
+  "answer": {
+    "kind": "clear",
+    "headline": {
+      "de": "Gültige E-Rechnung",
+      "en": "Valid e-invoice"
+    },
+    "points": [],
+    "remarks": [],
+    "details": [],
+    "checked": {
+      "de": "Geprüft: Aufbau, EN 16931.",
+      "en": "Checked: structure, EN 16931."
+    },
+    "neverChecked": {
+      "de": "Nicht geprüft: Bestellung, Lieferung, Inhaber des Kontos.",
+      "en": "Not checked: order, delivery, holder of the account."
+    }
+  }
 }

@@ -1,8 +1,31 @@
 # Hybrid PDF
 
-`esj-pdf` reads the electronic invoice out of a hybrid PDF; [`pdf-output.md`](pdf-output.md)
-writes one. The PDF is the container and the invoice is the XML attached to it. Once ESJ holds
-the attachment, it reads it exactly as it reads the same XML on its own.
+*Part of [EN16931 Semantic JSON](../README.md).*
+
+A ZUGFeRD or Factur-X invoice is a PDF with the invoice data attached as XML. Give ESJ the PDF as
+you would give it the XML: every command takes it, reads the attached XML exactly as it reads
+that XML alone, and checks the PDF file around it. A PDF without attached invoice data is
+*No e-invoice*: ESJ never reads values off the printed text.
+
+```text
+$ esj extract --list conformance/pdf/factur-x.pdf
+Input:        conformance/pdf/factur-x.pdf
+Attachments:  1
+  1  "factur-x.xml" (CII, 9622 bytes declared), media type "text/xml", AFRelationship "Alternative", in /AF
+```
+
+What people do with a hybrid PDF, each with one line:
+
+| You want to | Run |
+|---|---|
+| check the invoice and the PDF around it | `esj validate invoice.pdf` ([What is checked about the container](#what-is-checked-about-the-container)) |
+| see it | `esj view invoice.pdf` ([`view.md`](view.md)) |
+| make an ESJ document of it | `esj convert invoice.pdf` |
+| take the XML out | `esj extract invoice.pdf --out invoice.xml` |
+| choose when the PDF carries two invoices | `esj validate invoice.pdf --attachment-index 2` ([Several invoices are never chosen between](#several-invoices-are-never-chosen-between)) |
+
+`esj-pdf` is the Java module behind these commands; [`pdf-output.md`](pdf-output.md) writes a
+hybrid PDF.
 
 ## The boundary
 
@@ -12,7 +35,7 @@ ESJ does no optical character recognition, no layout analysis and no heuristic o
 extraction, and none is planned. A PDF whose invoice exists only as printed text carries no
 instance of the semantic model, so ESJ answers that there is none.
 
-Once it holds the invoice, ESJ asks whether the page shows it. The esj checks look for the IBAN, the
+Once it holds the invoice, ESJ asks whether the PDF shows it. The esj checks look for the IBAN, the
 number, the date, the totals and the VAT of the XML in the text of the pages, and warn where one is
 missing. They change neither the document nor the verdict ([`page-checks.md`](page-checks.md)).
 
@@ -24,7 +47,9 @@ A PDF falls into one of three cases:
 | it carries several, one invoice and one attachment that was not classified, or two files under one name, and nothing says which | nothing is chosen: the candidates are listed and the caller is asked |
 | it carries none | that is the answer |
 
-## Where the invoice may lie, and what counts as one
+## In depth
+
+### Where the invoice may lie, and what counts as one
 
 A reader of a hybrid invoice may take its invoice from five places, so ESJ enumerates all five:
 
@@ -55,7 +80,7 @@ ESJ does not look at the associated files of a form XObject or a structure eleme
 assets, related files arrays (`/RF`) or the targets of embedded go-to actions. No hybrid
 invoice specification puts the invoice there.
 
-## What decides what an attachment is
+### What decides what an attachment is
 
 The **bytes**, and nothing else. ESJ decodes every attachment far enough to read the root
 element of the XML it begins: 8 KiB, an order of magnitude more than a root element with its
@@ -88,7 +113,7 @@ ESJ refuses ZUGFeRD 1.0 rather than reading it: its root element belongs to CII 
 no binding of EN 16931. That answer differs from "no invoice here" and has its own exit code.
 `esj extract` hands out the XML unchanged, for software that reads the old format.
 
-## Several invoices are never chosen between
+### Several invoices are never chosen between
 
 In a container with two invoice attachments, nobody has named the invoice. One may be valid and
 the other not, and a tool that prints one verdict has to know which document it judges.
@@ -131,7 +156,7 @@ specification gives or by a key the name tree lists. It raises it too where its 
 shares a name with another (`duplicateNames()`). `at(int)` always works: the position in the
 order `all()` returns, counted from one. That numbering is this module's own, not the file's.
 
-## What is checked about the container
+### What is checked about the container
 
 You get two answers, one about the container and one about the invoice. Show both and say which
 is which. None of the codes below is a finding of the ESJ specification, and none begins with
@@ -159,10 +184,26 @@ not its last word. The cause tokens are the ones
 
 | Category | Codes | What it is about |
 |---|---|---|
-| `PDF-STRUCTURE` | `PDF-STRUCTURE-XREF`, `PDF-STRUCTURE-EOF`, `PDF-STRUCTURE-PDFA` | the object structure of the file, and what the file declares itself to be |
+| `PDF-STRUCTURE` | `PDF-STRUCTURE-XREF`, `PDF-STRUCTURE-EOF`, `PDF-STRUCTURE-PDFA`, `PDF-ACTIVE-CONTENT` | the object structure of the file, what the file declares itself to be, and what it would do in a viewer |
 | `PDF-AF` | `PDF-AF-ABSENT`, `PDF-AF-RELATIONSHIP` | whether the catalog's `/AF` array says that the invoice attachment is what the document is about, and in what relationship |
 | `PDF-XMP` | `PDF-XMP-ABSENT`, `PDF-XMP-SCHEMA`, `PDF-XMP-DOCUMENT-TYPE`, `PDF-XMP-VERSION`, `PDF-XMP-FILENAME`, `PDF-XMP-CONFORMANCE`, `PDF-XMP-CONFORMANCE-MISMATCH` | the Factur-X extension schema of the XMP packet, and whether what it says about the attachment and the profile agrees with the attachment and the invoice |
 | `PDF-EMBEDDED` | `PDF-EMBEDDED-MIME`, `PDF-EMBEDDED-SIZE`, `PDF-EMBEDDED-NAME`, `PDF-EMBEDDED-TRUNCATED`, `PDF-EMBEDDED-UNDETERMINED`, `PDF-EMBEDDED-UNREADABLE`, `PDF-EMBEDDED-SEVERAL`, `PDF-EMBEDDED-DUPLICATE-NAME`, `PDF-EMBEDDED-NOT-IN-TREE` | the embedded file dictionary: the declared media type, the declared size, the name against the content, an attachment whose root element lay beyond the window, one whose stream this reader does not decode, a container that carries more than one attachment that could be the invoice, a name that leads to two files (an error), and an attachment that could be the invoice and lies outside the name tree |
+
+**A PDF that would act in a viewer is reported** (`PDF-ACTIVE-CONTENT`). Scripts, launch
+actions, submit actions and actions on opening the file or its first page give a warning: PDF/A,
+which every hybrid invoice is, forbids them. An action on opening that only moves within the file
+(`GoTo`, `GoTo3DView`, `GoToDp`, `Thread`, or `Named` other than `/N /Print`) is not counted.
+Links alone are information with the same code: links with a scheme other than `http`, `https`,
+`mailto`, `tel` or `sms`, and links to another file. A link without a scheme, such as
+`www.example.org/a`, counts only where it names a file: it begins with `/`, `\`, `./`, `../` or
+a drive letter. Links and an action together give one finding, a warning. The message counts
+each kind, such as `2 scripts, 1 launch action`, and never quotes a script. The finding changes
+neither the verdict nor the exit code: an invoice needs none of this, and ESJ runs none of it.
+ESJ walks every object the trailer leads to once, without decoding a stream and without going
+into what only draws a page (resources, contents, appearances, the structure tree, metadata, the
+streams of an attachment), up to the bound on objects below. The look never refuses a file: at
+the bound the walk stops, and the finding names what it found so far and says that the file has
+more objects than were looked through; with nothing found that is information. [`esj view`](view.md) never shows such a file in a frame.
 
 **ESJ validates PDF/A conformance only where [`--verapdf`](cli.md#validating-the-pdfa-claim)
 names a validator.** Without one, ESJ reports a file that declares PDF/A-3B as declaring it,
@@ -172,7 +213,7 @@ A message may quote the file: an attachment name, a media type, an XMP property.
 every such fragment the way SPEC section 9.5 asks a validator to escape a fragment it quotes. A
 finding about a hostile name does not carry that name to a terminal.
 
-## Security posture
+### Security posture
 
 A PDF is a larger attack surface than an XML document, and the module is written for that.
 
@@ -204,7 +245,7 @@ A PDF is a larger attack surface than an XML document, and the module is written
 * ESJ reports filenames and media types and never trusts them. It never uses a name as a file
   system path (SPEC section 12.5).
 
-### Limits
+#### Limits
 
 The limits are configurable. They are a policy of the reader, not a property of the document.
 ESJ refuses a file that outgrows one because processing it would cost more than its recipient
@@ -221,9 +262,10 @@ is never a verdict on the invoice; its `bound()` names the `PdfLimits` setting.
 | everything one container decodes | 64 MiB | bytes after the stream filters have run, counting the streams the library decodes to find the objects of the file and the streams this reader decodes out of it |
 | objects the object streams declare | 250 000 | the `/N` entry of each object stream, added up over the container |
 | objects walked on the pages | 250 000 | page-tree nodes, pages, annotations and the entries of their `/AF` arrays, while the attachments are enumerated |
+| objects walked for active content | 250 000 | dictionaries and arrays the trailer leads to, each once, apart from what only draws a page; at the bound the walk stops and `PDF-ACTIVE-CONTENT` says so, the file is not refused |
 | one predicted row | 1 MiB | the row length a `/Predictor` stage declares, which is fixed and raised by no switch; a stage declaring values this format does not define is malformed rather than large (exit code 2) |
 
-The last three have no switch of their own. The two bounds on objects follow `--max-pdf-bytes`:
+The last four have no switch of their own. The three bounds on objects follow `--max-pdf-bytes`:
 a file can only declare the objects it has the bytes to declare, and the walk of the pages
 visits objects of the file. The bound on a predicted row is fixed, and a refusal by it says so.
 
@@ -291,7 +333,7 @@ names one stream and lasts for the copy of its bytes. Anything that decodes the 
 before or after is measured. One save copies at most as many bytes as the file has; where streams
 overlap and add up to more, ESJ refuses to write the invoice into the file (exit code 2).
 
-### Nothing is written to the error stream
+#### Nothing is written to the error stream
 
 A library does not get to write to the error stream of the process. The obvious way to break
 that rule is to hand arbitrary bytes to an XML parser, which prints its own complaint about an
@@ -306,7 +348,7 @@ structure from the bytes. `esj` is not a library and does configure them. It ins
 on the two package loggers before it opens anything, so the records stay off the error stream
 and `--verbose` shows them, escaped, as `info: pdf library: …`.
 
-## Profiles
+### Profiles
 
 The Factur-X and ZUGFeRD 2.x family is a set of profiles of one container format. Only some of
 them are EN 16931 invoices.
@@ -340,13 +382,13 @@ is the document; the packet is a claim the container makes about it. Where the t
 `PDF-XMP-CONFORMANCE-MISMATCH` says so. A consumer that reads the container and one that reads
 the invoice are then told two different things.
 
-## Embedding the invoice
+### Embedding the invoice
 
 `FacturX.embed` writes an invoice into a PDF/A-3 file. `esj embed` and `esj render --embed cii`
 are that step on the command line. [`pdf-output.md`](pdf-output.md) lists what is written,
 which flavour writes which name, and what is refused rather than converted.
 
-## Facts this module relies on, and where they come from
+### Facts this module relies on, and where they come from
 
 Identifiers, property names, allowed values and conventional names come from the public
 Factur-X and ZUGFeRD specification documents, cross-checked against
@@ -404,7 +446,7 @@ that library reads a file. They were read out of its published sources, not assu
 They belong to one release line, and a new line is a reason to read them again. The parent
 `pom.xml` pins the version.
 
-## Encoding repair, the other half of the same phase
+### Encoding repair, the other half of the same phase
 
 Both readers look at the bytes before the parser does: a document whose bytes are in one
 charset and whose declaration names another is the commonest defect in the field.
@@ -423,7 +465,7 @@ note `ENCODING_REPAIRED` with what was declared and what was read. `STRICT` refu
 bytes you handed over, so the note is also what tells you that the two differ. A document that
 was already valid UTF-8 comes back as the same array.
 
-## What the command line makes of both
+### What the command line makes of both
 
 `esj-cli` composes the two modules and adds nothing of its own. A file whose first bytes are
 the PDF header goes to `esj-pdf`, and the attachment goes to the reader of the run,

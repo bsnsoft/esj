@@ -4,6 +4,10 @@ import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticType;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.ValueText;
 import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
 import java.util.Map;
@@ -74,7 +78,7 @@ final class ListCommand implements Callable<Integer>, ReadsADocument {
     @Override
     public Integer call() {
         boolean json = json(format);
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         Loaded loaded = Loaded.read(input, Options.from(from), Options.extension(extension),
                 console);
         loaded.reportNotes(console);

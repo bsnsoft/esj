@@ -44,10 +44,10 @@ terms and the core terms its sub invoice lines carry for UBL Invoice, and the wr
 descendant binding of a sub invoice line out to the depth the semantic path states.
 
 The same measurement over the documents the XSLT path of `esj-xr` builds from the same corpus
-gives **84 accepted** and **86 identical**. The two it refuses are the one below and
-`01.02_comprehensive_test_uncefact.xml`, whose BT-8 that path takes from the cross industry
-invoice in UNTDID 2475 and the UBL profile reads in UNTDID 2005 (`BR-CL-06`); the streaming
-reader translates the code, which `../readers.md` records as `tax-point-date-code-list`.
+gives **85 accepted** and **86 identical**, the same figures. Until 1.7.0 it gave one
+accepted fewer: the XSLT path took the BT-8 of `01.02_comprehensive_test_uncefact.xml` from
+the cross industry invoice in UNTDID 2475, which the UBL profile reads in UNTDID 2005
+(`BR-CL-06`). Both readers translate the code now.
 
 ## What the writer writes where the model has no term
 

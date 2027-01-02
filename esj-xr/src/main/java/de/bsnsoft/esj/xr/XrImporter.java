@@ -7,6 +7,7 @@ import de.bsnsoft.esj.imports.ImportNote;
 import de.bsnsoft.esj.imports.ImportReport;
 import de.bsnsoft.esj.imports.ImportResult;
 import de.bsnsoft.esj.imports.InvoiceReader;
+import de.bsnsoft.esj.internal.TaxPointDateCode;
 import de.bsnsoft.esj.internal.XmlBytes;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.json.Limits;
@@ -21,6 +22,7 @@ import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -180,6 +182,9 @@ public final class XrImporter implements InvoiceReader {
 
     /** The provenance token of the syntax the note subject code normalization applies to. */
     private static final String UBL_PROVENANCE = "UBL";
+
+    /** The provenance token of the syntax that states BT-8 in UNTDID 2475. */
+    private static final String CII_PROVENANCE = InvoiceSyntax.CII.provenance();
 
     private final Registry registry;
     private final long maxInputBytes;
@@ -463,7 +468,8 @@ public final class XrImporter implements InvoiceReader {
         if (!XrTransformer.isXr(root)) {
             throw refuse(root, "the XR representation");
         }
-        return collect(root, XR_PROVENANCE, xrXml, leading(decoded, List.of()));
+        return collect(root, XR_PROVENANCE, xrXml, leading(decoded, List.of()), List.of(),
+                List.of(), Set.of(), Map.of());
     }
 
     private ImportResult readAs(byte[] xml, Set<InvoiceSyntax> accepted, String expectation) {
@@ -476,13 +482,18 @@ public final class XrImporter implements InvoiceReader {
             throw refuse(root, expectation);
         }
         InvoiceSyntax syntax = detected.get();
-        XrLines.Counted counted = XrLines.counted(decoded.bytes(), document, syntax);
+        XrPaymentTerms.Plan terms = XrPaymentTerms.plan(root, syntax);
+        XrLines.Counted counted = XrLines.counted(decoded.bytes(), document, syntax, terms);
         XdmNode xr = XrTransformer.rootElement(
                 XrTransformer.transform(counted.document(), syntax));
         List<ImportNote> unbound = new ArrayList<>(counted.notes());
         unbound.addAll(XrCoverage.notes(
                 XrTransformer.rootElement(counted.document()), syntax));
-        return collect(xr, syntax.provenance(), xml, leading(decoded, unbound));
+        List<XrMapper.Outside> outside = new ArrayList<>(XrDirectDebit.outside(root, syntax));
+        outside.addAll(XrPartyIdentifiers.outside(root, syntax));
+        return collect(xr, syntax.provenance(), xml, leading(decoded, unbound), terms.notes(),
+                outside, XrPartyIdentifiers.fromSource(syntax),
+                XrSiblingSchemes.of(XrTransformer.rootElement(counted.document()), syntax));
     }
 
     /**
@@ -603,20 +614,32 @@ public final class XrImporter implements InvoiceReader {
      * arrive. The note of the front door precedes even those: it is about the bytes.
      */
     private ImportResult collect(XdmNode xrRoot, String provenance, byte[] source,
-                                 List<ImportNote> ahead) {
+                                 List<ImportNote> ahead, List<ImportNote> behind,
+                                 List<XrMapper.Outside> outside,
+                                 Set<String> fromSource,
+                                 Map<String, String> siblingSchemes) {
         SemanticDocument.Source origin =
                 SemanticDocument.Source.of(provenance, sha256(source));
         DocumentCollector collector =
                 new DocumentCollector(SemanticDocument.builder().source(origin));
         ImportReport mapped = XrMapper.map(xrRoot, registry, readerLimits, envelopeBytes(origin),
-                splitsNoteSubjectCode(provenance), collector);
-        ImportReport report = ahead.isEmpty() ? mapped : merged(ahead, mapped);
+                splitsNoteSubjectCode(provenance), translatesTaxPointDateCode(provenance),
+                outside, fromSource, siblingSchemes, collector);
+        ImportReport report = ahead.isEmpty() && behind.isEmpty()
+                ? mapped : merged(ahead, mapped, behind);
         return new ImportResult(collector.document(), report);
     }
 
-    private static ImportReport merged(List<ImportNote> ahead, ImportReport mapped) {
+    /**
+     * Puts the notes about the source ahead of those of the mapper, and the notes about the
+     * payment terms behind them, where the streaming reader has them too: both settle the
+     * payment terms once the document has been read.
+     */
+    private static ImportReport merged(List<ImportNote> ahead, ImportReport mapped,
+                                       List<ImportNote> behind) {
         List<ImportNote> all = new ArrayList<>(ahead);
         all.addAll(mapped.notes());
+        all.addAll(behind);
         return new ImportReport(all);
     }
 
@@ -640,6 +663,17 @@ public final class XrImporter implements InvoiceReader {
     private boolean splitsNoteSubjectCode(String provenance) {
         return UBL_PROVENANCE.equals(provenance)
                 && normalizations.contains(XrNormalization.UBL_NOTE_SUBJECT_CODE);
+    }
+
+    /**
+     * Tells whether BT-8 arrives in UNTDID 2475 and has to be given the code of the
+     * standard. That is how the cross industry invoice states it, so it holds for a
+     * document read as CII and for no other. A document handed in as the XR representation
+     * holds whatever the stylesheet that made it wrote, and is taken as it stands. The
+     * streaming reader translates with the same table; see {@link TaxPointDateCode}.
+     */
+    private static boolean translatesTaxPointDateCode(String provenance) {
+        return CII_PROVENANCE.equals(provenance);
     }
 
     private void bound(byte[] xml) {

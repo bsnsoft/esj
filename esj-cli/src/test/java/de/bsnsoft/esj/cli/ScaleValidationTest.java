@@ -3,6 +3,8 @@ package de.bsnsoft.esj.cli;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.check.internal.RuleCheck;
+import de.bsnsoft.esj.check.internal.SyntaxCheck;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Locale;

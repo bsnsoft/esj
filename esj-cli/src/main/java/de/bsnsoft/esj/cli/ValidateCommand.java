@@ -1,12 +1,33 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.EsjLimitException;
+import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.AnswerLanguage;
+import de.bsnsoft.esj.check.Badge;
+import de.bsnsoft.esj.check.internal.Answers;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.CheckRun;
+import de.bsnsoft.esj.check.internal.Coverage;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.LimitRefusal;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.PackChoice;
+import de.bsnsoft.esj.check.internal.RuleCheck;
+import de.bsnsoft.esj.check.internal.SyntaxCheck;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.ValidationRun;
+import de.bsnsoft.esj.check.internal.ValueText;
+import de.bsnsoft.esj.check.internal.Verapdf;
+import de.bsnsoft.esj.check.internal.WrittenCheck;
 import de.bsnsoft.esj.pdf.MarkedCopy;
 import de.bsnsoft.esj.render.RenderLanguage;
 import de.bsnsoft.esj.render.internal.ReportOptions;
 import de.bsnsoft.esj.syntax.SyntaxReport;
 import de.bsnsoft.esj.validate.Finding;
 import de.bsnsoft.esj.validate.ValidationLayer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -231,6 +252,27 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " the verdict is invalid and keeps code 1.")
     private String marked;
 
+    @Option(order = 146, names = "--badge", paramLabel = "<file.svg>",
+            description = "Also write the answer for the person who received the invoice as a"
+                    + " small SVG picture: one of six answers, such as No issues found or"
+                    + " Ask for a correction. It holds no script, no link and no font, and"
+                    + " nothing of the invoice. It is written whatever the verdict, and also"
+                    + " for a file that holds no e-invoice. A picture that was not written"
+                    + " leaves exit code 6, unless the verdict is invalid and keeps code 1.")
+    private String badge;
+
+    @Option(order = 147, names = "--badge-lang", paramLabel = "<de|en>",
+            description = "The language of the badge. Default: the language of"
+                    + " --report-lang.")
+    private String badgeLang;
+
+    @Option(order = 148, names = "--badge-dark",
+            description = "Draw the badge for a dark ground.")
+    private boolean badgeDark;
+
+    /** Whether a refusal prints its answer as JSON on the standard output. */
+    private boolean refusalAsJson;
+
     @Mixin
     private SignatureOptions signatureOptions = new SignatureOptions();
 
@@ -242,6 +284,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
     @Override
     public Integer call() {
         boolean json = json(output);
+        refusalAsJson = json;
         ReportForm form = reportForm();
         // Where the report has the standard output, the lines a person reads go to the
         // error stream: two things cannot share one stream, and the report is the one the
@@ -252,6 +295,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     + " output; name a file for one of them");
         }
         refuseMarked();
+        refuseBadge();
         Console printer = reportOnStandardOutput ? console.toErrorStream() : console;
         ValidationLayer layer = Options.level(level);
         Extensions extensions = Options.extension(extension);
@@ -262,46 +306,49 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
             throw CliException.input("--schema-only and --no-syntax exclude each other:"
                     + " the first runs the schema of the syntax, the second nothing of it");
         }
-        PackChoice chosen = deadline.within("reading the validation packs",
-                () -> PackChoice.of(pack, packs, console)).with(asPublished, schemaOnly);
-        ValidationRun run = new ValidationRun(console, from, extensions, via, noSyntax,
-                businessRules, layer);
+        CheckRun run = CheckRun.prepare(console, new CheckRun.Settings(from, extensions, via,
+                noSyntax, schemaOnly, asPublished, businessRules, layer, pack, packs,
+                !noPageCheck), deadline);
+        PackChoice chosen = run.chosen();
 
-        Input input = deadline.within(Input.label(file) + ": reading the input",
-                () -> Input.read(file, console));
-        Loaded loaded = run.load(input, deadline);
+        // An empty file, or one over the bound of its kind, is refused while it is read; it
+        // has an answer as well.
+        Input input = refusedWithBadge(() -> deadline.within(Input.label(file)
+                + ": reading the input", () -> Inputs.read(file, console)));
+        Loaded loaded = refusedWithBadge(() -> run.load(input, deadline));
         loaded.reportNotes(console);
         signatureRun.ifPresent(any -> SignatureRun.requireXml(loaded));
-        ValidationRun.Result checked = run.check(input, loaded, chosen,
-                () -> pdfa(input, loaded, deadline), deadline);
+        CheckRun.Result checked = refusedWithBadge(() -> run.check(input, loaded,
+                () -> pdfa(input, loaded, deadline), deadline));
         SyntaxCheck syntax = checked.syntax();
-        Validation.Report validation = noPageCheck ? checked.report()
-                : checked.report().withPageChecks(
-                        PageCheckStep.over(input, loaded, console, deadline));
+        Validation.Report validation = checked.report();
         Validation.RuleRequest request = businessRules
                 ? Validation.RuleRequest.pack(chosen)
                 : Validation.RuleRequest.notRun(RuleCheck.BY_OPTION);
 
         Optional<SignatureOutcome> signature =
                 signatureRun.map(asked -> asked.check(input, loaded, deadline));
+        Answer answer = Answers.of(validation, loaded.document(),
+                signature.map(SignatureOutcome::result));
 
         if (json) {
-            Reports.json(console, validation, signature);
+            Reports.json(console, validation, signature, Optional.of(answer));
         } else {
-            lines(printer, validation, syntax);
+            lines(printer, validation, syntax, Optional.of(answer));
             afterRepair(printer, input, request, layer, extensions, validation, chosen);
             signature.ifPresent(found -> found.text(printer));
         }
         boolean delivered = form == null
                 || writeReport(form, input, loaded, validation, signature, extensions, deadline);
         delivered &= marked == null || writeMarked(input, validation, deadline);
+        delivered &= badge == null || writeBadge(answer);
         Optional<Finding> limit = validation.limit();
         if (limit.isPresent()) {
             console.error(console.options().bounds()
                     .refusal(validation.input(), limit.orElseThrow().message()));
             return ExitCode.LIMIT;
         }
-        int verdict = SignatureRun.exitCode(Validation.exitCode(validation), signature);
+        int verdict = SignatureRun.exitCode(ExitCode.of(validation), signature);
         // A file the caller asked for and did not get is an output that was not written
         // in full, and code 0 is a claim that everything the caller asked for was
         // delivered. A verdict of invalid outranks it: it is the answer the caller came
@@ -337,6 +384,96 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
     }
 
     /**
+     * Refuses a {@code --badge} that names no place for the picture: the standard output,
+     * which the verdict has, the invoice itself and a file another option of this run
+     * writes.
+     */
+    private void refuseBadge() {
+        if (badge == null) {
+            if (badgeLang != null || badgeDark) {
+                console.warning("--badge-lang and --badge-dark describe the badge, and"
+                        + " without --badge none is written");
+            }
+            return;
+        }
+        if (Input.STDIN_ARGUMENT.equals(badge)) {
+            throw CliException.input("--badge writes a picture beside the lines of this"
+                    + " command; name a file for it");
+        }
+        if (Output.sameFile(file, badge)) {
+            throw CliException.input("--badge would replace " + file + " with a picture;"
+                    + " name another file");
+        }
+        if ((report != null && Output.samePlace(report, badge))
+                || (marked != null && Output.samePlace(marked, badge))) {
+            throw CliException.input("--badge names the file another option of this run"
+                    + " writes, " + badge + "; give each a name of its own");
+        }
+        badgeLanguage();
+    }
+
+    private AnswerLanguage badgeLanguage() {
+        String tag = badgeLang != null ? badgeLang : reportLang;
+        try {
+            return AnswerLanguage.of(tag);
+        } catch (IllegalArgumentException e) {
+            throw CliException.input((badgeLang != null ? "--badge-lang " : "--report-lang ")
+                    + tag + ": the badge is drawn in de or en");
+        }
+    }
+
+    /**
+     * Runs a step, and where it refuses the input, writes the answer to the refusal before
+     * the refusal is reported: as JSON under {@code --output json} and as the badge. A file
+     * without an e-invoice has an answer as well.
+     */
+    private <T> T refusedWithBadge(java.util.function.Supplier<T> step) {
+        try {
+            return step.get();
+        } catch (CheckException e) {
+            if (answers(e)) {
+                Answer refused = Answers.refused(e);
+                if (refusalAsJson) {
+                    Reports.refusedJson(console, refused, e.getMessage());
+                }
+                if (badge != null) {
+                    writeBadge(refused);
+                }
+            }
+            throw e;
+        }
+    }
+
+    /** Tells whether a refusal is one about the input, which has an answer. */
+    private static boolean answers(CheckException e) {
+        return e.refusal().isPresent() || ExitCode.of(e) == ExitCode.UNSUPPORTED
+                || ExitCode.of(e) == ExitCode.LIMIT;
+    }
+
+    /**
+     * Writes the badge.
+     *
+     * <p>Like the report it is written after the verdict was printed, and a picture that
+     * cannot be written is an output that was not delivered and nothing about the invoice.
+     *
+     * @return whether it reached its destination
+     */
+    private boolean writeBadge(Answer answer) {
+        String svg = Badge.svg(answer, badgeLanguage(),
+                badgeDark ? Badge.Appearance.DARK : Badge.Appearance.LIGHT);
+        try {
+            Output.write(badge, svg.getBytes(StandardCharsets.UTF_8), console);
+            return true;
+        } catch (CheckException e) {
+            if (ExitCode.of(e) != ExitCode.OUTPUT) {
+                throw e;
+            }
+            console.error(e.getMessage());
+            return false;
+        }
+    }
+
+    /**
      * Writes the marked copy of the pages.
      *
      * <p>Like the report it is written after the verdict was printed, and a copy that cannot
@@ -362,7 +499,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     validation.pageChecks().orElseThrow(), MarkedCopy.TITLE,
                     console.options().bounds().pdfLimits(), deadline), console);
             return true;
-        } catch (CliException e) {
+        } catch (CheckException e) {
             console.error(e.getMessage());
             return false;
         }
@@ -377,8 +514,14 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
      * @param printer    where the lines go
      * @param validation what every engine found
      * @param syntax     what the syntax engine did with the XML
+     * @param answer     the answer for the person who received the invoice, printed in a line
+     *                   of its own before the verdict
      */
-    static void lines(Console printer, Validation.Report validation, SyntaxCheck syntax) {
+    static void lines(Console printer, Validation.Report validation, SyntaxCheck syntax,
+                      Optional<Answer> answer) {
+        // The answer first: it is what the person who received the invoice reads. The
+        // verdict stays the last line, which scripts read.
+        answer.ifPresent(found -> Reports.answer(printer, found));
         printer.line("Input:            " + validation.input());
         Reports.container(printer, validation);
         printer.line("Detected syntax:  " + validation.syntax().label());
@@ -386,7 +529,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                 .ifPresent(model -> printer.line("Semantic model:   " + model));
         profile(printer, syntax);
         printer.line();
-        Reports.text(printer, validation);
+        Reports.text(printer, validation, answer);
         Reports.verdicts(printer, validation);
     }
 
@@ -460,7 +603,7 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                     Validation.run(recoded, none, unwritten, request, layer, extensions,
                             chosen);
             Reports.text(console, second);
-        } catch (CliException e) {
+        } catch (CheckException e) {
             console.line("  the recoded bytes could not be read either: " + e.getMessage());
         }
         console.line();
@@ -563,10 +706,10 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
                 Options.pageSize("--report-page", reportPage));
         byte[] bytes;
         try {
-            bytes = ValidationRun.report(form == ReportForm.PDF, input, loaded, validation,
+            bytes = RunReport.report(form == ReportForm.PDF, input, loaded, validation,
                     signature, extensions, deadline, options);
-        } catch (CliException e) {
-            if (e.exitCode() != ExitCode.LIMIT) {
+        } catch (CheckException e) {
+            if (ExitCode.of(e) != ExitCode.LIMIT) {
                 throw e;
             }
             console.error("no report was written: the " + deadline.total().toMillis()
@@ -580,8 +723,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
         }
         try {
             Output.write(report, bytes, console);
-        } catch (CliException e) {
-            if (e.exitCode() != ExitCode.OUTPUT) {
+        } catch (CheckException e) {
+            if (ExitCode.of(e) != ExitCode.OUTPUT) {
                 throw e;
             }
             // The destination is the other way the file does not reach the caller, and it
@@ -698,10 +841,8 @@ final class ValidateCommand implements Callable<Integer>, ReadsADocument {
      * without having to make a document outlast a clock in the step this is asked in,
      * which is not a thing a test can time.
      */
-    static boolean overBound(CliException e) {
-        return e.exitCode() == ExitCode.LIMIT
-                && e.getCause() instanceof EsjLimitException limit
-                && !LimitRefusal.outOfTime(limit);
+    static boolean overBound(CheckException e) {
+        return ValidationRun.overBound(e);
     }
 
     private static boolean json(String token) {

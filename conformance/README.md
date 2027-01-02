@@ -1,7 +1,19 @@
 # Conformance corpus
 
-Here you find real invoice documents, the ESJ documents this project builds from them, and a
-ledger of what could not be built. All of it is checked in, and `mvn verify` checks all of it.
+*Part of [EN16931 Semantic JSON](../README.md). [`../docs/conformance.md`](../docs/conformance.md)
+gives the numbers in short.*
+
+Here are the 86 invoices of the KoSIT test suite, and what ESJ makes of each. The same business
+case written as UBL and as CII comes out as the same invoice:
+
+```text
+$ esj diff conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml conformance/kosit/business-cases/standard/01.01a-INVOICE_uncefact.xml
+semantic digest a: 93c410bd2be4e613ca102876cfcbb5c9e1cdc9c905667d99bc74b1b4cdca577c
+semantic digest b: 93c410bd2be4e613ca102876cfcbb5c9e1cdc9c905667d99bc74b1b4cdca577c
+```
+
+Beside each instance lies the ESJ document built from it (`esj/`), and a ledger names everything
+that could not be built or differs. All of it is checked in, and `mvn verify` checks all of it.
 The corpus is not sample material beside the code. It is the part of the test suite that no
 unit test can replace.
 

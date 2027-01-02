@@ -294,6 +294,9 @@ class PageSpellingsTest {
             RE-2026-0815 | re-2026-0815
             re-2026-0815 | RECHNUNG RE-2026-0815
             471102xx     | 471102XX
+            2026-17      | A-2026-17
+            0815         | RE-0815
+            0815         | 0815.A
             """)
     void aNumberIsFound(String value, String printed) {
         found(printed, NUMBER, value);
@@ -306,8 +309,6 @@ class PageSpellingsTest {
             RE-2026-0815 | RE-2026-08151
             RE-2026-0815 | XRE-2026-0815
             2026-17      | 2026-17-2
-            2026-17      | A-2026-17
-            0815         | RE-0815
             0815         | 20260815
             0815         | 0815a
             0815         | 0815/2
@@ -315,7 +316,6 @@ class PageSpellingsTest {
             0815         | 0815/04.2016
             0815         | 0815/04.04.20161
             0815         | 0815/4/4/16
-            0815         | 0815.A
             RE20260815   | RE-2026-0815
             """)
     void anotherNumberIsNotTheNumber(String value, String printed) {

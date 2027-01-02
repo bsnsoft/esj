@@ -4,6 +4,11 @@ import de.bsnsoft.esj.EsjException;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.ValueText;
 import de.bsnsoft.esj.validate.Finding;
 import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.validate.StructuralValidator;
@@ -101,7 +106,7 @@ final class GetCommand implements Callable<Integer>, ReadsADocument {
     @Override
     public Integer call() {
         SemanticPath wanted = parse(path);
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         Loaded loaded = Loaded.read(input, Options.from(from), Options.extension(extension),
                 console);
         loaded.reportNotes(console);

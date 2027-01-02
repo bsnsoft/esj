@@ -2,10 +2,12 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).* German: [`faq-de.md`](faq-de.md).
 
-One question, one command or one snippet. `invoice.xml` stands for a UBL or CII invoice,
-`invoice.pdf` for a Factur-X or ZUGFeRD file, `invoice.esj.json` for an ESJ document,
-`letterhead.json` for a render template and `pages.pdf` for a PDF/A-3 file without an invoice. A
-test runs every `esj` line over files of the repository, except the one that needs an installed
+Each question is answered by one command or one snippet. Put your own file where a line says
+`invoice.xml` (UBL or CII), `invoice.pdf` (Factur-X or ZUGFeRD), `invoice.esj.json` (an ESJ
+document), `letterhead.json` (a render template) or `pages.pdf` (a PDF/A-3 file without an
+invoice).
+
+A test runs every `esj` line over files of the repository, except the one that needs an installed
 veraPDF and the one that fetches over the network. Every other block is copied as it stands from
 the page it links to, where a test runs it.
 
@@ -68,29 +70,29 @@ esj validate invoice.xml                    # the pack follows BT-24: xrechnung/
 esj validate --extension xrechnung invoice.xml   # with the extension terms of XRechnung checked too
 ```
 
-**How do I check a Peppol BIS Billing 3.0 invoice?** The Peppol artefacts may not be
-redistributed. So esj carries a recipe and builds the pack on your machine
-([`validation.md`](validation.md#packs-made-on-this-machine)).
+**How do I check a Peppol BIS Billing 3.0 invoice?** Fetch the Peppol rules once, then validate
+with them. The Peppol artefacts may not be redistributed, so esj carries a recipe and builds the
+pack on your machine ([`validation.md`](validation.md#packs-made-on-this-machine)).
 ```sh
 esj packs fetch peppol-bis-billing --into esj-packs   # once, over the network: release 3.0.22, SHA-256 checked, compiled here
 esj validate --packs esj-packs invoice.xml  # or ESJ_PACKS=esj-packs; the pack follows BT-24
 ```
 
-**How do I check a Factur-X or ZUGFeRD PDF, the container and the invoice?** Files of
-BASIC and EXTENDED are judged by the rules of their profile, those of ZUGFeRD 2.6
+**How do I check a Factur-X or ZUGFeRD PDF, the container and the invoice?** Validate the PDF:
+ESJ checks the file and the invoice inside it. Files of BASIC and EXTENDED are judged by the rules of their profile, those of ZUGFeRD 2.6
 ([`validation.md`](validation.md#zugferd-and-factur-x)).
 ```sh
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
-**How do I check that the page shows what the XML says?** The checks look for the IBAN, the number,
-the dates, the totals and the VAT of the XML in the text of the pages, and warn
+**How do I check that the PDF shows what the XML says?** The checks look for the IBAN, the number,
+the dates, the totals and the VAT of the XML in the text of the PDF, and warn
 ([`page-checks.md`](page-checks.md)). A due date may stand there as days: `Zahlbar innerhalb von
-30 Tagen`. If the XML names the last day of the cash discount and the page grants longer, that is a
-warning too. The delivery date may stand there as its month, `Leistung im Dezember 2026`, and where
-the page names no other date, it is not compared. The verdict stays.
+30 Tagen`. If the XML names the last day of the cash discount and the PDF grants longer, that is a
+small difference. The delivery date may stand there as its month, `Leistung im Dezember 2026`, and
+where the PDF names no other date, it is not compared. The verdict stays.
 ```sh
-esj validate invoice.pdf                    # esj checks: each value with its page, or "not on the page"
+esj validate invoice.pdf                    # esj checks: each value with its page, or "not in the PDF"
 esj validate invoice.pdf --marked marked.pdf   # the pages with a green box around each value found
 ```
 
@@ -99,8 +101,24 @@ esj validate invoice.pdf --marked marked.pdf   # the pages with a green box arou
 esj validate invoice.pdf --report proof.pdf # or proof.html: digests, packs, findings, the invoice
 ```
 
-**How do I show that an invoice comes from me, and check one I received?** The key is your own,
-and its public half stands in the DNS of your domain. The recipient sees which domain signed and
+**What should I do with an invoice I received?** Beside the verdict, ESJ gives one of six answers,
+such as *Valid e-invoice* or *Correction needed*, with its points in German and English. A
+preview ([`answer.md`](answer.md)).
+```sh
+esj validate invoice.xml                    # Answer: Valid e-invoice, on the first line
+esj validate invoice.xml --badge answer.svg   # the answer as a small SVG picture; --badge-lang en for English
+```
+
+**The PDF names another account. What now?** Do not pay yet. Where the account in the PDF is in
+another country than the one in the data, or the other way round, the answer is *Possible fraud*:
+call the supplier on a number you already know. Another account in the same country is a point to
+check ([`answer.md`](answer.md#how-much-a-difference-between-pdf-and-data-weighs)).
+```sh
+esj validate invoice.pdf                    # the answer first, then the rows of esj checks
+```
+
+**How do I show that an invoice comes from me, and check one I received?** Sign it with a key of
+your own whose public half stands in the DNS of your domain. The recipient sees which domain signed and
 whether the file was changed. A preview ([`signature.md`](signature.md)).
 ```sh
 esj keys new --out 2027a.pem --domain example.de --selector 2027a   # once; prints the record for the DNS
@@ -131,8 +149,9 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 **How do I tell "invalid" from "could not be checked"?** Read the exit code: 0 `VALID`, 1 `INVALID`,
 9 `INDETERMINATE` with `reasons`, 7 a limit and no verdict ([`cli.md`](cli.md#exit-codes)).
 
-**Why is an invoice that names an extension `INDETERMINATE`, not `INVALID`?** An extension such as
-the French `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` may relax rules of EN 16931. Without
+**Why is an invoice that names an extension `INDETERMINATE`, not `INVALID`?** Because ESJ has no
+rules for that extension, and an extension such as the French
+`…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` may relax rules of EN 16931. Without
 its rules, findings against the core model are listed as warnings and do not decide. Bring its rules
 with `--packs`, or name a pack to ask strictly for the core model
 ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
@@ -140,8 +159,9 @@ with `--packs`, or name a pack to ask strictly for the core model
 esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # the core rules decide: a broken one is INVALID
 ```
 
-**Why does a Greek VAT identifier `EL…` pass, when the official Schematron refuses it?** Release
-1.3.17 of the EN 16931 Schematron refuses the prefix `EL`, which EN 16931-1 admits. The pack names
+**Why does a Greek VAT identifier `EL…` pass, when the official Schematron refuses it?** Because
+EN 16931-1 admits the prefix `EL`, and release 1.3.17 of the EN 16931 Schematron refuses it by
+mistake. The pack names
 this as a known defect. The finding is a warning with a link to the issue, and the invoice stays
 `VALID`. A recipient whose validator runs the rule unchanged refuses it; `--as-published` gives that
 answer ([`validation.md`](validation.md#known-defects-of-published-rules)).

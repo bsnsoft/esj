@@ -118,6 +118,13 @@ validate-no-syntax validate --no-syntax $CORPUS/01.01a-INVOICE_ubl.xml
 validate-schema-only validate --schema-only $CORPUS/01.01a-INVOICE_ubl.xml
 validate-schema-only-cii validate --schema-only --output json $CORPUS/01.01a-INVOICE_uncefact.xml
 validate-schema-only-esj validate --schema-only $EXAMPLES/standard-invoice.esj.json
+answer-badge-clear validate --badge @OUT $CORPUS/01.01a-INVOICE_ubl.xml
+answer-badge-correction validate --badge @OUT --badge-lang en --badge-dark $EXAMPLES/invalid/arithmetic-mismatch.esj.json
+answer-badge-review validate --badge @OUT --report-lang en $PAGES/differs.pdf
+answer-badge-partial validate --badge @OUT --no-syntax $CORPUS/01.01a-INVOICE_ubl.xml
+answer-badge-no-invoice validate --badge @OUT $EXAMPLES/templates/letterhead.pdf
+answer-badge-not-well-formed validate --badge @OUT --badge-lang en $INPUTS/truncated.xml
+answer-json-fx-basic validate --output json $FACTURX/basic.xml
 validate-as-published validate --as-published $CORPUS/01.01a-INVOICE_ubl.xml
 validate-as-published-json validate --as-published --output json $FACTURX/extended-sub-lines.xml
 validate-packs-directory validate --packs $EXAMPLES $CORPUS/01.01a-INVOICE_ubl.xml

@@ -2,9 +2,26 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-An EN 16931 invoice is a net invoice. Use this extension where you agreed prices gross: with a
-consumer, the case the name names, or between businesses, as for books at a fixed price. It
-records the gross figures; the invoice stays net. Module `esj-b2c`, package `de.bsnsoft.esj.b2c`.
+**Your customer agreed on 99.99, and the e-invoice has to be net.** This extension keeps both:
+the gross figures the customer saw, and beside them the net invoice EN 16931 asks for, derived
+from them with exact arithmetic.
+
+| | A shower fitting at 19 % VAT |
+|---|---|
+| What the customer saw | 99.99 |
+| What the e-invoice says | net 84.03, VAT 15.97, total with VAT 100.00, rounding −0.01, amount due 99.99 |
+| What ESJ keeps beside it | `/BT-B2C-010`: 99.99, the gross total the customer saw |
+
+Use it where you agreed prices gross: with a consumer, the case the name names, or between
+businesses, as for books at a fixed price. It records the gross figures; the invoice stays net.
+Module `esj-b2c`, package `de.bsnsoft.esj.b2c`.
+
+| You want | Read |
+|---|---|
+| to write an invoice from gross prices in Java | [The domain API](#the-domain-api) |
+| to derive the net figures of an invoice you already have | [Deriving the net invoice](#deriving-the-net-invoice) |
+| gross prices in the PDF for your customer | [In a syntax and in a rendering](#in-a-syntax-and-in-a-rendering) |
+| to check and convert such a file | [On the command line](#on-the-command-line) |
 
 ## The four terms
 
@@ -17,7 +34,7 @@ records the gross figures; the invoice stays net. Module `esj-b2c`, package `de.
 
 Registry [`../model/b2c/0.1.json`](../model/b2c/0.1.json), namespace `B2C`, edition
 `ESJ-B2C 0.1`, which imports the core edition. A term present means you showed its figure to the
-customer or agreed it with him. The registry defines no arithmetic relation between these terms,
+customer or agreed it with them. The registry defines no arithmetic relation between these terms,
 and none between one of them and a core term. BT-146, BT-131, BG-23, BT-112, BT-114 and BT-115
 keep their EN 16931 meaning, BT-114 as the invoice rounding amount. A policy below computes.
 
@@ -167,7 +184,7 @@ writer knows the declaration once you hand it the registry:
 
 ## In a syntax and in a rendering
 
-The four stay in the ESJ document and, in a hybrid PDF, on the page
+The four stay in the ESJ document, and a hybrid PDF shows them
 ([pdf-output.md](pdf-output.md)). The baseline PDF rendering prints the figures marked `(B2C)`
 and never inside a core totals row. The baseline HTML rendering, built from the XR
 representation, has no element for them and names every one in its report. A branded template

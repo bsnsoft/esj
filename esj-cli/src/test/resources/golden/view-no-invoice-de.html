@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="script-src 'none'; base-uri 'none'; form-action 'none'">
-<title>scan.pdf · Dieses PDF enthält keine E-Rechnung · esj</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; frame-src 'self' file:; base-uri 'none'; form-action 'none'">
+<title>Keine E-Rechnung – scan.pdf</title>
 <style>
 :root {
   --ink: #16191d; --soft: #5b6470; --rule: #d7dce2; --panel: #f6f8fa;
@@ -57,128 +57,161 @@ iframe { width: 100%; height: 1400px; border: 1px solid var(--rule);
   iframe { height: 24cm; page-break-before: always; }
 }
 :root { color-scheme: light; }
-body { padding: 0; }
-main { max-width: none; margin: 0; }
-a { color: var(--ink); }
-a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
-.view { max-width: 110rem; margin: 0 auto; padding: 1.5rem; }
-h1 { margin: 0 0 1rem; overflow-wrap: anywhere; }
-.summary { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 24rem);
-           gap: 1.5rem; align-items: start; }
-.facts p { margin: 0 0 .4rem; overflow-wrap: anywhere; }
-.facts .kind { font-weight: 600; }
-.facts .parties { font-size: 1.05rem; }
-.facts .meta { color: var(--soft); }
-.facts dl { grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
-            gap: .6rem 1.2rem; margin: .6rem 0 0; }
-.facts dl div { min-width: 0; }
-.facts dt { font-size: .8rem; }
-.facts .due dd { font-weight: 700; font-size: 1.25rem;
-                 font-variant-numeric: tabular-nums; }
-.result p { margin: 0; }
-.result .counts { margin-top: .3rem; color: var(--soft); }
-.result .mismatch { margin-top: .5rem; padding-left: .6rem; font-weight: 600;
-                    border-left: 3px solid var(--warn); }
-.result .open { margin-top: .5rem; color: var(--soft); }
-.card.state { max-width: 60rem; border-left: 3px solid var(--warn); }
-.card.state.limit { border-left-color: var(--none); }
-.card.state p { margin: .5rem 0 0; }
-.card.state .state-head { margin: 0; font-size: 1.15rem; font-weight: 600; }
-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-       font-size: .85em; }
-code.command { user-select: all; }
-table.candidates { margin: .8rem 0 .2rem; }
-table.candidates td { overflow-wrap: anywhere; }
-table.candidates .size { text-align: right; font-variant-numeric: tabular-nums; }
-.tabs { display: flex; flex-wrap: wrap; margin-top: 1.5rem; }
-.tabs > input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
-                pointer-events: none; }
-.tabs > label { padding: .45rem 1.1rem; cursor: pointer; color: var(--soft);
-                border-bottom: 2px solid transparent; }
-.tabs > input:checked + label { color: var(--ink); font-weight: 600;
-                                border-bottom-color: var(--ink); }
-.tabs > input:focus-visible + label { outline: 2px solid var(--ink);
-                                      outline-offset: -2px; }
-.pane { display: none; order: 1; flex: 0 0 100%; min-width: 0; padding-top: 1rem;
-        border-top: 1px solid var(--rule); }
-#tab-pdf:checked ~ #pane-pdf, #tab-invoice:checked ~ #pane-invoice,
-#tab-kosit:checked ~ #pane-kosit, #tab-report:checked ~ #pane-report {
-  display: block; }
-.pane iframe { height: calc(100vh - 4rem); min-height: 30rem; }
-.pane > p { margin: 0 0 .6rem; }
-.pane .caption { color: var(--soft); font-size: .85rem; }
-.pages { display: grid; grid-template-columns: minmax(0, 1fr) 17rem;
-         gap: 1.2rem; align-items: start; }
-.pages .values { grid-column: 2; grid-row: 1; }
-.pages .sheet { grid-column: 1; grid-row: 1; min-width: 0; }
-.values h2 { margin: 0 0 .4rem; }
-.values p { margin: 0 0 .8rem; }
-.values dl { display: block; margin: 0 0 .8rem; }
-.values dl div { padding: .3rem 0 .3rem .6rem; margin: 0 0 .35rem;
-                 border-left: 3px solid var(--ok); }
-.values dl .found { display: grid; grid-template-columns: 1fr auto; }
-.values .found dd { grid-row: 2; grid-column: 1 / 3; }
-.values .found dd.on { grid-row: 1; grid-column: 2; }
-.values dl .missing { border-left-color: var(--warn); }
-.values dl .open { border-left-color: var(--rule); }
-.values dt { font-size: .8rem; }
-.values dd.on { color: var(--soft); font-size: .85rem; }
-.values .missing dd.on { color: var(--ink); font-weight: 600; }
-.values dd.also { color: var(--soft); font-size: .8rem; }
-.values .found dd.also { grid-row: 3; }
-.report { max-width: 60rem; max-height: calc(100vh - 4rem); overflow: auto; }
-.report .save { margin: 0 0 1rem; }
-footer { margin-top: 2rem; padding-top: .8rem; border-top: 1px solid var(--rule);
-         color: var(--soft); font-size: .85rem; overflow-wrap: anywhere; }
-footer p { margin: 0; }
-footer span { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-@media (max-width: 64rem) {
-  .summary, .pages { grid-template-columns: minmax(0, 1fr); }
-  .pages .values, .pages .sheet { grid-column: 1; grid-row: auto; }
-  .values dl { display: flex; flex-direction: column; max-width: 36rem;
-               font-size: .85rem; }
-  .values dl .missing { order: -1; }
-  .values dl div, .values dl .found { display: flex; flex-wrap: wrap;
-                                      align-items: baseline;
-                                      gap: 0 .6rem; margin: 0; }
-  .values dl div { padding: .1rem 0 .1rem .6rem; }
-  .values dl dd.on { margin-left: auto; font-size: inherit; }
-  .values dl dd.also { flex-basis: 100%; }
-}
-@media (max-width: 40rem) {
-  .view { padding: 1rem; }
+body { margin: 0; padding: 0; color: #1b2430; background: #eef1f5; min-height: 100vh;
+       font: 16px/1.5 -apple-system, "Segoe UI", Inter, "Helvetica Neue", Arial,
+             sans-serif; }
+.v { max-width: 980px; margin: 0 auto; padding: 28px 24px 40px; }
+.a { display: flex; gap: 18px; align-items: flex-start; padding: 22px 26px;
+     border-radius: 16px; background: linear-gradient(180deg, var(--t1), var(--t2));
+     box-shadow: 0 1px 2px rgba(20, 30, 45, .05); }
+.a.one { align-items: center; }
+.a > div { min-width: 0; }
+.i { flex: none; width: 46px; height: 46px; border-radius: 50%; display: grid;
+     place-items: center; background: var(--c); color: #fff;
+     box-shadow: 0 4px 12px var(--g); }
+.a h1 { margin: 0; font-size: 27px; line-height: 1.25; font-weight: 680;
+        letter-spacing: -.01em; color: var(--k); overflow-wrap: anywhere; }
+.a:not(.one) h1 { margin-top: 5px; }
+.a .s { margin: 6px 0 0; color: #2b3644; overflow-wrap: anywhere; }
+.a .s.pt { font-weight: 600; }
+.a .t { margin: 2px 0 0; color: #414c5a; overflow-wrap: anywhere; }
+.a .l { margin: 8px 0 0; padding: 0; list-style: none; }
+.a .l li { margin: 2px 0; color: #2b3644; overflow-wrap: anywhere; }
+.a .l > li, .a .l summary { font-weight: 600; }
+.a .l summary { cursor: pointer; list-style: none; color: #2b3644; }
+.a .l summary.m { font-weight: 400; }
+.a .l summary::-webkit-details-marker { display: none; }
+.a .l summary::after { content: ""; display: inline-block; width: 6px; height: 6px;
+                       margin: 0 0 2px 9px; border: solid var(--k);
+                       border-width: 0 1.6px 1.6px 0; transform: rotate(-45deg);
+                       opacity: .75; }
+.a .l details[open] > summary::after { transform: rotate(45deg); }
+.a .l summary:focus-visible { outline: 2px solid var(--k); outline-offset: 2px;
+                              border-radius: 3px; }
+.a .l p { margin: 2px 0 6px; color: #414c5a; font-weight: 400; }
+.a .l.open li { margin: 0 0 8px; font-weight: 400; }
+.a .l.open b { display: block; font-weight: 600; color: #2b3644; }
+.cok { --c: #1f8a56; --k: #14603a; --t1: #e6f6ec; --t2: #dcf2e5;
+       --g: rgba(31, 138, 86, .28); }
+.cwarn { --c: #a86f00; --k: #7a4c00; --t1: #fff6df; --t2: #ffefc9;
+         --g: rgba(208, 138, 0, .28); }
+.cbad { --c: #c8322b; --k: #96201a; --t1: #fdeceb; --t2: #fbdfdd;
+        --g: rgba(200, 50, 43, .28); }
+.cnone { --c: #64748b; --k: #374151; --t1: #f8fafc; --t2: #eef1f5;
+         --g: rgba(100, 116, 139, .25); }
+@media (max-width: 600px) {
+  .v { padding: 16px 14px 28px; }
+  .a { gap: 14px; padding: 18px; }
+  .a h1 { font-size: 22px; }
+  .i { width: 38px; height: 38px; }
 }
 @media print {
-  @page { margin: 15mm; }
-  body { font-size: 10.5pt; }
-  .view { padding: 0; max-width: none; }
-  .tabs > label { display: none; }
-  .pane { border-top: 0; padding-top: 0; }
-  .report { max-height: none; overflow: visible; }
-  .pane iframe { height: 24cm; }
-  .card, .finding, tr, .facts { break-inside: avoid; }
-  .pages { display: block; }
+  body { background: #fff; }
+  .a { box-shadow: none; break-inside: avoid; }
+}
+.r { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0;
+     pointer-events: none; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+      margin: 20px 0 14px; font-size: 14px; }
+nav label { cursor: pointer; }
+.p { display: flex; gap: 2px; padding: 3px; border-radius: 10px;
+     background: #e0e5eb; }
+.p label { padding: 5px 15px; border-radius: 8px; color: #56616f; }
+nav .d { margin-left: auto; padding: 5px 8px; border-radius: 8px; color: #56616f; }
+#tab-pdf:checked ~ nav [for="tab-pdf"],
+#tab-invoice:checked ~ nav [for="tab-invoice"],
+#tab-kosit:checked ~ nav [for="tab-kosit"] {
+  background: #fff; color: #1b2430; font-weight: 600;
+  box-shadow: 0 1px 3px rgba(20, 30, 45, .14); }
+#tab-details:checked ~ nav .d { color: #1b2430; font-weight: 600;
+                                text-decoration: underline; text-underline-offset: 4px; }
+#tab-pdf:focus-visible ~ nav [for="tab-pdf"],
+#tab-invoice:focus-visible ~ nav [for="tab-invoice"],
+#tab-kosit:focus-visible ~ nav [for="tab-kosit"],
+#tab-details:focus-visible ~ nav [for="tab-details"] {
+  outline: 2px solid #1b2430; outline-offset: 2px; }
+.pane { display: none; }
+#tab-pdf:checked ~ main #pane-pdf, #tab-invoice:checked ~ main #pane-invoice,
+#tab-kosit:checked ~ main #pane-kosit, #tab-details:checked ~ main #pane-details {
+  display: block; }
+.w { border-radius: 6px; overflow: hidden; background: #fff;
+     height: max(600px, calc(100vh - 48px));
+     box-shadow: 0 1px 3px rgba(20, 30, 45, .12), 0 12px 34px rgba(20, 30, 45, .13); }
+.w iframe { display: block; border: 0; border-radius: 0; width: 100%; height: 100%; }
+.w.pdf iframe { width: calc(100% + 28px); height: calc(100% + 4px);
+                margin: -4px 0 0 -14px; }
+.x { max-width: 760px; font-size: 15px; color: #1b2430; }
+.x h2 { margin: 22px 0 6px; font-size: 13px; font-weight: 600; color: #56616f;
+        letter-spacing: .02em; }
+.x > h2:first-child { margin-top: 4px; }
+.x p, .x ul { margin: 0; }
+.x ul { padding-left: 1.1rem; }
+.x li { margin: 2px 0; overflow-wrap: anywhere; }
+.x dl { margin: 0; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 18px; }
+.x dt { color: #56616f; }
+.x table { width: 100%; font-size: 14px; }
+.x th { font-weight: 600; color: #56616f; border-bottom: 1px solid #cfd6de; }
+.x td { border-bottom: 1px solid #dde2e8; overflow-wrap: break-word; }
+.x table.f td:first-child { white-space: nowrap; }
+.x tr.m td { font-weight: 600; }
+.x tr.minor td:last-child { font-style: italic; }
+.x small { color: #56616f; font-size: 13px; }
+.x a { color: #1b2430; }
+.x a:focus-visible, .tech summary:focus-visible {
+  outline: 2px solid #1b2430; outline-offset: 2px; }
+.x code { font: 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+table.candidates td { overflow-wrap: anywhere; }
+table.candidates .size { text-align: right; }
+.tech { margin-top: 22px; }
+.tech summary { cursor: pointer; font-size: 13px; font-weight: 600; color: #56616f; }
+.tech .card { margin-top: 10px; background: #fff; }
+.tech h3 { font-size: 14px; }
+footer { margin-top: 28px; color: #56616f; font-size: 13px; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  nav .d { margin-left: 0; }
+  .p label { padding: 5px 11px; }
+  .w { height: max(480px, calc(100vh - 32px)); }
+  .x table.f tr { display: grid; grid-template-columns: minmax(0, 1fr) auto;
+                  border-bottom: 1px solid #dde2e8; padding: 4px 0; }
+  .x table.f th { display: none; }
+  .x table.f td { border: 0; padding: 0; }
+  .x table.f td:first-child { white-space: normal; }
+  .x table.f td:nth-child(2) { grid-column: 1 / 3; grid-row: 2; color: #414c5a; }
+  .x table.f td:last-child { grid-column: 2; grid-row: 1; }
+}
+@media print {
+  nav, .r { display: none; }
+  .w { box-shadow: none; height: 24cm; }
 }
 </style>
 </head>
 <body>
-<div class="view">
-<header>
-<h1>scan.pdf</h1>
-<section class="card state">
-<p class="state-head">Dieses PDF enthält keine E-Rechnung.</p>
-<p>Bitten Sie den Absender um die E-Rechnung.</p>
+<div class="v">
+<section class="a cnone" aria-labelledby="answer">
+<span class="i"><svg class="answer-icon" width="24" height="24" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 1.8H4.3a1 1 0 0 0-1 1V13.2a1 1 0 0 0 1 1H11.7a1 1 0 0 0 1-1V5Z"/><path d="M9.5 1.8V5H12.7"/></g></svg></span>
+<div>
+<h1 id="answer">Keine E-Rechnung</h1>
+<p class="s">Das PDF enthält nur Seiten, keine Rechnungsdaten.</p>
+<p class="t">Bitten Sie den Absender um die E-Rechnung.</p>
+</div>
 </section>
-</header>
-<main class="tabs">
-<input type="radio" name="tab" id="tab-pdf" checked><label for="tab-pdf">PDF</label>
+<input class="r" type="radio" name="view" id="tab-pdf" aria-label="PDF" checked>
+<input class="r" type="radio" name="view" id="tab-details" aria-label="Details">
+<nav aria-label="Details"><div class="p"><label for="tab-pdf">PDF</label></div><label class="d" for="tab-details">Details</label></nav>
+<main>
 <section class="pane" id="pane-pdf" aria-label="PDF">
-<iframe src="received/scan.pdf" title="PDF"></iframe>
+<div class="w pdf"><iframe src="scan.copy.pdf#toolbar=0&amp;navpanes=0&amp;view=FitH" title="PDF"></iframe></div>
+</section>
+<section class="pane" id="pane-details" aria-label="Details">
+<div class="x">
+<h2>Dateien</h2>
+<ul>
+<li><a href="received/scan.pdf" download target="_blank" rel="noopener noreferrer">Erhaltene Datei, unverändert</a></li>
+</ul>
+</div>
 </section>
 </main>
-<footer>
-<p>Ablage: <span>${directory}</span> · esj ${version}</p>
-</footer>
+<footer>esj ${version} · ${directory}</footer>
 </div>
 </body>
 </html>

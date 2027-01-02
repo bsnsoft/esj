@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.check.internal.Input;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -70,7 +71,7 @@ class ReadmeCliExamplesTest {
     /** The pages whose transcripts are run, in the order a reader meets them. */
     private static final List<String> PAGES = List.of("README.md",
             "docs/getting-started.md", "docs/cli.md", "docs/b2c.md", "docs/signature.md",
-            "docs/page-checks.md");
+            "docs/page-checks.md", "docs/answer.md");
 
     /** The page that carries the complete reference, the exit codes included. */
     private static final String REFERENCE = "docs/cli.md";
@@ -112,7 +113,8 @@ class ReadmeCliExamplesTest {
             List.of("v=ESJ1; k=ed25519; p=11qYAYKxCrfVS/7TyWQHOg7hcvPapiMlrwIaaPcHURo="));
 
     /** The options whose argument is a file the command writes rather than reads. */
-    private static final Set<String> DESTINATIONS = Set.of("--out", "--report", "--marked");
+    private static final Set<String> DESTINATIONS = Set.of("--out", "--report", "--marked",
+            "--badge");
 
     @TempDir
     private Path directory;

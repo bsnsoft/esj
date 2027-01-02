@@ -37,6 +37,9 @@ It is licensed Apache-2.0 like the rest of the repository and validates against
 `credit-note_ubl.esj.json` is what the streaming reader of `esj-bindings` builds from it,
 in the pretty form, exactly as `conformance/esj/` holds the corpus documents.
 
+`credit-note_ubl.xml` is a test of the reader; `esj validate` refuses it (`UBL-SR-43`), because
+UBL allows no document type code 916 there.
+
 ## What is measured
 
 `CreditNoteReaderTest` in `esj-bindings` reads the document with both readers and compares them

@@ -2,12 +2,28 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Can you trust what ESJ reads out of an invoice? Here is how it is measured. The KoSIT test suite
+writes 40 business cases twice, once as UBL and once as CII. ESJ reads both files of each case and
+compares what it got:
+
+| Of the 40 pairs | |
+|---:|---|
+| 18 | come out the same, to the byte |
+| 22 | differ only where the two KoSIT files themselves say different things: `Dummywert` on one side, a typo on the other ([What a difference looks like](#what-a-difference-looks-like)) |
+| 0 | differ because of the way ESJ reads them |
+
+Written back out, the official validation artefacts accept 85 of the 86 invoices of the suite as
+CII and 85 as UBL ([The same corpus, written back out](#the-same-corpus-written-back-out)). All of
+it runs on every build, and every difference is named in a file that is checked in.
+
+## In depth
+
 The litmus test: import the UBL file and the CII file of one business case and compare their
 semantic digests (`SPEC.md`, section 8.2). A pair that agrees agrees exactly. Where a pair
 disagrees, you get a set of semantic paths, each with the value one side has and the other has
 not.
 
-## The corpus
+### The corpus
 
 `conformance/` holds the 86 invoice instances of the KoSIT XRechnung test suite
 ([`itplr-kosit/xrechnung-testsuite`](https://github.com/itplr-kosit/xrechnung-testsuite), tag
@@ -29,7 +45,7 @@ validation artefacts say about every instance, checked on every build.
 The 86 instances and 63 documents broken on purpose went through the validator KoSIT publishes,
 and the two agree on every rule identifier and every flag of all 149.
 
-## How it is run
+### How it is run
 
 Two readers of this repository read the corpus. `esj-bindings` matches a document against the
 binding tables of `model/bindings/` one element at a time. It writes the documents under
@@ -45,7 +61,7 @@ documents and holds it against `conformance/ledger/pairs.json`. A pair that star
 the build, and so does a pair that starts to agree: record an improvement in the ledger before it
 counts.
 
-## The numbers
+### The numbers
 
 | Pairs | Outcome |
 |---:|---|
@@ -68,7 +84,7 @@ closed:
 
 [`readers.md`](../conformance/readers.md) records the last two from the other side.
 
-## The causes, by size
+### The causes, by size
 
 Reproduced from `conformance/ledger/pairs.md`, which the tests assert against. A *fixture*
 difference is a difference between the two KoSIT files. A *limitation* is a place where the way in
@@ -96,7 +112,7 @@ does not carry something the source document holds, or carries something it shou
 
 No limitation remains: all 80 differing paths are differences between the two KoSIT files.
 
-## What a difference looks like
+### What a difference looks like
 
 Take the UBL and the CII rendering of `business-cases/standard/01.08a-INVOICE`, two documents
 of roughly 220 lines. This is their entire semantic difference:
@@ -112,14 +128,14 @@ sales order reference BT-14 has to write something as BT-13, and the suite write
 The only other hunk of that diff is the `source` member. It records provenance and is
 deliberately outside the semantic digest (`SPEC.md`, section 4.7).
 
-## The same corpus, a second reader
+### The same corpus, a second reader
 
 [`readers.md`](../conformance/readers.md) records where the two readers agree: 74 instances to
 the byte, and 12 with a difference over 13 paths and 3 causes. The causes are the scheme of a line
 object identifier, an invoiced object identifier read as a supporting document, and a tax point
 date code. Each is a limitation of the stylesheets that the tables do not have.
 
-## The same corpus, written back out
+### The same corpus, written back out
 
 The tables that say where a business term is read also say where it is written. The same module
 therefore turns a semantic document into a cross industry invoice or a UBL document. Each writer
@@ -142,7 +158,7 @@ than one preceding invoice.
 [`writers/cii-roundtrip.md`](../conformance/writers/cii-roundtrip.md) and
 [`ubl-roundtrip.md`](../conformance/writers/ubl-roundtrip.md) name every one of them.
 
-## The matrix
+### The matrix
 
 [`writers/matrix.md`](../conformance/writers/matrix.md) puts the two writers against each other
 over the 40 business cases the corpus carries in both syntaxes. It reads one file of the pair,
@@ -171,7 +187,7 @@ recorded set to the losses the writers actually report.
 
 All of it runs on every build.
 
-## What this is not
+### What this is not
 
 **Neither reader is an ESJ syntax binding.** ESJ defines no mapping from UBL or CII elements to
 business terms; that mapping belongs to the syntax bindings of CEN/TS 16931-3. `esj-bindings`

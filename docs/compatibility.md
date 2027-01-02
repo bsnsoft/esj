@@ -2,6 +2,20 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+What you build on ESJ keeps working until the next major version. An invoice you stored stays
+readable and keeps its fingerprint, a script that reads the exit code keeps working, and a Java
+program written against 1.0 compiles and runs against every later 1.x.
+
+| What you rely on | Within a major version | Not promised |
+|---|---|---|
+| [stored documents](#the-format) | read by every later reader, same digests | — |
+| [the command line](#the-command-line-tool) | command and option names, exit codes, `--output json` | text for people, the layout of reports |
+| [the Java libraries](#the-java-libraries) | the packages marked **API** | `internal`, `@Preview` |
+| [rules and code lists](#data-the-libraries-ship) | — | a newer pack may change a verdict |
+
+Previews (`esj serve`, `esj mcp`, the domain signature, the answer for the person who received
+the invoice, the 2026 edition) may change in any minor release.
+
 From 1.0.0 this project follows semantic versioning. A major release may break what is listed
 below; a minor release adds and never breaks it; a patch release fixes defects. Until then a 0.9
 release may break the Java API, and the changelog names every change under *Migration from*.
@@ -34,7 +48,9 @@ covered: the REST API, the MCP tools and the JSON they answer with ([`serve.md`]
 body of `POST /api/validate` is the report of `esj validate --output json` and is covered as that.
 The domain signature is a preview and not covered either: the comment and the DNS records it is made
 of, `esj sign`, `esj keys`, the `--sign-…` options, `--check-signature` with its two options, exit
-code 10 and the member `signature` ([`signature.md`](signature.md)).
+code 10 and the member `signature` ([`signature.md`](signature.md)). The answer for the person who
+received the invoice is a preview and not covered: the member `answer`, the line `Answer:`, its
+sentences, `--badge` with its two options and the picture ([`answer.md`](answer.md)).
 
 ## The Java libraries
 
@@ -46,7 +62,7 @@ Not covered:
 
 - packages whose name contains `internal`;
 - anything marked `@Preview` or documented as preview: the 2026 edition of the semantic model
-  (`…typed.v2026`, `…rules.en16931.v2026`), `…upgrade`, the modules `esj-b2c` and `esj-sign`, and
+  (`…typed.v2026`, `…rules.en16931.v2026`), `…upgrade`, the modules `esj-b2c`, `esj-sign` and `esj-check`, and
   the types their Javadoc names so. They may change in any minor release;
 - `esj-generator` and `esj-cli`, which are tools and are not published as libraries.
 

@@ -2,8 +2,23 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Every snippet `README.md` and [`getting-started.md`](getting-started.md) show, and every one they
-leave out. `SPEC.md` is the normative specification of the format.
+Read any e-invoice in Java by names, not by XPath: `invoice.seller().name()` is the seller,
+whether the file was UBL, CII or a PDF. Build, check and write invoices the same way. Add `esj-bom`
+and the modules you need ([below](#the-reference-implementation)), then follow the snippet for your
+task.
+
+| You want to | One line that works | Section |
+|---|---|---|
+| read an XML invoice | `new StreamingReader().read(Files.readAllBytes(xmlFile)).document()` | [Reading UBL and CII without a tree](#reading-ubl-and-cii-without-a-tree) |
+| read a hybrid PDF | `PdfInvoiceImporter.importPdf(Files.readAllBytes(pdfFile)).document()` | [`pdf-input.md`](pdf-input.md) |
+| ask it by name | `En16931.view(document).seller().name()` | [Layers](#layers) |
+| write a new invoice | `Invoice.create(Profile.EN16931)` … `.build()` | [The domain API](#the-domain-api) |
+| send it as XML | `CiiWriter.writeWithReport(document, WriterOptions.defaults())` | [Writing XML](#writing-xml) |
+| check it as `esj validate` does | `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` | [Checking an invoice](#checking-an-invoice) |
+| know the same invoice when it comes twice | `Canonicalizer.semanticDigest(document)` | [Canonical form and digests](#canonical-form-and-digests) |
+
+Every snippet `README.md` and [`getting-started.md`](getting-started.md) show is here, and every
+one they leave out. `SPEC.md` is the normative specification of the format.
 
 ## The reference implementation
 
@@ -26,6 +41,7 @@ module is built for Java 17 and depends on `esj-core`. From 0.9.0 they are on Ma
 | `esj-sign` | the domain signature of an invoice file: keys, signing, the check against the DNS ([`signature.md`](signature.md)); a preview | — |
 | `esj-pdf` | hybrid PDFs: the embedded invoice read, and an invoice written into a PDF/A-3 file | `esj-bindings`, `esj-sign`, PDFBox |
 | `esj-render` | the XR export, the HTML page and the PDF/A-3b rendering, plain or on a template | `esj-xr`, PDFBox, ZXing |
+| `esj-check` | the complete check of `esj validate` in one call: verdict, reasons, findings, document ([below](#checking-an-invoice)); a preview | `esj-bindings`, `esj-syntax`, `esj-rules`, `esj-pdf`, `esj-sign` |
 | `esj-generator` | generates the sources of `esj-typed` and the per-term schema, under `-Pgenerate`; a build tool, not published | — |
 | `esj-cli` | the `esj` command line tool | every module above but `esj-invoice`, picocli |
 | `esj-bom` | the version of every module above but the two tools | — |
@@ -94,7 +110,8 @@ minor release. **Internal** is public only because another module needs it ([`co
 | `.sign` | `esj-sign` | preview | the domain signature: `InvoiceSigner`, `SignatureCheck`, `SignatureKeys`, `DomainRecords` |
 | `.pdf` | `esj-pdf` | API | hybrid PDFs (`ContainerChecks`, `InvoiceAttachments`, `PageChecks`, `MarkedCopy`, `EmbedOptions.withSigner` preview) |
 | `.render` | `esj-render` | API | HTML and PDF rendering |
-| `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal` | | internal | |
+| `.check` | `esj-check` | preview | the complete check: `InvoiceCheck`, `CheckOptions`, `CheckResult`, `Answer`, `Badge` |
+| `.internal`, `.internal.report`, `.typed.internal`, `.xr.internal`, `.rules.internal…`, `.render.internal`, `.check.internal` | | internal | |
 
 Every snippet below is a test, in the `ReadmeExamplesTest.java` of the module it shows.
 
@@ -1065,6 +1082,91 @@ it does not, and what it comes to beside the official artefacts.
 their own and never ESJ conformance (`SPEC.md` 9.4). CEN/TC 434 and the core invoice usage
 specifications remain the authority on the rules.
 
+## Checking an invoice
+
+`InvoiceCheck` of `esj-check` runs what `esj validate` runs, in one call: the container of a PDF,
+the official XSD and Schematron of the profile, the structural layers, the native business rules,
+the written syntax of an ESJ document and the esj checks of the pages. It takes the bytes of an XML
+invoice, of a hybrid PDF or of an ESJ document. It is a preview.
+
+```java
+InvoiceCheck check = InvoiceCheck.with(CheckOptions.defaults());
+try {
+    CheckResult result = check.check(Files.readAllBytes(file));
+    System.out.println(result.verdict().map(Enum::name).orElse("no verdict"));
+    for (CheckReason reason : result.reasons()) {
+        System.out.println(reason.component() + ": " + reason.cause());
+    }
+    for (CheckFinding finding : result.findings()) {
+        if (finding.severity() == Severity.ERROR) {
+            System.out.println(finding.code() + ": " + finding.message());
+        }
+    }
+} catch (InvoiceCheckException e) {
+    System.out.println(e.reason() + ": " + e.getMessage());
+}
+```
+
+`with` reads the packs once. The check is immutable and can be shared between threads.
+`CheckOptions.defaults()` are the defaults of `esj validate`, except that `ESJ_PACKS` is not read:
+`withPackDirectories` names pack directories. The other `with` methods match the options of the
+command: `withNativeRules`, `withOfficialArtefacts` (`FULL`, `SCHEMA_ONLY`, `NONE`),
+`withAsPublished`, `withPack`, `withExtensions`, `withPageCheck`, `withSignatureCheck`,
+`withMaxRuntime` and the bounds.
+
+The verdict, the `reasons`, `core()` and `profile()` are those of `esj validate --output json`.
+Every finding has its part of the check, its engine and code, the level that counted and the level
+the rule declares, and the business term paths where they are known. `document()` is the semantic
+document that was read, `pages()` the esj checks of a PDF, `signature()` the domain signature where
+it was asked for.
+
+A bound or the time limit is no exception: the result then has no verdict, and `limit()` names
+what was met. Bytes that carry no invoice throw `InvoiceCheckException`; its `reason()` is
+`NO_INVOICE_IN_PDF`, `SEVERAL_INVOICES`, `UNKNOWN_KIND`, `NOT_WELL_FORMED`, `UNSUPPORTED` (ZUGFeRD
+1.0), `NOT_CHECKABLE` (an invoice ESJ recognizes and has no rules for) or `UNREADABLE`. The check runs in the caller's process: for input from strangers, run the command
+line as a process of its own ([`deployment.md`](deployment.md)).
+
+### The answer
+
+`result.answer()` is the answer for the person who received the invoice: one of six, its points,
+its small differences (`remarks()`) and what was checked, in German and English ([`answer.md`](answer.md)). `e.answer()` is the answer
+to bytes that carry no invoice. `Badge.svg` draws it. Both are a preview.
+
+```java
+InvoiceCheck check = InvoiceCheck.with(CheckOptions.defaults());
+Answer answer;
+try {
+    answer = check.check(Files.readAllBytes(file)).answer();
+} catch (InvoiceCheckException e) {
+    answer = e.answer();
+}
+System.out.println(answer.headline().in(AnswerLanguage.DE));
+for (AnswerPoint point : answer.points()) {
+    System.out.println("- " + point.title().in(AnswerLanguage.DE) + ": "
+            + point.text().in(AnswerLanguage.DE));
+}
+Files.writeString(badgeFile,
+        Badge.svg(answer, AnswerLanguage.DE, Badge.Appearance.LIGHT));
+```
+
+The answer changes neither the verdict nor the findings. Its headlines are *Gültige E-Rechnung* /
+*Valid e-invoice*, *n Punkte prüfen* / *Check n points*, *Berichtigung nötig* / *Correction
+needed*, *Betrug möglich* / *Possible fraud*, *Keine E-Rechnung* / *No e-invoice* and *Teilweise
+geprüft* / *Partly checked*. Every badge has the same size, so a program can place it once.
+
+### What the reading noticed
+
+`result.imported()` is the report of the reading: a value that was left out, a line the profile
+does not count, bytes read in a charset other than the declared one. These notes are no findings
+and no points of the answer. An ESJ document has none.
+
+```java
+CheckResult result = check.check(Files.readAllBytes(file));
+for (ImportNote note : result.imported().notes()) {
+    System.out.println(note.level() + " " + note.kind() + " at " + note.location());
+}
+```
+
 ## Does the page show the invoice
 
 A hybrid PDF is the invoice twice: the XML and the page a person approves. `PageChecks` of
@@ -1106,6 +1208,12 @@ A delivery date or a day of the invoicing period found as its month is `FOUND` w
 date in a range of dates with `IN_A_RANGE`; with `PAYMENT_PERIOD` these are the found values with a
 reason. On pages that name no other date they are `NOT_COMPARED` with `NO_OTHER_DATE`, which never makes
 the file `NOT_COMPARED` either.
+
+`onPage()` of a value that is not found is what the pages name in its place: a `PageReading` with the
+value in the form of the XML, the text as printed, the page and the boxes. It is filled only where the
+page says what the value is, by a label or a column head
+([`page-checks.md`](page-checks.md#what-the-page-names-instead)). A due date has `days()`, the payment
+period of the XML, and `pageDays()`, the days the page grants without discount.
 
 Where the heap is nearly full, the check asks the JVM to collect garbage before it gives up, and that
 stops the whole application for a moment. It does so at most once per check, and `MarkedCopy` once per

@@ -119,8 +119,10 @@ class UnknownEditionCommandTest {
                 + " Befunde gegen die Ausgabe 2017, die aufgeführt sind und nicht entscheiden:"
                 + " 1"), german);
         String page = Files.readString(view.resolve("index.html"));
-        assertTrue(page.contains("<p class=\"open\">Für die Ausgabe der EN 16931, die diese"
-                + " Rechnung nennt, hat dieses Programm keine Regeln"), page);
+        assertTrue(page.contains("<p class=\"s\">Andere Fassung der EN 16931, dafür noch keine"
+                + " amtlichen Regeln.</p>"), page);
+        assertTrue(page.contains("hat dieses Programm keine Regeln, deshalb bleibt das Urteil"
+                + " offen."), "the technical report says why: " + page);
     }
 
     private String write(String xml) {

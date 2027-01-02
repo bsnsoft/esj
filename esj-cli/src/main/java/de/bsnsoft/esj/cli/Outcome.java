@@ -3,12 +3,31 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.check.Answer;
+import de.bsnsoft.esj.check.AnswerPoint;
+import de.bsnsoft.esj.check.AnswerText;
+import de.bsnsoft.esj.check.internal.AnswerRules;
+import de.bsnsoft.esj.check.internal.Container;
+import de.bsnsoft.esj.check.internal.Coverage;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputSyntax;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.RuleCheck;
+import de.bsnsoft.esj.check.internal.SeverityWords;
+import de.bsnsoft.esj.check.internal.SyntaxCheck;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.ValueText;
+import de.bsnsoft.esj.check.internal.Verapdf;
+import de.bsnsoft.esj.check.internal.VerdictFacts;
+import de.bsnsoft.esj.check.internal.WrittenCheck;
+import de.bsnsoft.esj.check.internal.XmlFinding;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.pdf.ContainerFinding;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PageFinding;
+import de.bsnsoft.esj.pdf.PageReading;
 import de.bsnsoft.esj.pdf.PdfaIdentification;
 import de.bsnsoft.esj.internal.report.PageComparison;
 import de.bsnsoft.esj.internal.report.Phrase;
@@ -18,6 +37,7 @@ import de.bsnsoft.esj.internal.report.ValidationOutcome.Block;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Judged;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Row;
 import de.bsnsoft.esj.internal.report.ValidationOutcome.Subject;
+import de.bsnsoft.esj.render.internal.ViewPage;
 import de.bsnsoft.esj.rules.RuleFinding;
 import de.bsnsoft.esj.syntax.ComponentRun;
 import de.bsnsoft.esj.syntax.Engine;
@@ -137,7 +157,10 @@ final class Outcome {
                         case MISSING -> PageComparison.State.MISMATCH;
                         case NOT_COMPARED -> PageComparison.State.NOT_COMPARED;
                     }, check.reason().map(Outcome::reason),
-                    List.copyOf(PageLines.pageNumbers(check)), check.otherIbans()));
+                    List.copyOf(PageLines.pageNumbers(check)), check.otherIbans(),
+                    check.onPage().stream().map(PageReading::value).toList(),
+                    AnswerRules.row(check, checks.values()).map(AnswerRules.PageRow::weight)
+                            .orElse(AnswerRules.Weight.NOTHING) == AnswerRules.Weight.REMARK));
         }
         List<ValidationOutcome.Finding> findings = new ArrayList<>();
         for (PageFinding finding : checks.findings()) {
@@ -199,6 +222,49 @@ final class Outcome {
     }
 
     /**
+     * Returns an outcome with the answer for the person who received the invoice, as a
+     * report shows it: its kind, its headline and its points, in both languages.
+     *
+     * @param outcome the outcome of the run
+     * @param answer  the answer
+     * @return the outcome with the answer
+     */
+    static ValidationOutcome answered(ValidationOutcome outcome, Answer answer) {
+        return outcome.withAnswer(new ValidationOutcome.Answer(answer.kind().token(),
+                said(answer.headline()), shown(answer.points()), shown(answer.remarks()),
+                answer.details().stream().map(Outcome::said).toList(), said(answer.checked()),
+                said(answer.neverChecked())));
+    }
+
+    private static List<ValidationOutcome.AnswerPoint> shown(List<AnswerPoint> points) {
+        return points.stream().map(point -> new ValidationOutcome.AnswerPoint(
+                said(point.title()), said(point.text()))).toList();
+    }
+
+    /**
+     * Returns the answer to a file that leads nowhere, as the page of {@code esj view} shows
+     * it: the headline and the icon of the badge, the title and the text of each point, then
+     * the details.
+     *
+     * @param answer the answer
+     * @return what the page shows of it
+     */
+    static ViewPage.DeadEndAnswer deadEnd(Answer answer) {
+        List<ValidationOutcome.Said> sentences = new ArrayList<>();
+        answer.points().forEach(point -> {
+            sentences.add(said(point.title()));
+            sentences.add(said(point.text()));
+        });
+        answer.details().forEach(detail -> sentences.add(said(detail)));
+        return new ViewPage.DeadEndAnswer(answer.kind().token(), said(answer.headline()),
+                sentences);
+    }
+
+    private static ValidationOutcome.Said said(AnswerText text) {
+        return new ValidationOutcome.Said(text.de(), text.en());
+    }
+
+    /**
      * Returns an outcome with one more block behind the others.
      *
      * @param outcome the outcome
@@ -210,7 +276,7 @@ final class Outcome {
         blocks.add(block);
         return new ValidationOutcome(outcome.identity(), blocks, outcome.verdict(),
                 outcome.detail(), outcome.subjects(), outcome.provenance(), outcome.pages(),
-                outcome.conformance());
+                outcome.conformance(), outcome.answer());
     }
 
     /** Returns what was judged and what judged it. */

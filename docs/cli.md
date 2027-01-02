@@ -2,6 +2,31 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+One command for every e-invoice file: `esj` shows it, checks it, hands you one value out of it or
+writes it in another form. It reads UBL, CII and a PDF with the invoice inside alike, so your
+script does not need to know which of them arrived.
+
+What you have to pay, taken from a UBL invoice:
+
+```console
+$ esj get conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml /BG-22/BT-115
+336.9
+```
+
+`/BG-22/BT-115` is where EN 16931 keeps the amount due. The same line reads the CII file of that
+invoice, or a PDF with the invoice inside.
+
+| You want to | Type | Read on |
+|---|---|---|
+| see the invoice in a file | `esj view invoice.pdf` | [view](#view) |
+| know whether it is fine | `esj validate invoice.xml` | [validate](#validate) |
+| take one value for a script | `esj get invoice.pdf /BG-22/BT-115` | [get and list](#get-and-list) |
+| store it as JSON | `esj convert invoice.xml --out invoice.esj.json` | [convert](#convert) |
+| send it as CII | `esj convert invoice.xml --to cii --out invoice.cii.xml` | [Writing UBL and CII](#writing-ubl-and-cii) |
+| send a PDF with the e-invoice inside | `esj render invoice.esj.json --template examples/templates/letter.json --embed cii --out invoice.pdf` | [render](#render) |
+
+Everything below is the reference, command by command.
+
 `esj` reads an invoice and answers on three channels. The document goes to the standard output,
 diagnostics to the standard error stream, and the outcome is the exit code. It recognizes which of
 the three syntaxes the bytes are in. `esj-cli` is the same libraries behind a Unix tool, and this
@@ -249,6 +274,8 @@ The run prints both blocks, each names what it did not run, and the last line is
 
 ```console
 $ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
+Answer:                    Valid e-invoice
+
 Input:            conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
 Detected syntax:  UBL Invoice
 Semantic model:   EN16931-1:2017+A1:2019/AC:2020
@@ -301,6 +328,8 @@ document under test stays the ESJ one. The row names the binding it was read thr
 
 ```console
 $ esj validate examples/standard-invoice.esj.json
+Answer:                    Valid e-invoice
+
 Input:            examples/standard-invoice.esj.json
 Detected syntax:  ESJ
 Semantic model:   EN16931-1:2017+A1:2019/AC:2020
@@ -328,6 +357,9 @@ not checked, never as passed:
 
 ```console
 $ esj validate examples/invalid/unknown-term.esj.json
+Answer:                    Correction needed
+  - Entry missing or wrong.
+
 Input:            examples/invalid/unknown-term.esj.json
 Detected syntax:  ESJ
 Semantic model:   EN16931-1:2017+A1:2019/AC:2020
@@ -563,9 +595,21 @@ $ esj validate examples/invalid/unknown-term.esj.json --output json
       "status": "none"
     }
   },
-  "verdict": "INVALID"
+  "verdict": "INVALID",
+  "answer": {
+    "kind": "correction",
+    "headline": {
+      "de": "Berichtigung nötig",
+      "en": "Correction needed"
+    },
+...
+  }
 }
 ```
+
+`answer` is the answer for the person who received the invoice, with its points and their texts
+in German and English ([`answer.md`](answer.md)). It follows from the report and does not change
+the verdict.
 
 `conformance` says which rules the invoice meets, beside the verdict and without changing it
 ([`validation.md`](validation.md#core-rules-and-profile-rules)). `core` is `met`, `violated` or
@@ -740,8 +784,15 @@ records the PDF library writes about a damaged object structure, which go nowher
 
 ### The report
 
-`--report` writes the whole run as one file to keep: what was judged with its digests, the packs
-that judged it, the check table, the findings, and the invoice.
+`--report` writes the whole run as one file to keep. It opens with the answer for the person who
+received the invoice and all its points, one line of what the invoice is, and what was checked.
+The invoice follows. The technical report comes last: what was judged with its digests, the packs
+that judged it, the check table and the findings. In the HTML form it is folded under *Technischer
+Prüfbericht*; in the PDF form it starts on a page of its own, *Technischer Anhang*
+([`answer.md`](answer.md)). Both forms open with the same card: the symbol and the headline of
+the answer on a panel in its colour, the points under it. The foot of every page of the PDF, and
+the title of the HTML page, name the file without its folders; the technical part names the input
+whole.
 
 ```console
 $ esj validate conformance/pdf/factur-x.pdf --report report.html
@@ -810,6 +861,9 @@ two:
 
 ```console
 $ esj validate conformance/pdf/factur-x.pdf
+Answer:                    Valid e-invoice
+  No readable text in the PDF, values not compared.
+
 Input:            conformance/pdf/factur-x.pdf
 Detected:         PDF (hybrid invoice container)
 Embedded invoice: "factur-x.xml" (CII, 9622 bytes declared), position 1
@@ -926,7 +980,7 @@ embedded invoice in the text of the pages:
 $ esj validate dist/pages/differs.pdf
 ...
 esj checks
-  IBAN                       DE79 0000 0000 1234 5678 90: not on the page
+  IBAN                       DE79 0000 0000 1234 5678 90: not in the PDF
     PAGE-IBAN-OTHER [warning] the IBAN of the invoice, DE79 0000 0000 1234 5678 90, is not in the text of the pages; the pages name another account, DE89 3704 0044 0532 0130 00
   invoice number             123456XX: page 1
   invoice date               2016-04-04: page 1
@@ -935,7 +989,7 @@ VALID
 
 Container:        OK
 Invoice:          VALID
-Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total)
+Pages:            MISMATCH (not in the PDF: IBAN, total without VAT, total with VAT, amount due, VAT total)
 $ echo $?
 0
 ```
@@ -946,9 +1000,14 @@ A page seldom prints the due date; where it names a payment period in days inste
 is `PAGE-DUE-DATE-DISCOUNT` ([`page-checks.md`](page-checks.md#the-due-date)). A delivery date the page
 names by its month reads `page 1, as its month`, one in a range of dates `page 1, in a range of dates`.
 On pages that name no other date, the delivery date and the period are `not compared` and weigh
-nothing ([`page-checks.md`](page-checks.md#the-time-of-supply)).
+nothing ([`page-checks.md`](page-checks.md#the-time-of-supply)). Where a value is missing and the
+page says what stands in its place — a date behind its label or below a column head, an invoice
+number behind its label — a line `in the PDF: 2026-05-15` follows the row, and the finding names it
+([`page-checks.md`](page-checks.md#what-the-page-names-instead)).
 
-A mismatch is a warning. **The verdict, the container and the exit code stay.** The line `Pages:`
+A missing account, amount or invoice number is a warning; a missing date or VAT rate is
+information, a small difference for the answer. **The verdict, the container and the exit code
+stay.** The line `Pages:`
 stands there on a mismatch, and where the IBAN, the total with VAT or the amount due was not compared:
 `NOT COMPARED (IBAN: …)` with the reason. Without that line the pages match.
 
@@ -960,6 +1019,36 @@ stands there on a mismatch, and where the IBAN, the total with VAT or the amount
 `--output json` has them as `checks`, with the place of every value, and `null` for an input that is
 no PDF. [`page-checks.md`](page-checks.md) is the reference: every spelling a value is found in,
 what stays unnoticed, the JSON, the bounds.
+
+### The answer for the person who received the invoice
+
+Every run also gives one of six answers: *Valid e-invoice*, *Check n points*, *Correction
+needed*, *Possible fraud*, *No e-invoice* or *Partly checked*. It is derived from the verdict and
+the other checks and changes neither the verdict nor the exit code. The text output starts with
+it, with its points and each small difference between PDF and data under it, before `Input:`;
+the verdict stays the last line:
+
+```text
+Answer:                    Valid e-invoice
+  small difference: Different delivery date. PDF: 2026-01-31. Data: 2026-01-30.
+
+Input:            invoice.pdf
+...
+VALID
+```
+
+`--output json` has it as `answer`, with its points, its small differences as `remarks` and every
+text in `de` and `en`
+([`answer.md`](answer.md) has the table and the members). A file that is refused (exit code 2, 4 or 7)
+prints one object with `answer` and `error`, the message that also goes to the error stream.
+
+| Option | |
+|---|---|
+| `--badge <file.svg>` | also write the answer as a small SVG picture. It is written whatever the verdict, and also for a file without an e-invoice. It needs a name of its own, not `-` and not the one of the invoice, of `--report` or of `--marked`. A picture that was not written leaves exit code 6 unless the verdict is INVALID |
+| `--badge-lang de\|en` | the language of the badge. Default: the language of `--report-lang` |
+| `--badge-dark` | draw the badge for a dark ground |
+
+The answer is a preview.
 
 ### Validating the PDF/A claim
 
@@ -1300,8 +1389,8 @@ $ echo $?
 ```
 
 **The command warns you before the invoice goes out.** It looks for the values of the invoice in the
-text of the pages. Each one that is not there is a warning on the error stream, with `--output json`
-as well. The file is written and the exit code stays 0 ([`page-checks.md`](page-checks.md)):
+text of the pages. An account, an amount or the invoice number that is not there is a warning on
+the error stream, a date or a VAT rate a line of information, with `--output json` as well. The file is written and the exit code stays 0 ([`page-checks.md`](page-checks.md)):
 
 ```console
 $ esj render examples/standard-invoice.esj.json --out pages.pdf
@@ -1321,27 +1410,28 @@ facts about the format were taken from.
 
 ## view
 
-`esj view` shows an invoice in the browser. The page carries the invoice facts and the verdict at
-the top. Below them, it has a tab each for the PDF with the values of the invoice marked, the
-letter `render` draws from its data, the KoSIT rendering and, with `--report`, the report of
-`validate`. With `--text` it shows the invoice in the terminal. [`view.md`](view.md) is the
+`esj view` shows an invoice in the browser. The page carries the answer at the top: *Gültige
+E-Rechnung*, *2 Punkte prüfen*, *Betrug möglich* and the others of [`answer.md`](answer.md).
+Below it, it has a view each for the PDF with the values of the invoice marked, the letter
+`render` draws from its data and the KoSIT rendering, and *Details* with the rest; with
+`--report`, the report of `validate` too. With `--text` it shows the invoice in the terminal. [`view.md`](view.md) is the
 reference: the page, the outcomes, the files, the directory and the entries that offer it under
 *Open with*.
 
 | Option | |
 |---|---|
-| `--report` | validate as `esj validate` does; the report is a tab of the page and lies beside it as `.report.html` and `.report.pdf`, and the exit code is the verdict's |
+| `--report` | also write the report of `esj validate`: it is folded into *Details* and lies beside the page as `.report.html` and `.report.pdf`, and the exit code is the verdict's. The page checks the invoice without it too |
 | `--text` | print the invoice as `render --text` does, and with `--report` the lines of `validate` under a rule; no page is written and nothing is opened. Not with `--output json` |
 | `--width <columns>` | with `--text`, as under `render` |
 | `--lang de\|en` | language of the page, the letter, the KoSIT rendering and the report. Default: German where `LC_ALL`, `LC_MESSAGES` or `LANG` (on Windows the user's locale) says so, English otherwise |
 | `--template <file>` | the letter on a branded template, as under `render` |
 | `--no-payment-code` | the letter without the EPC QR code, as under `render` |
 | `--details none\|all` | the letter, and the text of `--text`, without or with every value it has no place for, as under `render` |
-| `--no-page-check` | show the PDF as it came, unmarked and not compared |
+| `--no-page-check` | show a copy of the PDF, unmarked and not compared |
 | `--out <dir>` | write into this directory and open nothing. Default: a new directory below `esj-view` in the downloads on Linux, in the temporary directory elsewhere |
-| `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the state, the files, the message, the esj checks and the validation |
-| `--pack`, `--packs` | with `--report`, as for `validate` |
-| `--check-signature`, `--dns-server`, `--received` | say in the result card which domain signed the invoice, as for [`validate`](#the-signature-of-the-file); a doubt turns exit code 0 into 10. Asks the DNS, and nothing is asked without it. Preview |
+| `--output text\|json` | the path of the page, or an object with the page, the directory, whether it was opened, the answer, the state, the files, the message, the esj checks and the validation |
+| `--pack`, `--packs` | as for `validate` |
+| `--check-signature`, `--dns-server`, `--received` | say on the page which domain signed the invoice, as for [`validate`](#the-signature-of-the-file); a doubt turns exit code 0 into 10. Asks the DNS, and nothing is asked without it. Preview |
 | `--from`, `--extension`, `--attachment`, `--attachment-index` | as for every other command |
 
 ```console
@@ -1754,7 +1844,7 @@ Write your scripts against the exit codes; their meanings do not change:
 | 3 | not this tool's: the out-of-memory abort under `-XX:+ExitOnOutOfMemoryError`; its notice goes to the standard output, or to the error stream from the native executable, so it is a crash and no verdict |
 | 4 | a feature this version does not implement, such as a ZUGFeRD 1.0 attachment |
 | 5 | an internal error |
-| 6 | the output could not be written in full: a full disk, or a `--report` or `--marked` the run could not deliver |
+| 6 | the output could not be written in full: a full disk, or a `--report`, `--marked` or `--badge` the run could not deliver |
 | 7 | a resource or time limit of this run was reached; no verdict on the document |
 | 8 | the conversion cannot be completed as constrained: `esj convert --fail-on-loss` found part of the document the target syntax has no place for, and nothing was written |
 | 9 | nothing fatal was found and a component of the complete check did not run or did not complete: no verdict, and the report names which and why |

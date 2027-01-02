@@ -1,5 +1,6 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.PackChoice;
 import java.util.List;
 import java.util.concurrent.Callable;
 import picocli.CommandLine.Command;
@@ -117,7 +118,7 @@ final class EsjCommand implements Callable<Integer> {
         if (listPacks) {
             SyntaxPacks.list(console, PackChoice.catalog(List.of(), console));
             console.line();
-            RuleCheck.list(console);
+            RulePackList.list(console);
             return ExitCode.SUCCESS;
         }
         spec.commandLine().usage(console.errWriter());

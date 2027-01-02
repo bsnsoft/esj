@@ -2,9 +2,11 @@
 
 *Teil von [EN16931 Semantic JSON](../README.md).* Englisch: [`faq.md`](faq.md).
 
-Eine Frage, ein Befehl oder ein Ausschnitt. `invoice.xml` steht für eine UBL- oder CII-Rechnung,
-`invoice.pdf` für eine Factur-X- oder ZUGFeRD-Datei, `invoice.esj.json` für ein ESJ-Dokument,
-`letterhead.json` für eine Render-Vorlage und `pages.pdf` für eine PDF/A-3-Datei ohne Rechnung.
+Jede Frage beantwortet ein Befehl oder ein Ausschnitt. Setzen Sie Ihre eigene Datei ein, wo eine
+Zeile `invoice.xml` (UBL oder CII), `invoice.pdf` (Factur-X oder ZUGFeRD), `invoice.esj.json` (ein
+ESJ-Dokument), `letterhead.json` (eine Render-Vorlage) oder `pages.pdf` (eine PDF/A-3-Datei ohne
+Rechnung) nennt.
+
 Ein Test führt jede `esj`-Zeile über Dateien des Repositorys aus. Ausgenommen sind nur die Zeile,
 die ein installiertes veraPDF braucht, und die, die über das Netz holt. Jeder andere Block steht
 wörtlich auf der verlinkten englischen Seite, und dort führt ein Test ihn aus.
@@ -68,29 +70,29 @@ esj validate invoice.xml                    # das Paket folgt aus BT-24: xrechnu
 esj validate --extension xrechnung invoice.xml   # zusätzlich die Erweiterungsterme der XRechnung
 ```
 
-**Wie prüfe ich eine Rechnung nach Peppol BIS Billing 3.0?** Die Peppol-Artefakte darf niemand
-weitergeben. Deshalb bringt esj ein Rezept mit und baut das Paket auf Ihrem Rechner
+**Wie prüfe ich eine Rechnung nach Peppol BIS Billing 3.0?** Holen Sie die Peppol-Regeln einmal,
+dann prüfen Sie damit. Die Peppol-Artefakte darf niemand weitergeben. Deshalb bringt esj ein Rezept mit und baut das Paket auf Ihrem Rechner
 ([`validation.md`](validation.md#packs-made-on-this-machine)).
 ```sh
 esj packs fetch peppol-bis-billing --into esj-packs   # einmal, über das Netz: Release 3.0.22, SHA-256 geprüft, hier kompiliert
 esj validate --packs esj-packs invoice.xml  # oder ESJ_PACKS=esj-packs; das Paket folgt aus BT-24
 ```
 
-**Wie prüfe ich ein Factur-X- oder ZUGFeRD-PDF, Container und Rechnung?** Für Dateien
-der Profile BASIC und EXTENDED gelten die Regeln des Profils, die von ZUGFeRD 2.6
+**Wie prüfe ich ein Factur-X- oder ZUGFeRD-PDF, Container und Rechnung?** Prüfen Sie das PDF:
+ESJ prüft die Datei und die Rechnung darin. Für Dateien der Profile BASIC und EXTENDED gelten die Regeln des Profils, die von ZUGFeRD 2.6
 ([`validation.md`](validation.md#zugferd-and-factur-x)).
 ```sh
 esj validate invoice.pdf                    # Container: OK / Invoice: VALID
 ```
 
-**Wie prüfe ich, ob auf der Seite steht, was in der XML steht?** Die Prüfung sucht IBAN, Nummer,
-die Daten, Summen und Umsatzsteuer der XML im Text der Seiten und warnt
+**Wie prüfe ich, ob im PDF steht, was in der XML steht?** Die Prüfung sucht IBAN, Nummer,
+die Daten, Summen und Umsatzsteuer der XML im Text des PDF und warnt
 ([`page-checks.md`](page-checks.md)). Das Fälligkeitsdatum darf dort als Frist stehen: `Zahlbar
-innerhalb von 30 Tagen`. Nennt die XML den letzten Tag der Skontofrist und gewährt die Seite länger,
-warnt sie auch. Das Lieferdatum darf als Monat stehen, `Leistung im Dezember 2026`, und nennt die
-Seite gar kein anderes Datum, bleibt es ungeprüft. Das Urteil bleibt.
+innerhalb von 30 Tagen`. Nennt die XML den letzten Tag der Skontofrist und gewährt das PDF länger,
+ist das ein kleiner Unterschied. Das Lieferdatum darf als Monat stehen, `Leistung im Dezember 2026`,
+und nennt das PDF gar kein anderes Datum, bleibt es ungeprüft. Das Urteil bleibt.
 ```sh
-esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not on the page"
+esj validate invoice.pdf                    # esj checks: jeder Wert mit seiner Seite, oder "not in the PDF"
 esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Kasten um jeden gefundenen Wert
 ```
 
@@ -99,8 +101,24 @@ esj validate invoice.pdf --marked marked.pdf   # die Seiten mit einem grünen Ka
 esj validate invoice.pdf --report proof.pdf # oder proof.html: Digests, Pakete, Befunde, die Rechnung
 ```
 
-**Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Der Schlüssel
-gehört Ihnen, sein öffentlicher Teil steht im DNS Ihrer Domain. Der Empfänger sieht, welche Domain
+**Was mache ich mit einer Rechnung, die ich bekommen habe?** Neben dem Urteil gibt ESJ eine von
+sechs Antworten, etwa *Gültige E-Rechnung* oder *Berichtigung nötig*, mit ihren Punkten auf
+Deutsch und Englisch. Eine Vorschau ([`answer.md`](answer.md)).
+```sh
+esj validate invoice.xml                    # Answer: Valid e-invoice, in der ersten Zeile
+esj validate invoice.xml --badge answer.svg   # die Antwort als kleines SVG-Bild; --badge-lang en für Englisch
+```
+
+**Im PDF steht ein anderes Konto. Was nun?** Noch nicht zahlen. Steht das Konto im PDF in einem
+anderen Land als das der Daten, oder umgekehrt, lautet die Antwort *Betrug möglich*: Rufen Sie den
+Lieferanten unter einer Nummer an, die Sie schon kennen. Ein anderes Konto im selben Land ist ein
+Punkt zum Prüfen ([`answer.md`](answer.md#how-much-a-difference-between-pdf-and-data-weighs)).
+```sh
+esj validate invoice.pdf                    # zuerst die Antwort, dann die Zeilen der esj checks
+```
+
+**Wie zeige ich, dass eine Rechnung von mir kommt, und prüfe eine, die ich bekomme?** Unterschreiben
+Sie sie mit Ihrem eigenen Schlüssel, dessen öffentlicher Teil im DNS Ihrer Domain steht. Der Empfänger sieht, welche Domain
 unterschrieben hat und ob die Datei verändert wurde. Eine Vorschau ([`signature.md`](signature.md)).
 ```sh
 esj keys new --out 2027a.pem --domain example.de --selector 2027a   # einmal; gibt den Eintrag für das DNS aus
@@ -131,8 +149,8 @@ esj validate invoice.xml --output json      # invoice.ok, syntax.findings, rules
 **Wie unterscheide ich »ungültig« von »konnte nicht geprüft werden«?** Der Exit-Code sagt es: 0
 `VALID`, 1 `INVALID`, 9 `INDETERMINATE` mit `reasons`, 7 ein Limit ohne Urteil ([`cli.md`](cli.md#exit-codes)).
 
-**Warum ist eine Rechnung, die eine Erweiterung nennt, `INDETERMINATE` und nicht `INVALID`?** Eine
-Erweiterung wie die französische `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` darf Regeln der
+**Warum ist eine Rechnung, die eine Erweiterung nennt, `INDETERMINATE` und nicht `INVALID`?** Weil
+ESJ für diese Erweiterung keine Regeln hat. Eine Erweiterung wie die französische `…#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr` darf Regeln der
 EN 16931 lockern. Ohne ihre Regeln werden Befunde gegen das Kernmodell als Warnungen aufgeführt und
 entscheiden nicht. Bringen Sie ihre Regeln mit `--packs` mit, oder nennen Sie ein Paket, um streng
 nach dem Kernmodell zu fragen ([`validation.md`](validation.md#when-a-profile-brings-no-rules-with-it)).
@@ -141,7 +159,8 @@ esj validate --pack xrechnung/3.0.2/2026-10-12 invoice.xml   # die Kernregeln en
 ```
 
 **Warum besteht eine griechische USt-IdNr. `EL…`, obwohl das offizielle Schematron sie ablehnt?**
-Release 1.3.17 des EN-16931-Schematrons lehnt das Präfix `EL` ab, das EN 16931-1 zulässt. Das Paket
+Weil EN 16931-1 das Präfix `EL` zulässt und Release 1.3.17 des EN-16931-Schematrons es irrtümlich
+ablehnt. Das Paket
 nennt das als bekannten Fehler. Der Befund ist eine Warnung mit Link auf das Issue, und die Rechnung
 bleibt `VALID`. Ein Empfänger, dessen Validator die Regel unverändert ausführt, lehnt sie ab;
 `--as-published` gibt diese Antwort ([`validation.md`](validation.md#known-defects-of-published-rules)).

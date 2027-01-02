@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.InputDetector;
 import de.bsnsoft.esj.xr.XrImporter;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -100,7 +102,7 @@ class InputTest {
         Path file = directory.resolve("document.json");
         Files.write(file, content);
 
-        Input input = Input.read(file.toString(), console());
+        Input input = Inputs.read(file.toString(), console());
 
         assertArrayEquals(content, input.bytes());
         assertEquals(content.length, input.bytes().length);
@@ -119,7 +121,7 @@ class InputTest {
         Files.write(file, Arrays.copyOf(content, 8500));
         Files.write(file, content);
 
-        Input input = Input.read(file.toString(), console());
+        Input input = Inputs.read(file.toString(), console());
 
         assertEquals(content.length, input.bytes().length);
     }

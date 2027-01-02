@@ -2,6 +2,20 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+Does ESJ read the invoices you get? If they are XRechnung, ZUGFeRD, Factur-X, Peppol BIS or an
+e-invoice of another country built on the European standard EN 16931, yes: as XML or inside a PDF.
+It checks the common core of every one of them, and on top the extra rules of XRechnung and
+ZUGFeRD, and those of Peppol once you fetch them.
+
+Which one you have, and what was checked, `esj validate` says in two of its lines:
+
+```text
+EN 16931 core rules:       met
+Profile rules:             met — XRechnung 3.0 (urn:cen.eu:en16931:2017#compliant#urn:xeinkauf.de:kosit:xrechnung_3.0)
+```
+
+The tables below say it invoice by invoice; ✓ means checked.
+
 An invoice names the rules it follows in BT-24. Many such names are in use, and most of them build
 on one core, EN 16931. ESJ checks that core for every one of them. Whether it also checks what a
 profile adds depends on whether it carries the rules of that profile.
@@ -42,12 +56,13 @@ confirm that what it wrote is right.
 | File | What ESJ does |
 |---|---|
 | ZUGFeRD / Factur-X MINIMUM and BASIC WL | reads the values, and says that the file is not an EN 16931 invoice: it holds the data for a booking, not a whole invoice |
-| ZUGFeRD 1.0 in a PDF | recognises it and does not read it: it is older than the standard. `esj extract` hands you the XML |
+| ZUGFeRD 1.0, in a PDF or as XML | recognises it and does not read it: it is older than the standard. `esj extract` hands you the XML of a PDF |
 
 ## Not read
 
 EDIFACT, FatturaPA, KSeF FA, Facturae and other formats of their own; a PDF without an embedded
-invoice; an image; paper. ESJ never guesses an invoice from a page.
+invoice; an image; paper. ESJ never guesses an invoice from a page. The answer names FatturaPA,
+KSeF FA and Facturae by the root element of the XML ([`answer.md`](answer.md)).
 
 EN 16931-1:2026, and XRechnung 4.0 with it, waits for bindings and rules that are published for
 anyone to use. An XML invoice that names this edition in BT-24 is read by the terms of 2017, and its

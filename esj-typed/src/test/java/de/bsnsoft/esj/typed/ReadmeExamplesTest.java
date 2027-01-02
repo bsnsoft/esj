@@ -70,6 +70,26 @@ class ReadmeExamplesTest {
     }
 
     @Test
+    void readAnInvoiceByTheNamesOfTheModel() throws IOException {
+        SemanticDocument document = EsjReader.strict().read(
+                Files.readAllBytes(writeExample("standard-invoice")));
+
+        // README.md: In your code
+        Invoice invoice = En16931.view(document);
+        String number = invoice.invoiceNumber().value();
+        String seller = invoice.seller().name();
+        BigDecimal amountDue = invoice.documentTotals().amountDueForPayment();
+        for (InvoiceLine line : invoice.invoiceLines()) {
+            System.out.println(line.item().name() + ": " + line.netAmount());
+        }
+
+        assertEquals("RE-2026-0042", number);
+        assertEquals("Example GmbH", seller);
+        assertEquals(new BigDecimal("2915.5"), amountDue);
+        assertEquals(3, invoice.invoiceLines().size());
+    }
+
+    @Test
     void readADocumentAndCollectTheFindingsInsteadOfThrowing() {
         byte[] bytes = Examples.invalid("object-without-component");
 

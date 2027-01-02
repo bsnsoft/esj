@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.Deadline;
 import de.bsnsoft.esj.json.EsjReader;
 import de.bsnsoft.esj.json.EsjWriter;
 import de.bsnsoft.esj.pdf.PageBox;
@@ -172,14 +173,14 @@ class PageCheckCommandsTest {
         String text = run.text();
         assertTrue(text.contains("""
                 esj checks
-                  IBAN                       DE12 5001 0517 0648 4898 90: not on the page
+                  IBAN                       DE12 5001 0517 0648 4898 90: not in the PDF
                     PAGE-IBAN-OTHER [warning] the IBAN of the invoice, DE12 5001 0517 0648 \
                 4898 90, is not in the text of the pages; the pages name another account, \
                 DE89 3704 0044 0532 0130 00
                   invoice number             RE-2026-0042: page 1
                 """), text);
         assertTrue(text.contains("""
-                  total with VAT             1190.00: not on the page
+                  total with VAT             1190.00: not in the PDF
                     PAGE-VALUE-MISSING [warning] the total with VAT 1190.00 is not in the \
                 text of the pages
                 """), text);
@@ -187,7 +188,7 @@ class PageCheckCommandsTest {
         assertTrue(text.endsWith("""
                 Container:        OK
                 Invoice:          VALID
-                Pages:            MISMATCH (not on the page: IBAN, total without VAT, total \
+                Pages:            MISMATCH (not in the PDF: IBAN, total without VAT, total \
                 with VAT, amount due, VAT total)
                 """), text);
     }
@@ -199,7 +200,8 @@ class PageCheckCommandsTest {
                 + "\"detail\":null,\"pages\":1,\"pagesRead\":1,\"values\":[{\"kind\":\"iban\","
                 + "\"path\":\"/BG-16/BG-17/0/BT-84\",\"value\":\"DE12500105170648489890\","
                 + "\"status\":\"missing\",\"reason\":null,\"count\":0,\"occurrences\":[],"
-                + "\"otherIbans\":[\"DE89370400440532013000\"]}"), checks);
+                + "\"otherIbans\":[\"DE89370400440532013000\"],\"onPage\":[],\"days\":null,"
+                + "\"pageDays\":null}"), checks);
         assertTrue(checks.contains("{\"kind\":\"invoice-number\",\"path\":\"/BT-1\","
                 + "\"value\":\"RE-2026-0042\",\"status\":\"found\",\"reason\":null,\"count\":4,"
                 + "\"occurrences\":[{\"page\":1,\"text\":\"RE-2026-0042\",\"boxes\":[{\"left\":"),
@@ -215,6 +217,24 @@ class PageCheckCommandsTest {
         assertTrue(checks(json).startsWith("null,"), json);
     }
 
+    /** Four amounts that are not in the PDF are one point, which names them all. */
+    @Test
+    void amountsNotInThePdfAreOnePoint() {
+        String json = Cli.run("validate", differs, "--output", "json").text();
+        String compact = json.replaceAll("\\s+(?=([^\"]*\"[^\"]*\")*[^\"]*$)", "");
+        assertEquals(2, compact.split("\"topic\":").length - 1 - remarks(compact), json);
+        assertTrue(compact.contains("\"paths\":[\"/BG-22/BT-109\",\"/BG-22/BT-112\","
+                + "\"/BG-22/BT-115\",\"/BG-22/BT-110\"]"), json);
+        assertTrue(json.contains("Daten: netto 1.000,00\u00a0EUR, brutto 1.190,00\u00a0EUR, zu"
+                + " zahlen 1.190,00\u00a0EUR, Umsatzsteuer 190,00\u00a0EUR."), json);
+    }
+
+    private static int remarks(String compact) {
+        int from = compact.indexOf("\"remarks\":");
+        int to = compact.indexOf("\"details\":", from);
+        return compact.substring(from, to).split("\"topic\":").length - 1;
+    }
+
     @Test
     void theCheckCanBeLeftOutAndNothingElseChanges() {
         Cli.Run with = Cli.run("validate", differs);
@@ -223,7 +243,15 @@ class PageCheckCommandsTest {
         String text = with.text();
         int from = text.indexOf("esj checks\n");
         String block = text.substring(from, text.indexOf("Detected syntax:"));
-        assertEquals(text.replace(block, "").replaceAll("Pages: .*\n", ""), without.text());
+        // The answer for the person who received the invoice counts the values the pages
+        // lack, so it is the one line besides the block that the check changes.
+        assertTrue(text.contains("Answer:                    Check 2 points\n"), text);
+        assertTrue(without.text().contains("Answer:                    Valid e-invoice\n"),
+                without.text());
+        // The answer and its points stand before "Input:"; the rest is the same.
+        String rest = text.replace(block, "").replaceAll("Pages: .*\n", "");
+        assertEquals(rest.substring(rest.indexOf("Input:")),
+                without.text().substring(without.text().indexOf("Input:")));
         String json = Cli.run("validate", differs, "--no-page-check", "--output", "json").text();
         assertTrue(checks(json).startsWith("null,"), json);
     }
@@ -279,7 +307,9 @@ class PageCheckCommandsTest {
         Path view = out.resolve("view");
         Cli.Run shown = Cli.run("view", file, "--report", "--out", view.toString());
         assertEquals(without.exitCode(), shown.exitCode(), shown.err());
-        assertTrue(Files.readString(view.resolve("index.html")).contains("<h2>esj checks</h2>"));
+        String index = Files.readString(view.resolve("index.html"));
+        assertTrue(index.contains("<h2>Found in the PDF</h2>")
+                || index.contains("<h2>Im PDF gefunden</h2>"), index);
         assertTrue(Files.exists(view.resolve("odd.marked.pdf")), shown.err());
 
         String again = out.resolve("again.pdf").toString();
@@ -391,8 +421,8 @@ class PageCheckCommandsTest {
         Path out = directory.resolve("domestic");
         done(Cli.run("view", file, "--out", out.toString(), "--lang", "de"));
         String shown = Files.readString(out.resolve("index.html"));
-        assertTrue(shown.contains("<p class=\"open\">Nicht mit dem PDF verglichen: IBAN (die"
-                + " Kontonummer ist keine IBAN).</p>"), shown);
+        assertTrue(shown.contains("<li>Nicht mit dem PDF verglichen: IBAN (die"
+                + " Kontonummer ist keine IBAN).</li>"), shown);
         assertFalse(shown.contains("class=\"mismatch\""), shown);
     }
 
@@ -494,22 +524,27 @@ class PageCheckCommandsTest {
 
     /** The XML asks for payment on the last day of the discount; the page grants longer. */
     @Test
-    void aDueDateAtTheEndOfTheDiscountIsAWarning() throws IOException {
+    void aDueDateAtTheEndOfTheDiscountIsNamed() throws IOException {
         String file = pageOf("discount.pdf", "Zahlbar innerhalb von 30 Tagen mit 2 % Skonto,",
                 "60 Tage netto.");
         Cli.Run run = Cli.run("validate", file);
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
         assertTrue(run.text().contains("""
-                  due date                   2026-03-05: not on the page
-                    PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-03-05 is the last day of\
+                  due date                   2026-03-05: not in the PDF
+                    in the PDF: 2026-04-04
+                    PAGE-DUE-DATE-DISCOUNT [info] the due date 2026-03-05 is the last day of\
                  the cash discount: the XML is due after 30 days, the pages grant 60 days without\
-                 discount
+                 discount, until 2026-04-04
                 """), run.text());
-        assertTrue(run.text().endsWith("Pages:            MISMATCH (not on the page: due date)\n"),
+        assertTrue(run.text().endsWith("Pages:            MISMATCH (not in the PDF: due date)\n"),
                 run.text());
         String json = Cli.run("validate", file, "--output", "json").text();
         assertTrue(json.contains("\"reason\": \"cash-discount\""), json);
         assertTrue(json.contains("\"code\": \"PAGE-DUE-DATE-DISCOUNT\""), json);
+        String compact = checks(json);
+        assertTrue(compact.contains("\"onPage\":[{\"value\":\"2026-04-04\",\"text\":\"60 Tage\""
+                + ",\"page\":1,\"boxes\":[{"), compact);
+        assertTrue(compact.contains("\"days\":30,\"pageDays\":60}"), compact);
         for (String language : List.of("de", "en")) {
             String html = path("discount-" + language + ".html");
             Cli.Run report = Cli.run("validate", file, "--report", html, "--report-lang",
@@ -517,11 +552,50 @@ class PageCheckCommandsTest {
             assertEquals(ExitCode.SUCCESS, report.exitCode(), report.err());
             String shown = Files.readString(Path.of(html));
             assertTrue(shown.contains(language.equals("de")
-                    ? "es ist der letzte Tag der Skontofrist, und die Seite gewährt ohne Skonto"
+                    ? "es ist der letzte Tag der Skontofrist, und das PDF gewährt ohne Skonto"
                             + " länger"
-                    : "it is the last day of the cash discount, and the page grants longer"
+                    : "it is the last day of the cash discount, and the PDF grants longer"
                             + " without it"), shown);
+            assertTrue(shown.contains(language.equals("de") ? "Im PDF: 04.04.2026"
+                    : "In the PDF: 2026-04-04"), shown);
         }
+    }
+
+    /** The page names another day of the delivery, in words a person reads as such. */
+    @Test
+    void anotherDeliveryDateOfThePageIsNamed() throws IOException {
+        String file = pageWith("delivered.pdf", "Leistungsdatum ist der 31.01.2026");
+        Cli.Run run = Cli.run("validate", file);
+        assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());
+        assertTrue(run.text().contains("""
+                  delivery date              2026-01-30: not in the PDF
+                    in the PDF: 2026-01-31
+                    PAGE-VALUE-MISSING [info] the delivery date 2026-01-30 is not in the text\
+                 of the pages; the pages name 2026-01-31
+                """), run.text());
+        String json = checks(Cli.run("validate", file, "--output", "json").text());
+        assertTrue(json.contains("\"onPage\":[{\"value\":\"2026-01-31\",\"text\":"
+                + "\"31.01.2026\",\"page\":1,\"boxes\":[{\"left\":"), json);
+        assertTrue(json.contains("\"days\":null,\"pageDays\":null}"), json);
+        for (String language : List.of("de", "en")) {
+            String shownDate = language.equals("de") ? "Im PDF: 31.01.2026"
+                    : "In the PDF: 2026-01-31";
+            String html = path("delivered-" + language + ".html");
+            Cli.Run report = Cli.run("validate", file, "--report", html, "--report-lang",
+                    language);
+            assertEquals(ExitCode.SUCCESS, report.exitCode(), report.err());
+            assertTrue(Files.readString(Path.of(html)).contains(shownDate), html);
+            String pdf = path("delivered-" + language + ".pdf");
+            Cli.Run printed = Cli.run("validate", file, "--report", pdf, "--report-lang",
+                    language);
+            assertEquals(ExitCode.SUCCESS, printed.exitCode(), printed.err());
+            try (PDDocument document = Loader.loadPDF(bytes(pdf))) {
+                String text = new PDFTextStripper().getText(document);
+                assertTrue(text.contains(shownDate), text);
+            }
+        }
+        Cli.Run view = Cli.run("view", file, "--text", "--report");
+        assertTrue(view.text().contains("    in the PDF: 2026-01-31\n"), view.text());
     }
 
     /** The page names the month of the delivery, as the law lets it. */
@@ -560,8 +634,8 @@ class PageCheckCommandsTest {
             String html = path("see-" + language + ".html");
             done(Cli.run("validate", file, "--report", html, "--report-lang", language));
             String report = Files.readString(Path.of(html));
-            assertTrue(report.contains(language.equals("de") ? "die Seite nennt kein anderes"
-                    + " Datum" : "the page names no other date"), report);
+            assertTrue(report.contains(language.equals("de") ? "das PDF nennt kein anderes"
+                    + " Datum" : "the PDF names no other date"), report);
         }
     }
 
@@ -641,7 +715,7 @@ class PageCheckCommandsTest {
         assertTrue(run.err().contains("no marked copy was written: " + marked + " is the report"
                 + " this run has just written"), run.err());
         try (PDDocument document = Loader.loadPDF(bytes(report.toString()))) {
-            assertTrue(new PDFTextStripper().getText(document).contains("esj checks"));
+            assertTrue(new PDFTextStripper().getText(document).contains("Im PDF gefunden"));
         }
     }
 
@@ -662,7 +736,7 @@ class PageCheckCommandsTest {
         }
         Cli.Run run = Cli.run("validate", two);
         assertTrue(run.text().contains("  IBAN                       " + SHOWN + ": page 1\n"
-                + "    also on the page: " + BOOKED + "\n  invoice number"), run.text());
+                + "    also in the PDF: " + BOOKED + "\n  invoice number"), run.text());
         assertFalse(run.text().contains("PAGE-"), run.text());
         assertFalse(run.text().contains("MISMATCH"), run.text());
     }
@@ -689,9 +763,13 @@ class PageCheckCommandsTest {
         return file;
     }
 
-    /** The page, the letter and the verdict are there; only the marks are not. */
+    /**
+     * The page, the letter and the verdict are there; the marks are not, and neither is a
+     * copy of the pages, because the file has more objects than a copy holds. The received
+     * file is never framed in its place.
+     */
     @Test
-    void aPageThatCannotBeMarkedIsShownAsItCame() throws IOException {
+    void aPageThatCannotBeCopiedShowsNoPdf() throws IOException {
         String file = tooMany();
         Path out = directory.resolve("unmarked");
         Cli.Run run = Cli.run("view", file, "--out", out.toString(), "--lang", "de");
@@ -700,10 +778,17 @@ class PageCheckCommandsTest {
         assertTrue(Files.size(out.resolve("too-many.letter.pdf")) > 0);
         assertFalse(Files.exists(out.resolve("too-many.marked.pdf")));
         String page = Files.readString(out.resolve("index.html"));
-        assertTrue(page.contains("<iframe src=\"received/too-many.pdf\" title=\"PDF\">"), page);
-        assertTrue(page.contains("<p class=\"note\">Die Fundstellen ließen sich in diesem PDF"
-                + " nicht markieren; es ist unverändert zu sehen.</p>"), page);
-        assertTrue(page.contains("<dd class=\"on\">Seite 1</dd>"), page);
+        assertTrue(run.err().contains("no copy of the pages of"), run.err());
+        assertFalse(Files.exists(out.resolve("too-many.copy.pdf")));
+        assertFalse(page.contains("<iframe src=\"received/"), page);
+        assertTrue(page.contains("<li>Die Fundstellen ließen sich in diesem PDF"
+                + " nicht markieren.</li>"), page);
+        assertTrue(page.contains("<li>Die Seiten dieses PDFs lassen sich hier nicht anzeigen."
+                + "</li>"), page);
+        assertTrue(page.contains("<li><a href=\"received/too-many.pdf\" download"
+                + " target=\"_blank\" rel=\"noopener noreferrer\">Erhaltene Datei, unverändert"
+                + "</a></li>"), page);
+        assertTrue(page.contains("<td>Seite 1</td>"), page);
 
         Cli.Run validate = Cli.run("validate", file, "--marked", path("too-many-marked.pdf"));
         assertEquals(ExitCode.OUTPUT, validate.exitCode(), validate.err());
@@ -751,31 +836,31 @@ class PageCheckCommandsTest {
         String html = path("report.html");
         Cli.run("validate", differs, "--report", html, "--report-lang", "de");
         String german = new String(bytes(html), StandardCharsets.UTF_8);
-        assertTrue(german.contains("<h2>esj checks</h2>"), german);
+        assertTrue(german.contains("<h2>Im PDF gefunden</h2>"), german);
         assertTrue(german.contains("<tr class=\"block\"><th>Angabe</th><th>Ergebnis</th>"
                 + "<th>Seite</th></tr>"), german);
-        assertTrue(german.contains("<tr><td>Gesamtbetrag brutto: 1.190,00 EUR</td>"
-                + "<td class=\"status\"><b>nicht auf der Seite</b></td><td></td></tr>"), german);
+        assertTrue(german.contains("<tr><td>Gesamtbetrag brutto: 1.190,00\u00a0EUR</td>"
+                + "<td class=\"status\"><b>nicht im PDF</b></td><td></td></tr>"), german);
         assertTrue(german.contains("dort steht ein anderes Konto: " + SHOWN), german);
         assertTrue(german.contains("<tr><td>Rechnungsnummer: RE-2026-0042</td>"
                 + "<td class=\"status\">gefunden</td><td>1</td></tr>"), german);
-        assertTrue(german.contains("Nicht auf der PDF-Seite:"), german);
+        assertTrue(german.contains("Nicht im PDF:"), german);
         assertTrue(german.contains("PAGE-IBAN-OTHER [warning] — page, esj checks</p>\n"
                 + "<p class=\"finding-where\">/BG-16/BG-17/0/BT-84</p>"), german);
         assertFalse(german.contains("Nichts gefunden"), german);
 
         Cli.run("validate", differs, "--report", html, "--report-lang", "en");
         String english = new String(bytes(html), StandardCharsets.UTF_8);
-        assertTrue(english.contains("<h2>esj checks</h2>"), english);
-        assertTrue(english.contains("<tr><td>Total with VAT: 1,190.00 EUR</td>"
-                + "<td class=\"status\"><b>not on the page</b></td><td></td></tr>"), english);
+        assertTrue(english.contains("<h2>Found in the PDF</h2>"), english);
+        assertTrue(english.contains("<tr><td>Total with VAT: 1,190.00\u00a0EUR</td>"
+                + "<td class=\"status\"><b>not in the PDF</b></td><td></td></tr>"), english);
 
         String pdf = path("report.pdf");
         Cli.run("validate", differs, "--report", pdf, "--report-lang", "de");
         try (PDDocument document = Loader.loadPDF(bytes(pdf))) {
             String text = new PDFTextStripper().getText(document);
-            assertTrue(text.contains("esj checks"), text);
-            assertTrue(text.contains("Gesamtbetrag brutto: 1.190,00 EUR"), text);
+            assertTrue(text.contains("Im PDF gefunden"), text);
+            assertTrue(text.contains("Gesamtbetrag brutto: 1.190,00"), text);
             assertTrue(text.contains("gefunden, Seite 1"), text);
             assertTrue(text.contains("PAGE-VALUE-MISSING [warning]"), text);
             assertFalse(text.contains("Nichts gefunden"), text);
@@ -801,18 +886,24 @@ class PageCheckCommandsTest {
                     document.getDocumentInformation().getTitle());
         }
         String page = Files.readString(out.resolve("index.html"));
-        assertTrue(page.contains("<iframe src=\"differs.marked.pdf\" title=\"PDF\">"), page);
-        assertTrue(page.contains("<p><a href=\"received/differs.pdf\" target=\"_blank\""
-                + " rel=\"noopener\">Ohne Markierungen</a></p>"), page);
-        assertTrue(page.contains("<p class=\"mismatch\">Im PDF steht ein anderes Konto. Nicht"
-                + " auf der PDF-Seite: Gesamtbetrag netto, Gesamtbetrag brutto und 2"
-                + " weitere.</p>"), page);
-        assertTrue(page.contains("<p class=\"counts\">5 Warnungen</p>"),
-                "what is missing is counted as every other finding is: " + page);
-        assertTrue(page.contains("<div class=\"found\"><dt>Rechnungsnummer</dt>"
-                + "<dd>RE-2026-0042</dd><dd class=\"on\">Seite 1</dd></div>"), page);
-        assertTrue(page.contains("<div class=\"missing\"><dt>Fälliger Betrag</dt>"
-                + "<dd>1.190,00 EUR</dd><dd class=\"on\">nicht auf der Seite</dd></div>"), page);
+        assertTrue(page.contains("<iframe src=\"differs.marked.pdf#toolbar=0&amp;navpanes=0"
+                + "&amp;view=FitH\" title=\"PDF\">"), page);
+        assertTrue(page.contains("<li><a href=\"differs.copy.pdf\" target=\"_blank\""
+                + " rel=\"noopener noreferrer\">Kopie des PDF ohne Markierungen</a></li>"), page);
+        try (PDDocument document = Loader.loadPDF(Files.readAllBytes(
+                out.resolve("differs.copy.pdf")))) {
+            assertEquals("Kopie der Seiten, nicht die Rechnung",
+                    document.getDocumentInformation().getTitle());
+        }
+        assertTrue(page.contains("<h1 id=\"answer\">2 Punkte prüfen</h1>\n<ul class=\"l\">\n"
+                + "<li><details><summary>Anderes Konto im PDF</summary>"),
+                "another account is the first point: " + page);
+        assertTrue(page.contains("<summary>Beträge nicht im PDF</summary>"),
+                "the amounts missing are one point: " + page);
+        assertTrue(page.contains("<tr><td>Rechnungsnummer</td><td>RE-2026-0042</td>"
+                + "<td>Seite 1</td></tr>"), page);
+        assertTrue(page.contains("<tr class=\"m\"><td>Fälliger Betrag</td>"
+                + "<td>1.190,00\u00a0EUR</td><td>Nicht im PDF</td></tr>"), page);
         assertTrue(run.text().contains("differs.marked.pdf"), run.text());
         assertTrue(checks(run.text()).startsWith("{\"status\":\"mismatch\""), run.text());
         String report = path("same-report.html");
@@ -822,12 +913,12 @@ class PageCheckCommandsTest {
     }
 
     @Test
-    void withoutTheCheckThePageShowsTheFileAsItCame() throws IOException {
+    void withoutTheCheckThePageShowsTheCopyWithoutMarks() throws IOException {
         Path out = directory.resolve("plain");
         done(Cli.run("view", same, "--out", out.toString(), "--no-page-check"));
         String page = Files.readString(out.resolve("index.html"));
-        assertTrue(page.contains("<iframe src=\"received/same.pdf\""), page);
-        assertFalse(page.contains("esj checks"), page);
+        assertTrue(page.contains("<iframe src=\"same.copy.pdf#"), page);
+        assertFalse(page.contains("Im PDF gefunden") || page.contains("Found in the PDF"), page);
         assertFalse(Files.exists(out.resolve("same.marked.pdf")));
     }
 
@@ -896,7 +987,7 @@ class PageCheckCommandsTest {
             int signature = text.text().indexOf("\nSignature:        intact — example.de ");
             assertTrue(pages > 0 && signature > pages, text.text());
             String html = Files.readString(Path.of(report));
-            assertTrue(html.contains("Nicht auf der PDF-Seite") && html.contains(SHOWN)
+            assertTrue(html.contains("Nicht im PDF") && html.contains(SHOWN)
                     && html.contains("example.de hat genau diese Bytes signiert"), html);
 
             Cli.Run json = Cli.run("validate", signed, asked[0], asked[1], asked[2],
@@ -909,12 +1000,16 @@ class PageCheckCommandsTest {
             done(Cli.run("view", signed, "--report", "--lang", "en", "--out", view.toString(),
                     asked[0], asked[1], asked[2]));
             String index = Files.readString(view.resolve("index.html"));
-            int account = index.indexOf("The PDF names another account.");
-            int signer = index.indexOf("Signed by <code>example.de</code>, unchanged");
-            assertTrue(account > 0 && signer > account, index);
+            // The card says to look at the points before it says who signed; the first point
+            // is the other account.
+            int review = index.indexOf("<h1 id=\"answer\">Check ");
+            int signer = index.indexOf("Signed by example.de, unchanged");
+            assertTrue(review > 0 && signer > review, index);
+            assertTrue(index.contains("<li><details><summary>Another account in the PDF"
+                    + "</summary>"), index);
             assertTrue(index.contains("not the pages of the PDF"), index);
             assertTrue(Files.readString(view.resolve("signed.report.html"))
-                    .contains("Not on the PDF page"));
+                    .contains("Not in the PDF"));
         }
     }
 }

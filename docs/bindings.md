@@ -2,6 +2,23 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
+You give ESJ a UBL or CII invoice and get the same document from either; you give it the
+document and get UBL or CII back. Your supplier sends UBL and your customer wants CII: one command
+turns the one into the other, and the two files carry the same invoice.
+
+```console
+$ esj convert conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml --to cii --out invoice.cii.xml
+$ esj diff conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml invoice.cii.xml
+semantic digest a: 93c410bd2be4e613ca102876cfcbb5c9e1cdc9c905667d99bc74b1b4cdca577c
+semantic digest b: 93c410bd2be4e613ca102876cfcbb5c9e1cdc9c905667d99bc74b1b4cdca577c
+$ echo $?
+0
+```
+
+In Java that is `CiiWriter.writeWithReport(document, WriterOptions.defaults())`
+([`java-api.md`](java-api.md#writing-xml)). Where a syntax has no place for a value, the writer
+says so in its report and never drops it silently.
+
 ESJ addresses the semantic model of EN 16931 and binds no syntax of its own. `esj-bindings` and
 the three binding tables of `model/bindings/` turn a UBL Invoice, a UBL Credit Note or a cross
 industry invoice into a semantic document, and a semantic document back into one of them. Each

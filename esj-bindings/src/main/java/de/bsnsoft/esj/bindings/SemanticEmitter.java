@@ -13,13 +13,13 @@ import de.bsnsoft.esj.model.Registry;
 import de.bsnsoft.esj.model.Term;
 import de.bsnsoft.esj.validate.FindingCode;
 import de.bsnsoft.esj.imports.ImportNote;
+import de.bsnsoft.esj.internal.AmountScale;
 import de.bsnsoft.esj.internal.Base64Text;
 import de.bsnsoft.esj.internal.ExtendedLines;
+import de.bsnsoft.esj.internal.PartyIdentifiers;
+import de.bsnsoft.esj.internal.PaymentTerms;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.time.DateTimeException;
-import java.time.LocalDate;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
@@ -72,9 +72,6 @@ final class SemanticEmitter {
     private static final Pattern SUBJECT_CODE = Pattern.compile("^#([A-Z]{3})#(.*)$",
             Pattern.DOTALL);
 
-    /** The eight-digit calendar date CII writes where the format qualifier is 102. */
-    private static final Pattern DATE_102 = Pattern.compile("\\d{8}");
-
     /** Where the specification identifier stands, which says what a line status means. */
     private static final SemanticPath SPECIFICATION = SemanticPath.of("/BG-2/BT-24");
 
@@ -98,9 +95,13 @@ final class SemanticEmitter {
     /** The group instances that were closed at the level of the document itself. */
     private final Map<String, Instance> closedAtRoot = new LinkedHashMap<>();
 
+    /** The due dates and texts of payment terms, written once the document has been read. */
+    private final PaymentTerms.Reading paymentTerms;
+
     private long documentBytes;
     private long binaryBytes;
     private boolean full;
+    private boolean settled;
 
     /**
      * Creates an emitter.
@@ -116,19 +117,31 @@ final class SemanticEmitter {
      * @param boundGroups   the business groups the binding table of this syntax gives an
      *                      element of their own, which are therefore never opened
      *                      implicitly
+     * @param layout        where the syntax writes the elements that each state one due
+     *                      date
      */
     SemanticEmitter(Registry registry,
                     Limits limits,
                     long envelopeBytes,
                     boolean correcting,
                     boolean strict,
-                    Set<String> boundGroups) {
+                    Set<String> boundGroups,
+                    PaymentTerms.Layout layout) {
         this.registry = registry;
         this.limits = limits;
         this.documentBytes = envelopeBytes;
         this.correcting = correcting;
         this.strict = strict;
         this.boundGroups = Set.copyOf(boundGroups);
+        this.paymentTerms = new PaymentTerms.Reading(layout);
+    }
+
+    /**
+     * Returns what is collected of the payment terms, which the reader tells where an
+     * element that states one due date begins and ends and what it carries.
+     */
+    PaymentTerms.Reading paymentTerms() {
+        return paymentTerms;
     }
 
     /** Tells whether a bound on the whole document has been reached. */
@@ -238,11 +251,39 @@ final class SemanticEmitter {
                   boolean dateFormat102,
                   String subjectCodeTerm,
                   boolean alternatives) {
+        return value(termId, content, components, dateFormat102, subjectCodeTerm, alternatives,
+                null);
+    }
+
+    /**
+     * Writes one value, as {@link #value(String, String, Map, boolean, String, boolean)}
+     * does, and notes a scheme the source carried that the value does not keep.
+     *
+     * @param schemeNote    the note about a scheme the source carried that the value does
+     *                      not keep, given the path of the value; it returns {@code null}
+     *                      where there is nothing to say. See {@link PartyIdentifiers} and
+     *                      {@link de.bsnsoft.esj.internal.RegistrationSchemes}
+     */
+    boolean value(String termId,
+                  String content,
+                  Map<Component.Role, String> components,
+                  boolean dateFormat102,
+                  String subjectCodeTerm,
+                  boolean alternatives,
+                  Function<String, ImportNote> schemeNote) {
         Instance skipped = outermostSkipped();
         if (skipped != null) {
             // The note of the group this value sits in stands for the whole subtree, as
             // one note per value below a group the reader never entered would bury it.
             skipped.enclosed++;
+            return false;
+        }
+        if (!settled && termId.equals(PaymentTerms.DUE_DATE)) {
+            paymentTerms.dueDate(content);
+            return false;
+        }
+        if (!settled && termId.equals(PaymentTerms.TEXT)) {
+            paymentTerms.text(content);
             return false;
         }
         Optional<Term> known = registry.term(termId);
@@ -266,14 +307,28 @@ final class SemanticEmitter {
         if (!fits(path, term)) {
             return false;
         }
+        SemanticValue value = build(term, content, components, dateFormat102, path);
+        if (value == null) {
+            return false;
+        }
+        ImportNote dropped = schemeNote == null ? null : schemeNote.apply(path.toString());
+        if (dropped != null) {
+            notes.add(dropped);
+        }
+        if (index < 0 && PartyIdentifiers.isPartyIdentifier(termId) && values.containsKey(path)) {
+            return secondPartyIdentifier(path, value, termId);
+        }
         if (alternatives && values.containsKey(path)) {
             // The term is bound to several XPaths and one of them has already been read.
             // A syntax that offers two spellings of one value and writes both says the
-            // same thing twice; the first is the value and the second is not a loss.
-            return false;
-        }
-        SemanticValue value = build(term, content, components, dateFormat102, path);
-        if (value == null) {
+            // same thing twice; the first is the value and the second is not a loss. A
+            // second spelling that says something else is, and it is reported like any
+            // other second value at a path that is taken.
+            if (!value.canonicalContent().equals(values.get(path).canonicalContent())) {
+                notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, path.toString(),
+                        "a second element carrying " + termId + " in another of its"
+                                + " spellings states a different value, so it was skipped"));
+            }
             return false;
         }
         boolean written = subjectCodeTerm != null && correcting
@@ -385,12 +440,39 @@ final class SemanticEmitter {
     }
 
     /**
+     * Writes the due date and the text of the payment terms, which the emitter holds back
+     * until the document has been read: which due date is the one of the invoice is a
+     * question about all the payment terms of the document ({@link PaymentTerms}).
+     */
+    private void settle() {
+        if (settled) {
+            return;
+        }
+        settled = true;
+        PaymentTerms.Settled outcome = paymentTerms.settle();
+        Map<Component.Role, String> none = Map.of();
+        for (String raw : outcome.malformedDueDates()) {
+            value(PaymentTerms.DUE_DATE, raw, none, paymentTerms.layout().isFormat102(), null,
+                    false);
+        }
+        for (String raw : outcome.dueDates()) {
+            value(PaymentTerms.DUE_DATE, raw, none, paymentTerms.layout().isFormat102(), null,
+                    false);
+        }
+        if (outcome.text() != null) {
+            value(PaymentTerms.TEXT, outcome.text(), none, false, null, false);
+        }
+        notes.addAll(outcome.notes());
+    }
+
+    /**
      * Reports the collected values to a handler in canonical path order, opening and
      * closing every group instance exactly once around the values it holds.
      *
      * @param handler the handler
      */
     void emit(SemanticHandler handler) {
+        settle();
         List<SemanticPath> opened = new ArrayList<>();
         for (Map.Entry<SemanticPath, SemanticValue> entry : values.entrySet()) {
             List<SemanticPath> groups = entry.getKey().groupPaths();
@@ -669,8 +751,9 @@ final class SemanticEmitter {
                 case CODE, DOCUMENT_REFERENCE, TIME -> stripped(content, term, path,
                         SemanticValue::of);
                 case DATE -> stripped(content, term, path,
-                        value -> SemanticValue.ofDate(date(value, dateFormat102)));
-                case AMOUNT, UNIT_PRICE_AMOUNT, QUANTITY, PERCENTAGE -> stripped(content,
+                        value -> SemanticValue.ofDate(PaymentTerms.date(value, dateFormat102)));
+                case AMOUNT -> stripped(content, term, path, value -> amount(value, term, path));
+                case UNIT_PRICE_AMOUNT, QUANTITY, PERCENTAGE -> stripped(content,
                         term, path, value -> SemanticValue.ofDecimal(decimal(value)));
             };
         } catch (EsjFormatException e) {
@@ -683,6 +766,17 @@ final class SemanticEmitter {
                         default -> null;
                     });
         }
+    }
+
+    /** Builds an amount and notes digits of the source the canonical form does not show. */
+    private SemanticValue amount(String value, Term term, SemanticPath path) {
+        BigDecimal number = decimal(value);
+        SemanticValue built = SemanticValue.ofDecimal(number);
+        ImportNote scale = AmountScale.note(term.id(), number, built, path.toString());
+        if (scale != null) {
+            notes.add(scale);
+        }
+        return built;
     }
 
     /**
@@ -833,31 +927,6 @@ final class SemanticEmitter {
         return SemanticValue.binary(bytes, mimeCode.strip(), filename.strip());
     }
 
-    /**
-     * Reads a calendar date, in the eight-digit form CII writes where the format qualifier
-     * is 102 and in the complete calendar date representation everywhere else.
-     */
-    private static LocalDate date(String value, boolean format102) {
-        if (format102) {
-            if (!DATE_102.matcher(value).matches()) {
-                throw new EsjFormatException("a date whose format qualifier is 102 is written"
-                        + " as eight digits");
-            }
-            try {
-                return LocalDate.of(Integer.parseInt(value.substring(0, 4)),
-                        Integer.parseInt(value.substring(4, 6)),
-                        Integer.parseInt(value.substring(6, 8)));
-            } catch (DateTimeException e) {
-                throw new EsjFormatException("the eight digits name no day of the calendar", e);
-            }
-        }
-        try {
-            return LocalDate.parse(value);
-        } catch (DateTimeParseException e) {
-            throw new EsjFormatException("a date is written as YYYY-MM-DD", e);
-        }
-    }
-
     private static BigDecimal decimal(String value) {
         try {
             return new BigDecimal(value);
@@ -901,8 +970,39 @@ final class SemanticEmitter {
         return true;
     }
 
+    /**
+     * Takes a second value of a party identifier that is not repeated; see
+     * {@link PartyIdentifiers}. A value with a scheme takes the place of one without, the
+     * first is kept otherwise, and two values whose content differs are reported.
+     */
+    private boolean secondPartyIdentifier(SemanticPath path, SemanticValue next, String id) {
+        SemanticValue taken = values.get(path);
+        boolean replace = PartyIdentifiers.replaces(taken, next);
+        if (!taken.canonicalContent().equals(next.canonicalContent())) {
+            notes.add(PartyIdentifiers.differingNote(id, replace ? next : taken,
+                    replace ? taken : next, path.toString()));
+        }
+        if (!replace || !admits(path, next, id)) {
+            return false;
+        }
+        long grown = memberBytes(path, next) - memberBytes(path, taken);
+        if (documentBytes + grown > limits.maxDocumentBytes()) {
+            full = true;
+            return tooLarge(path, "the canonical form of the document reached the "
+                    + limits.maxDocumentBytes() + " bytes this reader writes within, so this"
+                    + " value and the rest of the source document were left out");
+        }
+        documentBytes += grown;
+        values.put(path, next);
+        return false;
+    }
+
     /** Records one value, unless it or the document it would grow falls outside the limits. */
     private boolean record(SemanticPath path, SemanticValue value, String id) {
+        if (value.equals(values.get(path))) {
+            // The same value said twice is one value and no loss, on both paths.
+            return false;
+        }
         if (values.containsKey(path)) {
             notes.add(new ImportNote(ImportNote.Kind.DUPLICATE_PATH, path.toString(),
                     "a second element carrying " + id + " resolved to a path that is already"

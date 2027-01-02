@@ -1,8 +1,29 @@
 # `model/` — the ESJ term registry
 
-These files describe, machine-readably, the semantic model that EN16931 Semantic JSON (ESJ)
-encodes. Everything in ESJ that depends on *which* business terms exist reads these files and
-nothing else: path validation, cardinality checking, the generated typed API.
+**Every field an invoice can have, as data you can read**: its number, its name, where it sits,
+how often it may occur and what kind of value it takes. ESJ reads these files and nothing else
+to know which business terms exist: to check paths and cardinalities, and to generate the typed
+API. Your software can read them too.
+
+This is the net amount of an invoice line, as `en16931/2017.json` writes it down (shortened; the
+whole entry stands [below](#file-format)):
+
+```text
+"id": "BT-131", "name": "Invoice line net amount", "slug": "netAmount",
+"parent": "BG-25", "min": 1, "max": 1, "datatype": "Amount", "maxDecimals": 2
+```
+
+The `slug` is why `line.netAmount()` is a method of the generated API, and `parent`, `min`
+and `max` are why `/BG-25/0/BT-131` is a path an ESJ document may carry. On the command line,
+`esj list` shows each value of a document with the data type its term has here:
+
+```console
+$ esj list examples/standard-invoice.esj.json
+/BT-1	Identifier	RE-2026-0042
+/BT-2	Date	2026-02-03
+/BT-3	Code	380
+...
+```
 
 | File | What it is |
 |---|---|
@@ -280,9 +301,9 @@ narrowings of the cross-check below. To add a profile, add a file.
 
 `enums.json` names three things:
 
-- one enum per list the domain API offers a word for: 9 of the 11 code lists the registry
-  names (UNTDID 2005 of BT-8 and UNTDID 4451 of BT-21 are left out), and the scheme list EAS
-  as the tenth;
+- one enum per list the domain API offers a word for: 10 of the 11 code lists the registry
+  names (UNTDID 2005 of BT-8 is left out; UNTDID 4451 of BT-21 became `NoteSubject`), and the
+  scheme list EAS as the eleventh;
 - the snapshots of the rule pack `en16931` `1.3.17` the enums are generated from;
 - the naming rule, in words beside the data it applies to.
 

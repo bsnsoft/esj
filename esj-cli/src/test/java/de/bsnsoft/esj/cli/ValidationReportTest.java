@@ -404,8 +404,11 @@ class ValidationReportTest {
         Path target = directory.resolve("report.html");
 
         Cli.Run run = Cli.run("validate",
-                Fixtures.file(directory, "conformance/kosit/technical-cases/cius/"
-                        + "01.02_comprehensive_test_ubl.xml"),
+                Fixtures.edited(directory,
+                        "conformance/kosit/business-cases/standard/01.01a-INVOICE_uncefact.xml",
+                        "two-identifiers.xml", "<ram:ID>[Buyer identifier]</ram:ID>",
+                        "<ram:ID>[Buyer identifier]</ram:ID>"
+                                + "<ram:GlobalID schemeID=\"0088\">4000001000005</ram:GlobalID>"),
                 "--report", target.toString(), "--report-lang", "en");
 
         assertEquals(ExitCode.SUCCESS, run.exitCode(), run.err());

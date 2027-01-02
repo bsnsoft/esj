@@ -68,6 +68,31 @@ final class Fixtures {
     }
 
     /**
+     * Writes a resource with one text replaced into a directory, for a document the corpus
+     * does not have, and returns its path.
+     *
+     * @param directory the directory to write into, normally a {@code @TempDir}
+     * @param resource  the resource of the test classpath
+     * @param name      the name of the written file
+     * @param from      the text to replace, which the resource must carry
+     * @param to        the text to put in its place
+     * @return the path of the written file
+     */
+    static String edited(Path directory, String resource, String name, String from, String to) {
+        String text = text(resource);
+        if (!text.contains(from)) {
+            throw new IllegalArgumentException(resource + " does not carry " + from);
+        }
+        Path target = directory.resolve(name);
+        try {
+            Files.writeString(target, text.replace(from, to));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return target.toString();
+    }
+
+    /**
      * Returns the relative paths of the conformance corpus, in the order
      * {@code conformance/kosit/README.md} lists them with their digests. That block is
      * the attribution and the enumeration at once, so a file cannot be in one and out of

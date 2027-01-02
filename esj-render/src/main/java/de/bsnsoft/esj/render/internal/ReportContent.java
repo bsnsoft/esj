@@ -518,7 +518,7 @@ final class ReportContent {
                     shown(value, pages.currency(), language), result(value, pages, language),
                     value.pages().stream().map(String::valueOf)
                             .collect(Collectors.joining(", ")),
-                    value.state(), also(value, language)));
+                    value.state(), also(value, language), value.minor()));
         }
         return List.copyOf(lines);
     }
@@ -613,10 +613,12 @@ final class ReportContent {
             case INVOICE_NUMBER -> value.value();
             case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE ->
                     Formats.date(value.value(), language);
-            case VAT_RATE -> Formats.percentageAsWritten(value.value(), language);
+            // A number and its unit stay on one line: a no-break space between them.
+            case VAT_RATE -> Formats.percentageAsWritten(value.value(), language)
+                    .replace(" %", "\u00a0%");
             case NET_TOTAL, GROSS_TOTAL, AMOUNT_DUE, VAT_TOTAL, VAT_AMOUNT ->
                     Formats.value(SemanticType.AMOUNT, value.value(), language)
-                            + (currency.isEmpty() ? "" : " " + currency);
+                            + (currency.isEmpty() ? "" : "\u00a0" + currency);
         };
         return cut(Characters.oneLine(plain(shown)), language);
     }
@@ -663,10 +665,38 @@ final class ReportContent {
                 .collect(Collectors.joining(", "));
     }
 
-    /** Returns the accounts beside the right one; those in its place the result names. */
+    /**
+     * Returns the accounts beside the right one, those in its place the result names, and
+     * what the pages name in the place of a value that is not on them.
+     */
     private static String also(PageComparison.Value value, RenderLanguage language) {
-        return value.others().isEmpty() || value.state() == PageComparison.State.MISMATCH ? ""
+        String accounts = value.others().isEmpty()
+                || value.state() == PageComparison.State.MISMATCH ? ""
                 : ReportWord.PAGES_ALSO.in(language, List.of(others(value)));
+        if (value.onPage().isEmpty() || value.state() == PageComparison.State.MATCH) {
+            return accounts;
+        }
+        String named = ReportWord.PAGES_ON_PAGE.in(language, List.of(value.onPage().stream()
+                .map(one -> onPage(value.kind(), one, language))
+                .collect(Collectors.joining(", "))));
+        return accounts.isEmpty() ? named : accounts + "; " + named;
+    }
+
+    /** Returns what a page names in place of a value, as the layouts write such a value. */
+    private static String onPage(PageComparison.Kind kind, String named,
+                                 RenderLanguage language) {
+        String shown = switch (kind) {
+            case INVOICE_DATE, DELIVERY_DATE, PERIOD_START, PERIOD_END, DUE_DATE -> {
+                try {
+                    LocalDate.parse(named);
+                    yield Formats.date(named, language);
+                } catch (DateTimeException e) {
+                    yield named;
+                }
+            }
+            default -> named;
+        };
+        return cut(Characters.oneLine(plain(shown)), language);
     }
 
     /**
@@ -751,6 +781,20 @@ final class ReportContent {
     }
 
     /**
+     * Returns the name of the input without the folders it lay in: what the foot of a page
+     * and the title of a page name. A report is passed on, and the folders of the computer it
+     * was made on are nobody's business; the identity block names the input whole.
+     *
+     * @param input the input as the caller named it, a path or a word such as {@code -}
+     * @return the part after the last slash or backslash, or the input where that is empty
+     */
+    static String fileName(String input) {
+        int at = Math.max(input.lastIndexOf('/'), input.lastIndexOf('\\'));
+        String name = input.substring(at + 1);
+        return name.isEmpty() ? input : name;
+    }
+
+    /**
      * Returns one text of a report in the language it is written in.
      *
      * @param text     the text
@@ -807,9 +851,10 @@ final class ReportContent {
      * @param pages  the pages it is on, separated by commas, empty for none
      * @param state  whether it is on a page, for the form that marks a mismatch
      * @param also   what else a reader is told about it, empty for nothing
+     * @param minor  whether a value that is not on the pages weighs only as a remark
      */
     record PageLine(String label, String value, String result, String pages,
-                    PageComparison.State state, String also) {
+                    PageComparison.State state, String also, boolean minor) {
 
         /** Tells whether the line has to catch the eye. */
         boolean mismatch() {

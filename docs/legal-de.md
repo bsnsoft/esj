@@ -2,8 +2,18 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-If you invoice under German VAT law, your e-invoices must use a structured electronic format
-since 1 January 2025. § 14 Abs. 1 Satz 6 UStG offers two routes. (1) A format conforming to EN
+Invoices between businesses in Germany are as a rule e-invoices: every business has had to receive
+them since 1 January 2025, and the last transition for issuing them ends on 31 December 2027
+([Until when](#until-when-an-issuer-may-use-another-invoice)). ESJ reads, writes and checks the
+formats the tax administration names, XRechnung, ZUGFeRD from 2.0.1 and Factur-X among them
+([the list](#which-formats-are-an-e-invoice)).
+
+What ESJ checks is technical conformance with EN 16931. It does not check the mandatory details of
+§ 14 UStG, and whether a concrete use of ESJ meets the law is for you and your customer to judge.
+
+## In depth
+
+§ 14 Abs. 1 Satz 6 UStG offers two routes to an e-invoice. (1) A format conforming to EN
 16931 and to the syntaxes of Directive 2014/55/EU. (2) A format that issuer and recipient agree
 on; it must allow the correct and complete extraction of the information the UStG requires into
 a format conforming to EN 16931 or interoperable with it. Section 14.1 paragraph 15 of the
@@ -14,10 +24,10 @@ occurs when the content or the meaning of an item changes or is no longer recogn
 ESJ makes that extraction mechanical. It keys values by EN 16931 business terms, its registry
 records the semantic data type of each term, and its canonical form makes the result of an
 extraction byte-comparable. The parties assess whether a concrete use of ESJ meets those
-requirements, and they must agree on the format first. B2G invoicing and the Peppol network are outside
-the scope of this project.
+requirements, and they must agree on the format first. This page covers invoices between
+businesses; it says nothing about invoicing public buyers or about the Peppol network.
 
-## Which formats are an e-invoice
+### Which formats are an e-invoice
 
 The BMF names formats in its [letter of 15 October 2024](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2024-10-15-obligatorische-elektronische-rechnung.pdf?__blob=publicationFile&v=4)
 (III C 2 - S 7287-a/23/10001 :007), and the Umsatzsteuer-Anwendungserlass has taken them over in
@@ -33,7 +43,7 @@ section 14.1. Which of them ESJ checks is in [`formats.md`](formats.md).
 | EDI and other formats outside the standard | where both parties agree and nothing is lost | Rn. 33 f., UStAE 14.1 para. 15 |
 | a PDF, an image, paper | no: another invoice | see below |
 
-## Until when an issuer may use another invoice
+### Until when an issuer may use another invoice
 
 The duty to issue an e-invoice between domestic businesses has a transition. The BMF states it in
 its [questions and answers on the e-invoice](https://www.bundesfinanzministerium.de/Content/DE/FAQ/e-rechnung.html),
@@ -46,7 +56,7 @@ format such as a PDF, which needs the recipient's consent.
 | 30 June 2027 | every issuer, for a supply made before 1 January 2027; the invoice is issued and transmitted by that day |
 | 31 December 2027 | an issuer with a turnover of up to 800,000 euro in the previous year; and EDI procedures that do not meet the requirements of an e-invoice |
 
-## Checked against the BMF letter of 15 October 2026
+### Checked against the BMF letter of 15 October 2026
 
 The format, the registries, the bindings and the rule packs stay as they are after the
 [BMF letter of 15 October 2026](https://www.bundesfinanzministerium.de/Content/DE/Downloads/BMF_Schreiben/Steuerarten/Umsatzsteuer/Umsatzsteuer-Anwendungserlass/2026-10-15-obligatorische-elektronische-rechnung.html) (III C 5 - S 7287-a/00019/021/017), checked

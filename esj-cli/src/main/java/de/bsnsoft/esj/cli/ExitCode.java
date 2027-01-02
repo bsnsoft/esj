@@ -1,5 +1,8 @@
 package de.bsnsoft.esj.cli;
 
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.Validation;
+
 /**
  * The exit codes of the {@code esj} command line tool.
  *
@@ -207,5 +210,52 @@ public final class ExitCode {
 
     private ExitCode() {
         throw new AssertionError("no instances");
+    }
+
+    /**
+     * Returns the exit code a report ends a command with, once a limit has been ruled out.
+     *
+     * <p>It is one place rather than one per command so that every command that reaches a
+     * verdict reaches the same one. The three states of the specification, section 9.5 map
+     * onto three codes: {@link ExitCode#SUCCESS} where the complete check for this kind of
+     * input ran and nothing fatal was found, {@link ExitCode#VALIDATION} where anything
+     * that ran found something fatal, and {@link ExitCode#INDETERMINATE} where neither
+     * holds — nothing fatal, no limit, and a required component that did not run.
+     *
+     * @param report what ran and what it found
+     * @return the exit code
+     */
+    static int of(Validation.Report report) {
+        return switch (report.status()) {
+            case VALID -> ExitCode.SUCCESS;
+            case INVALID -> ExitCode.VALIDATION;
+            case INDETERMINATE -> ExitCode.INDETERMINATE;
+        };
+    }
+
+    /**
+     * Returns the exit code a condition that ended a command leaves with.
+     *
+     * @param condition the condition
+     * @return the exit code
+     */
+    static int of(CheckException condition) {
+        return of(condition.kind());
+    }
+
+    /**
+     * Returns the exit code of a kind of condition.
+     *
+     * @param kind the kind
+     * @return the exit code
+     */
+    static int of(CheckException.Kind kind) {
+        return switch (kind) {
+            case INPUT -> INPUT;
+            case UNSUPPORTED -> UNSUPPORTED;
+            case LIMIT -> LIMIT;
+            case OUTPUT -> OUTPUT;
+            case CONSTRAINED -> CONSTRAINED;
+        };
     }
 }

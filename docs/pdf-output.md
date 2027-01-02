@@ -2,7 +2,33 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-A hybrid invoice is a PDF a person reads, with the electronic invoice attached to it. This page
+**Send one PDF that does both jobs**: your customer reads the letter, and their software reads
+the e-invoice attached inside it. That is what ZUGFeRD and Factur-X call a hybrid invoice. One
+command writes it:
+
+```console
+$ esj render invoice.esj.json --embed cii --out invoice.pdf
+$ esj validate invoice.pdf
+Input:            invoice.pdf
+Detected:         PDF (hybrid invoice container)
+Embedded invoice: "factur-x.xml" (CII, 10513 bytes declared), position 1
+Profile:          EN 16931 (the XMP packet declares "EN 16931")
+
+Container
+  PDF structure              OK
+  PDF/A-3 declared           yes, PDF/A-3B — declared, not validated
+  Associated file (/AF)      OK (AFRelationship "Alternative")
+  Factur-X XMP metadata      OK
+  Embedded file params       OK
+...
+VALID
+
+Container:        OK
+Invoice:          VALID
+```
+
+The invoice there is `examples/standard-invoice.esj.json`. `esj render --embed cii` draws the
+pages and attaches the invoice, and `esj embed` attaches it to a PDF you already have. This page
 is the writing side; [`pdf-input.md`](pdf-input.md) reads, [`rendering.md`](rendering.md) draws.
 
 | Command | What it does |
@@ -16,23 +42,6 @@ neither draws one over another: the file stays what it is. Its streams are copie
 they have, so an image may be in any format PDF knows: a JPEG letterhead comes out as the same
 JPEG.
 
-## The file is PDF/A-3b
-
-Every rendering of `esj-render` is an archival file: `ISO 19005-3`, conformance level B.
-
-| What the profile asks for | Where it comes from |
-|---|---|
-| every font embedded | the two vendored faces, subset into the file |
-| an output intent for the device-dependent greys | `icc/sRGB2014.icc`, the ICC's v2 sRGB profile, embedded whole |
-| XMP declaring `pdfaid:part` 3 and `pdfaid:conformance` `B` | written by `Pdfa`, uncompressed stream |
-| XMP and the information dictionary in agreement | the packet is written out of that dictionary; title = BT-1, creator and producer = the tool |
-| PDF 1.7, no encryption, no transparency, no script and none of the actions the profile forbids | the layout writes none of them; its one action is the link over the mark of a hybrid invoice |
-| every annotation printed and not hidden | that link is the only annotation, and its flags say so |
-
-Level B, not level A: no `MarkInfo` and no structure tree
-([design-decisions.md](design-decisions.md)). A branded template brings its own letterhead, logo
-and fonts into the file, so what it brought is part of the conformance ([`templates.md`](templates.md#the-letterhead)).
-
 ## Embedding the invoice
 
 ```java
@@ -45,13 +54,15 @@ The first page can say that the file carries the invoice: *EN 16931:2017 via ESJ
 ([`letter-layout.md`](letter-layout.md#the-mark-of-a-hybrid-invoice)). `esj render --embed` draws
 that mark where `esj validate` calls the attached invoice `VALID`. Your program decides it itself
 and says so with `withHybrid(true)`
-([`java-api.md`](java-api.md#rendering-an-invoice-for-a-reader)). `esj embed` draws nothing on a
-page.
+([`java-api.md`](java-api.md#rendering-an-invoice-for-a-reader)). `esj embed` draws nothing.
 
 `EmbedOptions` carries the profile, the `HybridFlavour`, the `PdfLimits` the input is opened
 under, an optional `PdfaCheck` you lend, the extension registries the writer of the attachment
 gets (`withExtensions(…)`), and whether the attachment starts with the XML comment that names ESJ
-(`withOriginComment(false)` leaves it out). The call writes:
+(`withOriginComment(false)` leaves it out). It attaches the invoice under the name its flavour gives it
+(`factur-x.xml` by default, [below](#flavour-and-profile)) and says so in the metadata of the file.
+
+<details><summary>What the call writes, part by part</summary>
 
 | What | Written as |
 |---|---|
@@ -59,6 +70,8 @@ gets (`withExtensions(…)`), and whether the attachment starts with the XML com
 | the associated file | the file specification is named by the catalog's `/AF` array and declares `/AFRelationship /Alternative`, which is what Factur-X asks for of a profile that is an EN 16931 invoice |
 | the name tree | the same specification, under the attachment name, in `/Names /EmbeddedFiles` |
 | the metadata | the Factur-X extension schema and the four properties `DocumentType`, `DocumentFileName`, `Version` and `ConformanceLevel`, merged into the XMP packet the input already carries |
+
+</details>
 
 `embedWithReport` returns the file and, beside it, the report of the writer. A term the cross
 industry invoice has no place for is a term the archived record does not carry. The command
@@ -86,7 +99,9 @@ flavour. [`pdf-input.md`](pdf-input.md#profiles) lists the profiles and which ar
 `esj-render` is: part 3 is the part of ISO 19005 that allows a file of any type to be embedded.
 By default ESJ reads that from the input's own packet. If you want more than a declaration,
 pass a validator through `EmbedOptions.withCheck(…)`; `--verapdf` does that on the command
-line. `EmbedRefusedException` says which of these it was:
+line. `EmbedRefusedException` says which of seven reasons it was.
+
+<details><summary>The seven reasons</summary>
 
 | Refused | Because |
 |---|---|
@@ -98,8 +113,27 @@ line. `EmbedRefusedException` says which of these it was:
 | the input's packet ends its RDF with something other than the literal `</rdf:RDF>` | the properties are inserted as text, and a packet this module cannot find the end of is one it must not rewrite |
 | the document's BT-24 is not the profile the options name | the container and the invoice would tell two consumers two different things |
 
+</details>
+
 A file whose objects refer to each other in more than 20 million ways, or in more than there is memory
 to follow, is an `EsjLimitException`, exit code 7 on the command line.
+
+## The file is PDF/A-3b
+
+Every rendering of `esj-render` is an archival file: `ISO 19005-3`, conformance level B.
+
+| What the profile asks for | Where it comes from |
+|---|---|
+| every font embedded | the two vendored faces, subset into the file |
+| an output intent for the device-dependent greys | `icc/sRGB2014.icc`, the ICC's v2 sRGB profile, embedded whole |
+| XMP declaring `pdfaid:part` 3 and `pdfaid:conformance` `B` | written by `Pdfa`, uncompressed stream |
+| XMP and the information dictionary in agreement | the packet is written out of that dictionary; title = BT-1, creator and producer = the tool |
+| PDF 1.7, no encryption, no transparency, no script and none of the actions the profile forbids | the layout writes none of them; its one action is the link over the mark of a hybrid invoice |
+| every annotation printed and not hidden | that link is the only annotation, and its flags say so |
+
+Level B, not level A: no `MarkInfo` and no structure tree
+([design-decisions.md](design-decisions.md)). A branded template brings its own letterhead, logo
+and fonts into the file, so what it brought is part of the conformance ([`templates.md`](templates.md#the-letterhead)).
 
 ## veraPDF is the oracle, not this project
 

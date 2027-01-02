@@ -3,6 +3,19 @@ package de.bsnsoft.esj.cli;
 import de.bsnsoft.esj.SemanticDocument;
 import de.bsnsoft.esj.SemanticPath;
 import de.bsnsoft.esj.SemanticValue;
+import de.bsnsoft.esj.check.internal.CheckException;
+import de.bsnsoft.esj.check.internal.Container;
+import de.bsnsoft.esj.check.internal.Coverage;
+import de.bsnsoft.esj.check.internal.Editions;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.Loaded;
+import de.bsnsoft.esj.check.internal.PackChoice;
+import de.bsnsoft.esj.check.internal.RuleCheck;
+import de.bsnsoft.esj.check.internal.SyntaxCheck;
+import de.bsnsoft.esj.check.internal.Validation;
+import de.bsnsoft.esj.check.internal.ValueText;
+import de.bsnsoft.esj.check.internal.WrittenCheck;
 import de.bsnsoft.esj.json.Canonicalizer;
 import de.bsnsoft.esj.pdf.FacturXProfile;
 import de.bsnsoft.esj.pdf.PdfaIdentification;
@@ -98,11 +111,11 @@ final class InspectCommand implements Callable<Integer>, ReadsADocument {
     public Integer call() {
         Extensions extensions = Options.extension(extension);
         PackChoice chosen = PackChoice.of(pack, packs, console);
-        Input input = Input.read(file, console);
+        Input input = Inputs.read(file, console);
         Loaded loaded;
         try {
             loaded = Loaded.read(input, Options.from(from), extensions, console);
-        } catch (CliException refusal) {
+        } catch (CheckException refusal) {
             showContainer(input);
             throw refusal;
         }
@@ -151,7 +164,7 @@ final class InspectCommand implements Callable<Integer>, ReadsADocument {
         Reports.notApplicable(console, report);
         Reports.text(console, report);
         Reports.verdicts(console, report);
-        return Validation.exitCode(report);
+        return ExitCode.of(report);
     }
 
     /**
@@ -228,7 +241,7 @@ final class InspectCommand implements Callable<Integer>, ReadsADocument {
         Container pdf;
         try {
             pdf = Container.list(input, console);
-        } catch (CliException unreadable) {
+        } catch (CheckException unreadable) {
             return;
         }
         line("Input", input.name());

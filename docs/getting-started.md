@@ -2,8 +2,22 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-Read an invoice, write one, store it and check it from the shell. A test runs every snippet and
-every transcript on this page; each section names its test.
+In one hour you read an e-invoice in your own code, write one, store it in a database and check
+it from the shell. Whether the file was UBL, CII or a PDF, your code sees one invoice.
+
+Install `esj` with `brew install bsnsoft/tap/esj` ([other ways](install.md)). Then ask an invoice
+for its total, and check another one:
+
+```console
+$ esj get examples/standard-invoice.esj.json /BG-22/BT-112
+2915.5
+$ esj validate conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml
+...
+VALID
+```
+
+The rest of this page goes step by step: build, read, write, store, check. A test runs every
+snippet and every transcript on this page; each section names its test.
 
 ## Build it
 
@@ -52,6 +66,21 @@ String invoiceNumber = fromXml.value(SemanticPath.of("/BT-1"))
         .map(SemanticValue::asString).orElseThrow();
 ```
 
+Then read it by the names of the model. `document` is either of the two:
+
+```java
+Invoice invoice = En16931.view(document);
+String number = invoice.invoiceNumber().value();
+String seller = invoice.seller().name();
+BigDecimal amountDue = invoice.documentTotals().amountDueForPayment();
+for (InvoiceLine line : invoice.invoiceLines()) {
+    System.out.println(line.item().name() + ": " + line.netAmount());
+}
+```
+
+Your editor completes the names. The view is in `esj-typed`
+([`java-api.md`](java-api.md#layers)); the same snippet opens the README.
+
 `read` recognizes the root element and refuses a syntax it does not know. `importPdf` takes the
 electronic invoice out of the container and no value from the page
 ([`pdf-input.md`](pdf-input.md)). The report beside the document says what did not reach it
@@ -67,7 +96,7 @@ SemanticDocument document = EsjReader.strict().read(Files.readAllBytes(file));
 The typed accessors read a value on demand and refuse what the grammar does not allow:
 `asDecimal` for the four decimal types, `asDate` for a date, `asBytes` for a binary object,
 `asString` for the rest ([`java-api.md`](java-api.md#layers)). The registry says which one
-belongs to a term. If you would rather not look it up, read the typed view.
+belongs to a term. If you would rather not look it up, read the typed view above.
 
 *Verified by `esj-pdf/src/test/java/de/bsnsoft/esj/pdf/GettingStartedExamplesTest.java`
 and `esj-typed/src/test/java/de/bsnsoft/esj/typed/ReadmeExamplesTest.java`.*
@@ -167,6 +196,9 @@ specification. ESJ checks the container beside them:
 
 ```console
 $ esj validate conformance/pdf/factur-x.pdf
+Answer:                    Valid e-invoice
+  No readable text in the PDF, values not compared.
+
 Input:            conformance/pdf/factur-x.pdf
 Detected:         PDF (hybrid invoice container)
 Embedded invoice: "factur-x.xml" (CII, 9622 bytes declared), position 1

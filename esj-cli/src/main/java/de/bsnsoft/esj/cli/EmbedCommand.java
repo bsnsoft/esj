@@ -1,6 +1,10 @@
 package de.bsnsoft.esj.cli;
 
 import de.bsnsoft.esj.SemanticDocument;
+import de.bsnsoft.esj.check.internal.Deadline;
+import de.bsnsoft.esj.check.internal.Extensions;
+import de.bsnsoft.esj.check.internal.Input;
+import de.bsnsoft.esj.check.internal.Loaded;
 import de.bsnsoft.esj.pdf.EmbedOptions;
 import de.bsnsoft.esj.pdf.EmbedResult;
 import de.bsnsoft.esj.pdf.PageCheckReport;
@@ -140,8 +144,8 @@ final class EmbedCommand implements Callable<Integer>, ReadsADocument {
         Extensions extensions = Options.extension(extension);
         Optional<InvoiceSigner> signer = signing.signer(out);
         Deadline deadline = Deadline.of(console.options().maxRuntime());
-        Input container = Input.read(pdf, console);
-        Input invoice = Input.read(file, console);
+        Input container = Inputs.read(pdf, console);
+        Input invoice = Inputs.read(file, console);
         Loaded loaded = Loaded.read(invoice, Options.from(from), extensions, console);
         loaded.reportNotes(console);
         SemanticDocument document = loaded.require(console);

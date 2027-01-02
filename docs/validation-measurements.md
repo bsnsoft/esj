@@ -2,15 +2,33 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-On an XML input, `esj validate` runs the official validation artefacts of the document's
-profile: an XML Schema and two compiled Schematron rule sets. Running a Schematron over a
-document is by a wide margin the expensive part of this tool.
+How long does one check take, and how much memory? An ordinary invoice of 7 kB takes one second
+as a command, most of it spent once per process; a service that stays running checks the next one
+in tens of milliseconds. An 80 MB invoice takes a minute and a gigabyte.
+
+| Invoice | Wall clock | Peak memory | Where |
+|---|---|---|---|
+| 7 kB, two lines, a new process | 1.00 s | | [One ordinary invoice](#one-ordinary-invoice) |
+| 7 kB, in a process that already checked one | tens of milliseconds | | [One ordinary invoice](#one-ordinary-invoice) |
+| 80 MB, 37,717 lines | 75.4 s | 1.03 GB | [Large instances](#large-instances) |
+| 140 MB, 300,000 lines | 25.0 s | 1.42 GB | [Large instances](#large-instances) |
+
+The time follows what the lines contain, not the size of the file: the smaller of the two large
+invoices took three times as long. The two large ones ran through the `esj-syntax` API at `-Xmx1g`,
+on one laptop. Plan with these orders of magnitude, then measure on your own
+machine with the same commands.
+
+## In depth
+
+On an XML input, `esj validate` runs the official validation artefacts of the document's profile:
+an XML Schema and two compiled Schematron rule sets. Running a Schematron over a document is by a
+wide margin the expensive part of this tool.
 
 All figures below come from one machine. Read each as an order of magnitude and a ratio between
 the parts, not as a service level: the machine, the JDK and the heap all move it. To get a number
 for your own deployment, run the same commands there.
 
-## Method
+### Method
 
 | | |
 |---|---|
@@ -26,7 +44,7 @@ loading classes and compiling the artefacts of the pack. A long-lived process pa
 all its documents. `esj validate --verbose` reports the compilation of each artefact apart from
 its run.
 
-## One ordinary invoice
+### One ordinary invoice
 
 `conformance/kosit/business-cases/standard/01.01a-INVOICE_ubl.xml`, 7 kB, two invoice lines.
 
@@ -51,7 +69,7 @@ after that. Its marginal cost per ordinary invoice is tens of milliseconds. That
 argues for a long-running process over a command per invoice, and it is why the report gives the
 two numbers apart instead of adding them.
 
-## Large instances
+### Large instances
 
 The two documents below are synthetic: a corpus invoice whose invoice line repeats until the
 document reaches the size wanted. They are generated, not checked in, because 100 MB of repeated
@@ -95,7 +113,7 @@ lines, the line VAT rate set to 0 so that `BR-S-05` fails on each, at `-Xmx2g` o
 The artefacts run as published. Along this curve, the 5-minute default of `--max-runtime` ends
 such a run with exit code 7 from about 60,000 failing lines.
 
-### The schema alone
+#### The schema alone
 
 `--schema-only` runs the XML Schema and no Schematron, and builds no tree of the document. Measured
 on one file from `conformance/scale` (`--lines 100000` from the UBL source, 150,104,555 bytes), with
@@ -114,7 +132,7 @@ Both need the same heap: the schema adds about two seconds and no memory to the 
 and the native rules. The full run with both Schematron rule sets is what the tables above
 measure.
 
-## The semantic path on a very large ESJ document
+### The semantic path on a very large ESJ document
 
 Here `esj validate --no-syntax` runs over an ESJ document that was never XML: the reader, the 3
 structural layers and the 216 native business rules of the pack, nothing else.
@@ -152,7 +170,7 @@ budget roughly 40 MiB of heap per megabyte of ESJ document and set `-XX:+ExitOnO
 [`deployment.md`](deployment.md) says why, and [`cli.md`](cli.md) what the resulting exit code
 means.
 
-## Caveats, and what could not be measured here
+### Caveats, and what could not be measured here
 
 The figures of the first table were taken through the `esj-syntax` API, not through
 `esj validate`, so they are what the syntax engine costs. The command reaches documents of that
@@ -166,7 +184,7 @@ The second table starts from an ESJ document. It covers the reader, the structur
 business rules, but no reader of XML. You therefore cannot add the two tables to predict
 `esj validate` on a very large XML invoice.
 
-## Reading these numbers in a pipeline
+### Reading these numbers in a pipeline
 
 - **Process start and artefact compilation dominate the per-invoice cost** of anything of
   ordinary size. Where you put the process boundary is the decision that matters.

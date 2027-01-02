@@ -1,25 +1,27 @@
-# esj checks: does the page show the invoice?
+# esj checks: does the PDF show the invoice?
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-A hybrid PDF is one invoice twice: an XML document a program books, and pages a person approves.
-Nothing in the file keeps the two alike. The esj checks ask whether the page shows what the XML
-says: the IBAN, the invoice number, the dates, the totals and the VAT, and on which page.
+A hybrid PDF is one invoice twice: data a program books, and pages a person approves. Nothing in
+the file keeps the two alike. ESJ looks for the IBAN, the invoice number, the dates, the totals and
+the VAT of the data in the PDF, and names the page. Another account in the PDF makes the answer
+*Betrug möglich* / *Possible fraud*; a missing amount is a point to check
+([`answer.md`](answer.md)).
 
 ```console
 $ esj validate dist/pages/differs.pdf
 ...
 esj checks
-  IBAN                       DE79 0000 0000 1234 5678 90: not on the page
+  IBAN                       DE79 0000 0000 1234 5678 90: not in the PDF
     PAGE-IBAN-OTHER [warning] the IBAN of the invoice, DE79 0000 0000 1234 5678 90, is not in the text of the pages; the pages name another account, DE89 3704 0044 0532 0130 00
   invoice number             123456XX: page 1
   invoice date               2016-04-04: page 1
-  total without VAT          314.86: not on the page
+  total without VAT          314.86: not in the PDF
     PAGE-VALUE-MISSING [warning] the total without VAT 314.86 is not in the text of the pages
 ...
 Container:        OK
 Invoice:          VALID
-Pages:            MISMATCH (not on the page: IBAN, total without VAT, total with VAT, amount due, VAT total)
+Pages:            MISMATCH (not in the PDF: IBAN, total without VAT, total with VAT, amount due, VAT total)
 $ echo $?
 0
 ```
@@ -28,10 +30,13 @@ $ echo $?
 that shows something else does not make it wrong; it means that somebody has to look before
 somebody pays.
 
-**ESJ takes no value from the page.** It holds the value of the XML and asks whether the text of
-the page contains it. It does no optical character recognition and no layout analysis, and it does
-not guess what a number means. It reports two things from a page: another IBAN, and the number of
-days a page grants beside a cash discount that the due date of the XML ends.
+**ESJ takes no value from the page unless the page says what it is.** It holds the value of the XML
+and asks whether the text of the page contains it. It does no optical character recognition and no
+layout analysis, and it does not guess what a number means. Where a value is missing, it reports
+what a person reads in its place, and only that: another IBAN, a date with a label right before it
+or a column head right above it, an invoice number behind its label or joined to the number of the
+XML, and the days of the terms of payment
+([below](#what-the-page-names-instead)).
 
 **The checks cannot cost a run its verdict.** They have a budget and a clock of their own, and they
 look for room on the heap before they take it. Whatever a page does to them ends in *not compared*,
@@ -43,9 +48,9 @@ and the run goes on.
 |---|---|
 | `esj validate <pdf>` | the block above; `--output json` has the same under [`checks`](#the-json-member), with the place of every value |
 | `esj validate --marked <file.pdf>` | a copy of the pages with a green box around every value found |
-| `esj validate --report` | a section *esj checks* with value, result and page, and the warnings among the findings |
-| [`esj view`](view.md) | the PDF tab shows the marked copy with the list beside it, the header counts and names what is missing |
-| [`esj embed`](cli.md#embed) | a warning per value that is not on the page, before the file goes out; the file is written |
+| `esj validate --report` | the points in the answer at the top, and the section *Im PDF gefunden* / *Found in the PDF* with value, result and page in the technical report |
+| [`esj view`](view.md) | the view *PDF* shows the marked copy; the card names what is missing; *Details* has the table *Im PDF gefunden* |
+| [`esj embed`](cli.md#embed) | a warning per value that is not in the PDF, before the file goes out; the file is written |
 | [`esj serve`, `esj mcp`](serve.md) | `checks` in the result of `validate` |
 | Java | [`PageChecks`](java-api.md#does-the-page-show-the-invoice) |
 
@@ -56,10 +61,10 @@ and the run goes on.
 | Value | Term | It is on the page as |
 |---|---|---|
 | IBAN | every BT-84 that is an IBAN: country, length, check digits | the same letters and digits, whatever spaces, table cells or line breaks stand between them, in capitals or not. One sign out of `-` `.` `/` `_` `·` may stand between two blocks of four |
-| invoice number | BT-1 | the same characters, in capitals or not. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number |
+| invoice number | BT-1 | the same characters, in capitals or not. Spaces do not count, a hyphen and a dash are one. Not inside a longer number, and not inside an account number. Where it has four digits or more, also with up to three letters joined to it by `/` `-` `_` `.`: `4711008/T`, `RE-4711008`; the place takes the whole of it. A number of the XML with such letters is found without them only behind a label: `Rechnungsnummer 4711008` |
 | invoice date | BT-2 | `19.11.2025`, `19.11.25`, `2025-11-19`, `11/19/2025`, `19. November 2025`, `Nov 19, 2025` and their like, `19 11 2025` and `20251119` where no other number stands beside them; months in German and English |
 | delivery date | BT-72 | a date, as the invoice date. Where it is the invoice date, one date on the page is both. Also its month with the year, or a range of dates it lies in; [below](#the-time-of-supply) |
-| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026`. A period within one month that is not the whole of it also as that month; [below](#the-time-of-supply) |
+| invoicing period | BT-73 and BT-74, each day on its own | a date, as the invoice date, and `01.12. – 31.12.2026` or `1.12. bis 31.12.2026`. A period of whole months also as the month: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12`, and over two months `November – Dezember 2026`. Any other period by the month of each day: the first day by its month, the last by its own, as in `03/2026 – 03/2027` for 1 March 2026 to 20 March 2027; [below](#the-time-of-supply) |
 | due date | BT-9 | a date, or a payment period in days; [below](#the-due-date) |
 | totals | BT-109, BT-112, BT-115 | an amount, below |
 | VAT | BT-110, and per VAT breakdown BT-117 | an amount, below. One breakdown with the amount of the total is listed once, as the total |
@@ -85,7 +90,7 @@ the column before `119,00` does not make 1119.00. Where the space is that narrow
 1119.00, and 119.00 is *not compared*: it may be the amount behind a quantity. The sign does not
 count, because a credit note may print −119,00 where the XML says 119.00, or the other way round.
 
-**Another IBAN.** Where the IBAN of the invoice is not on the pages and they carry another valid
+**Another IBAN.** Where the IBAN of the invoice is not in the PDF and they carry another valid
 one, the finding is `PAGE-IBAN-OTHER` and names it, also where not every page could be read. That is
 the case to stop a payment for. Where the IBAN of the invoice is there, other accounts beside it are
 normal: they are no finding, and the list names them in one line under the IBAN.
@@ -109,14 +114,15 @@ invoice date and 30 days. So the due date is looked for in this order:
 |---|---|---|
 | 1 | shows the date | found |
 | 2 | names a payment period of N days, the invoice date and N days on the calendar are the due date, and the same statement names no longer period without discount | found, as N days from the invoice date |
-| 3 | grants a cash discount for N days and a longer period without it in the same statement, and the due date is the end of the discount | not on the page: `PAGE-DUE-DATE-DISCOUNT` |
+| 3 | grants a cash discount for N days and a longer period without it in the same statement, and the due date is the end of the discount | not in the PDF: `PAGE-DUE-DATE-DISCOUNT` |
 | 4 | anything else | not compared, for information |
 
 Case 3 is the one to look at. The XML says the invoice is due after 10 days, the page grants 30:
 
 ```text
-  due date                   2026-12-11: not on the page
-    PAGE-DUE-DATE-DISCOUNT [warning] the due date 2026-12-11 is the last day of the cash discount: the XML is due after 10 days, the pages grant 30 days without discount
+  due date                   2026-12-11: not in the PDF
+    in the PDF: 2026-12-31
+    PAGE-DUE-DATE-DISCOUNT [info] the due date 2026-12-11 is the last day of the cash discount: the XML is due after 10 days, the pages grant 30 days without discount, until 2026-12-31
 ```
 
 Case 4 weighs nothing: the file stays a match. A page may give its terms in words no check reads,
@@ -129,7 +135,7 @@ as *Zahlung*, *zahlbar*, *Zahlungsziel*, *netto*, *ohne Abzug*, *Skonto*, *fäll
 days and percentages, as `10 Tage 2 %` on a line of its own. A statement goes over commas and line
 breaks; a clause about something else ends it. A clause that speaks of complaints, withdrawal, return,
 warranty or delivery is never one about payment, so `Reklamationen innerhalb von 30 Tagen` beside
-`10 Tage 2 % Skonto` raises no warning. A period grants a discount where a percent sign, *Skonto* or
+`10 Tage 2 % Skonto` raises no finding. A period grants a discount where a percent sign, *Skonto* or
 *discount* belongs to it and *netto*, *net* or *ohne Abzug* does not.
 
 With `10 Tage 3 %, 20 Tage 2 %, 30 Tage netto` a due date after 30 days is found, one after 10 or 20
@@ -154,9 +160,10 @@ and the two days of the invoicing period are therefore looked for in this order:
 | 2 | names the month it lies in, with the year: `Dezember 2026`, `Dez. 2026`, `December 2026`, `12/2026`, `12.2026`, `2026-12` | found, as its month (`month`) |
 | 3 | for a delivery date: prints a range of two dates it lies in, `01.12.2026 – 15.12.2026`, that is not the invoicing period of the XML | found, in a range (`in-a-range`) |
 | 4 | was read in full and shows no complete date apart from those of the invoice | not compared, for information (`no-other-date`) |
-| 5 | shows another complete date | not on the page |
+| 5 | shows another complete date | not in the PDF |
 
-Case 2 is for a delivery date, and for a period within one month that is not the whole of it. A
+Case 2 is for a delivery date, and for each day of a period that is not made of whole months: the first
+day needs its month, the last day its own, wherever they stand, in one line or two. A
 period of whole months is found as the month in case 1, because the month is the period. A month
 in a date, as in `15. Dezember 2026` or `15.12.2026`, is that date and no month of its own, and a
 month of another year is none.
@@ -174,12 +181,41 @@ Case 4 weighs nothing, as a due date that was not compared. It needs all text of
 an invoice date to count the years from; without one the value is missing.
 The invoice date itself is as strict as before: a page without it misses it.
 
+## What the page names instead
+
+Where a value is missing, `onPage` of the value says what the pages show in its place, and the
+finding ends with it: `the delivery date 2026-05-14 is not in the text of the pages; the pages name 2026-05-15`.
+`esj validate`, the report and `esj view` show it as *On the page: 15.05.2026*. ESJ names a value of
+the page only where the page says what it is:
+
+| Value | Named where |
+|---|---|
+| invoice number | a number stands right behind a label (`Rechnungsnummer`, `Rechnungs-Nr.`, `Belegnummer`, `Invoice no.`, `Invoice number`, or a word that ends in `rechnung` or `gutschrift` followed by `Nr.` or `Nummer`, such as `Sammelrechnung Nr.` or `Einkaufsgutschrift Nr:`) in the same line; or the number of the XML stands with more joined to it than three letters: `4711008/2`, `2026-4711008`, `4711008-01` |
+| invoice date | a date stands right behind `Rechnungsdatum`, `Belegdatum`, `Datum der Rechnung`, `Invoice date`, or right below it as the head of a column |
+| delivery date | the same with `Lieferdatum`, `Leistungsdatum`, `Liefertag`, `Datum der Lieferung`, `Datum der Leistung`, `geliefert am`, `Leistung vom`, `Delivery date`, `Date of supply`, `Delivered on` |
+| invoicing period | a date behind `Leistungszeitraum`, `Abrechnungszeitraum`, `Lieferzeitraum`, `Billing period`, `Service period` is its first day, and the date behind it after `bis`, `to` or a dash its last: `Leistungszeitraum 01.03.2026 bis 31.03.2027` names 2027-03-31 for a last day of 2027-03-20 |
+| due date | the same with `fällig am`, `Fälligkeitsdatum`, `zahlbar bis`, `Zahlungsziel`, `Due date`, `Payable by` |
+| due date, cash discount | the last day of the discount the page grants: the invoice date and the days of the page |
+
+*Lfd.*, *Lfs.-Nr.* and *Lieferschein vom* are no label of a delivery date. A head of a column counts
+where it stands right above the date, over it, and at most two and a half lines away. A date that may
+be read two ways (`05/06/2026`) is named only with dots, day first. Up to three values are named, the
+first in the order of the pages. A value that was found names nothing.
+
+For a due date, `days` is the payment period the XML states (the due date less the invoice date),
+and `pageDays` the days the page grants without discount, or for a payment period it was found as.
+`onPage` of a due date that ends a cash discount names the last day of the discount the page
+grants, with the days on the page as its place.
+
+An invoice number that is a part of an IBAN or of a longer number, or an article number behind
+another label, is never named.
+
 ## What the answers mean
 
 | Answer | When |
 |---|---|
 | on page n | the text of the page contains the value, where a reader sees it |
-| not on the page | every page was read, and none contains it |
+| not in the PDF | every page was read, and none contains it |
 | not compared | the pages do not let that be said; the reason is beside it |
 
 ESJ never guesses, and a false alarm is worse than none. What is not found on the pages is *not
@@ -224,9 +260,14 @@ neither do the words on a button.
 |---|---|---|
 | `PAGE-IBAN-OTHER` | warning | the pages name another account |
 | `PAGE-IBAN-MISSING` | warning | the pages name no valid account, or another one of the invoice, which the message names |
-| `PAGE-VALUE-MISSING` | warning | another value is not on the pages |
-| `PAGE-DUE-DATE-DISCOUNT` | warning | the due date ends the cash discount, and the pages grant longer without it |
+| `PAGE-VALUE-MISSING` | warning | an amount or the invoice number is not in the PDF |
+| `PAGE-VALUE-MISSING` | info | a date or a VAT rate is not in the PDF |
+| `PAGE-DUE-DATE-DISCOUNT` | info | the due date ends the cash discount, and the pages grant longer without it |
 | `PAGE-NOT-COMPARED` | info | a value was not compared, and why; one finding for all of them where none was |
+
+A date or a rate that differs is a small difference for the [answer](answer.md#how-much-a-difference-between-pdf-and-data-weighs):
+it is shown, and it makes no point. An account on the page in another country than the account of
+the data makes the answer *Betrug möglich* / *Possible fraud*.
 
 ## What it does not notice
 
@@ -310,10 +351,42 @@ be written, or the input is no PDF, the run ends with exit code 6 unless the ver
           ]
         }
       ],
-      "otherIbans": []
+      "otherIbans": [],
+      "onPage": [],
+      "days": null,
+      "pageDays": null
+    },
+    {
+      "kind": "delivery-date",
+      "path": "/BG-13/BT-72",
+      "value": "2026-05-14",
+      "status": "missing",
+      "reason": null,
+      "count": 0,
+      "occurrences": [],
+      "otherIbans": [],
+      "onPage": [
+        {
+          "value": "2026-05-15",
+          "text": "15.05.2026",
+          "page": 1,
+          "boxes": [
+            { "left": 402.11, "bottom": 612.40, "right": 446.02, "top": 620.24 }
+          ]
+        }
+      ],
+      "days": null,
+      "pageDays": null
     }
   ],
-  "findings": []
+  "findings": [
+    {
+      "code": "PAGE-VALUE-MISSING",
+      "severity": "info",
+      "path": "/BG-13/BT-72",
+      "message": "the delivery date 2026-05-14 is not in the text of the pages; the pages name 2026-05-15"
+    }
+  ]
 }
 ```
 
@@ -326,6 +399,8 @@ be written, or the input is no PDF, the run ends with exit code 6 unless the ver
 | `count`, `occurrences` | how often the pages show the value (counting stops at 1000) and the first 20 places; `text` is the value as printed, at most 160 characters; for a due date found as days the words of the period, such as `30 Tagen`; for a value found as its month or in a range the month or the range, such as `Dezember 2026` |
 | `boxes` | in points of the PDF user space of that page, before any `/Rotate`; more than one where the value goes over a line break or several cells, at most 40 |
 | `otherIbans` | of an IBAN, the other valid ones on the pages, at most 10, whether or not its own is there |
+| `onPage` | of a value that was not found, what the pages name in its place, at most 3: `value` in the form of the XML (`2026-05-15`), `text` as printed, `page` and `boxes`; [above](#what-the-page-names-instead) |
+| `days`, `pageDays` | of a due date, the days of the XML from the invoice date, and the days the page grants without discount; `null` elsewhere |
 
 ## Limits
 

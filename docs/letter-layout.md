@@ -1,12 +1,91 @@
 # The letter layout
 
-The default of the two PDF layouts ([`rendering.md`](rendering.md#two-layouts)): the invoice as
-the letter a business sends. `esj render` and `PdfRenderer.render(document)` draw it where
+*Part of [EN16931 Semantic JSON](../README.md).*
+
+**Your invoice as the letter a business sends**: the customer's address in the window of the
+envelope, your number and dates in a reference line under it, the lines, the totals, and for a
+transfer a QR code their banking app reads. Put it on your own letterhead with a template.
+
+```shell
+esj render invoice.xml --out invoice.pdf
+```
+
+That is the letter; you need no option. Here is the middle of one, printed as text with
+`esj render examples/standard-invoice.esj.json --text --lang en --width 80 --out -`, the same
+content the PDF shows:
+
+```text
+Invoice RE-2026-0042
+====================
+
+Invoice number              RE-2026-0042
+Invoice issue date          2026-02-03
+Actual delivery date        2026-01-30
+Payment due date            2026-03-05
+Buyer reference             KOST-4711
+Purchase order reference    BE-2026-0091
+Contract reference          RV-2025-118
+Buyer accounting reference  Cost centre 4711
+Customer number             4399902000024 (0088)
+Customer VAT ID             DE987654321
+Seller VAT ID               DE123456789
+
+Invoice lines
+-------------
+                                                                      Net amount
+No.  Item                   Quantity  Unit price, net (EUR)  VAT           (EUR)
+---  --------------------  ---------  ---------------------  ----  -------------
+1    Sensor module SM-100  10 pieces                  25.00  19 %         250.00
+     Sensor module, housing grey
+     Referenced purchase order line reference: 10
+     Item Seller's identifier: SM-100
+
+2    On-site installation     3 days                 480.00  19 %       1,440.00
+     Referenced purchase order line reference: 20
+
+3    Training                8 hours                  95.00  19 %         760.00
+     Invoice line note: Two sessions of four hours.
+---  --------------------  ---------  ---------------------  ----  -------------
+                                   Sum of Invoice line net amount       2,450.00
+
+Document totals
+---------------
+                            Invoice total amount without VAT        2,450.00 EUR
+                            VAT 19 %                                  465.50 EUR
+                            Invoice total amount with VAT           2,915.50 EUR
+                            ====================================================
+                            Amount due for payment                  2,915.50 EUR
+```
+
+`H87` reads *pieces*, and the VAT is one row. The letter leaves out what only software reads,
+such as the specification identifier BT-24, and tells you so on the error stream.
+
+What people do here:
+
+| You want | Write |
+|---|---|
+| the letter on your letterhead | `--template letterhead.json` ([`templates.md`](templates.md)) |
+| no QR code for the transfer | `--no-payment-code`, or `"paymentCode": false` ([below](#the-payment-code)) |
+| every value of the file in the PDF, codes included | `--details all` ([below](#what-the-letter-leaves-out)) |
+| the codes beside their names, small | `"codes": "shown"` ([below](#codes-under-their-names)) |
+| your letterhead prints your register and contact details | `"sellerDetails": "none"` ([below](#the-sellers-details)) |
+| the e-invoice inside the PDF, with the mark *EN 16931:2017 via ESJ* | `--embed cii` ([below](#the-mark-of-a-hybrid-invoice)) |
+
+The template members stand together [at the end](#what-the-template-decides).
+
+## What it places where
+
+The letter is the default of the two PDF layouts ([`rendering.md`](rendering.md#two-layouts)).
+`esj render` and `PdfRenderer.render(document)` draw it where
 neither you nor a template names a layout. `--layout generic`, `Layout.GENERIC` or the template
 member `"layout": "generic"` ask for the other one ([`cli.md`](cli.md#render)). A layout you
 name wins over the one a template names.
 
-## What it places where
+From the top: the address field with a sender line over it, the reference line, the title, the
+notes, the table of lines, the totals, the VAT in words, the payment block with its QR code, and
+the seller's details along the foot of the first page.
+
+<details><summary>Every block and what stands in it</summary>
 
 | Block | What stands in it |
 |---|---|
@@ -24,12 +103,16 @@ name wins over the one a template names.
 | **Further details** | only where you ask for it, or where the document carries a value nobody had a place for ([below](#what-the-letter-leaves-out)) |
 | every page after the first | a compact head with the title and the invoice number, under the top margin and over the text; whatever opens the page stands as far under the rule of the head as the first section of page one under the rule of the title; the footer counts the pages, so the number stands once; the table repeats its column header |
 
+</details>
+
 ## Geometry
 
 The letter keeps the distances a window envelope and a two-hole punch are built to, which
 DIN 5008 gives for a business letter. The table gives millimetres from the top left corner of
 the paper, on A4 and on US Letter alike: the envelope is what they are for, not the paper. The
 renderer holds them as points, 1 mm = 72/25.4 pt.
+
+<details><summary>The distances, block by block</summary>
 
 | Block | Where |
 |---|---|
@@ -43,6 +126,8 @@ renderer holds them as points, 1 mm = 72/25.4 pt.
 | white below the text | 25, which the page footer sits in |
 | foot of the first page | what the seller's details need, measured before the page is filled and added to the bottom margin: the text of the letter stops above the band, the page footer stays under it, and a sender with more details gets a shorter first page rather than a line of the letter over its own foot. Details taller than half of what that page has for text are not a foot at all and stand behind the payment block instead |
 | fold marks, punch mark | at 105 and 210 from the top, and 148.5, in the left margin |
+
+</details>
 
 A section that a page could hold whole begins on the page it fits on, or on a fresh page. The
 payment block and the attachments are never two rows at a foot and the rest overleaf. A section
@@ -104,7 +189,7 @@ The details a business letter needs by law are then your letterhead's to print, 
 § 35a GmbHG, § 80 AktG and their like: the register and its number, the seat, the management. The
 pages do not carry them.
 
-The name and the address of the seller stay on the page. The sender line over the address field
+The name and the address of the seller stay in the PDF. The sender line over the address field
 carries them. Where it does not, they stand in one line behind the payment block: without an address
 field, with a second or a third address line (BT-36, BT-162), and where the sender line had to be
 shortened. The VAT identifier and the tax number stand at the head of the letter as always.
@@ -115,7 +200,7 @@ Where a reader does not read the code, the letter writes the name: `H87` becomes
 line as in the table, and the country of origin BT-159 of an item is a country. A code no table names
 is printed as the code. The generic layout uses none of the tables.
 
-Do you want the codes on the page as well? There are two ways. `"codes": "shown"` in the template,
+Do you want the codes in the PDF as well? There are two ways. `"codes": "shown"` in the template,
 or `RenderOptions.withCodes(Codes.SHOWN)`, writes each one small and muted beside its name: under
 the unit and the VAT rate in the table, in parentheses elsewhere (`Invoice (380) RE-2026-0042`,
 `Annual volume rebate (100)`).
@@ -220,7 +305,7 @@ it.
 **The letter prints every term occurrence of the document except the ones on this list.** The list
 is closed, and each entry has its reason:
 
-| What | Why it is not on the page |
+| What | Why it is not in the PDF |
 |---|---|
 | the code where its name is: BT-3, BT-8, BT-81, the units, the VAT categories, the countries | the reader reads *piece* and has no use for a line that says *H87 = piece* |
 | a value the page shows elsewhere: the currency BT-5 and the VAT accounting currency BT-6, where an amount is written with them; a price base quantity BT-149 of one, with its unit BT-150; in an invoice with one VAT breakdown its taxable amount BT-116 and the VAT total BT-110, where they are the numbers of BT-109 and BT-117 | it would say the same thing twice |
@@ -248,7 +333,7 @@ You can ask for everything and you can ask what is missing:
 
 - `"furtherDetails": "all"`, `RenderOptions.withFurtherDetails(FurtherDetails.ALL)` or
   `esj render --details all` closes the letter with that section: every code the letter writes by
-  name, and every value it has no place for. Every term occurrence is then on a page, as it always
+  name, and every value it has no place for. Every term occurrence is then in the PDF, as it always
   is in the generic layout.
 - `PdfRenderer.renderWithReport(document, options)` returns the pages together with the values the
   document carries of every row but the first two, each with its path and its reason.

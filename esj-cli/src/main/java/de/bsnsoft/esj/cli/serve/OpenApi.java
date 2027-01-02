@@ -224,6 +224,10 @@ final class OpenApi {
                                 .put("exitCode", Jv.object().put("type",
                                         Jv.array(List.of(Jv.of("integer"), Jv.of("null"))))
                                         .build())
+                                .put("answer", Jv.object()
+                                        .put("description", "The answer to a file validate"
+                                                + " refused, as in the result of validate.")
+                                        .put("type", "object").build())
                                 .build())
                         .build())
                 .put("Upload", Jv.object()
@@ -239,6 +243,12 @@ final class OpenApi {
                                 .build())
                         .build())
                 .put("ValidationReport", validationReport())
+                .put("AnswerText", Jv.object().put("type", "object")
+                        .put("properties", Jv.object()
+                                .put("de", Jv.object().put("type", "string").build())
+                                .put("en", Jv.object().put("type", "string").build())
+                                .build())
+                        .build())
                 .put("EsjChecks", esjChecks())
                 .build());
         if (token) {
@@ -285,6 +295,42 @@ final class OpenApi {
                                                 .build())
                                         .build())
                                 .build())
+                        .put("answer", Jv.object()
+                                .put("description", "The answer for the person who received"
+                                        + " the invoice, derived from the verdict and the other"
+                                        + " checks, in German (de) and English (en). It never"
+                                        + " changes the verdict; docs/answer.md has the table."
+                                        + " Absent where the file was refused; the refusal then"
+                                        + " carries it.")
+                                .put("type", "object")
+                                .put("properties", Jv.object()
+                                        .put("kind", Jv.object().put("enum", Jv.array(List.of(
+                                                Jv.of("clear"), Jv.of("review"),
+                                                Jv.of("correction"), Jv.of("do-not-pay"),
+                                                Jv.of("no-invoice"), Jv.of("partial"))))
+                                                .build())
+                                        .put("headline", ref("AnswerText"))
+                                        .put("points", Jv.object().put("type", "array")
+                                                .put("description", "Money first: another"
+                                                        + " account, amounts, tax, mandatory"
+                                                        + " data, the rest. Every point has"
+                                                        + " rule, the first of rules, and"
+                                                        + " rules.")
+                                                .build())
+                                        .put("remarks", Jv.object().put("type", "array")
+                                                .put("description", "Small differences between"
+                                                        + " the pages and the data, a date or"
+                                                        + " a rate, in the shape of a point."
+                                                        + " They weigh nothing for the kind"
+                                                        + " and are not counted in the"
+                                                        + " headline.")
+                                                .build())
+                                        .put("details", Jv.object().put("type", "array")
+                                                .put("items", ref("AnswerText")).build())
+                                        .put("checked", ref("AnswerText"))
+                                        .put("neverChecked", ref("AnswerText"))
+                                        .build())
+                                .build())
                         .put("checks", Jv.object()
                                 .put("description", "Whether the values of the invoice stand"
                                         + " on the pages of the PDF; null where the document"
@@ -317,6 +363,20 @@ final class OpenApi {
                         .put("boxes", list(box))
                         .build())
                 .build();
+        Jv.Obj reading = Jv.object()
+                .put("type", "object")
+                .put("description", "What the pages name in the place of a value that is not"
+                        + " on them: a date in the form of the invoice, or an invoice number as"
+                        + " the page writes it.")
+                .put("properties", Jv.object()
+                        .put("value", string)
+                        .put("page", Jv.object().put("type", "integer").put("minimum", 1)
+                                .build())
+                        .put("text", string)
+                        .put("boxes", list(box))
+                        .build())
+                .build();
+        Jv.Obj days = Jv.object().put("type", nullable("integer")).build();
         Jv.Obj value = Jv.object()
                 .put("type", "object")
                 .put("properties", Jv.object()
@@ -334,6 +394,9 @@ final class OpenApi {
                         .put("count", integer)
                         .put("occurrences", list(occurrence))
                         .put("otherIbans", list(string))
+                        .put("onPage", list(reading))
+                        .put("days", days)
+                        .put("pageDays", days)
                         .build())
                 .build();
         Jv.Obj finding = Jv.object()

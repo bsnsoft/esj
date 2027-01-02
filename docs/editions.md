@@ -2,25 +2,34 @@
 
 *Part of [EN16931 Semantic JSON](../README.md).*
 
-EN 16931-1 has more than one edition, and a semantic path is an address relative to one.
+EN 16931-1 exists in two editions, 2017 and 2026. You need do nothing yet: ESJ reads and writes
+2017 unless you ask for another, the edition XRechnung 3.0, ZUGFeRD and Peppol BIS 3 are written
+for. **2026 is a preview** until official rules for it exist. When you want to try it, one command
+moves a document and tells you what it could not decide for you:
+
+```text
+$ esj upgrade examples/standard-invoice.esj.json --to 2026 --out invoice-2026.esj.json
+info: EN16931-1:2026 is supported as a preview: its registry, its rule pack and the upgrade to and from it may change in any minor release
+warning: 2 open points this upgrade leaves to you
+  scheme-missing /BG-4/BT-30: BT-30 carries no scheme and EN 16931-1:2026 requires one
+  specification-identifier /BG-2/BT-24: BT-24 states urn:cen.eu:en16931:2017 and was left as it stands
+```
+
+Public buyers in the EU take invoices of either edition from 1 October 2027
+([When the 2026 edition applies](#when-the-2026-edition-applies)). For a 2026 document you can read,
+store, check by its own rules and draw it as a PDF today; you cannot write it as UBL or CII yet
+([What works for a 2026 document today](#what-works-for-a-2026-document-today)).
+
+## In depth
+
+Every document says which edition of EN 16931-1 it follows, and ESJ reads it by that edition;
+`esj upgrade` moves it to another. A semantic path is an address relative to one edition.
 `/BT-20` is the payment terms at the root of a 2017 document. In a 2026 one that term sits in a
 group, and `/BT-20` is no path at all. Every document names its edition in `semanticModel`,
 every registry describes exactly one, and no tool reads a document by the registry of another
 (`SPEC.md`, sections 4.4 and 10).
 
-Ask a build which editions it carries:
-
-```text
-esj --version
-```
-
-prints `semantic model registries 2017, 2026 (preview)` for a build that carries both. The
-default, the edition the tool writes when you ask for no other, is 2017: the official validation
-artefacts, XRechnung 3.0.2 and Peppol BIS 3 are written for it. **2026 is a preview**: its
-registry, typed view, rule pack and `upgrade` may change in any minor release (`@Preview` in the
-Java API). `validate`, `inspect`, `upgrade` and the report say so for a 2026 document.
-
-## When the 2026 edition applies
+### When the 2026 edition applies
 
 For public buyers in the European Union a Commission decision sets the days
 ([Implementing Decision (EU) 2026/2692](http://data.europa.eu/eli/dec_impl/2026/2692/oj) of
@@ -40,7 +49,7 @@ force at least until 31 July 2027 (<https://xeinkauf.de/xrechnung/>, read 2026-1
 For ESJ this changes nothing yet. 2017 stays the default, and 2026 stays a preview until official
 validation artefacts for it exist.
 
-## What each command does with a document of a non-default edition
+### What each command does with a document of a non-default edition
 
 | Command | A registry of that edition is there | No registry of that edition |
 |---|---|---|
@@ -75,7 +84,7 @@ checks that every value of a document of every carried edition reaches the page.
 out the same short list of terms in every edition
 ([the list](letter-layout.md#what-the-letter-leaves-out)).
 
-## upgrade
+### upgrade
 
 ```text
 esj upgrade invoice.esj.json --to 2026 --out invoice-2026.esj.json
@@ -117,11 +126,12 @@ invalid document on the way, and `validate` answers that question first.
 the semantic digest by design. The digest covers `semanticModel`, and the two documents are
 statements about two different models.
 
-## Separability
+### Separability
 
 The registry of the 2026 edition carries the facts an implementation needs, in this project's
-words and without the standard's text. No official validation artefact and no public syntax
-binding exist for that edition yet. Nobody has published whether the licence agreement between
+words and without the standard's text. No official validation artefact exists for that edition
+yet, and its syntax bindings (CEN/TS 16931-3-2 and -3-3:2026) are sold, not published for anyone to
+use. Nobody has published whether the licence agreement between
 the European Commission and CEN extends to it (`NOTICE`). The files that carry its facts are
 therefore separable: `model/en16931/2026.paths` lists every one, and the Maven profile leaves
 them out. They are the registry, the generated schema, the generated typed view, the upgrade
@@ -142,7 +152,7 @@ pull request and every push to `main`.
 separable. The reader, the registry loader, the generator, the upgrade engine and the command
 line work with whatever registries are present; an edition is data they load, not code.
 
-## What works for a 2026 document today
+### What works for a 2026 document today
 
 Per layer, for a build that carries the registry of that edition:
 
@@ -159,7 +169,7 @@ Per layer, for a build that carries the registry of that edition:
 | `upgrade`, both directions | the mapping as data, with the open points reported | complete |
 | Rendering to PDF | driven by the registry: designed sections for the groups it knows, a generic one for the rest | partial by design |
 | Business rules | the pack `en16931-2026/0.1`: 252 rules, of which 199 are those of clause 6.4, 194 of them implemented, with the fraction digit rules of Table 28 and the code list rules beside them. 108 rules the edition leaves unchanged have the oracle `downgrade`: over 454 mutations written back to 2017, 100 are named alike by the official Schematron 1.3.17, 7 differ exactly as in the default pack, 1 is exercised by none, 0 are open. 144 changed or new rules have `cases`: hand-computed cases only | implemented; not corroborated by an official artefact |
-| The official artefacts over a written syntax | no artefact release is written against the edition and no syntax binding of the terms it adds is published, so `validate` reports `no-artefacts-for-edition` and reaches no verdict | not available |
+| The official artefacts over a written syntax | no artefact release is written against the edition and no syntax binding of the terms it adds is published for anyone to use, so `validate` reports `no-artefacts-for-edition` and reaches no verdict | not available |
 | UBL, CII, the HTML page | refused, exit 4: no public authoritative mapping of the terms the edition adds | not available |
 
 With that registry in the build, you can represent, read, canonicalize, hash, structurally

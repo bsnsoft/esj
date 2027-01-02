@@ -6,6 +6,7 @@ import de.bsnsoft.esj.pdf.PageCheck;
 import de.bsnsoft.esj.pdf.PageCheckReport;
 import de.bsnsoft.esj.pdf.PageFinding;
 import de.bsnsoft.esj.pdf.PageOccurrence;
+import de.bsnsoft.esj.pdf.PageReading;
 import de.bsnsoft.esj.validate.Severity;
 import java.io.IOException;
 import java.io.InputStream;
@@ -20,6 +21,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -30,8 +32,10 @@ import java.util.stream.Collectors;
  * same lines, and their JSON carries the same object under {@code checks}.
  *
  * <p>What the pages show is content of a stranger's file. The lines print no text of a page,
- * only the values of the invoice and account numbers, which are letters and digits; the JSON
- * carries the text as printed, escaped as every string of it is.
+ * only the values of the invoice, account numbers, and what a page names in the place of a
+ * value: a date in the form of the invoice, or an invoice number of letters, digits and the
+ * signs between them; the JSON carries the text as printed, escaped as every string of it
+ * is.
  */
 final class PageLines {
 
@@ -84,8 +88,11 @@ final class PageLines {
             console.line(label(check.kind().label()) + check.shownValue() + ": "
                     + result(check, report));
             if (check.status() == PageCheck.Status.FOUND && !check.otherIbans().isEmpty()) {
-                console.line("    also on the page: "
+                console.line("    also in the PDF: "
                         + String.join(", ", check.shownOtherIbans()));
+            }
+            if (!check.onPage().isEmpty()) {
+                console.line("    in the PDF: " + String.join(", ", check.shownOnPage()));
             }
             for (PageFinding finding : report.findings()) {
                 if (finding.path().equals(Optional.of(check.path()))) {
@@ -126,7 +133,7 @@ final class PageLines {
                 case IN_A_RANGE -> ", in a range of dates";
                 default -> "";
             }).orElse("");
-            case MISSING -> "not on the page";
+            case MISSING -> "not in the PDF";
             case NOT_COMPARED -> "not compared";
         };
     }
@@ -220,7 +227,7 @@ final class PageLines {
                     : Optional.of("NOT COMPARED (" + (open.isEmpty() ? reason(report) : open)
                             + ")");
         }
-        return Optional.of("MISMATCH (not on the page: " + missing.stream()
+        return Optional.of("MISMATCH (not in the PDF: " + missing.stream()
                 .map(check -> check.kind().label()).distinct()
                 .collect(Collectors.joining(", "))
                 + (open.isEmpty() ? "" : "; not compared: " + open) + ")");
@@ -300,16 +307,7 @@ final class PageLines {
             generator.writeStartObject();
             generator.writeNumberField("page", occurrence.page());
             generator.writeStringField("text", occurrence.text());
-            generator.writeArrayFieldStart("boxes");
-            for (PageBox box : occurrence.boxes()) {
-                generator.writeStartObject();
-                coordinate(generator, "left", box.left());
-                coordinate(generator, "bottom", box.bottom());
-                coordinate(generator, "right", box.right());
-                coordinate(generator, "top", box.top());
-                generator.writeEndObject();
-            }
-            generator.writeEndArray();
+            boxes(generator, occurrence.boxes());
             generator.writeEndObject();
         }
         generator.writeEndArray();
@@ -318,7 +316,42 @@ final class PageLines {
             generator.writeString(iban);
         }
         generator.writeEndArray();
+        generator.writeArrayFieldStart("onPage");
+        for (PageReading reading : check.onPage()) {
+            generator.writeStartObject();
+            generator.writeStringField("value", reading.value());
+            generator.writeStringField("text", reading.text());
+            generator.writeNumberField("page", reading.page());
+            boxes(generator, reading.boxes());
+            generator.writeEndObject();
+        }
+        generator.writeEndArray();
+        days(generator, "days", check.days());
+        days(generator, "pageDays", check.pageDays());
         generator.writeEndObject();
+    }
+
+    private static void days(JsonGenerator generator, String field, OptionalInt days)
+            throws IOException {
+        if (days.isPresent()) {
+            generator.writeNumberField(field, days.getAsInt());
+        } else {
+            generator.writeNullField(field);
+        }
+    }
+
+    private static void boxes(JsonGenerator generator, List<PageBox> boxes)
+            throws IOException {
+        generator.writeArrayFieldStart("boxes");
+        for (PageBox box : boxes) {
+            generator.writeStartObject();
+            coordinate(generator, "left", box.left());
+            coordinate(generator, "bottom", box.bottom());
+            coordinate(generator, "right", box.right());
+            coordinate(generator, "top", box.top());
+            generator.writeEndObject();
+        }
+        generator.writeEndArray();
     }
 
     /** Writes a coordinate in points, to a hundredth of one: finer is no information. */

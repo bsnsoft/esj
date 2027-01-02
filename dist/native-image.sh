@@ -104,9 +104,13 @@ echo "native-image.sh: the defaults of the process boundary as ${prefix}MaxHeapS
 # reads, and the repair the jar makes. -H:+AddAllCharsets carries all of them,
 # as a Java runtime does, for about 6 MiB of the image (GraalVM 25.3: 80.9 MiB
 # without, 86.8 MiB with).
+#
+# The answer names the country of an account in German or in English, from the
+# locale data of the runtime. An image carries the locale data of the machine
+# that built it and no other, so both languages are named here.
 "$graal"/bin/native-image -jar "$jar" -o "$target/esj" --no-fallback \
   "${prefix}MaxHeapSize=536870912" "${prefix}+ExitOnOutOfMemoryError" \
-  -H:+AddAllCharsets \
+  -H:+AddAllCharsets -H:IncludeLocales=de,en \
   -H:ConfigurationFileDirectories="$target/metadata/traced,$target/metadata/resources" \
   -J-Xmx8g
 

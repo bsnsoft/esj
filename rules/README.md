@@ -3,12 +3,10 @@
 *Part of [EN16931 Semantic JSON](../README.md). [`../docs/validation.md`](../docs/validation.md)
 says what `esj validate` does and what a finding means.*
 
-A business rule of EN 16931 is a statement about business terms. `BR-CO-10` says that the sum
-of the invoice line net amounts is the figure BT-106 carries. It speaks about BT-131 and BT-106,
-not about `cac:InvoiceLine/cbc:LineExtensionAmount` and not about
-`ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:LineTotalAmount`. The official
-validation artefacts check XML, so they have to say it twice, once per syntax. Here you say it
-once:
+When `esj validate` names a business rule such as `BR-CO-10`, the rule is written here, and its
+message tells you the values it found. Each rule of EN 16931 is written once, about the business
+terms of the invoice, so it judges a UBL invoice, a CII invoice and a document that was never XML
+alike:
 
 ```json
 {
@@ -22,6 +20,22 @@ once:
   "source": "EN 16931-1, 6.4.2, BR-CO-10"
 }
 ```
+
+| You want to | Look at |
+|---|---|
+| understand a finding | its `message`, which names the values and the paths ([Message](#message-what-the-reader-gets)) |
+| know which rules ESJ checks | [The packs this repository carries](#the-packs-this-repository-carries) |
+| know where ESJ and the official Schematron differ | [`ledger.md`](../conformance/rules/ledger.md), every difference named |
+| write a rule | [Adding a rule](#adding-a-rule) |
+
+## In depth
+
+A business rule of EN 16931 is a statement about business terms. `BR-CO-10` says that the sum
+of the invoice line net amounts is the figure BT-106 carries. It speaks about BT-131 and BT-106,
+not about `cac:InvoiceLine/cbc:LineExtensionAmount` and not about
+`ram:SpecifiedTradeSettlementHeaderMonetarySummation/ram:LineTotalAmount`. The official
+validation artefacts check XML, so they have to say it twice, once per syntax. Here you say it
+once.
 
 One rule then serves a UBL invoice, a CII invoice and a document that was never XML. A finding
 lands on the business term the caller wrote the value at.
@@ -42,7 +56,7 @@ text of the norm is reproduced. The artefacts stay the authority, and a pack nam
 it was verified against. This repository makes no claim about agreement without the ledger that
 measured it.
 
-## A rule file
+### A rule file
 
 ```json
 {
@@ -84,7 +98,7 @@ refuses a document that names another one, because a path is an address relative
 about terms of a different table. If you have no pack for the edition you hold, report that the
 business rules were not checked; the command line does so.
 
-## A rule
+### A rule
 
 | Member | What it is |
 |---|---|
@@ -106,13 +120,13 @@ noted. Write it where the two official artefacts of a release do not ask the sam
 the same two figures. The rule then faults from the wider reading on and warns inside the zone
 only one artefact grants, naming that syntax.
 
-### Context: what a rule is about, and how often it runs
+#### Context: what a rule is about, and how often it runs
 
 A rule with the context `/` is a statement about the document and runs once. A rule with the
 context `/BG-25/*` is a statement about an invoice line and runs once per line; inside it,
 paths are written relative to that line, so `/BT-131` is *this* line's net amount.
 
-### Paths: no occurrence index, ever
+#### Paths: no occurrence index, ever
 
 A rule cannot write `/BG-25/3/BT-131`, and the ban is not a convenience. A rule is a statement
 about every invoice, and nobody knows how many lines an invoice has when the rule is written.
@@ -121,7 +135,7 @@ That is the index rule of `SPEC.md` section 5.3, checked against the registry on
 pack is compiled, not once per invoice. `/BG-22/BT-106` carries no asterisk because there is one
 Document totals group. `/BG-25/*/BT-131` carries one because there are many lines.
 
-### Message: what the reader gets
+#### Message: what the reader gets
 
 A finding that says only that BR-CO-10 failed makes the reader open the invoice and do the
 arithmetic. 4 placeholders make the message say what happened instead:
@@ -136,7 +150,7 @@ arithmetic. 4 placeholders make the message say what happened instead:
 Write a literal brace twice. The compiler resolves every path in a message, so a message that
 names a term nobody has is a defect of the pack.
 
-## Values, types and absence
+### Values, types and absence
 
 The type of a value comes from the registry, which records the semantic data type of every
 business term once (`SPEC.md` section 6.2). A path to BT-131 is a decimal because the registry
@@ -166,7 +180,7 @@ its path. A rule that reads it produces one `info` finding that says which rule 
 and why, and no verdict. Reporting the defect again as a failed business rule would make one
 problem look like two.
 
-## Decimals
+### Decimals
 
 Every number is an exact `BigDecimal`, and no binary floating point type takes part anywhere.
 3 consequences are decisions, not accidents.
@@ -199,7 +213,7 @@ as zero names that case in `undecided`.
 `round` is always half up, which is what EN 16931-1, 6.5.13 asks for, and it is the only
 operator that rounds.
 
-## The operators
+### The operators
 
 An expression is a JSON object with exactly one member, whose name is the operator. There are
 34 of them and no 35th: the set is closed, and growing it means changing the schema and the
@@ -207,7 +221,7 @@ compiler together. That keeps a rule file data, not code. It also lets an implem
 another language read the same file, which is why the rules of this project are JSON and not a
 script. Every operator below comes with an example that would stand in a real rule.
 
-### Reading the document
+#### Reading the document
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -226,7 +240,7 @@ the document, as a rule about a line that needs the invoice currency does. `mino
 `unit` say how many fraction digits an amount carries and how large one unit of the currency is.
 The second operand of `round` and `decimals` is a whole number or an expression yielding one.
 
-### Comparing
+#### Comparing
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -242,7 +256,7 @@ Numbers compare as numbers, dates as dates, text by code point, and a truth valu
 like, so `"10"` is never smaller than `"9"` at a decimal term. (The `le` row illustrates the
 operator, not a path: an aggregate or a `value` stands on each side.)
 
-### Arithmetic
+#### Arithmetic
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -265,7 +279,7 @@ rounded to 2 decimals. In the language it is exactly:
 
 in a rule whose context is `/BG-23/*`.
 
-### Aggregates
+#### Aggregates
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -278,7 +292,7 @@ in a rule whose context is `/BG-23/*`.
 An aggregate over the whole document is computed once per document for the whole run, however
 many rules ask for it.
 
-### Text and codes
+#### Text and codes
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -289,7 +303,7 @@ many rules ask for it.
 `matches` is anchored: the pattern is matched against the whole value, so no `^` or `$` is
 needed and adding them changes nothing.
 
-### Logic
+#### Logic
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -311,7 +325,7 @@ You may leave `else` out; it is then `true`, and the rule says nothing about an 
 condition does not apply to. A conditional that leaves `else` out therefore has a truth value
 in `then`.
 
-### Over the instances of a group
+#### Over the instances of a group
 
 | Operator | Example | What it gives |
 |---|---|---|
@@ -329,7 +343,7 @@ Inside a quantifier the paths are relative to the instance: within
 `{"group": "/BG-25/*"}` the path `/BT-131` is that line's net amount and
 `/BG-27/*/BT-136` is that line's allowances.
 
-## Rules written in Java
+### Rules written in Java
 
 A few rules do not fit a closed operator set, and a language large enough for them would be a
 programming language in a data file. Those are `JavaRule` implementations under the same
@@ -344,7 +358,7 @@ was handed. So you pass the instances to `RuleEngine.compile`, which checks that
 named classes arrived. One missing is a pack that would silently check less than it claims, and
 one too many is a rule nobody declared.
 
-## Code lists
+### Code lists
 
 A rule asks `inList` about a list identifier, and the pack manifest says which day's snapshot of
 that list the pack decides against. Two runs of the same pack version over the same document
@@ -363,7 +377,7 @@ values there, not the hundreds UNTDID 2005 carries. And the pages of UNECE and o
 Congress refuse automated retrieval, which is recorded, not worked around. Where a snapshot could
 only be taken from a second publication, its row says so.
 
-## What it costs
+### What it costs
 
 A pack of 5 rules ran over a synthetic invoice of the shape `conformance/scale` generates, on a
 JDK 21 with a 4 GiB heap. One rule sums over every line, one runs once per line, one walks a
@@ -382,7 +396,7 @@ decide how large the largest measured document is when you run the build.** The 
 heap:
 
 ```console
-$ mvn -pl esj-rules test -Desj.rules.linearity.maxLines=300000 -DargLine=-Xmx4g
+$ mvn -pl esj-rules -am test -Desj.rules.linearity.maxLines=300000 -DargLine=-Xmx4g
 ```
 
 3 things make it so. The business group instances of a rule's context come from **one indexed
@@ -391,7 +405,7 @@ the whole run**, so 10 rules that mention the sum of the line net amounts walk t
 **One range of the sorted map** answers a pattern inside a line, so it costs the size of the
 line, not of the invoice.
 
-## The packs this repository carries
+### The packs this repository carries
 
 | Pack | Edition | Rules | Artefacts | Coverage |
 |---|---|---|---|---|
@@ -421,7 +435,7 @@ is corroborated by one, and a document of that edition never reaches `VALID`. Ev
 The 108 rules the edition leaves unchanged go through the artefacts of release 1.3.17 over the
 document written back. The 144 it changed or adds go through cases of this project.
 
-## Adding a rule
+### Adding a rule
 
 1. Read the statement in EN 16931-1, clause 6.4: the identifier, the terms, the condition.
    Write it in this language, in this project's words. Do not open the CEN artefacts' XPath;

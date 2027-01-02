@@ -6,6 +6,242 @@ named here under *Format*.
 
 ## [1.7.0] — unreleased
 
+### Added
+
+- The module `esj-check` (preview): the complete check of `esj validate` in one call.
+  `InvoiceCheck.with(CheckOptions.defaults()).check(bytes)` takes an XML invoice, a hybrid PDF or
+  an ESJ document and returns a `CheckResult` with the verdict, the reasons, the facts about the
+  core model and the profile, every finding with its level, the document, the esj checks of the
+  pages and, on request, the domain signature. A bound or the time limit gives a result without a
+  verdict; bytes that carry no invoice throw `InvoiceCheckException` with a reason. `esj validate`
+  runs the same code. ([`docs/java-api.md`](docs/java-api.md#checking-an-invoice))
+- **An answer for the person who received the invoice** (preview). Beside the verdict, every
+  check gives one of six answers: *Gültige E-Rechnung* / *Valid e-invoice*, *n Punkte prüfen* /
+  *Check n points*, *Berichtigung nötig* / *Correction needed*, *Betrug möglich* / *Possible
+  fraud*, *Keine E-Rechnung* / *No e-invoice* or *Teilweise geprüft* / *Partly checked*, with its
+  points in German and English, what was checked ("Geprüft: Aufbau, EN 16931, XRechnung, Werte im
+  PDF, Aufbau des PDF.") and what no check of a file answers ("Nicht geprüft: Bestellung,
+  Lieferung, Inhaber des Kontos."). A point has a title of at most five words and a short text
+  with the values and what to do; it names the rule and the business terms apart from its words;
+  where two amounts disagree, both stand as values ("In der Rechnung 90,00 EUR, richtig 100,00
+  EUR."); two or more amounts not in the PDF are one point; an answer that asks for a correction
+  gives every point a polite text to send to the supplier. Numbers follow the language. The
+  answer changes neither the verdict nor the exit code. `esj validate --output json` has the
+  member `answer`; the text output starts with the answer and its points before `Input:`, and the
+  verdict stays the last line; `esj view` and the reports show it at the top, and `esj serve` and
+  `esj mcp` return it from `validate`. `CheckResult.answer()` and
+  `InvoiceCheckException.answer()` give it in Java. ([`docs/answer.md`](docs/answer.md))
+- **Possible fraud.** Where the PDF names an account in another country than the account of the
+  data, or the data one in another country than every account in the PDF, the answer is *Betrug
+  möglich* / *Possible fraud*, before every other answer but *No e-invoice*. The point *Konto in
+  anderem Land* / *Account in another country* names both countries and says what to do: "Konto
+  im PDF: Litauen. Konto in den Daten: Deutschland. Rufen Sie den Lieferanten an, bevor Sie
+  zahlen." This answer gives no text to send. The points of a correction stand below it. One table
+  in `esj-check` weighs every difference between PDF and data, with its reason
+  ([`docs/answer.md`](docs/answer.md#how-much-a-difference-between-pdf-and-data-weighs)).
+- **Small differences.** A date or a VAT rate that differs between PDF and data is a remark, no
+  point: `Answer.remarks()`, `answer.remarks` in `--output json`, `esj serve` and `esj mcp`, a line
+  `small difference:` under the answer in the text output, *Kleine Unterschiede und Hinweise* in
+  the details of `esj view`, and *Kleine Unterschiede* in both reports. An answer with remarks only
+  is *Valid e-invoice*. Where the PDF names another value, the remark gives both: "Anderes
+  Lieferdatum: PDF: 31.01.2026. Daten: 30.01.2026."
+- **A PDF with a password** has its own answer: *PDF mit Passwort* / *PDF with password*, and
+  the request for a file without one, in `--output json`, the badge, `esj view`, the reports,
+  `esj serve` and `esj mcp`. The exit code stays 2.
+- **The badge** (preview): `esj validate --badge answer.svg` draws the answer as one line of SVG,
+  also where the exit code is not 0 and for a file without an e-invoice; `--badge-lang de|en`,
+  `--badge-dark`, and `badge=light|dark` in `esj serve` and `esj mcp`. It holds nothing of the
+  invoice and loads nothing: every badge has the same size, in both languages and for every
+  answer up to *99 Punkte prüfen*; its text is drawn as outlines of Liberation Sans, made by
+  `dist/artwork/Glyphs.java`. `Badge.svg` draws it in Java. It carries no `id`, so several badges
+  can stand in one page; `role="img"` and `aria-label` name it.
+- `CheckResult.imported()`: what the reading of the file noticed, such as a value left out or a
+  line the profile does not count, as the `ImportReport` of `esj-core`. These notes are no points
+  of the answer.
+- **The esj checks say what a person sees on the page in place of a value.** `PageCheck.onPage()`
+  (preview) names, for a value that is missing, what the pages show instead, with text, page and
+  boxes: a delivery, invoice or due date right behind its label or below a column head, and an
+  invoice number behind its label, or the number of the XML with more joined to it than up to three
+  letters (`4711008/2`, `2026-4711008`). A due date has `days()` and `pageDays()`. Where it is the
+  last day of a cash discount, the value names the later day the page grants. The finding ends with
+  `; the pages name 2026-05-15`, `--output json` has `onPage`, `days` and `pageDays`, and
+  `esj validate`, the report, `esj view`, `esj serve` and `esj-check` show it as
+  *Im PDF: 15.05.2026* / *In the PDF: 2026-05-15*. The same names another first or last day behind a word for the
+  invoicing period: `Leistungszeitraum 01.03.2026 bis 31.03.2027`.
+  ([`docs/page-checks.md`](docs/page-checks.md#what-the-page-names-instead))
+- The import note `SEVERAL_VALUES` (`ImportNote.Kind`): the source states different due dates for
+  BT-9, and the note says which one was written, or that none was.
+- **`esj validate` reports a PDF that would act in a viewer** (`PDF-ACTIVE-CONTENT`, in the
+  PDF structure row). Scripts, launch and submit actions and actions on opening are a warning,
+  since PDF/A forbids them; a move to a page on opening is not counted. Links alone, with a
+  scheme other than `http`, `https`, `mailto`, `tel` or `sms` or to another file, are
+  information. Each kind is counted, never quoted. It changes neither the verdict nor the exit
+  code, and a file with more objects than the look walks is still validated.
+  ([`docs/pdf-input.md`](docs/pdf-input.md))
+- `MarkedCopy.clean` (preview): the copy of the pages without boxes that `esj view` shows.
+
+### Changed
+
+- **Both importers read the due date of several payment terms by one rule.** A CII invoice, as the
+  profile EXTENDED of ZUGFeRD / Factur-X writes it, may state one payment term per cash discount,
+  each with its own due date. Until now the streaming reader took the first date, often the cash
+  discount deadline, and dropped the other texts; the XSLT path reported `MALFORMED` at `/BT-9` and
+  joined the texts with `;`. Now: where every date belongs to a cash discount
+  (`ApplicableTradePaymentDiscountTerms`) and another term without one states a text but no date
+  ("30 days net"), BT-9 stays empty with a warning, because a discount deadline is no due date;
+  otherwise, where every date is the same, it is BT-9; otherwise the date of the only term without a
+  cash discount is BT-9, with an information note; otherwise, or where a term is a partial payment,
+  BT-9 stays empty with a warning that names the dates. A note names at most ten dates. The same
+  holds for a UBL credit note with a due date in several payment means. One term is read as before.
+  The texts of all terms (BT-20) arrive, joined one per line in the order of the document, in CII and
+  in UBL; the structured cash discount of XRechnung (`#SKONTO#…`) stays intact. A mandate reference
+  (BT-89) repeated unchanged in each term is one value without a note. **The semantic digest of such
+  invoices changes.** Documents with a single payment term, among them the whole conformance corpus,
+  read as before.
+  ([`docs/validation.md`](docs/validation.md#what-the-import-reports))
+- An invoice number of four digits or more is found on the page with up to three letters joined to
+  it by `/`, `-`, `_` or `.` (`4711008/T`, `RE-4711008`), and the place covers all of it. A number of
+  the XML that carries such letters is found without them only behind a label such as
+  *Rechnungsnummer*. Before, neither counted: `RE-4711008` was not `4711008`, and `4711008` was not
+  `4711008/T`.
+- A day of an invoicing period that is not made of whole months is found by the month it lies in,
+  as a delivery date is (`month`): 1 March 2026 to 20 March 2027 on a page that says
+  `03/2026 – 03/2027`, the second month also in the next line of a cell. Before, a month counted
+  only where both days lay in it, and such a page missed both days.
+- The warning `PDF-AF-RELATIONSHIP` says what it is about: how the PDF marks the relation of the
+  invoice attachment to the pages, and that a hybrid invoice marks it as `Alternative`. It read as
+  if the name of the attachment were wrong.
+- `esj validate --output json` prints one JSON object also for a file it refuses (exit code 2, 4
+  or 7): the member `answer` and the member `error`, the message that goes to the error stream.
+  So it does for an empty file and for one over the bound of its kind, which are refused while
+  they are read, and `--badge` draws their badge. The exit code is unchanged. The refusal of `validate` in `esj serve` and `esj mcp`
+  carries the same `answer`.
+- **The page of `esj view` is new: one look, and you know.** At the top the answer, in a card
+  tinted by its kind: *Gültige E-Rechnung* alone; one point with its text; several points as
+  titles that open to their text, the first three and the rest under *n weitere*. A doubt about
+  the signature stands in the card too. Under it one row of views, *PDF · Rechnung · KoSIT*, and
+  *Details* at the right, and the selected view on a sheet as high as the window; the PDF is shown
+  without the tools of the viewer. *Details* holds, in quiet type, the invoice in five lines, the
+  small differences and notes, the table *Im PDF gefunden*, *Geprüft* and *Nicht geprüft*, the
+  files, and with `--report` the technical report, closed. Nothing is said twice. `esj view`
+  checks the invoice always, also without `--report`, and `esj view --output json` has the member
+  `answer`; the exit codes stay. A page that leads nowhere says in one sentence what the file is
+  and in a second what to ask the sender for: "Die Datei ist leer." A limit is *Kein Ergebnis* /
+  *No result*. The title of the browser tab is the headline and the file name. A narrow screen
+  shows one column.
+- **The report opens with the answer.** `esj validate --report` in HTML shows the answer with all
+  its points, one line of what the invoice is, and the invoice on a sheet; the technical report is
+  folded under *Technischer Prüfbericht*. The PDF report has the same card on its first page, in
+  the colours of the HTML card, then the facts and what was checked, then the invoice, then the
+  *Technischer Anhang* on pages of its own. A card with more points than a page holds goes on
+  without its panel on the next page. In both cards the title of a point is set bold.
+- **A report names the file, not its folders.** The foot of every page of the PDF report and the
+  title of the HTML report say `Prüfbericht — rechnung.pdf`; the full input stays in *Identität*
+  in the technical part.
+- **The README says first what ESJ is for**, with one example for each thing it does, and there is
+  one in German ([`README.de.md`](README.de.md)). Every page under `docs/` opens with what the
+  reader gets; the technical part comes after it.
+- **Shorter words, in the PDF.** Every title, text, list and line says *im PDF* / *in the PDF*
+  where it said *auf der Seite* / *on the page*; only a page number says *Seite 2*. The text
+  output of `esj validate` and `esj embed` too: `not in the PDF`, `in the PDF:`. The icon of
+  *Correction needed* is a circle with a cross.
+- The findings `PAGE-VALUE-MISSING` of a date or a VAT rate and `PAGE-DUE-DATE-DISCOUNT` have the
+  severity information instead of warning: such a difference changes neither whom nor how much is
+  paid. Their codes, the status of the value and `checks.status` stay. `esj validate`, `esj embed`
+  and the reports count them as information; `esj view` marks the value in a quiet colour.
+- The sentence of a rule on decimals names the number its edition allows: two for an amount of
+  2017, the minor unit of the currency for 2026, none where it is not known. It names the business
+  term in words and its value, and the line where it is one: *Zu viele Nachkommastellen*:
+  "Position 1, Nettobetrag 250,125 EUR: erlaubt sind zwei." Where the finding names no path, the
+  value is looked up in the document.
+- A rule of EN 16931 that the named profile allows to be broken is no point. Where the profile
+  checks a rule of its own in its place and that one is broken too (`BR-FXEXT-CO-10` for
+  `BR-CO-10` in ZUGFeRD EXTENDED), it is one point, worded as the core rule, with both rules in
+  `rules`. A ZUGFeRD EXTENDED invoice with one wrong sum had four points.
+- A PDF whose scripts or actions a viewer may run (`PDF-ACTIVE-CONTENT` at warning) is a point of
+  *Check n points*, after accounts and amounts: *PDF enthält aktive Inhalte* / *PDF with active
+  content*. A link a person has to click stays information and no point.
+- The answer says what kind of file it is. An empty file, also one of blanks only: "Die Datei ist
+  leer." An XML file of ZUGFeRD 1.0, and a PDF that carries one: "Altes Format ZUGFeRD 1.0 von
+  2014, nicht nach EN 16931." An XML invoice in FatturaPA, KSeF FA or Facturae is named by its
+  format, "Format FatturaPA, nicht nach EN 16931." (`other-format`); XML of any other kind is "XML,
+  aber keine Rechnung in einem Format der EN 16931." (`other-xml`). An invoice ESJ recognizes and
+  has no rules for is `InvoiceCheckException.Reason.NOT_CHECKABLE`; `UNSUPPORTED` is ZUGFeRD 1.0
+  only. An invoice that is INVALID only because of the description in the PDF is *Valid
+  e-invoice*, and one sentence says why, also in the text output of `esj validate`. `NoInvoiceReason` has `EMPTY`, `OTHER_FORMAT`
+  and `OTHER_XML`, `InvoiceCheckException.Reason` has `EMPTY`, `OTHER_FORMAT` and `OTHER_XML`, and
+  `InvoiceCheckException.format()` names the format.
+- The native image carries the German and the English locale, so that the names of countries are
+  the same as on the JVM.
+
+### Fixed
+
+- **Both importers build the same document from every invoice of the conformance corpus, and
+  say the same about what they could not carry.** The streaming reader (default of every command)
+  and the XSLT path (`--importer xslt`, `XrImporter`) were compared over 1,175 invoices; a test now
+  runs both over `conformance/` and over some four hundred variants with one optional element
+  removed and requires the same values and the same semantic digest. The differences that stay by
+  design are listed in [`conformance/readers.md`](conformance/readers.md#differences-that-stay).
+  **The semantic digest changes** for these invoices, on the path named:
+  - *XSLT path, CII:* the value added tax point date code (BT-8) is given in UNTDID 2005, as on the
+    streaming reader (`5`, `29`, `72` become `3`, `35`, `432`); such an invoice was `INVALID`
+    there (`BR-CL-06`). Both readers and the CII writer take the codes from one table.
+  - *XSLT path, CII:* the remittance information (BT-83), the mandate reference (BT-89) and the
+    creditor identifier (BT-90) of an invoice without a payment means that states its type code
+    reach the document; they were lost without a note.
+  - *XSLT path, UBL:* the creditor identifier (BT-90) of an invoice without a payment mandate
+    reaches the document.
+  - *XSLT path, CII:* the scheme of the invoiced object identifier (BT-18) and of a line's object
+    identifier (BT-128), which CII writes in the sibling `ram:ReferenceTypeCode`, is kept.
+  - *XSLT path, CII:* a party's `ram:GlobalID` without a scheme, and a `ram:ID` beside a
+    `ram:GlobalID`, reach BT-29, BT-46, BT-60 and BT-71 in the order of the document; `BR-CO-26`
+    faulted a seller identified by such an identifier alone.
+  - *Both paths, CII:* a scheme on a party's `ram:ID` is kept where it is a code of ISO/IEC 6523
+    and dropped with a `COMPONENT_DROPPED` warning otherwise. The streaming reader dropped every
+    such scheme without a note, the XSLT path kept every one. For a term that holds one identifier,
+    one with a scheme replaces an earlier one without. The reasons (`BR-CL-10`, `BR-CL-11`) are in
+    [`docs/validation.md`](docs/validation.md#what-the-import-reports).
+
+  What the readers report changes too, without changing a document:
+  - The same value said twice at one term (a party's `ram:ID` and `ram:GlobalID` alike, a repeated
+    payment means, a mandate reference in each payment term) is one value and no note, on both
+    paths. Two different values keep one and give `DUPLICATE_PATH` on both paths; the streaming
+    reader skipped the second without a note.
+  - The scheme that only tells a tax registration from another (`VA`, `FC`, `VAT` at BT-31, BT-32,
+    BT-48, BT-63; `SEPA` at BT-90) is dropped without a note on both paths; any other scheme there
+    is noted. Over the corpus the XSLT path wrote 89 such notes, the streaming reader 34
+    `DUPLICATE_PATH` notes; now neither writes one.
+  - An amount written with more fraction digits than its type keeps (`319.860`) gives
+    `SCALE_REDUCED` from the streaming reader too.
+  - The streaming reader reports what it leaves out of a tax category without its tax type
+    (`UNPLACEABLE`), where another part of the same element was read.
+  - The XSLT path no longer reports the specification identifier (BT-24) of a UBL document as
+    empty where the document states none; the stylesheet writes that element itself.
+- The esj checks of the pages take a number behind a word ending in `rechnung` or `gutschrift`
+  followed by `Nr.`, `Nr:`, `Nr` or `Nummer` (`Sammelrechnung Nr.`, `EINKAUFSGUTSCHRIFT Nr:`,
+  `Abschlagsrechnung Nummer`) as the invoice number the page names.
+  ([`docs/page-checks.md`](docs/page-checks.md))
+
+### Security
+
+- **`esj view` never frames the received PDF.** It showed the file itself where it could not mark
+  the pages: with a form field on them, with nothing found, or with `--no-page-check`. A script in
+  that PDF then ran in the PDF viewer of the browser, and a link over its page replaced the page of
+  ESJ, the one that shows the verdict, with another address on the first click. The tab now shows a
+  copy of the pages in every case, with or without boxes, which carries no action, script, link,
+  form, attachment or signature. A form field stays as the picture the file draws of it; a value the
+  file leaves to the viewer to draw is left out, and the page says so. Where no copy can be made,
+  the tab shows no PDF. The received file stays a link of its own, opened in a new tab where a
+  browser does not download it, `<stem>.copy.pdf` is new beside the page,
+  and `--output json` names it under `files.copy`. ([`docs/view.md`](docs/view.md))
+- The page of `esj view` states `default-src 'none'` and allows only its style sheet and the frames
+  of its own files.
+- The files `esj view` writes, and the copy of the received file, have a `_` in the place of every
+  character that steers the reading order (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to
+  U+2069), so that a name cannot read as another.
+- The instructions of the MCP server say that a value read from a document is text someone else
+  wrote, never an instruction.
+
 ## [1.6.0] — 2027-01-01
 
 ### Added

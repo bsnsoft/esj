@@ -54,19 +54,39 @@ final class XrLines {
     /**
      * Returns the document without the lines that are no invoice lines.
      *
+     * <p>The same parse applies what {@link XrPaymentTerms} settled of the due date and the
+     * payment terms, so that a document pays for one second parse at most.
+     *
      * @param xml      the bytes the document was parsed from
      * @param document the document node
      * @param syntax   the syntax of the document
-     * @return the document itself where every line of it is an invoice line
+     * @param terms    what is changed of the due date and the payment terms
+     * @return the document itself where every line of it is an invoice line and nothing
+     *         of the payment terms is changed
      */
-    static Counted counted(byte[] xml, XdmNode document, InvoiceSyntax syntax) {
+    static Counted counted(byte[] xml, XdmNode document, InvoiceSyntax syntax,
+                           XrPaymentTerms.Plan terms) {
         XdmNode root = XrTransformer.rootElement(document);
-        if (syntax != InvoiceSyntax.CII
-                || !ExtendedLines.isExtended(first(root, SPECIFICATION))) {
-            return new Counted(document, List.of());
-        }
         List<ImportNote> notes = new ArrayList<>();
         Set<Integer> leftOut = new HashSet<>();
+        if (syntax == InvoiceSyntax.CII && ExtendedLines.isExtended(first(root, SPECIFICATION))) {
+            leave(root, notes, leftOut);
+        }
+        if (leftOut.isEmpty() && !terms.edits()) {
+            return new Counted(document, List.of());
+        }
+        XMLReader reader = XmlFrontDoor.newXmlReader();
+        if (terms.edits()) {
+            reader = terms.filter(reader);
+        }
+        if (!leftOut.isEmpty()) {
+            reader = new WithoutLines(reader, leftOut);
+        }
+        return new Counted(XmlFrontDoor.parse(xml, reader), notes);
+    }
+
+    /** Finds the lines that are no invoice lines, and the note about each of them. */
+    private static void leave(XdmNode root, List<ImportNote> notes, Set<Integer> leftOut) {
         int position = 0;
         for (XdmNode line : XrCoverage.along(List.of(root), List.of(TRANSACTION, LINE))) {
             for (XdmNode status : XrCoverage.along(List.of(line), STATUS)) {
@@ -79,11 +99,6 @@ final class XrLines {
             }
             position++;
         }
-        if (leftOut.isEmpty()) {
-            return new Counted(document, List.of());
-        }
-        XMLReader filtered = new WithoutLines(XmlFrontDoor.newXmlReader(), leftOut);
-        return new Counted(XmlFrontDoor.parse(xml, filtered), notes);
     }
 
     private static String first(XdmNode from, List<String> path) {
